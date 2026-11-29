@@ -166,7 +166,7 @@ export function peekEasyScholarRank(title: string, expectedISSNs?: readonly stri
   }
   cache.delete(key);
   cache.set(key, entry);
-  if (entry.result.status === "success" && !matchesJournalIdentity(title, expectedISSNs, entry.issns?.length ? [{ issn: entry.issns.join(" ") }] : []))
+  if (entry.result.status === "success" && !matchesJournalIdentity(title, expectedISSNs, entry.issns?.length ? [{ issn: entry.issns.join(" ") }] : [], { requireIdentity: false }))
     return { status: "not-found" };
   return entry.result;
 }
@@ -214,7 +214,7 @@ export async function fetchEasyScholarRank(title: string, signal?: AbortSignal, 
   if (cached && cached.expires > Date.now()) {
     cache.delete(cacheKey);
     cache.set(cacheKey, cached);
-    if (cached.result.status === "success" && !matchesJournalIdentity(normalizedTitle, expectedISSNs, cached.issns?.length ? [{ issn: cached.issns.join(" ") }] : []))
+    if (cached.result.status === "success" && !matchesJournalIdentity(normalizedTitle, expectedISSNs, cached.issns?.length ? [{ issn: cached.issns.join(" ") }] : [], { requireIdentity: false }))
       return { status: "not-found" };
     return cached.result;
   }
@@ -229,7 +229,9 @@ export async function fetchEasyScholarRank(title: string, signal?: AbortSignal, 
       return remember(cacheKey, { status: "not-found" }, response._metaflowCacheExpires);
     const identityRecords = [response.data, rawRank];
     const returnedIdentity = extractResponseJournalIdentity(identityRecords);
-    if (!matchesJournalIdentity(normalizedTitle, expectedISSNs, identityRecords)) {
+    // EasyScholar queries exact publicationName and often omits title/ISSN in officialRank.all,
+    // so requireIdentity is false here while still rejecting any conflicting title or ISSN.
+    if (!matchesJournalIdentity(normalizedTitle, expectedISSNs, identityRecords, { requireIdentity: false })) {
       if (!returnedIdentity.issns.length)
         return remember(cacheKey, { status: "not-found" }, response._metaflowCacheExpires);
       return { status: "not-found" };

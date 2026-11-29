@@ -4,16 +4,16 @@
 
 _让研究的每一步衔接起来。 / Connect each step of research._
 
-`59 项治理规则` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
+`60 项治理规则` · `25 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.5-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.5)
+[![Version](https://img.shields.io/badge/version-17.4.6-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.6)
 
-17.4.5 为侧边栏“Zotero MetaFlow 元数据操作”面板接入零开销实时离线诊断（发现待优化项时直接提示数量与详情并智能分流修复/补全）、`ItemSyncBridge` 外部编辑联动刷新、只读条目专属提示、窄侧栏自动折行及执行态无障碍脉冲动效；详见[架构演进方案](docs/architecture-migration-plan.md)与[缓存与操作记录策略](docs/automatic-metadata-and-runtime-cache.md)。
+17.4.6 新增本地离线流水线零网络机器守卫、全局 `defineRule` ID 唯一性守卫与 README 指标自动同步守卫（共 25 项架构守卫）；将 `complete-issn` 规则 ID 独立为 `tool-complete-issn`；收紧南农补充源期刊身份校验（无刊名/ISSN 一律拒绝）并披露其明文 HTTP 默认关闭策略；公共/服务 HTTP 缓存键纳入 `successCodes` 归一化；附件文件重命名不可回滚与工作流分段提交补充清晰双语提示；新增 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 与内置参考数据非商业边界披露。
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-842%20unit%20%7C%2023%20scoped%20e2e-success?style=flat-square)](https://github.com/groele/Zotero-MetaFlow)
+[![Tests Passing](https://img.shields.io/badge/tests-860%20unit%20%7C%2025%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 下载安装](#installation) · [✨ 核心亮点](#highlights) · [🛠️ 功能矩阵](#features) · [🚀 快速开始](#quick-start) · [⚙️ 设置详解](#settings) · [🛡️ 架构与安全](#architecture) · [🌐 运行环境](#compatibility) · [❓ 常见问题](#troubleshooting) · [🔗 系列插件](#series) · [📄 致谢与许可](#license)
 
@@ -23,7 +23,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 日常科研中，从各大文献数据库（如 Web of Science、IEEE Xplore、PubMed、arXiv、知网）、浏览器网页剪藏或通过 DOI 批量导入的条目元数据往往良莠不齐：标题全大写或全小写、化学式上下标丢失、作者名颠倒错乱、缺少标准期刊缩写、缺少权威影响因子与分区评级，甚至充斥大量冗余重复项与混乱命名的多 PDF 附件。
 
-**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **59 项自动化元数据清洗规则**、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 61 项学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
+**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **60 项自动化元数据清洗规则**、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 61 项学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
 
 > [!NOTE]
 > 本插件为独立开源项目，不依赖特定环境，可单兵作战，亦可按需与 Zotero Flow 系列其他插件（如 RefFlow、MindFlow、ViewFlow 等）协同使用。
@@ -47,7 +47,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 <table>
   <tr>
-    <td align="center" width="50%"><br>🧹<br><br><b>59 项规则治理</b><br><sub>大小写 · 化学式 · 作者 · 页码 · DOI</sub><br><br></td>
+    <td align="center" width="50%"><br>🧹<br><br><b>60 项规则治理</b><br><sub>大小写 · 化学式 · 作者 · 页码 · DOI</sub><br><br></td>
     <td align="center" width="50%"><br>📚<br><br><b>ISO 4 期刊缩写</b><br><sub>JabRef 权威库 + LTWA 离线词根</sub><br><br></td>
   </tr>
   <tr>
@@ -164,7 +164,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 - **100% 纯本地离线执行**：
   - 严格恪守双核解耦长期原则，整个解耦与重命名过程纯本地算法执行，零网络请求、零外部通信，飞行模式或内网隔离环境下瞬时完成。
 
-### 7. 🧹 59 项多维元数据治理流水线
+### 7. 🧹 60 项多维元数据治理流水线
 
 - **题名智能规范化**：
   - 支持句首字母大写（Sentence case）与首字母大写（Title Case）智能转换；
@@ -388,7 +388,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.0.0/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.4.6/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -403,12 +403,13 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ## 🌐 兼容性与运行环境
 
-| 运行环境        | 兼容支持范围                                                 | 说明                                                          |
-| --------------- | ------------------------------------------------------------ | ------------------------------------------------------------- |
-| **Zotero 版本** | **Zotero 10.0 ～ 12.***（Gecko 153+ / Firefox 140 现代架构） | 基于 Zotero 10 开发打磨，前瞻兼容 Zotero 11 与 12 全生命周期  |
-| **操作系统**    | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux       | 全平台一致的高性能原生体验与路径安全清洗                      |
-| **测试套件**    | **786 项单元测试 + 23 项设置与安装包原生测试**（100% 通过）  | 持续集成覆盖真实 Zotero 宿主与 SQLite 事务                    |
-| **插件版本**    | **v17.0.0**                                                  | [查看 17.0.0 版本详细说明](docs/releases/metaflow-v17.0.0.md) |
+| 运行环境           | 兼容支持范围                                                                    | 说明                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Zotero 版本**    | **声明 10.0 ～ 12.*** · **本机实测 Zotero 10.0.8**                              | 基于 Zotero 10 开发打磨，前瞻兼容 11/12（详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md)） |
+| **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
+| **验证矩阵**       | **860 项单元测试 + 25 项架构守卫 + 7 项宿主契约检查**（100% 通过）              | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
+| **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
+| **插件版本**       | **v17.4.6**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 

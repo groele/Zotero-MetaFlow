@@ -55,6 +55,9 @@ export async function fetchSupplementalJournalRank(title: string, fields: Readon
       const tasks: { source: string; run: (sourceSignal: AbortSignal) => Promise<Partial<EasyScholarRank>> }[] = [];
       if (njauQuality) {
         tasks.push({ source: "NJAU 2024", async run(sourceSignal) {
+          // Plaintext HTTP disclosure: upstream NJAU 2024 endpoint only serves HTTP (no valid HTTPS).
+          // This source is disabled by default (`easyscholar.fields.njauQuality = false`), sends only
+          // the journal title with zero credentials, and requires strict journal identity confirmation.
           const response = await requestHTTP("POST", "http://phq.njau.edu.cn/admin_getJournal2024.action", { timeout: 7000, body: new URLSearchParams({ keyword: title.trim() }).toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } }, sourceSignal);
           const data = JSON.parse(response.responseText || "{}") as Record<string, unknown>;
           if (!matchesJournalIdentity(title, expectedISSNs, [data]))

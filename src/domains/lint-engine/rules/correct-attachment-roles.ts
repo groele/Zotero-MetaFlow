@@ -71,6 +71,7 @@ export const CorrectAttachmentRoles = defineRule({
 
     let mainIndex = 0;
     let supplementIndex = 0;
+    let renamedAnyFile = false;
     const modifiedSummaries: string[] = [];
 
     for (const att of attachments) {
@@ -144,8 +145,10 @@ export const CorrectAttachmentRoles = defineRule({
               continue;
             const renameOk = await (att as any).renameAttachmentFile(newFilename);
             signal?.throwIfAborted();
-            if (renameOk)
+            if (renameOk) {
               changed = true;
+              renamedAnyFile = true;
+            }
           }
         }
         catch (e) {
@@ -195,9 +198,13 @@ export const CorrectAttachmentRoles = defineRule({
     if (modifiedSummaries.length > 0) {
       report({
         level: "info",
-        message: getString("rule-correct-attachment-roles-report-message", {
-          args: { summary: modifiedSummaries.join(", ") },
-        }),
+        ...(renamedAnyFile ? { code: "attachment-renamed-irreversible" } : {}),
+        message: getString(
+          renamedAnyFile ? "rule-correct-attachment-roles-report-renamed" : "rule-correct-attachment-roles-report-message",
+          {
+            args: { summary: modifiedSummaries.join(", ") },
+          },
+        ),
       });
     }
   },

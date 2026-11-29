@@ -62,6 +62,7 @@ describe("issn-resolver", () => {
     });
 
     it("skips duplicate ISSN network lookups in CompleteMissingISSN when inspectMetadata already attempted the same item and fields", async () => {
+      expect(CompleteMissingISSN.id).toBe("tool-complete-issn");
       vi.stubGlobal("ztoolkit", { ExtraField: { getExtraField: () => "" } });
       vi.stubGlobal("addon", { data: { config: { addonRef: "metaref" } }, locale: { current: { "journal-issn-unresolved": "journal-issn-unresolved" } } });
       const item = {

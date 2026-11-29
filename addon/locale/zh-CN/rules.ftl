@@ -41,11 +41,17 @@ rule-correct-attachment-roles-option-sync-title =
 rule-correct-attachment-roles-option-template = PDF 安全重命名模板：
 rule-correct-attachment-roles-option-template-description = 可用占位符：{ "{" }author{ "}" }（第一作者）、{ "{" }year{ "}" }（年份）、{ "{" }title{ "}" }（标题）、{ "{" }role{ "}" }（角色标记：Main / Supplement）。默认：{ "{" }author{ "}" }_{ "{" }year{ "}" }_{ "{" }title{ "}" }_{ "{" }role{ "}" }。
 rule-correct-attachment-roles-description =
-  自动识别文献挂载的多个附件，将其智能归类为“主手稿（Manuscript）”与“补充材料（SI）”，分别套用安全命名并更新标题，避免 Nature/Science 等顶级刊物的关键实验细节混淆。
+  自动识别文献挂载的多个附件，将其智能归类为“主手稿（Manuscript）”与“补充材料（SI）”，分别套用安全命名并更新标题，避免 Nature/Science 等顶级刊物的关键实验细节混淆。注意：PDF 文件重命名会直接作用于磁盘文件，不可随批次撤销回滚。
 rule-correct-attachment-roles-report-message =
   已识别并解耦附件角色：{ $summary }
+rule-correct-attachment-roles-report-renamed =
+  已识别并解耦附件角色：{ $summary }（附件文件重命名不可随批次撤销）
 rule-correct-attachment-roles-report-action =
   查看附件
+
+## tool-complete-issn
+rule-tool-complete-issn =
+  .label = 补全缺失的 ISSN
 
 
 ## require-language

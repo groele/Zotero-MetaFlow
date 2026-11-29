@@ -4,16 +4,16 @@
 
 _Connect each step of research._
 
-`59 governance rules` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
+`60 governance rules` · `25 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.5-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.5)
+[![Version](https://img.shields.io/badge/version-17.4.6-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.6)
 
-17.4.5 upgrades the "Zotero MetaFlow Metadata Actions" sidebar section with zero-network live defect diagnostics via `LintEnginePort`, automatic status invalidation on external item edits via `ItemSyncBridge`, read-only item status notices, narrow-pane responsive stacking, and reduced-motion-safe running feedback. See the [architecture migration plan](docs/architecture-migration-plan.md) and [cache and operation-record policy](docs/automatic-metadata-and-runtime-cache.md).
+17.4.6 adds a machine-enforced zero-network guard for local standard rules, global `defineRule` ID uniqueness verification, and automated README count synchronization (25 architecture guards total); renames `complete-issn` to `tool-complete-issn`; tightens NJAU supplemental journal identity checks (rejecting responses without title/ISSN) with plaintext HTTP default-off disclosure; includes normalized `successCodes` in HTTP cache keys; adds bilingual notices for non-reversible attachment file renames and staged workflow commits; and adds [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) alongside non-commercial redistribution disclosures for bundled reference datasets.
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-842%20unit%20%7C%2023%20scoped%20e2e-success?style=flat-square)](https://github.com/groele/Zotero-MetaFlow)
+[![Tests Passing](https://img.shields.io/badge/tests-860%20unit%20%7C%2025%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 Installation](#installation) · [✨ Key Highlights](#highlights) · [🛠️ Feature Matrix](#features) · [🚀 Quick Start](#quick-start) · [⚙️ Settings Guide](#settings) · [🛡️ Architecture & Safety](#architecture) · [🌐 Compatibility](#compatibility) · [❓ Troubleshooting & FAQ](#troubleshooting) · [🔗 Flow Series](#series) · [📄 Credits & License](#license)
 
@@ -23,7 +23,7 @@ _Connect each step of research._
 
 In academic research, item metadata imported from web databases (e.g., Web of Science, IEEE Xplore, PubMed, arXiv, Google Scholar) or captured through web translators and DOI lookups is often flawed: all-caps or all-lowercase titles, destroyed chemical formulas and sub/superscripts, reversed author names, absent ISO 4 journal abbreviations, missing Impact Factor / quartile rankings, and clutter from duplicate entries.
 
-**Zotero MetaFlow** (part of the Zotero Flow Series productivity suite) is engineered for scholars who demand rigorous reference quality. Grounded in the **modern Zotero 10 ~ 12 architecture**, it unifies **59 automated metadata governance rules**, an **offline ISO 4 LTWA journal abbreviation engine**, **61 EasyScholar academic ranking indicators**, an exclusive **one-click native bulk deduplication workflow**, **Manuscript vs. Supplementary Information (SI) attachment role decoupling (ZotAssets engine)**, and an all-new **zero-residual-margin collapsible Journal Insights sidebar panel** to maintain an immaculate, insight-rich research library.
+**Zotero MetaFlow** (part of the Zotero Flow Series productivity suite) is engineered for scholars who demand rigorous reference quality. Grounded in the **modern Zotero 10 ~ 12 architecture**, it unifies **60 automated metadata governance rules**, an **offline ISO 4 LTWA journal abbreviation engine**, **61 EasyScholar academic ranking indicators**, an exclusive **one-click native bulk deduplication workflow**, **Manuscript vs. Supplementary Information (SI) attachment role decoupling (ZotAssets engine)**, and an all-new **zero-residual-margin collapsible Journal Insights sidebar panel** to maintain an immaculate, insight-rich research library.
 
 > [!NOTE]
 > Zotero MetaFlow is fully standalone and can be used on its own or seamlessly combined with other tools in the Zotero Flow Series (such as RefFlow, MindFlow, ViewFlow, etc.).
@@ -47,7 +47,7 @@ In academic research, item metadata imported from web databases (e.g., Web of Sc
 
 <table>
   <tr>
-    <td align="center" width="50%"><br>🧹<br><br><b>59 Governance Rules</b><br><sub>Casing · formulas · authors · pages · DOI</sub><br><br></td>
+    <td align="center" width="50%"><br>🧹<br><br><b>60 Governance Rules</b><br><sub>Casing · formulas · authors · pages · DOI</sub><br><br></td>
     <td align="center" width="50%"><br>📚<br><br><b>ISO 4 Abbreviations</b><br><sub>JabRef dataset + offline LTWA stemmer</sub><br><br></td>
   </tr>
   <tr>
@@ -147,7 +147,7 @@ In academic research, item metadata imported from web databases (e.g., Web of Sc
 - **100% Offline & Network-Independent**:
   - Runs entirely on local heuristic engines with zero network requests.
 
-### 7. 🧹 59-Rule Comprehensive Metadata Cleaning Pipeline
+### 7. 🧹 60-Rule Comprehensive Metadata Cleaning Pipeline
 
 - **Title Formatting**: Sentence case / Title Case conversion, chemical formula subscript preservation ($\text{CO}_2$, $\text{MoS}_2$), gene symbols and proper noun protection.
 - **Abstract Cleanup**: Removes soft breaks and paragraph splits while joining broken hyphenated words and scientific notations.
@@ -261,7 +261,7 @@ Open **Edit ➔ Settings** (or **Zotero ➔ Settings** on macOS) and navigate to
 
 ### Manual Installation
 
-1. Download the latest release package **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.0.0/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases).
+1. Download the latest release package **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.4.6/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases).
 2. In Zotero, navigate to **Tools ➔ Plugins** (or **Tools ➔ Add-ons**).
 3. Click the gear icon ⚙️ in the upper-right corner and choose **Install Add-on From File...**.
 4. Select the downloaded `.xpi` file, confirm the installation, and restart Zotero.
@@ -276,12 +276,13 @@ The extension includes configured update manifests ([dist/update.json](https://g
 
 ## 🌐 Compatibility & Environment
 
-| Environment           | Supported Range                                                          | Description                                                       |
-| --------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| **Zotero Host**       | **Zotero 10.0 ～ 12.*** (Gecko 153+ / Firefox 140)                       | Developed on Zotero 10, forward-compatible through Zotero 11 & 12 |
-| **Operating Systems** | Windows 10/11, macOS (Intel & Apple Silicon), Linux                      | Cross-platform native performance and filesystem safety           |
-| **Test Coverage**     | **786 Unit Tests + 23 Scoped Native Settings/Package Tests** (100% Pass) | Verified against live Zotero runtime and SQLite transactions      |
-| **Plugin Version**    | **v17.0.0**                                                              | [View v17.0.0 Release Notes](docs/releases/metaflow-v17.0.0.md)   |
+| Environment           | Supported Range                                                                                       | Description                                                                                                            |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Zotero Host**       | **Declared 10.0 – 12.*** · **Verified on Zotero 10.0.8**                                              | Developed on Zotero 10; forward-compatible design for 11 & 12 (see [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md)) |
+| **Operating Systems** | Windows 10/11, macOS (Intel & Apple Silicon), Linux                                                   | Verified on Windows; cross-platform filesystem safety                                                                  |
+| **Verification**      | **860 Unit Tests + 25 Architecture Guards + 7 Host Contract Checks**                                  | See [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) for coverage boundaries                                         |
+| **Security & Data**   | NJAU 2024 source off by default (plaintext HTTP); built-in ESI/Nature Index for non-commercial lookup | See [`THIRD_PARTY.md`](THIRD_PARTY.md) for provenance & redistribution boundaries                                      |
+| **Plugin Version**    | **v17.4.6**                                                                                           | [View Current Status & Matrix](docs/CURRENT-STATUS.md)                                                                 |
 
 ---
 

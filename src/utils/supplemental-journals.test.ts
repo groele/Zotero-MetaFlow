@@ -7,7 +7,9 @@ describe("supplemental journal sources", () => {
     vi.unstubAllGlobals();
   });
   it("reuses supplemental results until explicit clearing, then fetches fresh data", async () => {
-    const request = vi.fn().mockResolvedValueOnce({ responseText: JSON.stringify({ classname: "old" }) }).mockResolvedValue({ responseText: JSON.stringify({ classname: "fresh" }) });
+    const request = vi.fn()
+      .mockResolvedValueOnce({ responseText: JSON.stringify({ journalName: "Cache reset fixture", classname: "old" }) })
+      .mockResolvedValue({ responseText: JSON.stringify({ journalName: "Cache reset fixture", classname: "fresh" }) });
     vi.stubGlobal("Zotero", { HTTP: { request } });
     const fields = new Set(["njauQuality"] as const);
     expect((await fetchSupplementalJournalRank("Cache reset fixture", fields)).data.njauQuality).toBe("old");
@@ -25,7 +27,7 @@ describe("supplemental journal sources", () => {
     const first = fetchSupplementalJournalRank("  Journal   of  Testing ", fields);
     const second = fetchSupplementalJournalRank("journal of testing", fields);
     await vi.waitFor(() => expect(release).toBeTypeOf("function"));
-    release({ responseText: JSON.stringify({ classname: "A 类" }) });
+    release({ responseText: JSON.stringify({ journalName: "Journal of Testing", classname: "A 类" }) });
     const [r1, r2] = await Promise.all([first, second]);
     expect(r1.data.njauQuality).toBe("A 类");
     expect(r2.data.njauQuality).toBe("A 类");
@@ -33,19 +35,21 @@ describe("supplemental journal sources", () => {
     expect((await fetchSupplementalJournalRank("JOURNAL OF TESTING", fields)).data.njauQuality).toBe("A 类");
     expect(request).toHaveBeenCalledTimes(1);
     invalidateSupplementalJournalTitle("Journal of Testing");
-    request.mockResolvedValueOnce({ responseText: JSON.stringify({ classname: "B 类" }) });
+    request.mockResolvedValueOnce({ responseText: JSON.stringify({ journalName: "Journal of Testing", classname: "B 类" }) });
     expect((await fetchSupplementalJournalRank("journal of testing", fields)).data.njauQuality).toBe("B 类");
     expect(request).toHaveBeenCalledTimes(2);
   });
   it("does not repopulate a cleared cache when an earlier request completes", async () => {
     let release!: (value: { responseText: string }) => void;
-    const request = vi.fn().mockImplementationOnce(() => new Promise(resolve => release = resolve)).mockResolvedValue({ responseText: JSON.stringify({ classname: "fresh" }) });
+    const request = vi.fn()
+      .mockImplementationOnce(() => new Promise(resolve => release = resolve))
+      .mockResolvedValue({ responseText: JSON.stringify({ journalName: "Pending reset fixture", classname: "fresh" }) });
     vi.stubGlobal("Zotero", { HTTP: { request } });
     const fields = new Set(["njauQuality"] as const);
     const old = fetchSupplementalJournalRank("Pending reset fixture", fields);
     await vi.waitFor(() => expect(release).toBeTypeOf("function"));
     clearSupplementalJournalCache();
-    release({ responseText: JSON.stringify({ classname: "obsolete" }) });
+    release({ responseText: JSON.stringify({ journalName: "Pending reset fixture", classname: "obsolete" }) });
     await old;
     expect((await fetchSupplementalJournalRank("Pending reset fixture", fields)).data.njauQuality).toBe("fresh");
     expect(request).toHaveBeenCalledTimes(2);
@@ -94,6 +98,13 @@ describe("supplemental journal sources", () => {
     expect((await fetchSupplementalJournalRank("Target Journal", fields, undefined, ["87654321"])).data.njauQuality).toBeUndefined();
     clearSupplementalJournalCache();
     expect((await fetchSupplementalJournalRank("Target Journal", fields, undefined, ["12345678"])).data.njauQuality).toBe("B 类");
+  });
+
+  it("rejects NJAU responses that omit both journal title and ISSN even when classname is present", async () => {
+    const request = vi.fn().mockResolvedValueOnce({ responseText: JSON.stringify({ classname: "A 类" }) });
+    vi.stubGlobal("Zotero", { HTTP: { request } });
+    const fields = new Set(["njauQuality"] as const);
+    expect((await fetchSupplementalJournalRank("Ambiguous Journal", fields, undefined, ["12345678"])).data.njauQuality).toBeUndefined();
   });
 
   it("times out the remaining supplemental source and clears its timer", async () => {

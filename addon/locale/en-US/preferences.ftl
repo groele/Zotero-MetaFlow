@@ -298,7 +298,7 @@ easyscholar-field-njau-quality = NJAU quality (2024 source)
     .label = NJAU quality (2024 source)
 
 easyscholar-supplemental-group = Supplemental journal data (independent sources)
-easyscholar-supplemental-description = Off by default. NJAU core uses a local 2010 historical list; NJAU quality uses its 2024 endpoint over HTTP and sends only the journal name. Failures do not discard EasyScholar data.
+easyscholar-supplemental-description = Off by default. NJAU core uses a local 2010 historical list; NJAU quality uses its 2024 endpoint over plaintext HTTP (upstream lacks HTTPS), sends only the journal name without credentials, and rejects responses without matching journal identity. Failures do not discard EasyScholar data.
 
 easyscholar-update-abbreviation = Also update abbreviations during manual journal lookups
     .label = Also update abbreviations during manual journal lookups
@@ -582,7 +582,7 @@ core-task-preparing = Preparing
 core-task-stop = Stop Further Execution
 core-task-finished = Completed
 core-task-attention = Needs Attention
-core-task-stopped = Stopped
+core-task-stopped = Stopped (completed stages retained)
 core-task-no-stages = No Steps Enabled
 
 metadata-source-priority = Metadata source priority
@@ -651,6 +651,7 @@ cache-max-entries = API cache index limit (entries)
 batch-feedback-undo =
     .label = Undo Last Changes
 batch-feedback-undone = Restored batch changes on { $restored } items ({ $skipped } skipped).
+batch-feedback-attachment-rename-note = Note: Attachment file renames cannot be undone with batch rollback.
 
 ## Horizontal Tabbed Navigation and Brand Header
 settings-header-title = Zotero MetaFlow

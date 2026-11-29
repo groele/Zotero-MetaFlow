@@ -230,3 +230,100 @@ test("host contract and headless launch smoke script integrity", () => {
   assert.equal(pkg.scripts?.["smoke:host"], "node scripts/smoke-zotero.mjs --check-only");
   assert.equal(pkg.scripts?.["smoke:launch"], "node scripts/smoke-zotero.mjs --launch");
 });
+
+const NETWORK_PRIMITIVE_RE = /\b(?:requestHTTP|requestCachedGET|requestServiceGET|requestGET|requestTransport|credentialRequest|fetchEasyScholarRank|fetchSupplementalJournalRank|XMLHttpRequest|fetch)\s*\(|\bZotero\.HTTP\b|\b(?:from|import)\s+["'][^"']*(?:utils\/http(?:-transport)?|credential-request|easyscholar|supplemental-journals)["']/;
+
+function resolveSrcFile(relNoExt) {
+  for (const candidate of [`src/${relNoExt}.ts`, `src/${relNoExt}/index.ts`]) {
+    if (existsSync(candidate))
+      return candidate;
+  }
+  return undefined;
+}
+
+function collectRuntimeRelativeImports(file, text) {
+  const withoutTypeImports = text.replace(/^\s*import\s+type\b[^;]+;?/gm, "");
+  return collectRelativeImports(file, withoutTypeImports);
+}
+
+function fileReachesNetwork(file, visited = new Set()) {
+  const normalized = relSrc(file);
+  if (visited.has(normalized))
+    return false;
+  visited.add(normalized);
+  const text = read(file);
+  if (NETWORK_PRIMITIVE_RE.test(text))
+    return true;
+  for (const resolved of collectRuntimeRelativeImports(file, text)) {
+    const target = resolveSrcFile(resolved);
+    if (target && fileReachesNetwork(target, visited))
+      return true;
+  }
+  return false;
+}
+
+function extractDefineRuleIDs(text) {
+  const ids = [];
+  for (const match of text.matchAll(/defineRule(?:<[^>]+>)?\(\s*\{[\s\S]*?\bid\s*:\s*([^,\n}]+)/g)) {
+    const expr = match[1].trim();
+    for (const lit of expr.matchAll(/["']([a-z0-9-]+)["']/g))
+      ids.push(lit[1]);
+  }
+  return ids;
+}
+
+test("local pipeline zero-network guard (standard rules)", () => {
+  const policyText = read("src/utils/workflow-policy.ts");
+  const remoteMatch = policyText.match(/export const REMOTE_STANDARD_RULES\s*=\s*new Set\(\[([\s\S]*?)\]\)/);
+  assert.ok(remoteMatch, "REMOTE_STANDARD_RULES not found in src/utils/workflow-policy.ts");
+  const declaredRemote = [...remoteMatch[1].matchAll(/["']([^"']+)["']/g)].map(m => m[1]).sort();
+  assert.ok(declaredRemote.length > 0, "REMOTE_STANDARD_RULES must list remote standard rules");
+
+  const standardRuleFiles = prodTsFiles.filter((file) => {
+    const rel = relSrc(file);
+    return rel.startsWith("domains/lint-engine/rules/")
+      && rel !== "domains/lint-engine/rules/index.ts"
+      && !path.basename(file).startsWith("tool-");
+  });
+  const detectedRemote = [];
+  for (const file of standardRuleFiles) {
+    if (fileReachesNetwork(file)) {
+      const ruleIds = extractDefineRuleIDs(read(file));
+      if (ruleIds.length)
+        detectedRemote.push(...ruleIds);
+      else
+        detectedRemote.push(relSrc(file));
+    }
+  }
+  assert.deepEqual([...new Set(detectedRemote)].sort(), declaredRemote, "Standard rules with network access must strictly equal REMOTE_STANDARD_RULES");
+  for (const pipeline of ["src/domains/lint-engine/core-workflow.ts", "src/domains/lint-engine/batch-dispatch.ts"])
+    assert.match(read(pipeline), /!REMOTE_STANDARD_RULES\.has\(/, `${pipeline} must filter REMOTE_STANDARD_RULES out of local standard pipeline`);
+});
+
+test("unique defineRule IDs across repository", () => {
+  const seen = new Map();
+  const duplicates = [];
+  for (const file of prodTsFiles) {
+    const rel = relSrc(file);
+    for (const id of extractDefineRuleIDs(read(file))) {
+      if (seen.has(id))
+        duplicates.push(`${id}: ${seen.get(id)} vs ${rel}`);
+      else
+        seen.set(id, rel);
+    }
+  }
+  assert.deepEqual(duplicates, [], `Duplicate defineRule IDs found: ${duplicates.join("; ")}`);
+  const dtsIds = [...read("typings/rules.d.ts").matchAll(/\|\s*"([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(dtsIds).size, dtsIds.length, "Duplicate IDs in typings/rules.d.ts");
+});
+
+test("README rule and guard counts stay synchronized", () => {
+  const ruleCount = [...read("typings/rules.d.ts").matchAll(/\|\s*"([^"]+)"/g)].length;
+  const guardCount = [...read("scripts/architecture-guard.mjs").matchAll(/^test\(/gm)].length;
+  const readmeZh = read("README.md");
+  const readmeEn = read("README.en.md");
+  assert.ok(readmeZh.includes(`${ruleCount} 项治理规则`), `README.md missing "${ruleCount} 项治理规则"`);
+  assert.ok(readmeZh.includes(`${guardCount} 项架构守卫`), `README.md missing "${guardCount} 项架构守卫"`);
+  assert.ok(readmeEn.includes(`${ruleCount} governance rules`), `README.en.md missing "${ruleCount} governance rules"`);
+  assert.ok(readmeEn.includes(`${guardCount} architecture guards`), `README.en.md missing "${guardCount} architecture guards"`);
+});

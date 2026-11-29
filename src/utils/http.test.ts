@@ -149,4 +149,21 @@ describe("public API request lifetime", () => {
     await requestCachedGET("https://example.org/public", { headers: { "x-api-key": "secret" } });
     expect(request).toHaveBeenCalledTimes(2);
   });
+
+  it("separates public cache entries by normalized successCodes and non-sensitive headers", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce({ status: 200, response: "only-200" })
+      .mockResolvedValueOnce({ status: 200, response: "allow-404" })
+      .mockResolvedValueOnce({ status: 200, response: "no-success-check" });
+    vi.stubGlobal("Zotero", { getMainWindow: () => ({ AbortController }), HTTP: { request } });
+    const r1 = await requestCachedGET("https://example.org/codes", { successCodes: [200] });
+    const r2 = await requestCachedGET("https://example.org/codes", { successCodes: [404, 200] });
+    const r3 = await requestCachedGET("https://example.org/codes", { successCodes: [200, 404] });
+    const r4 = await requestCachedGET("https://example.org/codes", { successCodes: false });
+    expect(r1.response).toBe("only-200");
+    expect(r2.response).toBe("allow-404");
+    expect(r3.response).toBe("allow-404");
+    expect(r4.response).toBe("no-success-check");
+    expect(request).toHaveBeenCalledTimes(3);
+  });
 });

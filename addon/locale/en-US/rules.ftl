@@ -41,11 +41,17 @@ rule-correct-attachment-roles-option-sync-title =
 rule-correct-attachment-roles-option-template = PDF safe rename template:
 rule-correct-attachment-roles-option-template-description = Available placeholders: { "{" }author{ "}" }, { "{" }year{ "}" }, { "{" }title{ "}" }, { "{" }role{ "}" } (Main / Supplement). Default: { "{" }author{ "}" }_{ "{" }year{ "}" }_{ "{" }title{ "}" }_{ "{" }role{ "}" }.
 rule-correct-attachment-roles-description =
-  Automatically identify multiple attachments, classifying them into Manuscript and Supplementary Information (SI) with safe renaming and title synchronization.
+  Automatically identify multiple attachments, classifying them into Manuscript and Supplementary Information (SI) with safe renaming and title synchronization. Note: PDF file renames are immediate filesystem changes and cannot be undone with batch rollback.
 rule-correct-attachment-roles-report-message =
   Decoupled attachment roles: { $summary }
+rule-correct-attachment-roles-report-renamed =
+  Decoupled attachment roles: { $summary } (Attachment file renames cannot be undone with batch rollback)
 rule-correct-attachment-roles-report-action =
   View attachments
+
+## tool-complete-issn
+rule-tool-complete-issn =
+  .label = Complete missing ISSN
 
 
 ## require-language

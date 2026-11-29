@@ -297,7 +297,7 @@ easyscholar-field-njau-quality = 南农高质量（2024 数据源）
     .label = 南农高质量（2024 数据源）
 
 easyscholar-supplemental-group = 补充期刊数据（独立来源）
-easyscholar-supplemental-description = 默认关闭。南农核心来自本地 2010 表；南农高质量通过 HTTP 仅发送刊名查询 2024 接口。
+easyscholar-supplemental-description = 默认关闭。南农核心来自本地 2010 表；南农高质量因上游仅提供明文 HTTP 接口（无 HTTPS），仅发送刊名且不携带凭据，并强制校验刊名/ISSN 身份后才采纳。
 
 easyscholar-update-abbreviation = 手动查询期刊信息时同时更新缩写
     .label = 手动查询期刊信息时同时更新缩写
@@ -581,7 +581,7 @@ core-task-preparing = 准备任务
 core-task-stop = 停止后续执行
 core-task-finished = 已完成
 core-task-attention = 有待处理问题
-core-task-stopped = 已停止
+core-task-stopped = 已停止（已完成阶段已保留）
 core-task-no-stages = 未启用执行步骤
 
 metadata-source-priority = 元数据来源优先级
@@ -650,6 +650,7 @@ cache-max-entries = API 缓存索引上限（条）
 batch-feedback-undo =
     .label = 撤销最近修改
 batch-feedback-undone = 已还原 { $restored } 个条目的批量修改（跳过 { $skipped } 个条目）。
+batch-feedback-attachment-rename-note = 注意：附件文件重命名不可随批次撤销。
 
 ## 横向标签页导航与品牌页眉
 settings-header-title = Zotero MetaFlow

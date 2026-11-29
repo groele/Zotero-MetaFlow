@@ -5,7 +5,7 @@ import { resolveMissingISSN, wasISSNResolutionAttempted } from "./issn-resolver"
 
 /** Runs after review so rejected or unavailable article metadata does not block ISSN. */
 export const CompleteMissingISSN = defineRule({
-  id: "tool-update-metadata",
+  id: "tool-complete-issn",
   category: "tool",
   scope: "item",
   targetItemTypes: ["journalArticle"],

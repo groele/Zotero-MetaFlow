@@ -81,13 +81,23 @@ function networkGET(key: string, url: string, options: RequestOptions, signal: A
   return requestGET(url, options, signal);
 }
 
+function normalizeSuccessCodes(successCodes: RequestOptions["successCodes"]): number[] | false | undefined {
+  if (Array.isArray(successCodes))
+    return [...new Set(successCodes)].sort((a, b) => a - b);
+  return successCodes;
+}
+
+function normalizeHeaders(headers: RequestOptions["headers"]) {
+  return Object.entries(headers || {}).sort(([a], [b]) => a.localeCompare(b));
+}
+
 function serviceKey(namespace: string, url: string, options: RequestOptions) {
   if (namespace === "easyscholar") {
     const parsed = new URL(url);
     parsed.searchParams.set("publicationName", publicationCacheName(parsed.searchParams.get("publicationName") || ""));
     url = parsed.href;
   }
-  return `${namespace}:${JSON.stringify([url, Object.entries(options.headers || {}).sort(), options.responseType || "text"])}`;
+  return `${namespace}:${JSON.stringify([url, normalizeHeaders(options.headers), options.responseType || "text", normalizeSuccessCodes(options.successCodes)])}`;
 }
 
 export async function rememberServiceAliases(namespace: string, url: string, aliases: string[], options: RequestOptions, response: Awaited<ReturnType<typeof requestGET>>) {
@@ -102,7 +112,7 @@ export async function requestCachedGET(url: string, options: RequestOptions = {}
   signal?.throwIfAborted();
   if (options.headers && Object.keys(options.headers).some(header => SENSITIVE_HEADER_RE.test(header)))
     return requestGET(url, options, signal);
-  const key = JSON.stringify([url, options.responseType || "text"]);
+  const key = JSON.stringify([url, options.responseType || "text", normalizeSuccessCodes(options.successCodes), normalizeHeaders(options.headers)]);
   return cachedGET(url, options, signal, publicRequests, key, PUBLIC_CACHE_TTL);
 }
 

@@ -11,15 +11,29 @@ import { metaflowCacheDirectory } from "./utils/cache-paths";
 import { requestHTTP } from "./utils/http";
 import { useHTTPTransport } from "./utils/http-transport";
 import { exportJournalDatabase, validateJournalDatabase } from "./utils/journal-database-file";
-import { getJournalInsights } from "./utils/journal-insights";
+import { getJournalInsights as resolveJournalInsights } from "./utils/journal-insights";
 import { clearRuntimeData, flushRuntimeData, readRuntimeData, runtimeDataPath } from "./utils/runtime-data-storage";
 import { getTextLanguage } from "./utils/str";
 
 const utils = { getTextLanguage };
 const testing = typeof __env__ !== "undefined" && __env__ !== "production" ? { useHTTPTransport, requestHTTP } : undefined;
 
+/**
+ * Local-first journal insight lookup exposed on `addon.api`.
+ * Never initiates network requests unless the caller explicitly opts in with `{ queryAPI: true }`.
+ */
+function getJournalInsights(item: Zotero.Item, options: { queryAPI?: boolean; signal?: AbortSignal } = {}) {
+  return resolveJournalInsights(item, { ...options, queryAPI: options.queryAPI === true });
+}
+
 function getLastAutomaticWorkflow() {
   return addon.data.lastAutomaticWorkflow ? JSON.parse(JSON.stringify(addon.data.lastAutomaticWorkflow)) : undefined;
 }
 
+/**
+ * Public add-on API surface.
+ * - `getJournalInsights`: 100% local by default; remote lookup requires explicit `{ queryAPI: true }`.
+ * - `review.*`: explicit online/interactive review helpers invoked on demand by user actions or E2E suites;
+ *   never invoked by the local offline check-and-repair pipeline.
+ */
 export default { testing, getHostCapabilities: probeHostCapabilities, runtimeData: { path: runtimeDataPath, cacheDirectory: metaflowCacheDirectory, read: readRuntimeData, clear: clearRuntimeData, flush: flushRuntimeData }, utils, getJournalInsights, exportJournalDatabase, validateJournalDatabase, refreshJournalInsights, getLastAutomaticWorkflow, review: { discoverIdentifiers, inspectMetadata, inspectPreprint, parseArxiv, applyReviewedMetadata, createRelatedVersion, findDuplicates, applyDuplicateDecision, bulkMergeDuplicates, planNativeDuplicates, mergeNativeDuplicates, markNonDuplicate, exportNonDuplicates, importNonDuplicates, clearNonDuplicates, refreshDuplicateStats } };

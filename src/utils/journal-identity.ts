@@ -32,15 +32,25 @@ export function extractResponseJournalIdentity(records: unknown[]): { titles: st
   return { titles: [...titles], issns: [...issns] };
 }
 
-export function matchesJournalIdentity(expectedTitle: string, expectedISSNs: readonly string[] | undefined, records: unknown[]): boolean {
+export function matchesJournalIdentity(
+  expectedTitle: string,
+  expectedISSNs: readonly string[] | undefined,
+  records: unknown[],
+  options: { requireIdentity?: boolean } = {},
+): boolean {
   const { titles, issns } = extractResponseJournalIdentity(records);
+  const requireIdentity = options.requireIdentity ?? true;
+  if (!titles.length && !issns.length)
+    return !requireIdentity;
   const expectedNormalized = normalizeJournalTitle(expectedTitle);
   const hasExpectedISSNs = Boolean(expectedISSNs?.length);
   const issnMismatch = Boolean(hasExpectedISSNs && issns.length && !issns.some(issn => expectedISSNs!.includes(issn)));
   if (issnMismatch)
     return false;
   const issnConfirmed = Boolean(hasExpectedISSNs && issns.length && issns.some(issn => expectedISSNs!.includes(issn)));
-  if (!issnConfirmed && expectedNormalized && titles.length)
+  if (issnConfirmed)
+    return true;
+  if (expectedNormalized && titles.length)
     return titles.some(title => normalizeJournalTitle(title) === expectedNormalized);
-  return true;
+  return !requireIdentity;
 }

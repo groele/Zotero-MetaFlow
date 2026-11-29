@@ -41,9 +41,20 @@ The README credits the following projects for ideas, workflows or possible integ
 
 **Open verification:** determine separately for each named source whether MetaFlow (a) used an idea/API only, (b) copied/adapted source code, (c) bundled data, icons, fonts, translations or other assets, or (d) contains no identifiable material from the source. Inspect file-level provenance and each source's exact license/version before release. Acknowledgement alone does not satisfy license obligations for copied material. Do not imply all sources are covered by AGPL.
 
-## External services
+## External services and built-in reference datasets
 
 EasyScholar, Nature Index, Clarivate/JCR, Crossref, Semantic Scholar and DOI services are described as external data/service providers, **not** as software licensed for redistribution. Respect service terms, trademarks, API quotas, data permissions and attribution as applicable. Do not bundle proprietary journal ranking databases without permission.
+
+### Built-in reference datasets and non-commercial boundary
+
+MetaFlow currently bundles local reference snapshots under `data/` for offline lookup:
+
+- `data/esi/esi-journals.json` — ESI journal subject categorization lookup table (derived from public Clarivate ESI subject lists).
+- `data/nature-index/nature-index-journals.json` — Nature Index tracked journal list (derived from public Nature Index journal listings).
+- `data/njau-core-2010.json` — Historical 2010 Nanjing Agricultural University (NJAU) core journal classification list.
+- `data/journal-abbr/` & `data/conference-abbr.json` & `data/university-list/` — ISO 4 LTWA, JabRef abbreviation mappings, and university location tables.
+
+**Current compliance status (honest disclosure):** These bundled academic reference tables are included solely for non-commercial personal/academic research lookup within the open-source AGPL-3.0-or-later plugin. Independent legal counsel / formal commercial redistribution clearance for ESI and Nature Index snapshots has **not** been completed. Downstream commercial redistributors must independently audit and, if necessary, replace or remove these datasets via custom data paths (`insights.esiCustomDataPath` / `insights.natureCustomDataPath`).
 
 ## Release compliance checklist (not yet independently verified)
 

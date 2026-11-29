@@ -27,6 +27,14 @@ export function updateBatchFeedback(result?: BatchResult) {
   }
 }
 
+function hasIrreversibleAttachmentRename(result?: BatchResult): boolean {
+  return Boolean(result?.records.some(record => record.code === "attachment-renamed-irreversible"));
+}
+
+function appendAttachmentRenameNote(text: string, result?: BatchResult): string {
+  return hasIrreversibleAttachmentRename(result) ? `${text} ${getString("batch-feedback-attachment-rename-note")}` : text;
+}
+
 function renderBatchFeedback(result?: BatchResult) {
   result ||= addon.runner?.lastResult;
   const active = addon.data.activeCoreWorkflow;
@@ -35,11 +43,12 @@ function renderBatchFeedback(result?: BatchResult) {
   const button = doc?.getElementById("metaref-last-batch-report") as HTMLButtonElement | null;
   if (status) {
     const workflow = addon.data.lastCoreWorkflow;
-    status.textContent = active
+    const baseText = active
       ? coreProgressText()
       : result && workflow?.lastResult === result
         ? coreResultText(result)
         : result ? getString("batch-feedback-summary", { args: { total: result.total, saved: result.saved, failed: result.failed, warnings: result.warnings } }) : getString("batch-feedback-empty");
+    status.textContent = active ? baseText : appendAttachmentRenameNote(baseText, result);
   }
   if (button) {
     const details = result && reportDetails(result);
@@ -186,7 +195,7 @@ export function setupBatchFeedback(pane: Element) {
         const outcome = await undoLastBatch(addon.runner.lastResult);
         const status = pane.querySelector("#metaref-last-batch-status");
         if (status && pane.isConnected)
-          status.textContent = getString("batch-feedback-undone", { args: outcome });
+          status.textContent = appendAttachmentRenameNote(getString("batch-feedback-undone", { args: outcome }), addon.runner.lastResult);
       }
       catch (error) {
         logger.error("Cannot undo last batch", error);

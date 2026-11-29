@@ -251,10 +251,48 @@ describe("correct-attachment-roles module", () => {
       expect(siAtt.renameAttachmentFile).toHaveBeenCalledWith("Sun_2017_MoS2 Photoluminescence Study_Supplement.pdf");
       expect(siAtt.saveTx).toHaveBeenCalled();
 
-      // Report called
+      // Report called with irreversible rename notice
       expect(report).toHaveBeenCalledWith(expect.objectContaining({
         level: "info",
+        code: "attachment-renamed-irreversible",
       }));
+    });
+
+    it("omits irreversible rename code when only attachment titles are synced without file renaming", async () => {
+      (globalThis as any).Zotero.Prefs.get.mockImplementation((key: string) => {
+        if (key === "extensions.zotero.metaref.rule.correct-attachment-roles")
+          return true;
+        if (key === "extensions.zotero.metaref.rule.correct-attachment-roles.renamePdf")
+          return false;
+        if (key === "extensions.zotero.metaref.rule.correct-attachment-roles.syncTitle")
+          return true;
+        return undefined;
+      });
+      const mainAtt: any = {
+        id: 201,
+        isAttachment: () => true,
+        attachmentContentType: "application/pdf",
+        attachmentFilename: "article_main.pdf",
+        attachmentText: Promise.resolve("Scientific Reports DOI:10.1038/s41598-017-15577-1 Abstract"),
+        getField: vi.fn(() => "article_main.pdf"),
+        setField: vi.fn(),
+        renameAttachmentFile: vi.fn(() => Promise.resolve(true)),
+        saveTx: vi.fn(() => Promise.resolve()),
+      };
+      (globalThis as any).Zotero.Items.getAsync.mockResolvedValue(mainAtt);
+      const parentItem: any = {
+        id: 20,
+        isEditable: () => true,
+        isRegularItem: () => true,
+        getAttachments: () => [201],
+        getField: vi.fn((f: string) => f === "title" ? "MoS2 Study" : f === "DOI" ? "10.1038/s41598-017-15577-1" : ""),
+        getCreators: () => [{ lastName: "Sun", firstName: "Linfeng" }],
+      };
+      const report = vi.fn();
+      await CorrectAttachmentRoles.apply({ item: parentItem, options: {}, debug: vi.fn(), report });
+      expect(mainAtt.renameAttachmentFile).not.toHaveBeenCalled();
+      expect(report).toHaveBeenCalledWith(expect.objectContaining({ level: "info" }));
+      expect(report.mock.calls[0][0].code).toBeUndefined();
     });
   });
 });
