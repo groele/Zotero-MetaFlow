@@ -93,14 +93,14 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
   const overwrite = getPref("rule.tool-update-metadata.option.mode") === "all";
   const reviewOptions = {
     scanPDF: pref("workflow.scanPDF", false),
-    searchTitle: pref("workflow.searchTitle", true),
+    searchTitle: pref("workflow.searchTitle", false),
     repairCreators: pref("metadata.repairCreators", true),
     reviveSnapshots: pref("workflow.reviveSnapshots", true),
     overwrite,
     history: false,
     signal: controller.signal,
   };
-  const updateVersions = command === "update" && pref("workflow.updateVersions", false);
+  const updateVersions = command === "update" && pref("workflow.updateVersions", true);
   const skipDuplicates = command === "update" || options.checkDuplicates;
   const localRules = Rules.getEnabledStandard().filter(rule => !REMOTE_STANDARD_RULES.has(rule.id) && !(skipDuplicates && rule.id === "no-item-duplication"));
   if (pref("rule.require-doi", true))

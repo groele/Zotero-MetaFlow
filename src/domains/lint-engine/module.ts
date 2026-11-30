@@ -139,7 +139,7 @@ export class LintEngineDomainModule implements DomainModule {
           getPref("metadata.autoUpdateOnAdded")
             ? await reviewPort?.runReview("tool-review-metadata", items, false, {
               scanPDF: false,
-              searchTitle: true,
+              searchTitle: getPref("workflow.searchTitle") === true,
               repairCreators: getPref("metadata.repairCreators", true) === true,
               overwrite: false,
             }) as BatchResult | undefined

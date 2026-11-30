@@ -103,7 +103,7 @@ function generateCardText(data: JournalCardData): string {
   lines.push("────────────────────────────");
 
   if (data.displayedRankings.length > 0) {
-    lines.push(`[${getString("journal-rankings-heading" as any) || "评价与指标"}]`);
+    lines.push(`[${getString("journal-rankings-heading" as any) || "Evaluation & metrics"}]`);
     for (const r of data.displayedRankings) {
       lines.push(`· ${getString(r.labelID as any)}: ${r.value}`);
     }
@@ -112,7 +112,7 @@ function generateCardText(data: JournalCardData): string {
 
   const hasIndex = Boolean(data.sciRanking) || data.rows.length > 0 || data.matchBases.length > 0;
   if (hasIndex) {
-    lines.push(`[${getString("journal-indexing-heading" as any) || "学科与收录"}]`);
+    lines.push(`[${getString("journal-indexing-heading" as any) || "Disciplines & indexing"}]`);
     if (data.sciRanking) {
       lines.push(`· ${getString(data.sciRanking.labelID as any)}: ${data.sciRanking.value}`);
     }
@@ -218,7 +218,7 @@ function showShareModal(opts: ModalOptions) {
   const topBar = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
   topBar.setAttribute("style", "display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--fill-quinary,#e2e8f0);");
   const modalTitle = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
-  modalTitle.textContent = getString("journal-share-card" as any) || "分享期刊卡片";
+  modalTitle.textContent = getString("journal-share-card" as any) || "Share Journal Card";
   modalTitle.setAttribute("style", "font-size:14px;font-weight:600;");
 
   container.setAttribute("role", "dialog");

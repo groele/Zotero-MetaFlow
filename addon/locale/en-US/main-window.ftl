@@ -138,6 +138,7 @@ actions-pane-summary-clean = No changes needed
 actions-pane-summary-saved = Metadata updated
 actions-pane-summary-cancelled = Stopped
 actions-pane-summary-failed = With issues
+actions-pane-summary-warning = Warnings found
 actions-pane-running-check = Checking and fixing metadata…
 actions-pane-running-update = Updating metadata…
 actions-pane-done-saved = Completed; item metadata updated.

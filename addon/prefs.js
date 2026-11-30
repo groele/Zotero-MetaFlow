@@ -322,7 +322,7 @@ pref("workflow.tldrExtraFormat", "tldr");
 pref("workflow.tldrShowInInfoPane", true);
 pref("workflow.formatAfterUpdate", true);
 pref("workflow.scanPDF", false);
-pref("workflow.searchTitle", true);
+pref("workflow.searchTitle", false);
 pref("workflow.reviewDuplicatesOnCheck", false);
 pref("workflow.reviewDuplicatesOnUpdate", false);
 pref("duplicates.defaultAction", "cancel");

@@ -55,20 +55,20 @@ export function renderPreprintCard(
   }
 
   const desc = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
-  desc.textContent = getString("preprint-card-description") || "当前条目为 arXiv 预印本。MetaFlow 可自动检索官方出版 DOI，一键转正为期刊/会议论文并保留现有 PDF 批注与笔记。";
+  desc.textContent = getString("preprint-card-description") || "This item is an arXiv preprint. MetaFlow can locate the official publication DOI and convert it to a journal/conference paper in place while preserving existing notes and annotations.";
   desc.setAttribute("style", "font-size:12px;line-height:1.5;color:var(--fill-secondary);margin-bottom:12px;");
   wrap.append(desc);
 
   const convertBtn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
   convertBtn.type = "button";
-  convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "检查并转为正式发表版本…"}`;
+  convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "arXiv Preprint to Published (Check Official Version)…"}`;
   convertBtn.setAttribute("style", "display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #245ac7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #245ac7) 30%, transparent);color:var(--accent-blue, #245ac7);cursor:pointer;");
   convertBtn.addEventListener("click", async (e) => {
     e.stopPropagation();
     if (convertBtn.disabled)
       return;
     convertBtn.disabled = true;
-    convertBtn.textContent = `⏳ ${getString("journal-insights-loading") || "正在查询 arXiv 与 CrossRef…"}`;
+    convertBtn.textContent = `⏳ ${getString("journal-insights-loading") || "Loading journal index datasets…"}`;
     try {
       await addon.hooks.onLintInBatch("tool-update-metadata", [item], { review: true });
       await refreshPane([item.id]);
@@ -79,7 +79,7 @@ export function renderPreprintCard(
     finally {
       if (convertBtn.isConnected) {
         convertBtn.disabled = false;
-        convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "检查并转为正式发表版本…"}`;
+        convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "arXiv Preprint to Published (Check Official Version)…"}`;
       }
     }
   });
@@ -102,7 +102,7 @@ export function renderSnapshotCard(
   badgeRow.setAttribute("style", "display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:8px;");
 
   const badge = doc.createElementNS("http://www.w3.org/1999/xhtml", "span");
-  badge.textContent = `🌐 ${getString("snapshot-card-badge") || "网页快照 / 剪藏条目"}`;
+  badge.textContent = `🌐 ${getString("snapshot-card-badge") || "Webpage Snapshot"}`;
   badge.setAttribute("style", "display:inline-flex;align-items:center;background:color-mix(in srgb, var(--accent-blue, #0284c7) 15%, transparent);color:var(--accent-blue, #0284c7);border:1px solid color-mix(in srgb, var(--accent-blue, #0284c7) 30%, transparent);padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;letter-spacing:0.3px;");
   badgeRow.append(badge);
 
@@ -140,20 +140,20 @@ export function renderSnapshotCard(
   }
 
   const desc = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
-  desc.textContent = getString("snapshot-card-description") || "当前条目为剪藏网页快照。MetaFlow 可自动从本地 HTML 快照或原始网页中嗅探学术标识（DOI / arXiv ID / PMID），一键升级为正式学术文献条目并补齐元数据。";
+  desc.textContent = getString("snapshot-card-description") || "This item is a webpage snapshot clipping. MetaFlow can sniff academic identifiers (DOI / arXiv ID / PMID) from the local HTML snapshot or original page, upgrading it to a formal scholarly paper with complete metadata.";
   desc.setAttribute("style", "font-size:12px;line-height:1.5;color:var(--fill-secondary);margin-bottom:12px;");
   wrap.append(desc);
 
   const reviveBtn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
   reviveBtn.type = "button";
-  reviveBtn.textContent = `🌐 ${getString("snapshot-card-button") || "一键嗅探并复活为学术论文…"}`;
+  reviveBtn.textContent = `🌐 ${getString("snapshot-card-button") || "Sniff & Revive into Scholarly Paper…"}`;
   reviveBtn.setAttribute("style", "display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #0284c7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #0284c7) 30%, transparent);color:var(--accent-blue, #0284c7);cursor:pointer;");
   reviveBtn.addEventListener("click", async (e) => {
     e.stopPropagation();
     if (reviveBtn.disabled)
       return;
     reviveBtn.disabled = true;
-    reviveBtn.textContent = `⏳ ${getString("journal-insights-loading") || "正在嗅探快照元数据…"}`;
+    reviveBtn.textContent = `⏳ ${getString("journal-insights-loading") || "Loading journal index datasets…"}`;
     try {
       await addon.hooks.onLintInBatch("tool-update-metadata", [item], { review: true });
       await refreshPane([item.id]);
@@ -164,7 +164,7 @@ export function renderSnapshotCard(
     finally {
       if (reviveBtn.isConnected) {
         reviveBtn.disabled = false;
-        reviveBtn.textContent = `🌐 ${getString("snapshot-card-button") || "一键嗅探并复活为学术论文…"}`;
+        reviveBtn.textContent = `🌐 ${getString("snapshot-card-button") || "Sniff & Revive into Scholarly Paper…"}`;
       }
     }
   });

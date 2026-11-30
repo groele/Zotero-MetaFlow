@@ -222,11 +222,11 @@ function buildJournalCardTemplate(
   journalTitle.setAttribute("data-journal-title", "true");
 
   if (badgeKind === "preprint") {
-    const badge = text("span", getString("preprint-converted-badge") || "已由 arXiv 转正", "display:inline-flex;align-items:center;margin-left:8px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:color-mix(in srgb, #2e7d32 15%, transparent);color:#2e7d32;border:1px solid color-mix(in srgb, #2e7d32 30%, transparent);vertical-align:middle;");
+    const badge = text("span", getString("preprint-converted-badge") || "Converted from arXiv", "display:inline-flex;align-items:center;margin-left:8px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:color-mix(in srgb, #2e7d32 15%, transparent);color:#2e7d32;border:1px solid color-mix(in srgb, #2e7d32 30%, transparent);vertical-align:middle;");
     journalTitle.append(badge);
   }
   else if (badgeKind === "revived") {
-    const badge = text("span", getString("snapshot-revived-badge") || "已由网页快照复活", "display:inline-flex;align-items:center;margin-left:8px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:color-mix(in srgb, var(--accent-blue, #0284c7) 15%, transparent);color:var(--accent-blue, #0284c7);border:1px solid color-mix(in srgb, var(--accent-blue, #0284c7) 30%, transparent);vertical-align:middle;");
+    const badge = text("span", getString("snapshot-revived-badge") || "Revived from Snapshot", "display:inline-flex;align-items:center;margin-left:8px;font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:color-mix(in srgb, var(--accent-blue, #0284c7) 15%, transparent);color:var(--accent-blue, #0284c7);border:1px solid color-mix(in srgb, var(--accent-blue, #0284c7) 30%, transparent);vertical-align:middle;");
     journalTitle.append(badge);
   }
 

@@ -4,16 +4,18 @@
 
 _Connect each step of research._
 
-`60 governance rules` · `25 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
+`60 governance rules` · `27 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.6-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.6)
+[![Version](https://img.shields.io/badge/version-17.4.7-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.7)
+
+17.4.7 turns title search off by default and makes automatic import follow that preference. Sidebar actions no longer report a clean pass when the result is missing or only warnings remain.
 
 17.4.6 adds a machine-enforced zero-network guard for local standard rules, global `defineRule` ID uniqueness verification, and automated README count synchronization (25 architecture guards total); renames `complete-issn` to `tool-complete-issn`; tightens NJAU supplemental journal identity checks (rejecting responses without title/ISSN) with plaintext HTTP default-off disclosure; includes normalized `successCodes` in HTTP cache keys; adds bilingual notices for non-reversible attachment file renames and staged workflow commits; and adds [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) alongside non-commercial redistribution disclosures for bundled reference datasets.
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-860%20unit%20%7C%2025%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests Passing](https://img.shields.io/badge/tests-860%20unit%20%7C%2027%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 Installation](#installation) · [✨ Key Highlights](#highlights) · [🛠️ Feature Matrix](#features) · [🚀 Quick Start](#quick-start) · [⚙️ Settings Guide](#settings) · [🛡️ Architecture & Safety](#architecture) · [🌐 Compatibility](#compatibility) · [❓ Troubleshooting & FAQ](#troubleshooting) · [🔗 Flow Series](#series) · [📄 Credits & License](#license)
 
@@ -261,7 +263,7 @@ Open **Edit ➔ Settings** (or **Zotero ➔ Settings** on macOS) and navigate to
 
 ### Manual Installation
 
-1. Download the latest release package **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.4.6/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases).
+1. Download the latest release package **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.4.7/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases).
 2. In Zotero, navigate to **Tools ➔ Plugins** (or **Tools ➔ Add-ons**).
 3. Click the gear icon ⚙️ in the upper-right corner and choose **Install Add-on From File...**.
 4. Select the downloaded `.xpi` file, confirm the installation, and restart Zotero.
@@ -280,9 +282,9 @@ The extension includes configured update manifests ([dist/update.json](https://g
 | --------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | **Zotero Host**       | **Declared 10.0 – 12.*** · **Verified on Zotero 10.0.8**                                              | Developed on Zotero 10; forward-compatible design for 11 & 12 (see [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md)) |
 | **Operating Systems** | Windows 10/11, macOS (Intel & Apple Silicon), Linux                                                   | Verified on Windows; cross-platform filesystem safety                                                                  |
-| **Verification**      | **860 Unit Tests + 25 Architecture Guards + 7 Host Contract Checks**                                  | See [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) for coverage boundaries                                         |
+| **Verification**      | **860 Unit Tests + 27 Architecture Guards + 7 Host Contract Checks**                                  | See [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) for coverage boundaries                                         |
 | **Security & Data**   | NJAU 2024 source off by default (plaintext HTTP); built-in ESI/Nature Index for non-commercial lookup | See [`THIRD_PARTY.md`](THIRD_PARTY.md) for provenance & redistribution boundaries                                      |
-| **Plugin Version**    | **v17.4.6**                                                                                           | [View Current Status & Matrix](docs/CURRENT-STATUS.md)                                                                 |
+| **Plugin Version**    | **v17.4.7**                                                                                           | [View Current Status & Matrix](docs/CURRENT-STATUS.md)                                                                 |
 
 ---
 

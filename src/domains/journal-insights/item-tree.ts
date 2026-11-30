@@ -74,7 +74,7 @@ export function registerExtraColumns() {
     registeredColumns.push(abbreviationColumn);
   const tldrColumn = Zotero.ItemTreeManager.registerColumn({
     dataKey: "tldr",
-    label: getString("field-tldr") || "撷论",
+    label: getString("field-tldr") || "TL;DR Takeaway",
     dataProvider: (item, _dataKey) => {
       if (!addon?.data?.alive || !item)
         return "";

@@ -1,5 +1,6 @@
 import type { BatchResult } from "../../services/lint/runner";
 import type { ActionsPanePosition } from "./actions-pane-order";
+import type { ActionSummaryKey } from "./actions-pane-status";
 import { resolveAddonHost, resolveZoteroHost } from "../../kernel/host-globals";
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { cleanupResourcesSync } from "../../utils/cleanup";
@@ -8,6 +9,7 @@ import { getLocaleID, getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { getPref } from "../../utils/prefs";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
+import { interpretSidebarActionResult } from "./actions-pane-status";
 import { ACTIONS_PANE_ID, createActionTileButton, createStatusCardButton, ensureActionsPaneStyles } from "./actions-pane-styles";
 
 export { type ActionsPanePosition, applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder };
@@ -61,7 +63,7 @@ function formatClockTime(date = new Date()): string {
   return `${hh}:${mm}`;
 }
 
-function formatDoneStatus(kind: ActionKind, summaryKey: "clean" | "saved" | "cancelled" | "failed"): string {
+function formatDoneStatus(kind: ActionKind, summaryKey: ActionSummaryKey): string {
   const key = kind === "check" ? "actions-pane-status-last-check" : "actions-pane-status-last-update";
   const summary = getString(`actions-pane-summary-${summaryKey}`);
   const time = formatClockTime();
@@ -147,14 +149,8 @@ async function runSidebarAction(kind: ActionKind, item: Zotero.Item): Promise<vo
 
     if (resolveAddonHost()?.data?.alive === false)
       return;
-    if (result?.cancelled)
-      setStatusMessage(item.id, { level: "warning", message: formatDoneStatus(kind, "cancelled") });
-    else if ((result?.failed ?? 0) > 0 || (result?.preparationFailed ?? 0) > 0)
-      setStatusMessage(item.id, { level: "error", message: formatDoneStatus(kind, "failed") });
-    else if ((result?.saved ?? 0) > 0)
-      setStatusMessage(item.id, { level: "success", message: formatDoneStatus(kind, "saved") });
-    else
-      setStatusMessage(item.id, { level: "success", message: formatDoneStatus(kind, "clean") });
+    const outcome = interpretSidebarActionResult(result);
+    setStatusMessage(item.id, { level: outcome.level, message: formatDoneStatus(kind, outcome.summaryKey) });
   }
   catch (error) {
     logger.error(`Sidebar action (${kind}) failed:`, error);

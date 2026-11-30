@@ -145,7 +145,7 @@ export function setupWorkflowSettings(pane: Element) {
   const priorityHeading = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
   priorityHeading.id = "metaref-metadata-source-priority-heading";
   priorityHeading.style.cssText = "font-weight: 600; font-size: 13px; margin-block-end: 4px; color: inherit;";
-  priorityHeading.textContent = getString("metadata-source-priority") || "元数据来源优先级";
+  priorityHeading.textContent = getString("metadata-source-priority") || "Metadata source priority";
   doc.l10n!.setAttributes(priorityHeading, "metaref-metadata-source-priority");
   priorityGroup.append(priorityHeading);
 
@@ -243,7 +243,7 @@ export function setupWorkflowSettings(pane: Element) {
   moveChoice("metadata.repairCreators", update);
 
   // (4) arXiv 预印本在线转正
-  const versions = choice("update-versions", "workflow.updateVersions", false, update);
+  const versions = choice("update-versions", "workflow.updateVersions", true, update);
 
   // (5) 重点归纳项 2：网页快照与残缺条目学术复活
   moveChoice("workflow.reviveSnapshots", update);

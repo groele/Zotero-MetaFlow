@@ -46,9 +46,9 @@ interface RuleBase<Option = object> {
   /**
    * The type of the rule.
    *
-   * @todo tag and attachment are not implemented
+   * Tag and attachment scopes are not part of the public rule type.
    */
-  scope: "field" | "item" | "tag" | "attachment";
+  scope: "field" | "item";
   /**
    * Whether the rule is a tool.
    *
@@ -175,25 +175,9 @@ export interface RuleForRegularScopeField<Option = object> extends RuleForRegula
   };
 }
 
-/**
- * @todo unimplemented
- */
-export interface RuleForTag<Option = object> extends RuleBase<Option> {
-  scope: "tag";
-}
-
-/**
- * @todo unimplemented
- */
-export interface RuleForAttachment<Option = object> extends RuleBase<Option> {
-  scope: "attachment";
-}
-
 export type Rule<Option = object>
   = | RuleForRegularItemScopeItem<Option>
-    | RuleForRegularScopeField<Option>
-    | RuleForTag<Option>
-    | RuleForAttachment<Option>;
+    | RuleForRegularScopeField<Option>;
 
 // We overide id's type to string, so that
 // we can supress type error when add new rule.

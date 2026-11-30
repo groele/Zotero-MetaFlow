@@ -72,6 +72,7 @@ export type FluentMessageId =
   | 'actions-pane-summary-clean'
   | 'actions-pane-summary-failed'
   | 'actions-pane-summary-saved'
+  | 'actions-pane-summary-warning'
   | 'actions-pane-update-hint'
   | 'actions-pane-update-label'
   | 'actions-pane-update-mode'

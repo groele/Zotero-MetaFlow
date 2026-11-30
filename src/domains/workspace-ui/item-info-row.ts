@@ -58,8 +58,8 @@ export function registerInfoRows() {
       pluginID: addon.data.config.addonID,
       label: {
         l10nID: getLocaleID("info-row-tldr") || "metaref-info-row-tldr",
-        text: getString("field-tldr") || "撷论",
-        value: getString("field-tldr") || "撷论",
+        text: getString("field-tldr") || "TL;DR Takeaway",
+        value: getString("field-tldr") || "TL;DR Takeaway",
       } as any,
       position: "end",
       multiline: true,

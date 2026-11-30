@@ -138,6 +138,7 @@ actions-pane-summary-clean = 无需修改
 actions-pane-summary-saved = 已保存更新
 actions-pane-summary-cancelled = 已停止
 actions-pane-summary-failed = 执行异常
+actions-pane-summary-warning = 存在警告
 actions-pane-running-check = 正在检查并修复元数据…
 actions-pane-running-update = 正在更新元数据…
 actions-pane-done-saved = 已完成，已保存最新元数据。

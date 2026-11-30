@@ -317,6 +317,27 @@ test("unique defineRule IDs across repository", () => {
   assert.equal(new Set(dtsIds).size, dtsIds.length, "Duplicate IDs in typings/rules.d.ts");
 });
 
+test("production source does not hardcode searchTitle true", () => {
+  for (const file of prodTsFiles)
+    assert.doesNotMatch(read(file), /searchTitle\s*:\s*true\b/, relSrc(file));
+});
+
+function declaredBoolean(source, pattern, label) {
+  const matches = [...source.matchAll(pattern)];
+  assert.equal(matches.length, 1, label);
+  return matches[0][1];
+}
+
+test("workflow.searchTitle and workflow.updateVersions defaults match prefs.js", () => {
+  const prefsJs = read("addon/prefs.js");
+  const defaults = read("src/utils/prefs.ts");
+  for (const key of ["workflow.searchTitle", "workflow.updateVersions"]) {
+    const fromPrefs = declaredBoolean(prefsJs, new RegExp(`^pref\\("${key}",\\s*(true|false)\\);$`, "gm"), `addon/prefs.js ${key}`);
+    const fromDefaults = declaredBoolean(defaults, new RegExp(`^\\s*"${key}":\\s*(true|false),$`, "gm"), `DEFAULT_PREFS ${key}`);
+    assert.equal(fromPrefs, fromDefaults, key);
+  }
+});
+
 test("README rule and guard counts stay synchronized", () => {
   const ruleCount = [...read("typings/rules.d.ts").matchAll(/\|\s*"([^"]+)"/g)].length;
   const guardCount = [...read("scripts/architecture-guard.mjs").matchAll(/^test\(/gm)].length;

@@ -284,7 +284,7 @@ export async function backfillItemTLDR(
     report({
       level: "info",
       code: "metadata-tldr-extracted",
-      message: getString("rule-tool-update-metadata-tldr-saved", { args: { target: targetLabel } }) || `已提取并回填 Semantic Scholar TL;DR 核心论点（${targetLabel}）`,
+      message: getString("rule-tool-update-metadata-tldr-saved", { args: { target: targetLabel } }) || `Extracted and saved Semantic Scholar TL;DR (${targetLabel})`,
     });
   }
 
