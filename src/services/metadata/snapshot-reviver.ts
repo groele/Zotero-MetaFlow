@@ -43,7 +43,13 @@ export function identifiersFromURL(value: string, source: string): IdentifierCan
   if (url.protocol !== "https:" && url.protocol !== "http:")
     return result;
   const host = url.hostname.toLowerCase().replace(/^www\./, "");
-  const path = decodeURIComponent(url.pathname);
+  let path = url.pathname;
+  try {
+    path = decodeURIComponent(url.pathname);
+  }
+  catch {
+    // Keep raw pathname when URL contains malformed percent-encoding.
+  }
   const doi = normalizeDOI(url.href);
   if (doi)
     result.push({ kind: "DOI", value: doi, source });

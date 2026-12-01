@@ -735,10 +735,10 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 /* Top-level card overview descriptions vs subordinate descriptions */
-#metaref .metaref-section-card > groupbox > description.metaref-pref-description:first-of-type,
+#metaref .metaref-section-card > groupbox > description.metaref-pref-description:not(.indented-pref):first-of-type,
 #metaref .metaref-section-card > groupbox > p.metaref-pref-description,
-#metaref .metaref-static-card > description.metaref-pref-description,
-#metaref .metaref-static-card > groupbox > description.metaref-pref-description:first-of-type {
+#metaref .metaref-static-card > description.metaref-pref-description:not(.indented-pref),
+#metaref .metaref-static-card > groupbox > description.metaref-pref-description:not(.indented-pref):first-of-type {
   display: block;
   margin-inline: 0;
   margin-block: 0 8px;
@@ -767,7 +767,7 @@ groupbox:has(#metaref) > label:first-child {
 #metaref .metaref-section-card > groupbox > groupbox > label h3,
 #metaref #metaref-duplicate-settings > groupbox > label h3 {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--metaref-p-text);
 }
@@ -1158,7 +1158,7 @@ groupbox:has(#metaref) > label:first-child {
 #metaref #metaref-data-settings .metaref-cache-path-row > label {
   flex: 0 0 auto;
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -1243,7 +1243,7 @@ groupbox:has(#metaref) > label:first-child {
   flex-direction: column;
   gap: 6px;
   margin-block: 8px 10px;
-  padding: 10px 12px;
+  padding: 12px 16px;
   border-radius: 8px;
   border: 1px solid var(--metaref-p-border);
   background-color: var(--metaref-p-card-bg);

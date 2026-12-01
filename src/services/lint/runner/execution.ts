@@ -295,6 +295,9 @@ export class RuleExecution extends RunnerState {
   }
 
   public async applyRuleByID(item: Zotero.Item, ruleID: ID, options: any) {
-    return await this.applyRule(item, Rules.getByID(ruleID)!, options);
+    const rule = Rules.getByID(ruleID);
+    if (!rule)
+      throw new Error(`Unknown rule ID: ${String(ruleID)}`);
+    return await this.applyRule(item, rule, options);
   }
 }

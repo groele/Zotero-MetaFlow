@@ -166,4 +166,12 @@ describe("public API request lifetime", () => {
     expect(r4.response).toBe("no-success-check");
     expect(request).toHaveBeenCalledTimes(3);
   });
+
+  it("bypasses public cache for URLs containing sensitive query parameters", async () => {
+    const request = vi.fn().mockResolvedValue({ status: 200, response: "{\"ok\":true}" });
+    vi.stubGlobal("Zotero", { getMainWindow: () => ({ AbortController }), HTTP: { request } });
+    await requestCachedGET("https://example.org/api?secretKey=abc123");
+    await requestCachedGET("https://example.org/api?secretKey=abc123");
+    expect(request).toHaveBeenCalledTimes(2);
+  });
 });

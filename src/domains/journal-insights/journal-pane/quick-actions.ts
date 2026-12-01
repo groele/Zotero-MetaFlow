@@ -3,6 +3,7 @@ import {
   extractArxivID,
   extractPreprintDOI,
 } from "../../../services/metadata/preprint-status";
+import { isWritableItem } from "../../../utils/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
 import { ensureJournalPaneStyles } from "./styles";
@@ -39,6 +40,7 @@ export function renderPreprintCard(
     arxivLink.setAttribute("rel", "noopener noreferrer");
     arxivLink.setAttribute("style", "font-size:12px;color:var(--accent-blue, #245ac7);text-decoration:none;font-family:ui-monospace, monospace;");
     arxivLink.addEventListener("click", (e) => {
+      e.preventDefault();
       e.stopPropagation();
       Zotero.launchURL(linkTarget);
     });
@@ -59,16 +61,18 @@ export function renderPreprintCard(
   desc.setAttribute("style", "font-size:12px;line-height:1.5;color:var(--fill-secondary);margin-bottom:12px;");
   wrap.append(desc);
 
+  const writable = isWritableItem(item);
   const convertBtn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
   convertBtn.type = "button";
+  convertBtn.disabled = !writable;
   convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "arXiv Preprint to Published (Check Official Version)…"}`;
-  convertBtn.setAttribute("style", "display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #245ac7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #245ac7) 30%, transparent);color:var(--accent-blue, #245ac7);cursor:pointer;");
+  convertBtn.setAttribute("style", `display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #245ac7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #245ac7) 30%, transparent);color:var(--accent-blue, #245ac7);cursor:${writable ? "pointer" : "not-allowed"};${writable ? "" : "opacity:0.55;"}`);
   convertBtn.addEventListener("click", async (e) => {
     e.stopPropagation();
-    if (convertBtn.disabled)
+    if (convertBtn.disabled || !isWritableItem(item))
       return;
     convertBtn.disabled = true;
-    convertBtn.textContent = `⏳ ${getString("journal-insights-loading") || "Loading journal index datasets…"}`;
+    convertBtn.textContent = `⏳ ${getString("rule-tool-update-metadata") || "Update metadata"}…`;
     try {
       await addon.hooks.onLintInBatch("tool-update-metadata", [item], { review: true });
       await refreshPane([item.id]);
@@ -78,7 +82,7 @@ export function renderPreprintCard(
     }
     finally {
       if (convertBtn.isConnected) {
-        convertBtn.disabled = false;
+        convertBtn.disabled = !isWritableItem(item);
         convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "arXiv Preprint to Published (Check Official Version)…"}`;
       }
     }
@@ -119,6 +123,7 @@ export function renderSnapshotCard(
         link.setAttribute("rel", "noopener noreferrer");
         link.setAttribute("style", "font-size:12px;color:var(--accent-blue, #245ac7);text-decoration:none;font-family:ui-monospace, monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px;");
         link.addEventListener("click", (e) => {
+          e.preventDefault();
           e.stopPropagation();
           Zotero.launchURL(url);
         });
@@ -144,16 +149,18 @@ export function renderSnapshotCard(
   desc.setAttribute("style", "font-size:12px;line-height:1.5;color:var(--fill-secondary);margin-bottom:12px;");
   wrap.append(desc);
 
+  const writable = isWritableItem(item);
   const reviveBtn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
   reviveBtn.type = "button";
+  reviveBtn.disabled = !writable;
   reviveBtn.textContent = `🌐 ${getString("snapshot-card-button") || "Sniff & Revive into Scholarly Paper…"}`;
-  reviveBtn.setAttribute("style", "display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #0284c7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #0284c7) 30%, transparent);color:var(--accent-blue, #0284c7);cursor:pointer;");
+  reviveBtn.setAttribute("style", `display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #0284c7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #0284c7) 30%, transparent);color:var(--accent-blue, #0284c7);cursor:${writable ? "pointer" : "not-allowed"};${writable ? "" : "opacity:0.55;"}`);
   reviveBtn.addEventListener("click", async (e) => {
     e.stopPropagation();
-    if (reviveBtn.disabled)
+    if (reviveBtn.disabled || !isWritableItem(item))
       return;
     reviveBtn.disabled = true;
-    reviveBtn.textContent = `⏳ ${getString("journal-insights-loading") || "Loading journal index datasets…"}`;
+    reviveBtn.textContent = `⏳ ${getString("rule-tool-update-metadata") || "Update metadata"}…`;
     try {
       await addon.hooks.onLintInBatch("tool-update-metadata", [item], { review: true });
       await refreshPane([item.id]);
@@ -163,7 +170,7 @@ export function renderSnapshotCard(
     }
     finally {
       if (reviveBtn.isConnected) {
-        reviveBtn.disabled = false;
+        reviveBtn.disabled = !isWritableItem(item);
         reviveBtn.textContent = `🌐 ${getString("snapshot-card-button") || "Sniff & Revive into Scholarly Paper…"}`;
       }
     }

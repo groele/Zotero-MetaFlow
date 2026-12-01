@@ -173,6 +173,7 @@ shortcut-bold = 粗体
 shortcut-italic = 斜体
 shortcut-nocase = 保持大小写
 shortcut-lint = 检查并整理所选条目
+    .tooltiptext = 对所选条目运行标准元数据检查与修复流程
 
 wip =
     .label = 开发中...

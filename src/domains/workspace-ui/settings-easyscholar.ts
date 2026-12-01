@@ -89,6 +89,14 @@ export function setupEasyScholarSettings(pane: Element) {
     columnControl.querySelector("input")!.disabled = !isEasyScholarFieldEnabled(field.key);
     columnsHost.appendChild(columnControl);
   }
+  const syncColumnAvailability = () => {
+    for (const field of EASYSCHOLAR_FIELD_DEFINITIONS) {
+      const column = columnsHost!.querySelector<HTMLInputElement>(`input[preference$='.easyscholar.columns.${field.key}']`);
+      if (column)
+        column.disabled = !isEasyScholarFieldEnabled(field.key);
+    }
+  };
+  listen(pane, "metaref-preferences-synced", syncColumnAvailability);
   const cardGroups = pane.querySelectorAll<Element>(".metaref-field-groups > groupbox, #metaref-easyscholar-settings > groupbox");
   for (const group of cardGroups) {
     const heading = group.querySelector(":scope > label");
@@ -111,6 +119,7 @@ export function setupEasyScholarSettings(pane: Element) {
     card.append(summary, group);
     listen(card, "change", updateCount);
     listen(card, "command", updateCount);
+    listen(pane, "metaref-preferences-synced", updateCount);
     updateCount();
   }
 }
@@ -132,6 +141,8 @@ export function setupEasyScholarConnectionTest(pane: Element) {
     status.textContent = "";
     try {
       const result = await testEasyScholarConnection(input.value);
+      if (!pane.isConnected || !addon.data.alive)
+        return;
       status.textContent = result.status === "success"
         ? getString("easyscholar-test-success")
         : result.status === "unconfigured"
@@ -139,8 +150,10 @@ export function setupEasyScholarConnectionTest(pane: Element) {
           : getString("easyscholar-test-failed", { args: { error: result.message } });
     }
     finally {
-      container.removeAttribute("data-busy");
-      button.disabled = input.disabled;
+      if (pane.isConnected) {
+        container.removeAttribute("data-busy");
+        button.disabled = input.disabled;
+      }
     }
   });
 }

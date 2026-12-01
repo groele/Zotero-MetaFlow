@@ -189,8 +189,14 @@ export function transformCrossrefWork(work: CrossrefWork): TransformedData {
       .replace(/&gt;/g, ">")
       .replace(/&quot;/g, "\"")
       .replace(/&apos;/g, "'")
-      .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
-      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (match, dec) => {
+        const cp = Number(dec);
+        return Number.isInteger(cp) && cp >= 0 && cp <= 0x10FFFF ? String.fromCodePoint(cp) : match;
+      })
+      .replace(/&#x([0-9a-f]+);/gi, (match, hex) => {
+        const cp = Number.parseInt(hex, 16);
+        return Number.isInteger(cp) && cp >= 0 && cp <= 0x10FFFF ? String.fromCodePoint(cp) : match;
+      })
       .replace(/\s+/g, " ")
       .trim();
     if (cleanAbstract)

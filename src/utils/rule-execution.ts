@@ -36,13 +36,15 @@ export async function runWithDeadline<T>(
       })
     : undefined;
 
+  let onCancelReject: (() => void) | undefined;
   const cancelled = signal
     ? new Promise<never>((_, reject) => {
         if (signal.aborted) {
           reject(signal.reason);
           return;
         }
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        onCancelReject = () => reject(signal.reason);
+        signal.addEventListener("abort", onCancelReject, { once: true });
       })
     : undefined;
 
@@ -66,6 +68,8 @@ export async function runWithDeadline<T>(
   finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", onParentAbort);
+    if (onCancelReject)
+      signal?.removeEventListener("abort", onCancelReject);
     if (!controller.signal.aborted)
       controller.abort(new Error("Operation has finished"));
   }

@@ -93,23 +93,27 @@ export function applyItemType(
     return;
   }
 
-  const incompatible = Object.entries(item.toJSON()).filter(([field, value]) => typeof value === "string" && value
-    && Zotero.ItemFields.getID(field) && !isFieldValidForItemType(field as _ZoteroTypes.Item.ItemField, newItemTypeID));
-  if (incompatible.length) {
-    report({ level: "warning", message: getString("rule-tool-update-metadata-type-fields-preserved", { args: { fields: incompatible.map(([field]) => field).join(", ") } }) });
-    return;
-  }
-  if (item.getCreators().some(creator => !Zotero.CreatorTypes.isValidForItemType(creator.creatorTypeID, newItemTypeID))) {
-    report({ level: "warning", message: getString("rule-tool-update-metadata-type-roles-preserved") });
-    return;
+  if (!isRevivingSnapshot) {
+    const incompatible = Object.entries(item.toJSON()).filter(([field, value]) => typeof value === "string" && value
+      && Zotero.ItemFields.getID(field) && !isFieldValidForItemType(field as _ZoteroTypes.Item.ItemField, newItemTypeID));
+    if (incompatible.length) {
+      report({ level: "warning", message: getString("rule-tool-update-metadata-type-fields-preserved", { args: { fields: incompatible.map(([field]) => field).join(", ") } }) });
+      return;
+    }
+    if (item.getCreators().some(creator => !Zotero.CreatorTypes.isValidForItemType(creator.creatorTypeID, newItemTypeID))) {
+      report({ level: "warning", message: getString("rule-tool-update-metadata-type-roles-preserved") });
+      return;
+    }
   }
 
   const prevType = item.itemType;
+  const revivedExtra = isRevivingSnapshot
+    ? revivalExtra(item, { original, candidate: data, identifier: { kind: "DOI", value: data.DOI || "", source: "" }, source: "", conflicts: [], blocked: false, changes: [], itemID: item.id }, data.itemType as _ZoteroTypes.Item.ItemType)
+    : undefined;
   debug(`Update ItemType from ${prevType} to ${data.itemType}`);
   item.setType(newItemTypeID);
-  if (isRevivingSnapshot) {
-    const extra = revivalExtra(item, { original, candidate: data, identifier: { kind: "DOI", value: data.DOI || "", source: "" }, source: "", conflicts: [], blocked: false, changes: [], itemID: item.id }, data.itemType as _ZoteroTypes.Item.ItemType);
-    item.setField("extra", extra);
+  if (isRevivingSnapshot && revivedExtra !== undefined) {
+    item.setField("extra", revivedExtra);
     report({
       level: "info",
       code: "metadata-snapshot-revived",

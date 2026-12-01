@@ -281,7 +281,7 @@ export function setupWorkflowSettings(pane: Element) {
     if (tldrTargetSelect)
       tldrTargetSelect.disabled = !isEnabled;
     if (tldrOptions)
-      tldrOptions.style.opacity = isEnabled ? "1" : "0.55";
+      tldrOptions.classList?.toggle("is-disabled", !isEnabled);
   };
 
   // (7) EasyScholar 权威期刊指标在线更新
@@ -303,7 +303,7 @@ export function setupWorkflowSettings(pane: Element) {
     versions.disabled = !bibliographic.checked;
     pdf.disabled = title.disabled = !bibliographic.checked;
     radioLocal.disabled = radioCloud.disabled = !bibliographic.checked;
-    priorityGroup.style.opacity = bibliographic.checked ? "1" : "0.55";
+    priorityGroup.classList?.toggle("is-disabled", !bibliographic.checked);
     updateTldrDependencies();
   };
   listen(pane, "change", updateDependencies);

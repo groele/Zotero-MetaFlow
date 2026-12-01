@@ -33,7 +33,13 @@ function getRuleFnId(fn: (...args: any[]) => any): number {
 
 function safeSerialize(value: unknown): string {
   try {
-    return JSON.stringify(value) ?? "";
+    return JSON.stringify(value, (_key, item) => {
+      if (item instanceof Map)
+        return { __map: [...item.entries()] };
+      if (item instanceof Set)
+        return { __set: [...item.values()] };
+      return item;
+    }) ?? "";
   }
   catch {
     return String(value);

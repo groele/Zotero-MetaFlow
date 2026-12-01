@@ -4,7 +4,7 @@ import { Rules } from "../../services/lint/rule-registry";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { showZoteroDirectory } from "../../utils/directories";
 import { redrawItemValues } from "../../utils/item-value-refresh";
-import { isWritableItem } from "../../utils/item-write-policy";
+import { isTrashedItem, isWritableItem } from "../../utils/item-write-policy";
 import { getJournalInsights } from "../../utils/journal-insights";
 import { canRunJournalRule } from "../../utils/journal-permissions";
 import { getLocaleID } from "../../utils/locale";
@@ -72,10 +72,10 @@ function registerFieldMenus() {
       menuType: "menuitem",
       l10nID: getLocaleID(rule.fieldMenu?.l10nID),
       icon,
-      enableForTabTypes: rule.targetItemTypes,
       onShowing: (_event, context) => {
         const isPrefEnabled = isMenuVisible(rule.id);
-        const visiable: boolean = isPrefEnabled && (rule.targetItemField === context.fieldName);
+        const typeMatches = !rule.targetItemTypes?.length || context.items.some(item => item.isRegularItem() && rule.targetItemTypes!.includes(item.itemType));
+        const visiable: boolean = isPrefEnabled && (rule.targetItemField === context.fieldName) && typeMatches;
         context.setVisible(visiable);
         if (!visiable)
           return;
@@ -147,7 +147,7 @@ function registerItemMenus() {
       l10nID,
       onShowing(_event, context) {
         context.setVisible(isMenuVisible(key) && isPrimaryMenu(key) === primary);
-        const eligible = context.items?.filter(item => item.isRegularItem() && !item.deleted && (indexing || item.isEditable())
+        const eligible = context.items?.filter(item => item.isRegularItem() && !isTrashedItem(item) && (indexing || item.isEditable())
           && (!(rule?.scope === "item" || rule?.scope === "field") || !rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType)));
         context.setEnabled((directory || (context.items ? !!eligible?.length : hasMenuItems(context)))
           && !(custom?.mutiltipleItems === false && (context.items?.length ?? 0) > 1));
@@ -162,7 +162,7 @@ function registerItemMenus() {
         }
         const items = await menuItems(context);
         if (indexing) {
-          const journals = items.filter(item => item.isRegularItem() && !item.deleted && item.itemType === "journalArticle");
+          const journals = items.filter(item => item.isRegularItem() && !isTrashedItem(item) && item.itemType === "journalArticle");
           await Promise.all(journals.map(item => getJournalInsights(item, { queryAPI: true })));
           await redrawItemValues(journals.map(item => item.id));
           await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane(journals.map(item => item.id));
@@ -187,7 +187,7 @@ function registerItemMenus() {
     icon,
     onShowing(_event, context) {
       context.setVisible(Object.values(MENU_SECTIONS).flat().some(nestedVisible));
-      context.setEnabled(["show-data-directory", "show-profile-directory"].some(isMenuVisible) || (context.items ? context.items.some(item => item.isRegularItem() && !item.deleted) : hasMenuItems(context)));
+      context.setEnabled(["show-data-directory", "show-profile-directory"].some(isMenuVisible) || (context.items ? context.items.some(item => item.isRegularItem() && !isTrashedItem(item)) : hasMenuItems(context)));
     },
     menus: sections.flatMap((keys, index): ItemMenu[] => [
       ...keys.map(key => makeItem(key)),

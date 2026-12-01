@@ -14,6 +14,7 @@ import { discoverIdentifiers, inspectMetadata, inspectPreprint } from "./metadat
 import { isUnconvertedArxivPreprint, isUnconvertedBiorxivPreprint } from "./preprint-status";
 import { applyReviewedMetadata, createRelatedVersion, selectionIssue } from "./review-apply";
 import { identityConflicts, reviewChanges } from "./review-policy";
+import { isSnapshotItem } from "./snapshot-reviver";
 import { CompleteMissingISSN } from "./tool-update-metadata/complete-issn";
 import { extractIdentifiers } from "./tool-update-metadata/identifiers";
 import { backfillItemTLDR } from "./tool-update-metadata/tldr";
@@ -86,7 +87,8 @@ export function reviewRule(
               return;
             }
             const preprint = shouldInspectPreprint && (identifier.kind === "arXiv" || (identifier.kind === "DOI" && /^10\.1101\//.test(identifier.value)));
-            const key = `${preprint}:${identifier.kind}:${identifier.value}:${identifier.kind === "Title" ? item.id : ""}`;
+            const snapshot = isSnapshotItem(item);
+            const key = `${preprint}:${snapshot}:${item.itemType}:${identifier.kind}:${identifier.value}:${identifier.kind === "Title" ? item.id : ""}`;
             let request = evidence.get(key);
             if (!request) {
               request = preprint
@@ -96,7 +98,8 @@ export function reviewRule(
             }
             const proposal = await request;
             const conflicts = proposal.revival ? [] : identityConflicts(original, proposal.candidate, preprint || !!proposal.preprintURL);
-            const changes = reviewChanges(original, proposal.candidate, !!proposal.preprintURL || !!proposal.revival);
+            const rawChanges = reviewChanges(original, proposal.candidate, !!proposal.preprintURL || !!proposal.revival);
+            const changes = proposal.revival && original.url ? rawChanges.filter(change => change.field !== "url") : rawChanges;
             return { ...proposal, itemID: item.id, original, identifier, conflicts, changes };
           }
           catch (error) {

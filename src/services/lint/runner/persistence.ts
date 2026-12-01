@@ -50,6 +50,8 @@ export class BatchPersistence extends RuleExecution {
     catch (err) {
       logger.warn("Batch transaction save failed, falling back to individual saveTx:", err);
       for (const item of items) {
+        if (this.cancelled || !addon.data.alive)
+          break;
         try {
           // save() reloads the item before commit. Rollback does not restore its change flags.
           if (item.id)

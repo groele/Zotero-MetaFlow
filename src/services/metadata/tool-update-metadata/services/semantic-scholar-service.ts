@@ -28,9 +28,21 @@ export async function fetchPaperTLDR(paperID: string, signal?: AbortSignal): Pro
   return undefined;
 }
 
+function hashTokenKey(token: string): string {
+  if (!token)
+    return "anon";
+  let h = 0x811C9DC5;
+  for (let i = 0; i < token.length; i++) {
+    h ^= token.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16);
+}
+
 async function request(paperID: string, _fields: (keyof Result)[], signal?: AbortSignal): Promise<RequestResult> {
   const key = String(getPref("semanticScholarToken") || "").trim();
-  const alias = paperAliases.get(`${key}:${paperID.trim().toLowerCase()}`);
+  const keyHash = hashTokenKey(key);
+  const alias = paperAliases.get(`${keyHash}:${paperID.trim().toLowerCase()}`);
   const id = alias && alias.expires > Date.now() ? alias.id : paperID.trim();
   const url = paperURL(id);
   const options = {
@@ -47,8 +59,10 @@ async function request(paperID: string, _fields: (keyof Result)[], signal?: Abor
   if (data._status === 200) {
     const aliases = [data.paperId, data.externalIds?.DOI && `DOI:${data.externalIds.DOI}`, data.externalIds?.ArXiv && `ARXIV:${data.externalIds.ArXiv}`, data.externalIds?.PubMed && `PMID:${data.externalIds.PubMed}`].filter(Boolean).map(String);
     await rememberServiceAliases("semantic-scholar", url, aliases.map(paperURL), options, res);
+    const expires = Number((res as any)._metaflowCacheExpires);
+    const safeExpires = Number.isFinite(expires) && expires > Date.now() ? expires : Date.now() + 3600_000;
     for (const alias of aliases) {
-      paperAliases.set(`${key}:${alias.toLowerCase()}`, { id, expires: Number((res as any)._metaflowCacheExpires) });
+      paperAliases.set(`${keyHash}:${alias.toLowerCase()}`, { id, expires: safeExpires });
     }
     while (paperAliases.size > 512)
       paperAliases.delete(paperAliases.keys().next().value!);

@@ -113,8 +113,10 @@ export function setupDuplicateSettings(pane: Element) {
   action("bulk", async () => {
     const libraryID = selectedLibraryID();
     const library = Zotero.Libraries.get(libraryID);
-    if (!library || !library.editable)
+    if (!library || !library.editable) {
+      status.textContent = getString("workflow-tool-no-selection");
       return;
+    }
     const items = (await Zotero.Items.getAll(libraryID, true, false)).filter(item => item.isRegularItem() && item.isEditable());
     const pairs = await findDuplicates(items, undefined, true);
     const { dialog, openAndWaitClose } = useDialog(new ztoolkit.Dialog(1, 1));
@@ -126,6 +128,8 @@ export function setupDuplicateSettings(pane: Element) {
     if (!accepted)
       return;
     await addon.runner.exclusive(signal => bulkMergeDuplicates(pairs, signal, undefined, (state) => {
+      if (!pane.isConnected || !addon.data.alive)
+        return;
       for (const id of ["pause", "cancel"])
         host.querySelector<HTMLButtonElement>(`#metaref-duplicates-${id}`)!.disabled = !state.running;
       status.textContent = getString("duplicates-bulk-status", { args: { completed: state.completed, total: state.total, merged: state.merged, failed: state.errors.length } });
@@ -142,24 +146,30 @@ export function setupDuplicateSettings(pane: Element) {
   });
   action("refresh", async () => {
     await refreshDuplicateStats(selectedLibraryID());
-    status.textContent = getString("duplicates-stats-refreshed");
+    if (pane.isConnected && addon.data.alive)
+      status.textContent = getString("duplicates-stats-refreshed");
   });
   action("export", async () => {
-    const path = await new ztoolkit.FilePicker(getString("duplicates-export"), "save", [["JSON", "*.json"]], "metaflow-nonduplicates.json").open();
-    if (path)
+    const path = await new ztoolkit.FilePicker(getString("duplicates-export"), "save", [["JSON", "*.json"]], "metaflow-nonduplicates.json", pane.ownerDocument?.defaultView ?? undefined).open();
+    if (path) {
       await Zotero.File.putContentsAsync(path, JSON.stringify(exportNonDuplicates(), null, 2));
+      if (pane.isConnected && addon.data.alive)
+        status.textContent = getString("journal-database-exported", { args: { path } });
+    }
   });
   action("import", async () => {
     const libraryID = selectedLibraryID();
-    const path = await new ztoolkit.FilePicker(getString("duplicates-import"), "open", [["JSON", "*.json"]]).open();
+    const path = await new ztoolkit.FilePicker(getString("duplicates-import"), "open", [["JSON", "*.json"]], undefined, pane.ownerDocument?.defaultView ?? undefined).open();
     if (!path)
       return;
     if (((await IOUtils.stat(path)).size || 0) > 2_000_000)
       throw new Error(getString("duplicates-invalid-data"));
     const result = await importNonDuplicates(JSON.parse(await IOUtils.readUTF8(path)));
-    status.textContent = getString("duplicates-import-result", { args: result });
+    if (pane.isConnected && addon.data.alive)
+      status.textContent = getString("duplicates-import-result", { args: result });
     await refreshDuplicateStats(libraryID);
   });
-  host.querySelector<HTMLButtonElement>("#metaref-duplicates-pause")!.disabled = true;
-  host.querySelector<HTMLButtonElement>("#metaref-duplicates-cancel")!.disabled = true;
+  const isRunning = Boolean(getDuplicateBatch()?.running);
+  host.querySelector<HTMLButtonElement>("#metaref-duplicates-pause")!.disabled = !isRunning;
+  host.querySelector<HTMLButtonElement>("#metaref-duplicates-cancel")!.disabled = !isRunning;
 }

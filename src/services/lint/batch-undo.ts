@@ -41,8 +41,8 @@ function applySingleRevert(item: Zotero.Item, change: FieldChange): boolean {
     item.setCreators(change.before);
     return true;
   }
-  if (typeof change.before === "string" && isFieldValidForItemType(change.field as _ZoteroTypes.Item.ItemField, item.itemType)) {
-    item.setField(change.field as _ZoteroTypes.Item.ItemField, change.before);
+  if ((typeof change.before === "string" || change.before === null || change.before === undefined) && isFieldValidForItemType(change.field as _ZoteroTypes.Item.ItemField, item.itemType)) {
+    item.setField(change.field as _ZoteroTypes.Item.ItemField, typeof change.before === "string" ? change.before : "");
     return true;
   }
   return false;
@@ -52,9 +52,14 @@ export async function undoLastBatch(result = addon?.runner?.lastResult): Promise
   if (!result || !canUndoLastBatch(result))
     return { restored: 0, skipped: 0 };
   const runUndo = async () => {
+    const savedKeys = new Set<string>();
+    for (const change of result.changes) {
+      if (change.saved && change.field !== "relations" && change.itemID)
+        savedKeys.add(`${change.itemID}:${change.field}`);
+    }
     const byItem = new Map<number, FieldChange[]>();
     for (const change of result.changes) {
-      if (!change.saved || change.field === "relations" || !change.itemID)
+      if (change.field === "relations" || !change.itemID || !savedKeys.has(`${change.itemID}:${change.field}`))
         continue;
       const list = byItem.get(change.itemID) || [];
       list.push(change);

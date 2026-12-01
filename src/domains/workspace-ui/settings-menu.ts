@@ -44,13 +44,18 @@ export function setupMenuSettings(pane: Element) {
           setPref(`menu.primary.${id}` as any, placement.value === "primary");
         (row.querySelector("input[preference]") as HTMLInputElement || control).checked = visible;
       });
+      const syncPlacement = () => {
+        const input = (row.querySelector("input[preference]") as HTMLInputElement) || control;
+        placement.value = input.checked ? preferredPrimary() ? "primary" : "nested" : "none";
+      };
       const syncVisibility = (event: Event) => {
         if (!(event.target as Element)?.matches("input[preference]"))
           return;
-        placement.value = (event.target as HTMLInputElement).checked ? preferredPrimary() ? "primary" : "nested" : "none";
+        syncPlacement();
       };
       listen(row, "change", syncVisibility);
       listen(row, "command", syncVisibility);
+      listen(pane, "metaref-preferences-synced", syncPlacement);
       row.append(control, placement);
       if (key === "primary") {
         row.setAttribute("data-core-menu-command", id);
@@ -62,11 +67,14 @@ export function setupMenuSettings(pane: Element) {
   }
   const updateCompact = () => {
     const compact = getPref("menu.compact" as any, true) === true;
-    pane.querySelector<HTMLElement>("#metaref-additional-menu-options")!.hidden = compact;
+    const additional = pane.querySelector<HTMLElement>("#metaref-additional-menu-options");
+    if (additional)
+      additional.hidden = compact;
     for (const placement of pane.querySelectorAll<HTMLSelectElement>("[data-core-menu-command] select"))
       placement.hidden = compact;
   };
   listen(pane, "change", updateCompact);
   listen(pane, "command", updateCompact);
+  listen(pane, "metaref-preferences-synced", updateCompact);
   updateCompact();
 }

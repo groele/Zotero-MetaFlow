@@ -83,25 +83,30 @@ export function setupJournalDatabases(pane: Element) {
             const result = await validateJournalDatabase(kind, "");
             await writeBuiltinJournalDatabaseFile(kind);
             setPref(key, "");
-            syncPathInput();
+            if (pane.isConnected && addon.data.alive)
+              syncPathInput();
             await triggerJournalInsightsRefresh();
-            status.textContent = getString("journal-database-valid", { args: { count: result.journals, source: effectiveSourceLabel("") } });
+            if (pane.isConnected && addon.data.alive)
+              status.textContent = getString("journal-database-valid", { args: { count: result.journals, source: effectiveSourceLabel("") } });
           }
           else if (action === "export") {
-            const path = await new ztoolkit.FilePicker(getString("journal-database-export-title"), "save", [["JSON", "*.json"]], `metaref-${kind}-journals.json`).open();
+            const path = await new ztoolkit.FilePicker(getString("journal-database-export-title"), "save", [["JSON", "*.json"]], `metaref-${kind}-journals.json`, pane.ownerDocument?.defaultView ?? undefined).open();
             if (!path) {
-              status.textContent = "";
+              if (pane.isConnected && addon.data.alive)
+                status.textContent = "";
               return;
             }
             await exportJournalDatabase(kind, path);
-            status.textContent = getString("journal-database-exported", { args: { path } });
+            if (pane.isConnected && addon.data.alive)
+              status.textContent = getString("journal-database-exported", { args: { path } });
           }
           else {
             let path = getPref(key);
             if (action === "choose") {
-              const selected = await new ztoolkit.FilePicker(getString("journal-database-choose-title"), "open", [["JSON", "*.json"], ["CSV", "*.csv"]], `metaref-${kind}-journals.json`).open();
+              const selected = await new ztoolkit.FilePicker(getString("journal-database-choose-title"), "open", [["JSON", "*.json"], ["CSV", "*.csv"]], `metaref-${kind}-journals.json`, pane.ownerDocument?.defaultView ?? undefined).open();
               if (!selected) {
-                status.textContent = "";
+                if (pane.isConnected && addon.data.alive)
+                  status.textContent = "";
                 return;
               }
               path = selected;
@@ -109,22 +114,27 @@ export function setupJournalDatabases(pane: Element) {
             const result = await validateJournalDatabase(kind, path);
             if (action === "choose") {
               setPref(key, path);
-              syncPathInput();
+              if (pane.isConnected && addon.data.alive)
+                syncPathInput();
             }
             await triggerJournalInsightsRefresh();
-            status.textContent = getString("journal-database-valid", { args: { count: result.journals, source: effectiveSourceLabel(path) } });
+            if (pane.isConnected && addon.data.alive)
+              status.textContent = getString("journal-database-valid", { args: { count: result.journals, source: effectiveSourceLabel(path) } });
           }
         }
         catch (error) {
-          status.textContent = getString("journal-database-error", { args: { error: journalDatabaseErrorMessage(error) } });
+          if (pane.isConnected && addon.data.alive)
+            status.textContent = getString("journal-database-error", { args: { error: journalDatabaseErrorMessage(error) } });
           if (action !== "choose" && action !== "export")
             await triggerJournalInsightsRefresh().catch(refreshError => ztoolkit.log(refreshError));
         }
         finally {
           busy = false;
-          group.removeAttribute("data-busy");
-          group.removeAttribute("aria-busy");
-          buttons.forEach(button => button.disabled = pathInput.disabled || (button.dataset.resetPath === "true" && !getPref(key)));
+          if (pane.isConnected) {
+            group.removeAttribute("data-busy");
+            group.removeAttribute("aria-busy");
+            buttons.forEach(button => button.disabled = pathInput.disabled || (button.dataset.resetPath === "true" && !getPref(key)));
+          }
         }
       });
     }
@@ -139,14 +149,15 @@ export function setupJournalShareSettings(pane: Element) {
 
   if (modeSelect) {
     modeSelect.value = String(getPref("insights.shareMode" as any, "silent"));
+    const formatDesc = pane.querySelector<HTMLElement>("[data-l10n-id='metaref-insights-share-format-desc']");
     const updateFormatVisibility = () => {
       const isModal = modeSelect.value === "modal";
-      if (formatSelect) {
+      if (formatSelect)
         formatSelect.disabled = isModal;
-      }
-      if (formatRow) {
+      if (formatRow)
         formatRow.hidden = isModal;
-      }
+      if (formatDesc)
+        formatDesc.hidden = isModal;
     };
     updateFormatVisibility();
     listen(modeSelect, "change", () => {

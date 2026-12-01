@@ -194,14 +194,18 @@ export async function storeServiceAliases(key: string, aliases: string[], value:
 export async function removeStoredServiceCache(key: string) {
   generation++;
   const hash = digest(key);
-  remove(hash);
+  let removed = entries.has(hash);
+  if (removed)
+    remove(hash);
   await load();
   if (readOnly)
     return;
   if (entries.has(hash)) {
     remove(hash);
+    removed = true;
   }
-  schedule();
+  if (removed)
+    schedule();
 }
 export async function clearStoredServiceCache(namespace?: string, requireWrite = false) {
   generation++;
@@ -242,7 +246,7 @@ export async function flushServiceCache() {
   }
   const maxEntries = serviceCacheLimit();
   const maxBytes = serviceCacheBytes();
-  while (entries.size > maxEntries || bytes > maxBytes - 128) {
+  while (entries.size > 0 && (entries.size > maxEntries || bytes > maxBytes - 128)) {
     remove(entries.keys().next().value!);
     dirty = true;
     revision++;

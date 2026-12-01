@@ -200,10 +200,13 @@ async function onNotify(
   logger.debug("notify", event, type, ids, extraData);
 
   await kernel.notifier.dispatch({ event, type, ids: [...ids], extraData });
-  if (event === "modify" && type === "item")
-    await modules.itemSyncBridge.flushPendingModifies();
-  else
+  if (event === "modify" && type === "item") {
+    if (!kernel.ports.get("lint-engine")?.isSavingPhase())
+      await modules.itemSyncBridge.flushPendingModifies();
+  }
+  else {
     await modules.automaticIngestBridge.flushPendingIngest();
+  }
 }
 
 async function onPrefsEvent(type: string, data: { [key: string]: never }): Promise<void> {

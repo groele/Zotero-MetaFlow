@@ -159,6 +159,8 @@ export function setupShareButton(
             ], { duration: 1600 });
         resetTimer = doc.defaultView?.setTimeout(() => {
           clearSuccess();
+          if (!shareBtn.isConnected)
+            return;
           shareBtn.removeAttribute("data-share-success");
           shareBtn.replaceChildren(createShareSvgIcon(doc));
           shareBtn.title = getString("journal-share-card" as any);

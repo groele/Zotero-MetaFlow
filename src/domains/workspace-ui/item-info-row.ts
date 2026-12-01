@@ -238,7 +238,7 @@ export function placeTLDRBeforeExtra(doc?: Document) {
 
           if (extraRow && extraRow.style) {
             if (isTLDRVisible) {
-              const { extraText, valElem: extraValElem, inputElem: extraInputElem } = getExtraFieldValue(extraRow, infoTable);
+              const { extraText } = getExtraFieldValue(extraRow, infoTable);
               const isTLDRLine = (line: string) => /(?:^|[:：\s])(?:💡\s*)?(?:TL;?DR|撷论)\s*[:：]/i.test(line.trim()) || /^(?:其他|Extra)?[:：\s]*(?:💡\s*)?(?:TL;?DR|撷论)\s*[:：]/i.test(line.trim());
               const hasTLDR = /(?:💡\s*)?(?:TL;?DR|撷论)\s*[:：]/i.test(extraText);
 
@@ -254,28 +254,11 @@ export function placeTLDRBeforeExtra(doc?: Document) {
                   }
                 }
                 else {
-                  // Extra 还包含其他元数据（如 Citation Key 等），保留「其他」行，但在 DOM 视图中过滤掉 TLDR，避免重复显示
+                  // Extra 还包含其他元数据（如 Citation Key 等），保留原生「其他」行且不覆写其控件值，
+                  // 避免用户手动编辑 Extra 并保存时静默丢失其中的 TL;DR 行。
                   if (extraRow.hidden || extraRow.style.display === "none") {
                     extraRow.hidden = false;
                     extraRow.style.display = "";
-                  }
-                  const filteredText = nonTLDRLines.join("\n");
-                  if (extraValElem) {
-                    if ("value" in extraValElem && extraValElem.value !== filteredText)
-                      extraValElem.value = filteredText;
-                    if (extraValElem.getAttribute?.("value") !== filteredText)
-                      extraValElem.setAttribute?.("value", filteredText);
-                    if (typeof extraValElem.render === "function") {
-                      try {
-                        extraValElem.render();
-                      }
-                      catch {
-                        // ignore
-                      }
-                    }
-                  }
-                  if (extraInputElem && extraInputElem.value !== filteredText) {
-                    extraInputElem.value = filteredText;
                   }
                 }
               }
@@ -333,6 +316,19 @@ export function unregisterInfoRows() {
       stopPrefObserver = undefined;
     },
     () => {
+      if (typeof Zotero !== "undefined" && typeof Zotero.getMainWindows === "function") {
+        for (const win of Zotero.getMainWindows()) {
+          const doc = win?.document;
+          if (!doc)
+            continue;
+          for (const extraRow of doc.querySelectorAll<HTMLElement>("[id$='item-info-row-extra'], .meta-row[data-field='extra'], [data-field='extra']")) {
+            if (extraRow.hidden || extraRow.style.display === "none") {
+              extraRow.hidden = false;
+              extraRow.style.display = "";
+            }
+          }
+        }
+      }
       if (id && typeof Zotero !== "undefined") {
         if (typeof Zotero.ItemPaneManager?.unregisterInfoRow === "function") {
           Zotero.ItemPaneManager.unregisterInfoRow(id);

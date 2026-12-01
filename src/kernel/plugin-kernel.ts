@@ -198,14 +198,8 @@ export class PluginKernel {
               await domain.stop();
             return;
           }
-          for (const win of [...this.openWindows.keys()]) {
-            try {
-              await domain.onMainWindowLoad?.(win);
-            }
-            catch (error) {
-              this.reportError(`windowLoad:${domain.id}`, error);
-            }
-          }
+          for (const win of [...this.openWindows.keys()])
+            await this.loadDomainForWindow(domain, win);
         }
         catch (error) {
           this.reportError(`domain:start:${domain.id}`, error);
@@ -213,14 +207,8 @@ export class PluginKernel {
       }
       else if (!shouldEnable && currentlyActive) {
         try {
-          for (const win of [...this.openWindows.keys()]) {
-            try {
-              await domain.onMainWindowUnload?.(win);
-            }
-            catch (error) {
-              this.reportError(`windowUnload:${domain.id}`, error);
-            }
-          }
+          for (const win of [...this.openWindows.keys()])
+            await this.unloadDomainForWindow(domain, win);
           await domain.stop();
         }
         catch (error) {
@@ -230,6 +218,36 @@ export class PluginKernel {
     }
     if (!this.disposed && gen === this.generation)
       this.syncBridgeStates();
+  }
+
+  private readonly loadedDomainWindows = new WeakMap<Window, Set<string>>();
+
+  private async loadDomainForWindow(domain: DomainModule, win: Window): Promise<void> {
+    let loaded = this.loadedDomainWindows.get(win);
+    if (!loaded) {
+      loaded = new Set<string>();
+      this.loadedDomainWindows.set(win, loaded);
+    }
+    if (loaded.has(domain.id))
+      return;
+    loaded.add(domain.id);
+    try {
+      await domain.onMainWindowLoad?.(win);
+    }
+    catch (error) {
+      loaded.delete(domain.id);
+      this.reportError(`windowLoad:${domain.id}`, error);
+    }
+  }
+
+  private async unloadDomainForWindow(domain: DomainModule, win: Window): Promise<void> {
+    this.loadedDomainWindows.get(win)?.delete(domain.id);
+    try {
+      await domain.onMainWindowUnload?.(win);
+    }
+    catch (error) {
+      this.reportError(`windowUnload:${domain.id}`, error);
+    }
   }
 
   onMainWindowLoad(win: Window): Promise<void> {
@@ -246,12 +264,7 @@ export class PluginKernel {
           return;
         if (!domain.isActive())
           continue;
-        try {
-          await domain.onMainWindowLoad?.(win);
-        }
-        catch (error) {
-          this.reportError(`windowLoad:${domain.id}`, error);
-        }
+        await this.loadDomainForWindow(domain, win);
       }
     })();
     this.openWindows.set(win, task);
@@ -261,16 +274,13 @@ export class PluginKernel {
   async onMainWindowUnload(win: Window): Promise<void> {
     if (!win || !this.openWindows.has(win))
       return;
+    const pending = this.openWindows.get(win);
     this.openWindows.delete(win);
+    await pending?.catch(() => {});
     for (const domain of this.domains.values()) {
       if (!domain.isActive())
         continue;
-      try {
-        await domain.onMainWindowUnload?.(win);
-      }
-      catch (error) {
-        this.reportError(`windowUnload:${domain.id}`, error);
-      }
+      await this.unloadDomainForWindow(domain, win);
     }
   }
 

@@ -1,4 +1,5 @@
 import { showZoteroDirectory } from "../../utils/directories";
+import { isWritableItem } from "../../utils/item-write-policy";
 import { getPref } from "../../utils/prefs";
 import { matchesShortcut, SHORTCUT_DEFAULTS } from "../../utils/shortcuts";
 import { getTitleEditor } from "./rich-text";
@@ -34,7 +35,7 @@ export function registerShortcuts(win: Window): () => void {
       if (target?.closest?.("input, textarea, [contenteditable='true'], editable-text"))
         return;
       const items = (win as unknown as ReturnType<typeof Zotero.getMainWindow>).ZoteroPane?.getSelectedItems() ?? [];
-      if (!items.some(item => item.isRegularItem() && !item.deleted && item.isEditable()))
+      if (!items.some(item => item.isRegularItem() && isWritableItem(item)))
         return;
       event.preventDefault();
       event.stopPropagation();

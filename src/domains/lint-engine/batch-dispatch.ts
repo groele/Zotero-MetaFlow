@@ -90,7 +90,19 @@ export async function onLintInBatch(
   const tasks = { items, rules, silent: context.automatic || (journalUpdate && !requestedIDs.includes("standard")) };
   const result = await addon.runner.add(tasks);
   if (updateJournal && !result?.cancelled && addon.data.alive) {
-    await Promise.all(items.filter(item => item.itemType === "journalArticle").map(item => getJournalInsights(item, { queryAPI: true })));
+    const journals = items.filter(item => item.itemType === "journalArticle");
+    const concurrency = 4;
+    const seen = new Set<string>();
+    const uniqueJournals = journals.filter((item) => {
+      const key = String(item.getField("ISSN") || item.getField("publicationTitle") || item.id).trim().toLowerCase();
+      if (seen.has(key))
+        return false;
+      seen.add(key);
+      return true;
+    });
+    for (let i = 0; i < uniqueJournals.length; i += concurrency) {
+      await Promise.allSettled(uniqueJournals.slice(i, i + concurrency).map(item => getJournalInsights(item, { queryAPI: true })));
+    }
     await redrawItemValues(items.map(item => item.id));
   }
   const journalPort = resolveAddonHost()?.kernel?.ports?.get?.("journal-insights");

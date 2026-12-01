@@ -76,4 +76,48 @@ describe("batch-undo", () => {
     expect(saveTx).toHaveBeenCalledTimes(1);
     expect(canUndoLastBatch(result)).toBe(false);
   });
+
+  it("reverts newly added fields (before: null) to empty string and chains multi-rule edits back to original value", async () => {
+    const fields = new Map<string, string>([
+      ["DOI", "10.1000/added-doi"],
+      ["title", "Final Title"],
+    ]);
+    const saveTx = vi.fn(async () => {});
+    const item = {
+      id: 102,
+      deleted: false,
+      itemType: "journalArticle",
+      isRegularItem: () => true,
+      isEditable: () => true,
+      getField: (field: string) => fields.get(field) || "",
+      setField: (field: string, value: string) => { fields.set(field, value); },
+      getCreators: () => [],
+      setCreators: vi.fn(),
+      toJSON: () => ({ creators: [] }),
+      saveTx,
+    };
+    vi.stubGlobal("Zotero", {
+      Items: { get: (id: number) => (id === 102 ? item : undefined) },
+      ItemTypes: { getID: () => 1 },
+      ItemFields: { getID: () => 1, isValidForType: () => true },
+    });
+    vi.stubGlobal("addon", {
+      data: { alive: false },
+      runner: { exclusive: async (fn: () => Promise<unknown>) => fn() },
+    });
+
+    const result: any = {
+      changes: [
+        { itemID: 102, ruleID: "tool-update-metadata", field: "DOI", before: null, after: "10.1000/added-doi", saved: true },
+        { itemID: 102, ruleID: "rule-a", field: "title", before: "Original Title", after: "Intermediate Title", saved: false },
+        { itemID: 102, ruleID: "rule-b", field: "title", before: "Intermediate Title", after: "Final Title", saved: true },
+      ],
+    };
+
+    const outcome = await undoLastBatch(result);
+    expect(outcome).toEqual({ restored: 1, skipped: 0 });
+    expect(fields.get("DOI")).toBe("");
+    expect(fields.get("title")).toBe("Original Title");
+    expect(saveTx).toHaveBeenCalledTimes(1);
+  });
 });

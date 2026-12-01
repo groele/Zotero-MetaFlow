@@ -267,8 +267,6 @@ declare namespace _ZoteroTypes {
       "easyscholar.updateAbbreviation": boolean;
       "easyscholar.clearExtraBeforeUpdate": boolean;
       "integration.greenfrogMigrated": boolean;
-      "workflow.updateMetadata": boolean;
-      "workflow.updateJournalRankings": boolean;
       "insights.esiSourcePriority": string;
       "insights.natureSourcePriority": string;
       "insights.natureDatasetUUID": string;

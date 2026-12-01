@@ -8,12 +8,12 @@ export function setupShortcutInputs(pane: Element) {
   if (!win)
     return;
   const doc = win.document;
-  const status = doc.querySelector<HTMLElement>(".metaref-shortcut-status");
+  const status = pane.querySelector<HTMLElement>(".metaref-shortcut-status");
   if (status) {
     status.id = "metaref-shortcut-status";
     status.setAttribute("role", "status");
   }
-  const inputs = [...doc.querySelectorAll<HTMLInputElement>(".metaref-shortcut-input")];
+  const inputs = [...pane.querySelectorAll<HTMLInputElement>(".metaref-shortcut-input")];
   const prefKey = (input: HTMLInputElement) => input.getAttribute("preference")!
     .replace(`${addon.data.config.prefsPrefix}.`, "");
 
@@ -87,6 +87,7 @@ export function setupShortcutInputs(pane: Element) {
       const raw = input.value;
       if (!save(input, raw)) {
         input.value = getPref(pref as any, SHORTCUT_DEFAULTS[action]) as string;
+        input.removeAttribute("aria-invalid");
         updatePreview(input);
       }
     }, true);

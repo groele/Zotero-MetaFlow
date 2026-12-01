@@ -148,8 +148,9 @@ describe("item-info-row module", () => {
 
     expect(extraRow.hidden).toBe(false);
     expect(extraRow.style.display).toBe("");
-    expect(mockValElem.value).toBe("Citation Key: smith2020\nPMID: 123456");
-    expect(mockValElem.setAttribute).toHaveBeenCalledWith("value", "Citation Key: smith2020\nPMID: 123456");
+    // Preserve native Extra field value so manual edits do not silently strip TLDR lines.
+    expect(mockValElem.value).toBe("Citation Key: smith2020\nTLDR: The gate-tunable interband resonant\nPMID: 123456");
+    expect(mockValElem.setAttribute).not.toHaveBeenCalled();
   });
 
   it("restores extra row when tldrRow is hidden or disabled", () => {

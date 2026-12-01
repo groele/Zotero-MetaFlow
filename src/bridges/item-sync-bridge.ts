@@ -31,12 +31,12 @@ export class ItemSyncBridge implements BridgeModule {
         }
         if (this.kernel.ports.get("lint-engine")?.isSavingPhase())
           return;
-        void this.flushPendingModifies();
+        return this.flushPendingModifies();
       }),
       this.kernel.bus.on("tldr:updated", ({ itemIDs }) => {
         if (!this.active)
           return;
-        void this.kernel.ports.get("journal-insights")?.refreshPane([...itemIDs]);
+        return this.kernel.ports.get("journal-insights")?.refreshPane([...itemIDs]);
       }),
     );
   }

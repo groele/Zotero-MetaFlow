@@ -58,8 +58,11 @@ async function makeRequest(doi: string, signal?: AbortSignal): Promise<Result> {
     throw new Error(`DOI API request failed: ${req.status}`);
   }
 
-  const result: Result = req.response;
-  if (result && result.responseCode !== 1) {
+  const result = req.response as Result | null | undefined;
+  if (!result || typeof result !== "object") {
+    throw new Error("DOI resolve failed: empty response");
+  }
+  if (result.responseCode !== 1) {
     throw new Error(`DOI resolve failed: ${ErrorCodeMessage[result.responseCode]}`);
   }
 
@@ -67,12 +70,10 @@ async function makeRequest(doi: string, signal?: AbortSignal): Promise<Result> {
 }
 
 function getLongDOI(result: Result): string | undefined {
-  const longDOI = result.values
-    .find(v => v.type === "HS_ALIAS")
-    ?.data
-    .value
-    .toLocaleLowerCase();
-  return longDOI;
+  if (!Array.isArray(result.values))
+    return undefined;
+  const raw = result.values.find(v => v?.type === "HS_ALIAS")?.data?.value;
+  return typeof raw === "string" ? raw.toLocaleLowerCase() : undefined;
 }
 
 /**

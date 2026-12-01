@@ -67,12 +67,22 @@ export function setupDependencies(pane: Element) {
   const actionsPanePositionRow = typeof pane.querySelector === "function"
     ? pane.querySelector<HTMLElement>("#metaref-actions-pane-position-row")
     : null;
+  const abbrParent = controls.find(control => key(control) === "rule.require-journal-abbr");
+  const abbrSelects = typeof pane.querySelectorAll === "function"
+    ? [...pane.querySelectorAll<HTMLSelectElement>("select[data-abbr-option]")]
+    : [];
   const update = () => {
     if (signal.aborted || !pane.isConnected || !addon.data.alive)
       return;
     for (const { control, parents } of dependencies) {
       if (parents.length)
         control.disabled = parents.some(parent => !parent.control.checked);
+    }
+    if (abbrParent) {
+      for (const select of abbrSelects) {
+        select.disabled = !abbrParent.checked;
+        select.closest(".subordinate-row")?.classList.toggle("is-disabled", select.disabled);
+      }
     }
     if (auto) {
       for (const step of importSteps)
@@ -126,7 +136,23 @@ export function setupDependencies(pane: Element) {
   listen(pane, "command", update);
   listen(pane, "change", update);
   listen(pane, "syncfrompreference", schedule, true);
-  const keys = [...new Set(controls.map(key))];
+  const manualPrefKeys = [
+    "rule.require-journal-abbr.sourceMode",
+    "rule.require-journal-abbr.profile",
+    "rule.require-journal-abbr.matchMode",
+    "rule.require-journal-abbr.existingPolicy",
+    "rule.require-journal-abbr.letterCase",
+    "workflow.tldrTarget",
+    "workflow.actionsPanePosition",
+    "insights.esiSourcePriority",
+    "insights.natureSourcePriority",
+    "insights.shareMode",
+    "insights.shareSilentFormat",
+    "duplicates.defaultAction",
+    "duplicates.masterStrategy",
+    "duplicates.concurrency",
+  ];
+  const keys = [...new Set([...controls.map(key), ...manualPrefKeys])];
   observeHostPrefs(keys, syncPreferences, signal);
   update();
 }

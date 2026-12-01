@@ -48,10 +48,22 @@ export class UnifiedPrefService {
   private resolveBoundAdapter(): HostPrefsAdapter | null {
     const nextAdapter = this.adapterOverride ?? resolveHostAdapter();
     if (nextAdapter !== this.boundAdapter) {
+      if (this.boundAdapter?.unregisterObserver) {
+        for (const token of this.observerIDs) {
+          try {
+            this.boundAdapter.unregisterObserver(token);
+          }
+          catch {
+            // ignore unregister error on previous adapter
+          }
+        }
+      }
       this.cache.clear();
       this.hostObserverByKey.clear();
       this.observerIDs.length = 0;
       this.boundAdapter = nextAdapter;
+      for (const key of this.keyListeners.keys())
+        this.ensureHostObserver(key, nextAdapter);
     }
     return nextAdapter;
   }
@@ -89,8 +101,14 @@ export class UnifiedPrefService {
             if (emitBus)
               this.bus?.emit("prefs:changed", { key, value: next });
             if (listeners) {
-              for (const fn of [...listeners])
-                fn(next);
+              for (const fn of [...listeners]) {
+                try {
+                  fn(next);
+                }
+                catch {
+                  // isolate subscriber failures
+                }
+              }
             }
           }
         },
@@ -190,20 +208,28 @@ export class UnifiedPrefService {
 
   set(key: string, value: unknown): void {
     const adapter = this.resolveBoundAdapter();
+    const hadCache = this.cache.has(key);
+    const prevCache = this.cache.get(key);
     if (this.hostObserverByKey.has(key))
       this.cache.set(key, value === undefined ? UNSET_PREF : value);
     const prevWriting = this.writingKey;
     this.writingKey = key;
+    let persisted = true;
     try {
       adapter?.set?.(this.fullKey(key), value, true);
     }
     catch {
-      // ignore host set error
+      persisted = false;
+      if (hadCache)
+        this.cache.set(key, prevCache);
+      else
+        this.cache.delete(key);
     }
     finally {
       this.writingKey = prevWriting;
     }
-    this.bus?.emit("prefs:changed", { key, value });
+    if (persisted)
+      this.bus?.emit("prefs:changed", { key, value });
   }
 
   clear(key: string): void {

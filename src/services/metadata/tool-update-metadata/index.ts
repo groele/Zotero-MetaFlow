@@ -35,6 +35,7 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
     const original = item.toJSON() as TransformedData;
     // 1. extract identifiers
     const identifiers = extractIdentifiers(item);
+    const initialIdentifiers = { ...identifiers };
     if (options.reviveSnapshots && isSnapshotItem(item) && !identifiers.DOI && !identifiers.arXiv && !identifiers.PMID && !identifiers.PMCID) {
       const snapshotCandidates = await discoverSnapshotIdentifiers(item, signal);
       for (const candidate of snapshotCandidates) {
@@ -48,7 +49,6 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
           identifiers.PMCID = candidate.value;
       }
     }
-    const initialIdentifiers = { ...identifiers };
     const originalDOI = normalizeDOI(identifiers.DOI);
     const allowRelatedDOI = isPreprint(item, identifiers);
     debug("Identifiers: ", identifiers);

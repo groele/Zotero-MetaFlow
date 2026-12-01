@@ -8,6 +8,7 @@ import {
 import { cleanupResourcesSync } from "../../../utils/cleanup";
 import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../../utils/easyscholar";
 import { redrawItemValues } from "../../../utils/item-value-refresh";
+import { isWritableItem } from "../../../utils/item-write-policy";
 import { isJournalFeedback } from "../../../utils/journal-feedback";
 import { cachedJournalInsights, clearJournalInsights, getJournalInsights, loadJournalInsights } from "../../../utils/journal-insights";
 import { hasEnabledJournalMetrics, isJournalIndexEnabled } from "../../../utils/journal-permissions";
@@ -84,7 +85,7 @@ export function registerJournalPane() {
           const sidenav = button.closest("item-pane-sidenav") as Element & { container?: Element };
           const activeBody = [...refreshers.keys()].find(node => node.ownerDocument === doc && sidenav.container?.contains(node));
           const item = activeBody && journalPaneItem(activeBody);
-          if (item && !item.deleted && (typeof item.isEditable !== "function" || item.isEditable()) && supportsRankings(item) && !updating.has(item.id))
+          if (item && isWritableItem(item) && supportsRankings(item) && !updating.has(item.id))
             void completeFromNavigation(item).catch(error => logger.error(error));
         };
         doc.addEventListener("click", listener);
@@ -177,7 +178,7 @@ export function registerJournalPane() {
 }
 
 async function completeFromNavigation(item: Zotero.Item) {
-  if (!addon?.data?.alive || !item || item.deleted || (typeof item.isEditable === "function" && !item.isEditable()))
+  if (!addon?.data?.alive || !item || !isWritableItem(item))
     return;
   if (!hasEnabledJournalMetrics() || navigationQueries.has(item.id, navigationQueryKey(item)))
     return;

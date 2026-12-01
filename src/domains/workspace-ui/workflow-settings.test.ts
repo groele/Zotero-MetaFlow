@@ -213,6 +213,7 @@ describe("workflow-settings module", () => {
     const tldrOptions = {
       id: "metaref-tldr-options",
       style: { opacity: "1" },
+      classList: { toggle: vi.fn() },
       append: vi.fn(),
     };
     const tldrEnabledInput = {
@@ -314,7 +315,7 @@ describe("workflow-settings module", () => {
 
       expect(tldrCheckbox.disabled).toBe(true);
       expect(tldrSelect.disabled).toBe(true);
-      expect(tldrOptions.style.opacity).toBe("0.55");
+      expect(tldrOptions.classList.toggle).toHaveBeenLastCalledWith("is-disabled", true);
 
       // Verify re-enabling restores active state
       tldrEnabledInput.checked = true;
@@ -322,7 +323,7 @@ describe("workflow-settings module", () => {
 
       expect(tldrCheckbox.disabled).toBe(false);
       expect(tldrSelect.disabled).toBe(false);
-      expect(tldrOptions.style.opacity).toBe("1");
+      expect(tldrOptions.classList.toggle).toHaveBeenLastCalledWith("is-disabled", false);
     }
     finally {
       vi.unstubAllGlobals();

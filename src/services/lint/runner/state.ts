@@ -83,6 +83,7 @@ export class RunnerState {
     const duration = (Date.now() - this.stats.startTime) / 1000;
     const changedIDs = new Set(this.changes.map(change => change.itemID));
     const changed = changedIDs.size;
+    const normalizeSavedValue = (value: unknown) => (value === undefined || value === "" ? null : value);
     this.lastResult = {
       itemOutcomes: items.map(item => ({ itemID: item.id, processed: this.processedIDs.has(item.id), saved: this.savedValues.has(item.id), failed: this.failedItems.has(item.id || item), changed: changedIDs.has(item.id), applicable: this.applicableIDs.has(item.id) })),
       durationMs: Math.round(duration * 1000),
@@ -95,7 +96,7 @@ export class RunnerState {
       skipped: this.stats.total - this.stats.current,
       preparationFailed: this.preparationFailed,
       records: [...this.stats.records],
-      changes: this.changes.map(change => ({ ...change, saved: this.savedValues.has(change.itemID) && JSON.stringify(this.savedValues.get(change.itemID)![change.field] ?? null) === JSON.stringify(change.after) })),
+      changes: this.changes.map(change => ({ ...change, saved: this.savedValues.has(change.itemID) && JSON.stringify(normalizeSavedValue(this.savedValues.get(change.itemID)![change.field])) === JSON.stringify(normalizeSavedValue(change.after)) })),
       changed,
       unchanged: this.stats.current - changed,
       notApplicable: this.stats.current - this.applicableIDs.size,
@@ -107,6 +108,7 @@ export class RunnerState {
     this.modifiedItems.clear();
     this.itemBaselines.clear();
     this.savedValues.clear();
+    this.unsafeItems.clear();
     this.changes = [];
     DataLoader.clearBatchCache();
     this.stats = this.emptyStats();

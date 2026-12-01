@@ -100,17 +100,20 @@ function serviceKey(namespace: string, url: string, options: RequestOptions) {
   return `${namespace}:${JSON.stringify([url, normalizeHeaders(options.headers), options.responseType || "text", normalizeSuccessCodes(options.successCodes)])}`;
 }
 
+const SENSITIVE_QUERY_RE = /[?&](?:secretkey|secret_key|api_key|apikey|token|access_token)=/i;
+
 export async function rememberServiceAliases(namespace: string, url: string, aliases: string[], options: RequestOptions, response: Awaited<ReturnType<typeof requestGET>>) {
   const expires = Number((response as any)._metaflowCacheExpires);
   if (response.status !== 200 || !Number.isFinite(expires) || expires <= Date.now())
     return;
-  await storeServiceAliases(serviceKey(namespace, url, options), aliases.map(alias => serviceKey(namespace, alias, options)), { status: 200, response: String(response.response || response.responseText || ""), responseText: String(response.responseText || response.response || "") }, expires);
+  const serialized = extractResponseText(response as { response?: unknown; responseText?: unknown });
+  await storeServiceAliases(serviceKey(namespace, url, options), aliases.map(alias => serviceKey(namespace, alias, options)), { status: 200, response: serialized, responseText: serialized }, expires);
 }
 
 /** Share public lookups only; authenticated metadata services never use this cache. */
 export async function requestCachedGET(url: string, options: RequestOptions = {}, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  if (options.headers && Object.keys(options.headers).some(header => SENSITIVE_HEADER_RE.test(header)))
+  if (SENSITIVE_QUERY_RE.test(url) || (options.headers && Object.keys(options.headers).some(header => SENSITIVE_HEADER_RE.test(header))))
     return requestGET(url, options, signal);
   const key = JSON.stringify([url, options.responseType || "text", normalizeSuccessCodes(options.successCodes), normalizeHeaders(options.headers)]);
   return cachedGET(url, options, signal, publicRequests, key, PUBLIC_CACHE_TTL);
@@ -136,6 +139,19 @@ function trimRequests(store: Map<string, CachedRequest>) {
   }
 }
 
+function extractResponseText(result: { response?: unknown; responseText?: unknown }): string {
+  if (typeof result.response === "object" && result.response !== null)
+    return JSON.stringify(result.response);
+  try {
+    if (typeof result.responseText === "string" && result.responseText)
+      return result.responseText;
+  }
+  catch {
+    // Accessing responseText throws InvalidStateError when responseType !== "" / "text".
+  }
+  return typeof result.response === "string" ? result.response : "";
+}
+
 async function cachedGET(url: string, options: RequestOptions, signal: AbortSignal | undefined, store: Map<string, CachedRequest>, key: string, ttl: number) {
   signal?.throwIfAborted();
   let entry = store.get(key);
@@ -150,9 +166,12 @@ async function cachedGET(url: string, options: RequestOptions, signal: AbortSign
       created.settled = true;
       let valid = result.status === undefined || result.status === 200;
       let lifetime = ttl;
+      const serialized = extractResponseText(result as { response?: unknown; responseText?: unknown });
       if (store === serviceRequests) {
         try {
-          const data = JSON.parse(String(result.responseText || result.response || ""));
+          const data = typeof result.response === "object" && result.response !== null
+            ? result.response as Record<string, any>
+            : JSON.parse(serialized);
           valid = result.status === 200 && (
             key.startsWith("easyscholar:")
               ? data.code === 200
@@ -172,17 +191,17 @@ async function cachedGET(url: string, options: RequestOptions, signal: AbortSign
         }
         catch { valid = false; }
       }
-      created.bytes = textEncoder.encode(typeof result.response === "string" ? result.response : JSON.stringify(result.response || result.responseText || "")).byteLength;
+      created.bytes = textEncoder.encode(serialized).byteLength;
       if (created.bytes > SERVICE_CACHE_ENTRY_BYTES)
         valid = false;
       if (!valid && store.get(key) === created)
         store.delete(key);
       created.expires = Math.min(Date.now() + lifetime, Number((result as any)._metaflowCacheExpires) || Number.POSITIVE_INFINITY);
       if (valid && store === serviceRequests && !(result as any)._metaflowCacheExpires)
-        void storeServiceCache(key, { status: 200, response: String(result.response || result.responseText || ""), responseText: String(result.responseText || result.response || "") }, created.expires);
+        void storeServiceCache(key, { status: 200, response: serialized, responseText: serialized }, created.expires);
       trimRequests(store);
       if (store === serviceRequests)
-        return { status: result.status, response: result.response, responseText: result.responseText, _metaflowCacheExpires: created.expires } as unknown as Awaited<ReturnType<typeof requestGET>>;
+        return { status: result.status, response: result.response, responseText: serialized, _metaflowCacheExpires: created.expires } as unknown as Awaited<ReturnType<typeof requestGET>>;
       return result;
     }).catch((error) => {
       created.settled = true;

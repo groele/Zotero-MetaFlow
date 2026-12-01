@@ -8,6 +8,7 @@ import {
   supportsSection,
 } from "../../../services/metadata/preprint-status";
 import { isEasyScholarFieldEnabled } from "../../../utils/easyscholar";
+import { isWritableItem } from "../../../utils/item-write-policy";
 import { cachedJournalInsights, getJournalInsights } from "../../../utils/journal-insights";
 import { presentJournalInsights } from "../../../utils/journal-insights-presentation";
 import { isJournalIndexEnabled } from "../../../utils/journal-permissions";
@@ -130,7 +131,7 @@ async function renderInsightsCard(
             : "retracted")
     : "";
   const noticeDOI = noticeMatch?.[2]?.trim() || "";
-  const editable = Boolean(supportsRankings(item) && typeof item.isEditable === "function" && item.isEditable());
+  const editable = Boolean(supportsRankings(item) && isWritableItem(item));
   const messages = options.queryMessages.get(item.id)?.filter(message => message.message !== getString("journal-rankings-query-complete")) || [];
 
   const cardCacheKey = computeJournalCardCacheKey({
@@ -180,6 +181,7 @@ async function renderInsightsCard(
   const noticeLink = container.querySelector<HTMLAnchorElement>("[data-editorial-notice-link='true']");
   if (noticeLink && noticeDOI) {
     noticeLink.addEventListener("click", (e) => {
+      e.preventDefault();
       e.stopPropagation();
       Zotero.launchURL(`https://doi.org/${noticeDOI}`);
     });

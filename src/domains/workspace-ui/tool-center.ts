@@ -1,4 +1,5 @@
 import { showZoteroDirectory } from "../../utils/directories";
+import { isWritableItem } from "../../utils/item-write-policy";
 import { getString } from "../../utils/locale";
 import { preferenceListeners } from "../../utils/preference-listeners";
 import { MENU_GROUPS } from "./menu";
@@ -24,7 +25,7 @@ export function setupToolCenter(pane: Element) {
   preferenceListeners(pane)(button, "command", async () => {
     const key = select.value;
     const items = Zotero.getActiveZoteroPane()?.getSelectedItems() || [];
-    if (!key.startsWith("show-") && !items.some(item => item.isRegularItem() && !item.deleted && item.isEditable())) {
+    if (!key.startsWith("show-") && !items.some(item => item.isRegularItem() && isWritableItem(item))) {
       status.textContent = getString("workflow-tool-no-selection");
       return;
     }
@@ -39,13 +40,16 @@ export function setupToolCenter(pane: Element) {
         await addon.hooks.onLintInBatch(key, items, { review: true });
       else
         await addon.hooks.onLintInBatch(key as ID, items);
-      status.textContent = getString("workflow-tool-finished");
+      if (pane.isConnected && addon.data.alive)
+        status.textContent = getString("workflow-tool-finished");
     }
     catch (error) {
-      status.textContent = String(error);
+      if (pane.isConnected && addon.data.alive)
+        status.textContent = String(error);
     }
     finally {
-      button.disabled = false;
+      if (pane.isConnected)
+        button.disabled = false;
     }
   });
 }

@@ -70,12 +70,17 @@ export function registerNativeDuplicatePane(win: Window) {
     };
     button.addEventListener("click", () => {
       if (active) {
-        status.textContent = getString("duplicates-already-running");
+        const message = getString("duplicates-already-running");
+        if (feedback?.isConnected)
+          status.textContent = message;
+        else
+          new ztoolkit.ProgressWindow(addon.data.config.addonName, { closeOnClick: true, closeTime: 3000 }).createLine({ text: message }).show();
         return;
       }
       const libraryIDs = selectedLibraryIDs((win as any).ZoteroPane);
       if (libraryIDs.length !== 1) {
-        status.textContent = getString("duplicates-select-one-library");
+        const message = getString("duplicates-select-one-library");
+        new ztoolkit.ProgressWindow(addon.data.config.addonName, { closeOnClick: true, closeTime: 3000 }).createLine({ text: message }).show();
         return;
       }
       const libraryID = libraryIDs[0];

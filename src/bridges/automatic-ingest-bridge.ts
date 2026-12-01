@@ -7,7 +7,7 @@ export class AutomaticIngestBridge implements BridgeModule {
 
   private active = false;
   private disposer?: Disposable;
-  private pendingIngest?: Promise<void>;
+  private readonly pendingIngests = new Set<Promise<void>>();
 
   constructor(private readonly kernel: PluginKernel) {}
 
@@ -16,16 +16,19 @@ export class AutomaticIngestBridge implements BridgeModule {
       return;
     this.active = true;
     this.disposer = this.kernel.bus.on("notifier:event", (payload) => {
-      const task = this.handleNotifierEvent(payload).finally(() => {
-        if (this.pendingIngest === task)
-          this.pendingIngest = undefined;
+      const task = this.handleNotifierEvent(payload);
+      const tracked = task.finally(() => {
+        this.pendingIngests.delete(tracked);
       });
-      this.pendingIngest = task;
+      this.pendingIngests.add(tracked);
+      return task;
     });
   }
 
   public flushPendingIngest(): Promise<void> | undefined {
-    return this.pendingIngest;
+    if (!this.pendingIngests.size)
+      return undefined;
+    return Promise.allSettled([...this.pendingIngests]).then(() => {});
   }
 
   public async handleNotifierEvent(payload: NotifierEventPayload): Promise<void> {
@@ -41,7 +44,7 @@ export class AutomaticIngestBridge implements BridgeModule {
 
   public stop(): void {
     this.active = false;
-    this.pendingIngest = undefined;
+    this.pendingIngests.clear();
     this.disposer?.();
     this.disposer = undefined;
   }
