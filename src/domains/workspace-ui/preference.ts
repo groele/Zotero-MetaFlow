@@ -126,11 +126,8 @@ export function registerPrefsScripts(_window: Window) {
       try {
         const hostAddon = resolveAddonHost();
         const cacheService = hostAddon?.services?.cache;
-        const kernelBus = hostAddon?.kernel?.bus;
         if (cacheService) {
           await cacheService.clearApiCaches();
-          if (kernelBus?.emit)
-            kernelBus.emit("cache:clear-requested", { target: "memory" });
         }
         else {
           clearRequestCache();

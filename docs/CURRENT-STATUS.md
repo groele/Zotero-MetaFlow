@@ -1,6 +1,6 @@
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated: 2026-11-29 · Version: **17.4.6**
+Updated: 2026-12-02 · Version: **17.4.9**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -20,8 +20,8 @@ This document records the authoritative runtime status, compatibility boundaries
 | Tier | Command | Current Scope | What It Does **Not** Prove |
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
-| **L2 Architecture Guard** | `pnpm run guard` | **25** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **133** test files / **860** Vitest cases covering rules, runner, caching, journal identity, HTTP transport policy, and API boundaries | Real Zotero GUI, live external API quotas |
+| **L2 Architecture Guard** | `pnpm run guard` | **28** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction) | Live UI interaction flows |
+| **L3 Unit Tests** | `pnpm run test:unit` | **137** test files / **875** Vitest cases covering rules, runner, categorized caching, audit trail, journal identity, HTTP transport policy, and API boundaries | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
 | **Full GUI E2E** | `pnpm test:e2e` | Not executed in this patch cycle | Live GUI workflows (batch rename cancellation, live EasyScholar/Crossref network retries) |
 

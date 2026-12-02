@@ -1,4 +1,12 @@
 import type { EasyScholarField, EasyScholarRank } from "./easyscholar";
+import { resolveZoteroHost } from "../kernel/host-globals";
+import { recordCacheAuditEvent } from "./cache-audit";
+import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
+import {
+  JOURNAL_RANKINGS_FILE,
+  LEGACY_JOURNAL_RANKINGS_FILE,
+  metaflowCacheDirectory,
+} from "./cache-paths";
 import { EASYSCHOLAR_FIELD_DEFINITIONS } from "./easyscholar";
 import { extractValidISSNs, normalizeJournalTitle } from "./journal-identity";
 import { createLogger } from "./logger";
@@ -10,6 +18,7 @@ const entries = new Map<string, Entry>();
 const MAX_ENTRIES = 20_000;
 const MEMBERSHIP_FIELDS = new Set<EasyScholarField>(["sci", "ssci", "ei", "utd24", "ft50", "cssci", "pku", "cscd", "technologyCore"]);
 let ready: Promise<void> | undefined;
+let loadedPath: string | undefined;
 let writes = Promise.resolve();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let revision = 0;
@@ -17,10 +26,20 @@ let dirty = false;
 let queuedRevision = -1;
 let readOnly = false;
 let generation = 0;
+let lastBackupAt = 0;
+let pendingLegacyMigration = false;
 
-function filePath() {
-  return typeof IOUtils !== "undefined" && (Zotero as any).Profile?.dir
-    ? PathUtils.join((Zotero as any).Profile.dir, "metaflow-journal-rankings-v1.json")
+export function journalRankingIndexPath(): string | undefined {
+  const host = resolveZoteroHost();
+  return typeof IOUtils !== "undefined" && typeof PathUtils !== "undefined" && host?.Profile?.dir
+    ? PathUtils.join(metaflowCacheDirectory(), JOURNAL_RANKINGS_FILE)
+    : undefined;
+}
+
+function legacyFilePath(): string | undefined {
+  const host = resolveZoteroHost();
+  return typeof IOUtils !== "undefined" && typeof PathUtils !== "undefined" && host?.Profile?.dir
+    ? PathUtils.join(host.Profile.dir, LEGACY_JOURNAL_RANKINGS_FILE)
     : undefined;
 }
 
@@ -34,21 +53,70 @@ function keys(item: Zotero.Item) {
   return [...issns.map(value => `${type}:issn:${value}`), ...(normalized ? [`${type}:title:${normalized}`] : [])];
 }
 
+function ingestStoreEntries(rawEntries: Record<string, Entry>) {
+  for (const [key, entry] of Object.entries(rawEntries).slice(-MAX_ENTRIES)) {
+    if (!key || !Number.isSafeInteger(entry?.updatedAt) || entry.updatedAt < 0 || !entry.values || typeof entry.values !== "object" || Array.isArray(entry.values))
+      continue;
+    const values: Entry["values"] = {};
+    for (const field of EASYSCHOLAR_FIELD_DEFINITIONS) {
+      const value = entry.values[field.key];
+      if (typeof value === "string" && value.trim())
+        values[field.key] = value.trim();
+    }
+    // An explicit empty snapshot records a removal. Dropping it would let
+    // an older alias restore the removed membership after a restart.
+    if (Object.keys(values).length || Object.keys(entry.values).length === 0) {
+      const issns = Array.isArray(entry.issns) ? [...new Set(entry.issns.filter(value => typeof value === "string" && /^\d{7}[\dX]$/.test(value)))] : undefined;
+      const removed = Array.isArray(entry.removed) ? [...new Set(entry.removed.filter(field => MEMBERSHIP_FIELDS.has(field)))] : undefined;
+      entries.set(key, { updatedAt: entry.updatedAt, values, ...issns && { issns }, ...removed?.length && { removed } });
+    }
+  }
+}
+
 async function load() {
+  const currentPath = journalRankingIndexPath();
+  if (loadedPath && currentPath !== loadedPath)
+    resetJournalRankingIndex();
+  loadedPath = currentPath;
   ready ||= (async () => {
     const token = generation;
-    const path = filePath();
-    if (!path)
+    const primary = currentPath;
+    if (!primary)
       return;
-    try {
-      if (!(await IOUtils.exists(path)))
-        return;
-      const store = await IOUtils.readJSON(path) as Store;
+    const legacy = legacyFilePath();
+    const candidates: Array<{ path: string; kind: "primary" | "backup" | "legacy" }> = [
+      { path: primary, kind: "primary" },
+      { path: `${primary}.bak`, kind: "backup" },
+      ...(legacy && legacy !== primary ? [{ path: legacy, kind: "legacy" as const }] : []),
+    ];
+    let primaryCorrupt = false;
+    for (const candidate of candidates) {
+      if (candidate.kind === "legacy" && primaryCorrupt)
+        break;
+      const outcome = await readJsonOutcome<Store>(candidate.path);
       if (token !== generation)
         return;
+      if (outcome.status === "missing")
+        continue;
+      if (outcome.status === "io-error" || outcome.status === "oversized") {
+        readOnly = true;
+        logger.warn("Unable to load local journal rankings; preserving the file and using session-only updates", outcome.status === "io-error" ? outcome.error : outcome.bytes);
+        void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "journal-rankings", outcome: "blocked", actor: "system", noteCode: "io-error" });
+        return;
+      }
+      if (outcome.status === "corrupt") {
+        if (candidate.kind === "primary") {
+          primaryCorrupt = true;
+          await quarantineCorruptCacheFile(candidate.path);
+          void recordCacheAuditEvent({ category: "recovery", action: "corrupt-quarantined", target: "journal-rankings", outcome: "warning", actor: "system", noteCode: "corrupt-json" });
+        }
+        continue;
+      }
+      const store = outcome.data;
       if (store.version > 1) {
         readOnly = true;
         logger.warn("Journal ranking index uses a newer format; preserving the file without rewriting it");
+        void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "journal-rankings", outcome: "blocked", actor: "system", noteCode: "version-protected" });
         return;
       }
       if (store.version !== 1 || !store.entries || typeof store.entries !== "object" || Array.isArray(store.entries)) {
@@ -56,29 +124,18 @@ async function load() {
         logger.warn("Journal ranking index has an unrecognized structure; preserving the file without rewriting it");
         return;
       }
-      for (const [key, entry] of Object.entries(store.entries).slice(-MAX_ENTRIES)) {
-        if (!key || !Number.isSafeInteger(entry?.updatedAt) || entry.updatedAt < 0 || !entry.values || typeof entry.values !== "object" || Array.isArray(entry.values))
-          continue;
-        const values: Entry["values"] = {};
-        for (const field of EASYSCHOLAR_FIELD_DEFINITIONS) {
-          const value = entry.values[field.key];
-          if (typeof value === "string" && value.trim())
-            values[field.key] = value.trim();
-        }
-        // An explicit empty snapshot records a removal. Dropping it would let
-        // an older alias restore the removed membership after a restart.
-        if (Object.keys(values).length || Object.keys(entry.values).length === 0) {
-          const issns = Array.isArray(entry.issns) ? [...new Set(entry.issns.filter(value => typeof value === "string" && /^\d{7}[\dX]$/.test(value)))] : undefined;
-          const removed = Array.isArray(entry.removed) ? [...new Set(entry.removed.filter(field => MEMBERSHIP_FIELDS.has(field)))] : undefined;
-          entries.set(key, { updatedAt: entry.updatedAt, values, ...issns && { issns }, ...removed?.length && { removed } });
-        }
+      ingestStoreEntries(store.entries);
+      if (candidate.kind === "backup") {
+        dirty = true;
+        revision++;
+        void recordCacheAuditEvent({ category: "recovery", action: "backup-restored", target: "journal-rankings", outcome: "warning", actor: "system", metrics: { entries: entries.size } });
       }
-    }
-    catch (error) {
-      if (token !== generation)
-        return;
-      readOnly = true;
-      logger.warn("Unable to load local journal rankings; preserving the file and using session-only updates", error);
+      else if (candidate.kind === "legacy") {
+        dirty = true;
+        pendingLegacyMigration = true;
+        revision++;
+      }
+      return;
     }
   })();
   await ready;
@@ -117,12 +174,8 @@ function matchingSnapshot(item: Zotero.Item) {
     const conflicting = issns.length && entry.issns?.length && !entry.issns.some(value => issns.includes(value));
     if (conflicting)
       continue;
-    // Legacy title rows have no identity evidence. Keep an explicit ISSN's
-    // established precedence until a verified update supplies that evidence.
     if (knownISSN && key.includes(":title:") && !entry.issns?.length)
       continue;
-    // Follow only identities already recorded by eligible snapshots. This
-    // repairs older print/electronic aliases without a full index scan.
     for (const issn of entry.issns || [])
       candidates.add(`${type}:issn:${issn}`);
     if (!latest || entry.updatedAt > latest.updatedAt)
@@ -133,8 +186,6 @@ function matchingSnapshot(item: Zotero.Item) {
 
 export function readJournalRankingIndex(item: Zotero.Item, fallback?: ReadonlyMap<EasyScholarField, string>) {
   const { latest } = matchingSnapshot(item);
-  // Every saved entry is a complete snapshot. Mixing older aliases into the
-  // latest one can revive a deliberately removed value.
   const values = new Map([...fallback || [], ...Object.entries(latest?.values || {}) as [EasyScholarField, string][]]);
   for (const field of latest?.removed || [])
     values.delete(field);
@@ -205,7 +256,7 @@ export async function flushJournalRankingIndex() {
     clearTimeout(timer);
     timer = undefined;
   }
-  const path = filePath();
+  const path = journalRankingIndexPath();
   if (!path)
     return;
   if (readOnly || !dirty || queuedRevision === revision)
@@ -214,9 +265,18 @@ export async function flushJournalRankingIndex() {
   queuedRevision = token;
   const data: Store = { version: 1, entries: Object.fromEntries(entries) };
   const write = writes.catch(() => {}).then(async () => {
+    await IOUtils.makeDirectory?.(metaflowCacheDirectory(), { ignoreExisting: true, createAncestors: true });
+    if (typeof IOUtils.copy === "function" && await IOUtils.exists?.(path) && Date.now() - lastBackupAt >= 600_000) {
+      await IOUtils.copy(path, `${path}.bak`).catch(() => {});
+      lastBackupAt = Date.now();
+    }
     await IOUtils.writeJSON(path, data, { tmpPath: `${path}.tmp` });
     if (revision === token)
       dirty = false;
+    if (pendingLegacyMigration) {
+      pendingLegacyMigration = false;
+      void recordCacheAuditEvent({ category: "recovery", action: "legacy-migrated", target: "journal-rankings", outcome: "ok", actor: "system", metrics: { entries: entries.size } });
+    }
   }).catch((error) => {
     if (queuedRevision === token)
       queuedRevision = -1;
@@ -224,6 +284,46 @@ export async function flushJournalRankingIndex() {
   });
   writes = write;
   await write;
+}
+
+export async function getJournalRankingIndexStatus() {
+  await load();
+  return {
+    entries: entries.size,
+    readOnly,
+    path: journalRankingIndexPath(),
+  };
+}
+
+export async function exportJournalRankingIndexJson(): Promise<string> {
+  await load();
+  return `${JSON.stringify({
+    format: "metaflow-journal-rankings",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    entries: Object.fromEntries(entries),
+  }, null, 2)}\n`;
+}
+
+export async function clearJournalRankingIndex(): Promise<number> {
+  await load();
+  if (readOnly)
+    throw new Error("A newer or protected journal ranking index format cannot be cleared by this version.");
+  const removedCount = entries.size;
+  generation++;
+  entries.clear();
+  pendingLegacyMigration = false;
+  dirty = true;
+  revision++;
+  await flushJournalRankingIndex();
+  const path = journalRankingIndexPath();
+  if (path && typeof IOUtils?.remove === "function") {
+    await IOUtils.remove(`${path}.bak`, { ignoreAbsent: true }).catch(() => {});
+    const legacy = legacyFilePath();
+    if (legacy && legacy !== path)
+      await IOUtils.remove(legacy, { ignoreAbsent: true }).catch(() => {});
+  }
+  return removedCount;
 }
 
 export function resetJournalRankingIndex() {
@@ -234,8 +334,10 @@ export function resetJournalRankingIndex() {
   }
   entries.clear();
   ready = undefined;
+  loadedPath = undefined;
   dirty = false;
   readOnly = false;
+  pendingLegacyMigration = false;
   queuedRevision = -1;
   revision++;
 }

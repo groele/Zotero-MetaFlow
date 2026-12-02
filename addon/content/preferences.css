@@ -1277,3 +1277,153 @@ groupbox:has(#metaref) > label:first-child {
   margin: 0;
   font-size: 14px;
 }
+
+#metaref #metaref-data-settings .metaref-maint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block: 8px 10px;
+}
+
+#metaref #metaref-data-settings .metaref-maint-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--metaref-p-border);
+  background-color: var(--metaref-p-card-bg);
+  box-sizing: border-box;
+}
+
+#metaref #metaref-data-settings .metaref-maint-info {
+  flex: 1 1 20em;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+#metaref #metaref-data-settings .metaref-maint-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+#metaref #metaref-data-settings .metaref-maint-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--metaref-p-text);
+}
+
+#metaref #metaref-data-settings .metaref-maint-file {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: color-mix(in srgb, currentColor 6%, transparent);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  color: var(--metaref-p-muted);
+}
+
+#metaref #metaref-data-settings .metaref-maint-desc {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--metaref-p-muted);
+}
+
+#metaref #metaref-data-settings .metaref-maint-metrics {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--metaref-p-text);
+  opacity: 0.88;
+}
+
+#metaref #metaref-data-settings .metaref-maint-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#metaref #metaref-data-settings .metaref-maint-btns > button {
+  font-size: 14px;
+  margin: 0;
+}
+
+#metaref #metaref-data-settings .metaref-audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+#metaref #metaref-data-settings .metaref-audit-item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--metaref-p-divider);
+  background-color: color-mix(in srgb, currentColor 2%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+@container metaref-settings (max-width: 34em) {
+  #metaref #metaref-data-settings .metaref-audit-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+#metaref #metaref-data-settings .metaref-audit-time {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  color: var(--metaref-p-muted);
+  white-space: nowrap;
+}
+
+#metaref #metaref-data-settings .metaref-audit-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--metaref-p-accent);
+  background: color-mix(in srgb, var(--metaref-p-accent) 12%, transparent);
+  white-space: nowrap;
+}
+
+#metaref #metaref-data-settings .metaref-audit-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--metaref-p-text);
+}
+
+#metaref #metaref-data-settings .metaref-audit-outcome {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="ok"] {
+  color: var(--metaref-p-accent);
+}
+
+#metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="warning"],
+#metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="blocked"] {
+  color: #b45309;
+}
+
+#metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="failed"] {
+  color: #dc2626;
+}
+
+#metaref #metaref-data-settings .metaref-audit-empty {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--metaref-p-muted);
+}

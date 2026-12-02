@@ -1,4 +1,14 @@
-import { API_CACHE_FILE, metaflowCacheDirectory, OPERATION_HISTORY_FILE } from "./cache-paths";
+import type { CacheAuditActor } from "./cache-audit";
+import { flushCacheAudit, recordCacheAuditEvent } from "./cache-audit";
+import { sweepOwnedCacheArtifacts } from "./cache-hygiene";
+import {
+  API_CACHE_FILE,
+  CACHE_AUDIT_FILE,
+  JOURNAL_RANKINGS_FILE,
+  metaflowCacheDirectory,
+  OPERATION_HISTORY_FILE,
+} from "./cache-paths";
+import { flushJournalRankingIndex } from "./journal-ranking-index";
 import { createLogger } from "./logger";
 import { flushRuntimeData, getRuntimeDataStatus, readRuntimeData } from "./runtime-data-storage";
 import { flushServiceCache, getServiceCacheStatus } from "./service-cache-storage";
@@ -7,6 +17,7 @@ const logger = createLogger("cache-maintenance");
 let interval: ReturnType<typeof setInterval> | undefined;
 let initialTimer: ReturnType<typeof setTimeout> | undefined;
 let maintenance: Promise<void> | undefined;
+let lastSweepAt = 0;
 
 const OWNED_CACHE_FILES = [
   API_CACHE_FILE,
@@ -15,16 +26,19 @@ const OWNED_CACHE_FILES = [
   `${OPERATION_HISTORY_FILE}.bak`,
   `${OPERATION_HISTORY_FILE}.tmp`,
   `${OPERATION_HISTORY_FILE}.bak.tmp`,
+  JOURNAL_RANKINGS_FILE,
+  `${JOURNAL_RANKINGS_FILE}.bak`,
+  `${JOURNAL_RANKINGS_FILE}.tmp`,
+  `${JOURNAL_RANKINGS_FILE}.bak.tmp`,
+  CACHE_AUDIT_FILE,
+  `${CACHE_AUDIT_FILE}.bak`,
+  `${CACHE_AUDIT_FILE}.tmp`,
+  `${CACHE_AUDIT_FILE}.bak.tmp`,
 ] as const;
 
-const LEGACY_CACHE_FILES = [
-  "api-responses-v1.json",
-  "api-responses-v1.json.tmp",
-  "operation-history-v1.json",
-  "operation-history-v1.json.bak",
-  "operation-history-v1.json.tmp",
-  "operation-history-v1.json.bak.tmp",
-] as const;
+export function getLastCacheSweepAt(): number {
+  return lastSweepAt;
+}
 
 export async function getCacheUsage() {
   const [api, history, runtime] = await Promise.all([getServiceCacheStatus(), readRuntimeData(), getRuntimeDataStatus()]);
@@ -44,25 +58,49 @@ export async function getCacheUsage() {
   return { ...api, readOnly: api.readOnly || runtime.readOnly, runs: history.runs.length, diskBytes };
 }
 
-export function cleanExpiredCaches(): Promise<void> {
+export function cleanExpiredCaches(actor: CacheAuditActor = "user"): Promise<void> {
   if (maintenance)
     return maintenance;
   maintenance = (async () => {
-    await readRuntimeData();
-    const results = await Promise.allSettled([flushServiceCache(), flushRuntimeData()]);
-    if (typeof IOUtils !== "undefined" && typeof IOUtils.remove === "function") {
-      const dir = metaflowCacheDirectory();
-      for (const legacy of LEGACY_CACHE_FILES) {
-        try {
-          await IOUtils.remove(PathUtils.join(dir, legacy), { ignoreAbsent: true });
-        }
-        catch (error) {
-          logger.debug("Ignoring legacy cache removal failure", legacy, error);
-        }
-      }
-    }
-    if (results.some(result => result.status === "rejected" || result.value === false))
+    const beforeHistory = await readRuntimeData();
+    const beforeApi = typeof getServiceCacheStatus === "function" ? await Promise.resolve(getServiceCacheStatus()).catch(() => undefined) : undefined;
+    const results = await Promise.allSettled([
+      flushServiceCache(),
+      flushRuntimeData(),
+      flushJournalRankingIndex(),
+    ]);
+    const swept = await sweepOwnedCacheArtifacts();
+    lastSweepAt = Date.now();
+    if (results.some(result => result.status === "rejected" || result.value === false)) {
+      await recordCacheAuditEvent({
+        category: "maintenance",
+        action: "clean-expired",
+        target: "all",
+        outcome: "failed",
+        actor,
+        metrics: { swept: swept.totalRemoved },
+        noteCode: "flush-failed",
+      });
+      await flushCacheAudit().catch(() => {});
       throw new Error("Cache maintenance could not persist all data");
+    }
+    const afterApi = typeof getServiceCacheStatus === "function" ? await Promise.resolve(getServiceCacheStatus()).catch(() => undefined) : undefined;
+    const prunedEntries = beforeApi && afterApi ? Math.max(0, beforeApi.entries - afterApi.entries) : 0;
+    if (actor === "user" || prunedEntries > 0 || swept.totalRemoved > 0) {
+      await recordCacheAuditEvent({
+        category: "maintenance",
+        action: "clean-expired",
+        target: "all",
+        outcome: "ok",
+        actor,
+        metrics: {
+          entries: prunedEntries,
+          runs: beforeHistory.runs.length,
+          swept: swept.totalRemoved,
+        },
+      });
+      await flushCacheAudit().catch(() => {});
+    }
   })().finally(() => { maintenance = undefined; });
   return maintenance;
 }
@@ -70,7 +108,7 @@ export function cleanExpiredCaches(): Promise<void> {
 export function startCacheMaintenance() {
   if (interval)
     return;
-  const run = () => void cleanExpiredCaches().catch(error => logger.debug("Cache maintenance failed", error));
+  const run = () => void cleanExpiredCaches("scheduled").catch(error => logger.debug("Cache maintenance failed", error));
   interval = setInterval(run, 10 * 60_000);
   initialTimer = setTimeout(() => {
     initialTimer = undefined;

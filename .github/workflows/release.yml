@@ -17,6 +17,7 @@ jobs:
           fetch-depth: 0
       - name: Verify annotated tag and committed release artifact
         run: |
+          git fetch --no-tags origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           python3 scripts/release-tags.py --tag "$GITHUB_REF_NAME"
           python3 scripts/verify-release.py
       - name: Publish the verified installer unchanged

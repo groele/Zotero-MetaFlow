@@ -14,6 +14,8 @@ import { getPref } from "../../utils/prefs";
 import { invalidateSupplementalJournalTitle } from "../../utils/supplemental-journals";
 import { registerExtraColumns, unregisterExtraColumns } from "./item-tree";
 import {
+  clearJournalPaneFragmentCache,
+  getJournalPaneFragmentCacheStats,
   refreshJournalInsights,
   refreshJournalPane,
   registerJournalPane,
@@ -64,6 +66,19 @@ export class JournalInsightsDomainModule implements DomainModule {
     registerExtraColumns();
     registerJournalPane();
     this.ensurePortRegistered();
+    const cacheService = resolveAddonHost()?.services?.cache;
+    if (cacheService?.registerMemoryCleaner) {
+      this.disposers.push(cacheService.registerMemoryCleaner("journal-pane", () => {
+        clearJournalPaneFragmentCache();
+        clearJournalInsights();
+      }));
+    }
+    if (cacheService?.registerMemoryReporter) {
+      this.disposers.push(cacheService.registerMemoryReporter("journal-pane", () => {
+        const stats = getJournalPaneFragmentCacheStats();
+        return { id: "journal-pane", entries: stats.generation, hits: stats.hits, misses: stats.misses };
+      }));
+    }
     this.disposers.push(
       this.kernel.bus.on("journal:refresh-requested", ({ itemIDs, reloadInsights }) => {
         const task = reloadInsights

@@ -27,6 +27,7 @@ export class ServiceContainer {
       "cache:clear-requested",
       ({ target }: { target: CacheClearTarget }) => this.cache.clearByTarget(target),
     );
+    const auditSub = this.kernel.bus.on("cache:audit-recorded", () => {});
     const notifierSub = this.kernel.notifier.subscribe(["item"], (ev: NotifierEventPayload) => {
       if (ev.type !== "item")
         return;
@@ -41,7 +42,7 @@ export class ServiceContainer {
         clearDuplicateSearchCache();
     });
 
-    this.disposables.push(prefsSub, cacheSub, notifierSub);
+    this.disposables.push(prefsSub, cacheSub, auditSub, notifierSub);
   }
 
   public dispose(): void {

@@ -4,18 +4,18 @@
 
 _Connect each step of research._
 
-`60 governance rules` · `27 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
+`60 governance rules` · `28 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.8-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.7)
+[![Version](https://img.shields.io/badge/version-17.4.9-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.9)
 
 17.4.7 turns title search off by default and makes automatic import follow that preference. Sidebar actions no longer report a clean pass when the result is missing or only warnings remain.
 
 17.4.6 adds a machine-enforced zero-network guard for local standard rules, global `defineRule` ID uniqueness verification, and automated README count synchronization (25 architecture guards total); renames `complete-issn` to `tool-complete-issn`; tightens NJAU supplemental journal identity checks (rejecting responses without title/ISSN) with plaintext HTTP default-off disclosure; includes normalized `successCodes` in HTTP cache keys; adds bilingual notices for non-reversible attachment file renames and staged workflow commits; and adds [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) alongside non-commercial redistribution disclosures for bundled reference datasets.
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-860%20unit%20%7C%2027%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests Passing](https://img.shields.io/badge/tests-875%20unit%20%7C%2028%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 Installation](#installation) · [✨ Key Highlights](#highlights) · [🛠️ Feature Matrix](#features) · [🚀 Quick Start](#quick-start) · [⚙️ Settings Guide](#settings) · [🛡️ Architecture & Safety](#architecture) · [🌐 Compatibility](#compatibility) · [❓ Troubleshooting & FAQ](#troubleshooting) · [🔗 Flow Series](#series) · [📄 Credits & License](#license)
 

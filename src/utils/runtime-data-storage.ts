@@ -1,9 +1,12 @@
 import type { BatchResult } from "../services/lint/runner";
 import type { RuntimeData, RuntimeItem, RuntimeRun, RuntimeStage } from "./runtime-data-policy";
+import { resolveZoteroHost } from "../kernel/host-globals";
+import { recordCacheAuditEvent } from "./cache-audit";
+import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
 import { metaflowCacheDirectory, OPERATION_HISTORY_FILE } from "./cache-paths";
 import { boundRuntimeRuns, normalizeRuntimeRun, RUNTIME_HISTORY_BYTES } from "./runtime-data-policy";
 
-const logger = { debug: (...args: unknown[]) => Zotero.debug(`[MetaFlow runtime-data] ${args.map(String).join(" ")}`) };
+const logger = { debug: (...args: unknown[]) => resolveZoteroHost()?.debug?.(`[MetaFlow runtime-data] ${args.map(String).join(" ")}`) };
 
 export class RuntimeDataStore {
   private ready?: Promise<void>;
@@ -22,30 +25,51 @@ export class RuntimeDataStore {
 
   private async load() {
     this.ready ||= (async () => {
+      let sawIoError = false;
+      let sawCorrupt = false;
       for (const path of [this.file, `${this.file}.bak`]) {
-        try {
-          if (!await IOUtils.exists(path))
-            continue;
-          if ((await IOUtils.stat(path)).size! > RUNTIME_HISTORY_BYTES * 2)
-            continue;
-          const data = await IOUtils.readJSON(path) as Partial<RuntimeData>;
-          if (typeof data?.version === "number" && data.version > 1) {
+        const outcome = await readJsonOutcome<Partial<RuntimeData>>(path, RUNTIME_HISTORY_BYTES * 2);
+        if (outcome.status === "missing")
+          continue;
+        if (outcome.status === "io-error" || outcome.status === "oversized") {
+          sawIoError = true;
+          if (path === this.file) {
             this.readOnly = true;
+            void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "operation-history", outcome: "blocked", actor: "system", noteCode: outcome.status === "oversized" ? "oversized" : "io-error" });
             return;
           }
-          if (data?.version !== 1 || !Array.isArray(data.runs))
-            continue;
-          this.runs = boundRuntimeRuns(data.runs).map(run => run.status === "running" ? { ...run, status: "interrupted", stages: run.stages.map(stage => stage.status === "running" ? { ...stage, status: "interrupted" } : stage) } : run);
-          this.healthy = path === this.file;
-          this.persisted = { version: 1, updatedAt: typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) ? data.updatedAt : 0, runs: this.runs };
-          if (!this.healthy || this.runs.length !== data.runs.length || data.runs.some(old => old?.status === "running")) {
-            this.dirty = true;
-            this.revision++;
-          }
+          continue;
+        }
+        if (outcome.status === "corrupt") {
+          sawCorrupt = true;
+          if (path === this.file)
+            await quarantineCorruptCacheFile(path);
+          continue;
+        }
+
+        const data = outcome.data;
+        if (typeof data?.version === "number" && data.version > 1) {
+          this.readOnly = true;
+          void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "operation-history", outcome: "blocked", actor: "system", noteCode: "version-protected" });
           return;
         }
-        catch (error) { logger.debug("Cannot read runtime data; trying backup", error); }
+        if (data?.version !== 1 || !Array.isArray(data.runs))
+          continue;
+        this.runs = boundRuntimeRuns(data.runs).map(run => run.status === "running" ? { ...run, status: "interrupted", stages: run.stages.map(stage => stage.status === "running" ? { ...stage, status: "interrupted" } : stage) } : run);
+        this.healthy = path === this.file;
+        this.persisted = { version: 1, updatedAt: typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) ? data.updatedAt : 0, runs: this.runs };
+        if (!this.healthy || this.runs.length !== data.runs.length || data.runs.some(old => old?.status === "running")) {
+          this.dirty = true;
+          this.revision++;
+        }
+        if (path !== this.file && sawCorrupt)
+          void recordCacheAuditEvent({ category: "recovery", action: "backup-restored", target: "operation-history", outcome: "warning", actor: "system", metrics: { runs: this.runs.length } });
+        return;
       }
+      if (sawIoError)
+        this.readOnly = true;
+      else if (sawCorrupt)
+        void recordCacheAuditEvent({ category: "recovery", action: "corrupt-quarantined", target: "operation-history", outcome: "warning", actor: "system", noteCode: "corrupt-json" });
     })();
     await this.ready;
   }
@@ -141,18 +165,24 @@ export const getRuntimeDataStatus = () => runtimeStore().status();
 export const clearRuntimeData = () => runtimeStore().clear();
 export const flushRuntimeData = () => store?.flush() || Promise.resolve();
 
+export async function exportRuntimeDataJson(): Promise<string> {
+  const data = await readRuntimeData();
+  return `${JSON.stringify({ format: "metaflow-operation-history", ...data, exportedAt: new Date().toISOString() }, null, 2)}\n`;
+}
+
 /** Update an existing run when a later related-version stage adds its final outcome. */
 export async function recordRuntimeResult(result: BatchResult, kind = "rules", operationID?: string) {
   try {
+    const host = resolveZoteroHost();
     if (!runIDs.has(result))
-      runIDs.set(result, `${Date.now()}-${Zotero.Utilities.randomString()}`);
+      runIDs.set(result, `${Date.now()}-${host.Utilities.randomString()}`);
     const rows = result.records.slice(0, 200);
     const changes = result.changes.slice(0, 200);
     const items = new Map<number, RuntimeItem>();
     for (const id of new Set([...rows.map(row => row.itemID), ...changes.map(change => change.itemID)])) {
       if (id <= 0 || items.size >= 50)
         continue;
-      const item = Zotero.Items.get(id);
+      const item = host.Items.get(id);
       if (item)
         items.set(id, { libraryID: item.libraryID, key: item.key, saved: changes.some(change => change.itemID === id && change.saved) || rows.some(row => row.itemID === id && ["duplicate-merged", "duplicate-related"].includes(row.code || "")), fields: [...new Set(changes.filter(change => change.itemID === id).map(change => change.field))], reasons: [...new Set(rows.filter(row => row.itemID === id).map(row => row.code || row.level || "info"))] });
     }
@@ -166,7 +196,8 @@ export async function recordRuntimeResult(result: BatchResult, kind = "rules", o
 }
 
 export async function beginRuntimeOperation(kind: string, total: number) {
-  const id = `${Date.now()}-${Zotero.Utilities.randomString()}`;
+  const host = resolveZoteroHost();
+  const id = `${Date.now()}-${host.Utilities.randomString()}`;
   const entry = normalizeRuntimeRun({ id, at: Date.now(), kind, total, status: "running", stages: [], items: [], rules: [], reasons: [] });
   if (!entry)
     return undefined;

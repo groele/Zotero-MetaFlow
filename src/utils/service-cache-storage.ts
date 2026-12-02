@@ -1,9 +1,15 @@
+import { resolveZoteroHost } from "../kernel/host-globals";
+import { recordCacheAuditEvent } from "./cache-audit";
+import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
 import { API_CACHE_FILE, ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "./cache-paths";
 import { createLogger } from "./logger";
 import { SERVICE_CACHE_ENTRY_BYTES, SERVICE_CACHE_TTL, serviceCacheBytes, serviceCacheLimit, serviceCacheTTL } from "./service-cache-policy";
 
 interface StoredResponse { status: number; response: string; responseText: string }
 interface Entry { expires: number; value?: StoredResponse; alias?: string }
+export type ServiceNamespace = "easyscholar" | "semantic-scholar" | "crossref";
+export interface ServiceNamespaceStats { entries: number; bytes: number }
+
 const logger = createLogger("service-cache");
 const textEncoder = new TextEncoder();
 const entries = new Map<string, Entry>();
@@ -19,14 +25,18 @@ let revision = 0;
 let dirty = false;
 let queuedRevision = -1;
 let readOnly = false;
+let writeBlocked = false;
 let writeFailed = false;
 const validKey = /^(?:easyscholar|semantic-scholar|crossref):[a-f0-9]{32}$/;
+
 function path() {
-  return typeof IOUtils !== "undefined" && (Zotero as any).Profile?.dir
+  const host = resolveZoteroHost();
+  return typeof IOUtils !== "undefined" && host?.Profile?.dir
     ? PathUtils.join(metaflowCacheDirectory(), API_CACHE_FILE)
     : undefined;
 }
-const digest = (key: string) => `${key.slice(0, key.indexOf(":"))}:${Zotero.Utilities.Internal.md5(key)}`;
+const digest = (key: string) => `${key.slice(0, key.indexOf(":"))}:${resolveZoteroHost().Utilities.Internal.md5(key)}`;
+
 function remove(key: string) {
   bytes -= sizes.get(key) || 0;
   sizes.delete(key);
@@ -39,6 +49,7 @@ function remove(key: string) {
     }
   }
 }
+
 function entryBytes(key: string, entry: Entry): number {
   if (!entry.value)
     return textEncoder.encode(JSON.stringify([key, entry])).byteLength + 1;
@@ -50,6 +61,7 @@ function entryBytes(key: string, entry: Entry): number {
   }
   return textEncoder.encode(JSON.stringify([key, entry])).byteLength + 1;
 }
+
 function put(key: string, entry: Entry) {
   const size = entryBytes(key, entry);
   if (size > SERVICE_CACHE_ENTRY_BYTES || (entry.alias && !entries.get(entry.alias)?.value))
@@ -64,6 +76,7 @@ function put(key: string, entry: Entry) {
     remove(entries.keys().next().value!);
   return true;
 }
+
 function touch(key: string) {
   const entry = entries.get(key);
   if (entry) {
@@ -71,6 +84,7 @@ function touch(key: string) {
     entries.set(key, entry);
   }
 }
+
 async function load() {
   const currentFile = path();
   if (loadedFile && currentFile !== loadedFile)
@@ -81,51 +95,73 @@ async function load() {
     const file = currentFile;
     if (!file)
       return;
-    try {
-      const source = file;
-      if (!await IOUtils.exists(source) || (await IOUtils.stat(source)).size! > serviceCacheBytes() * 2)
-        return;
-      const data = await IOUtils.readJSON(source) as { version?: number; entries?: [string, Entry][] };
-      if (token !== session)
-        return;
-      if ((data.version || 0) > 3) {
-        readOnly = true;
-        return;
-      }
-      if (![1, 2, 3].includes(data.version || 0) || !Array.isArray(data.entries))
-        return;
-      const valid: [string, Entry][] = [];
-      for (const row of data.entries.slice(-serviceCacheLimit())) {
-        if (!Array.isArray(row) || row.length !== 2)
-          continue;
-        const [key, entry] = row;
-        if (typeof key !== "string" || !validKey.test(key) || !Number.isFinite(entry?.expires))
-          continue;
-        const ttl = serviceCacheTTL(key.split(":")[0]);
-        const legacyTTL = data.version === 1 ? 6 * 60 * 60_000 : SERVICE_CACHE_TTL;
-        const expires = data.version === 3 ? entry.expires : Math.min(entry.expires, entry.expires - legacyTTL + ttl);
-        if (expires <= Date.now() || expires > Date.now() + ttl)
-          continue;
-        if ((entry.value?.status === 200 && typeof entry.value.response === "string" && typeof entry.value.responseText === "string") || (typeof entry.alias === "string" && validKey.test(entry.alias) && entry.alias.split(":")[0] === key.split(":")[0] && entry.alias !== key)) {
-          const response = entry.value?.response;
-          const responseText = entry.value?.responseText === response ? response! : entry.value?.responseText;
-          valid.push([key, entry.value ? { expires, value: { status: 200, response: response!, responseText: responseText! } } : { expires, alias: entry.alias }]);
-        }
-      }
-      for (const [key, entry] of valid.filter(([, entry]) => entry.value))
-        put(key, entry);
-      for (const [key, entry] of valid.filter(([, entry]) => entry.alias))
-        put(key, entry);
-      dirty = data.version !== 3 || entries.size !== data.entries.length;
-      if (dirty)
-        revision++;
+    const outcome = await readJsonOutcome<{ version?: number; entries?: [string, Entry][] }>(file, serviceCacheBytes() * 2);
+    if (token !== session)
+      return;
+    if (outcome.status === "missing")
+      return;
+    if (outcome.status === "io-error") {
+      writeBlocked = true;
+      (logger.warn ?? logger.debug)("Protecting existing API cache after read error", outcome.error);
+      void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "api-cache", outcome: "blocked", actor: "system", noteCode: "io-error" });
+      return;
     }
-    catch (error) { logger.debug("Ignoring unreadable API cache", error); }
+    if (outcome.status === "oversized") {
+      writeBlocked = true;
+      (logger.warn ?? logger.debug)("Protecting oversized API cache from silent overwrite", outcome.bytes);
+      void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "api-cache", outcome: "blocked", actor: "system", metrics: { bytes: outcome.bytes }, noteCode: "oversized" });
+      return;
+    }
+    if (outcome.status === "corrupt") {
+      const quarantined = await quarantineCorruptCacheFile(file);
+      (logger.warn ?? logger.debug)("Quarantined corrupt API cache", quarantined || "copy-unavailable");
+      void recordCacheAuditEvent({ category: "recovery", action: "corrupt-quarantined", target: "api-cache", outcome: "warning", actor: "system", noteCode: quarantined ? "quarantined" : "unrecoverable" });
+      return;
+    }
+
+    const data = outcome.data;
+    if ((data.version || 0) > 3) {
+      readOnly = true;
+      void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "api-cache", outcome: "blocked", actor: "system", noteCode: "version-protected" });
+      return;
+    }
+    if (![1, 2, 3].includes(data.version || 0) || !Array.isArray(data.entries)) {
+      const quarantined = await quarantineCorruptCacheFile(file);
+      void recordCacheAuditEvent({ category: "recovery", action: "corrupt-quarantined", target: "api-cache", outcome: "warning", actor: "system", noteCode: quarantined ? "invalid-schema" : "unrecoverable" });
+      return;
+    }
+
+    const valid: [string, Entry][] = [];
+    for (const row of data.entries.slice(-serviceCacheLimit())) {
+      if (!Array.isArray(row) || row.length !== 2)
+        continue;
+      const [key, entry] = row;
+      if (typeof key !== "string" || !validKey.test(key) || !Number.isFinite(entry?.expires))
+        continue;
+      const ttl = serviceCacheTTL(key.split(":")[0]);
+      const legacyTTL = data.version === 1 ? 6 * 60 * 60_000 : SERVICE_CACHE_TTL;
+      const expires = data.version === 3 ? entry.expires : Math.min(entry.expires, entry.expires - legacyTTL + ttl);
+      if (expires <= Date.now() || expires > Date.now() + ttl)
+        continue;
+      if ((entry.value?.status === 200 && typeof entry.value.response === "string" && typeof entry.value.responseText === "string") || (typeof entry.alias === "string" && validKey.test(entry.alias) && entry.alias.split(":")[0] === key.split(":")[0] && entry.alias !== key)) {
+        const response = entry.value?.response;
+        const responseText = entry.value?.responseText === response ? response! : entry.value?.responseText;
+        valid.push([key, entry.value ? { expires, value: { status: 200, response: response!, responseText: responseText! } } : { expires, alias: entry.alias }]);
+      }
+    }
+    for (const [key, entry] of valid.filter(([, entry]) => entry.value))
+      put(key, entry);
+    for (const [key, entry] of valid.filter(([, entry]) => entry.alias))
+      put(key, entry);
+    dirty = data.version !== 3 || entries.size !== data.entries.length;
+    if (dirty)
+      revision++;
   })();
   await ready;
 }
+
 function schedule() {
-  if (!path() || readOnly)
+  if (!path() || readOnly || writeBlocked)
     return;
   dirty = true;
   revision++;
@@ -135,6 +171,7 @@ function schedule() {
     void flushServiceCache();
   }, 500);
 }
+
 export async function readServiceCache(key: string) {
   if (!path())
     return;
@@ -155,22 +192,24 @@ export async function readServiceCache(key: string) {
   touch(hash);
   return { ...target.value, _metaflowCacheExpires: expires };
 }
+
 export async function storeServiceCache(key: string, value: StoredResponse, expires: number) {
   if (!path())
     return;
   const token = generation;
   await load();
-  if (token !== generation || readOnly)
+  if (token !== generation || readOnly || writeBlocked)
     return;
   if (put(digest(key), { value, expires }))
     schedule();
 }
+
 export async function storeServiceAliases(key: string, aliases: string[], value: StoredResponse, expires: number) {
   if (!path())
     return;
   const token = generation;
   await load();
-  if (token !== generation || readOnly)
+  if (token !== generation || readOnly || writeBlocked)
     return;
   const hash = digest(key);
   const primary = entries.get(hash)?.alias || hash;
@@ -191,6 +230,7 @@ export async function storeServiceAliases(key: string, aliases: string[], value:
   if (changed)
     schedule();
 }
+
 export async function removeStoredServiceCache(key: string) {
   generation++;
   const hash = digest(key);
@@ -198,7 +238,7 @@ export async function removeStoredServiceCache(key: string) {
   if (removed)
     remove(hash);
   await load();
-  if (readOnly)
+  if (readOnly || writeBlocked)
     return;
   if (entries.has(hash)) {
     remove(hash);
@@ -207,12 +247,13 @@ export async function removeStoredServiceCache(key: string) {
   if (removed)
     schedule();
 }
+
 export async function clearStoredServiceCache(namespace?: string, requireWrite = false) {
   generation++;
   await load();
-  if (readOnly) {
+  if (readOnly || writeBlocked) {
     if (requireWrite)
-      throw new Error("A newer cache format must be cleared by its owning plugin version");
+      throw new Error("A newer or protected cache format must be cleared by its owning plugin version");
     return;
   }
   for (const key of entries.keys()) {
@@ -223,6 +264,7 @@ export async function clearStoredServiceCache(namespace?: string, requireWrite =
   if (await flushServiceCache() === false && requireWrite)
     throw new Error("API cache could not be cleared on disk");
 }
+
 export async function flushServiceCache() {
   clearTimeout(timer);
   timer = undefined;
@@ -251,7 +293,7 @@ export async function flushServiceCache() {
     dirty = true;
     revision++;
   }
-  if (readOnly || !dirty || queuedRevision === revision)
+  if (readOnly || writeBlocked || !dirty || queuedRevision === revision)
     return writes;
   const token = revision;
   const snapshot = { version: 3, entries: [...entries] };
@@ -272,6 +314,7 @@ export async function flushServiceCache() {
   });
   return writes;
 }
+
 export function resetServiceCacheSession() {
   clearTimeout(timer);
   timer = undefined;
@@ -279,8 +322,10 @@ export function resetServiceCacheSession() {
   sizes.clear();
   bytes = 0;
   ready = undefined;
+  loadedFile = undefined;
   dirty = false;
   readOnly = false;
+  writeBlocked = false;
   writeFailed = false;
   queuedRevision = -1;
   revision++;
@@ -290,5 +335,17 @@ export function resetServiceCacheSession() {
 
 export async function getServiceCacheStatus() {
   await load();
-  return { entries: entries.size, bytes, readOnly, writeFailed };
+  const namespaces: Record<ServiceNamespace, ServiceNamespaceStats> = {
+    "easyscholar": { entries: 0, bytes: 0 },
+    "semantic-scholar": { entries: 0, bytes: 0 },
+    "crossref": { entries: 0, bytes: 0 },
+  };
+  for (const key of entries.keys()) {
+    const ns = key.slice(0, key.indexOf(":")) as ServiceNamespace;
+    if (ns in namespaces) {
+      namespaces[ns].entries++;
+      namespaces[ns].bytes += sizes.get(key) || 0;
+    }
+  }
+  return { entries: entries.size, bytes, readOnly, writeBlocked, writeFailed, namespaces };
 }

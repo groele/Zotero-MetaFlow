@@ -1,8 +1,13 @@
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { builtinAbbreviationPath } from "../../utils/builtin-abbreviation-file";
+import { flushCacheAudit, recordCacheAuditEvent, resetCacheAuditSession } from "../../utils/cache-audit";
+import { metaflowCacheDirectory } from "../../utils/cache-paths";
+import { flushJournalRankingIndex, resetJournalRankingIndex } from "../../utils/journal-ranking-index";
+import { getString } from "../../utils/locale";
 import { preferenceLifetime, preferenceListeners } from "../../utils/preference-listeners";
 import { getPref, setPref } from "../../utils/prefs";
-import { resetServiceCacheSession } from "../../utils/service-cache-storage";
+import { flushRuntimeData } from "../../utils/runtime-data-storage";
+import { flushServiceCache, resetServiceCacheSession } from "../../utils/service-cache-storage";
 import { refreshCacheUsage, syncCachePathDisplay } from "./cache-settings";
 
 export function setupCustomDataReset(pane: Element) {
@@ -32,10 +37,29 @@ export function setupCustomDataReset(pane: Element) {
             source.value = "auto";
         }
         else if (key === "cache.customDirectory") {
-          setPref("cache.customDirectory", "");
-          resetServiceCacheSession();
-          syncCachePathDisplay(pane);
-          void refreshCacheUsage(pane);
+          void Promise.allSettled([
+            flushServiceCache(),
+            flushRuntimeData(),
+            flushJournalRankingIndex(),
+            flushCacheAudit(),
+          ]).then(async () => {
+            setPref("cache.customDirectory", "");
+            resetServiceCacheSession();
+            resetJournalRankingIndex();
+            resetCacheAuditSession();
+            syncCachePathDisplay(pane);
+            if (status)
+              status.textContent = getString("cache-directory-default-ready", { args: { path: metaflowCacheDirectory() } });
+            await recordCacheAuditEvent({
+              category: "directory",
+              action: "directory-reset",
+              target: "directory",
+              outcome: "ok",
+              actor: "user",
+              noteCode: "default-dir",
+            });
+            await refreshCacheUsage(pane);
+          });
         }
         else { setPref(key as any, ""); }
       });

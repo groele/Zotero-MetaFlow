@@ -15,25 +15,42 @@ import { ServiceContainer } from "./service-container";
 
 const mockSpies = vi.hoisted(() => ({
   clearRequestCache: vi.fn(),
+  clearServiceRequestCache: vi.fn(),
   clearEasyScholarCache: vi.fn(),
+  clearSemanticScholarCache: vi.fn(),
   clearSupplementalJournalCache: vi.fn(),
   clearLintFingerprintCache: vi.fn(),
   invalidateItemLintFingerprint: vi.fn(),
   bumpLintPrefsRevision: vi.fn(),
   clearDuplicateSearchCache: vi.fn(),
+  clearBatchCache: vi.fn(),
   clearStoredServiceCache: vi.fn().mockResolvedValue(undefined),
   flushServiceCache: vi.fn().mockResolvedValue(true),
+  getServiceCacheStatus: vi.fn().mockResolvedValue({ entries: 2, bytes: 128, readOnly: false, writeBlocked: false, writeFailed: false, namespaces: { "easyscholar": { entries: 1, bytes: 64 }, "semantic-scholar": { entries: 1, bytes: 64 }, "crossref": { entries: 0, bytes: 0 } } }),
   startCacheMaintenance: vi.fn(),
   stopCacheMaintenance: vi.fn().mockResolvedValue(undefined),
   flushRuntimeData: vi.fn().mockResolvedValue(undefined),
+  clearRuntimeData: vi.fn().mockResolvedValue(undefined),
   flushJournalRankingIndex: vi.fn().mockResolvedValue(undefined),
+  clearJournalRankingIndex: vi.fn().mockResolvedValue(1),
   resetJournalRankingIndex: vi.fn(),
   clearJournalInsights: vi.fn(),
+  recordCacheAuditEvent: vi.fn().mockResolvedValue(undefined),
+  flushCacheAudit: vi.fn().mockResolvedValue(undefined),
+  clearCacheAuditEvents: vi.fn().mockResolvedValue(undefined),
+  getDetailedCacheInventory: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock("../utils/http", () => ({ clearRequestCache: mockSpies.clearRequestCache }));
+vi.mock("../utils/http", () => ({
+  clearRequestCache: mockSpies.clearRequestCache,
+  clearServiceRequestCache: mockSpies.clearServiceRequestCache,
+}));
 vi.mock("../utils/easyscholar", () => ({ clearEasyScholarCache: mockSpies.clearEasyScholarCache }));
+vi.mock("./metadata/tool-update-metadata/services/semantic-scholar-service", () => ({
+  clearSemanticScholarCache: mockSpies.clearSemanticScholarCache,
+}));
 vi.mock("../utils/supplemental-journals", () => ({ clearSupplementalJournalCache: mockSpies.clearSupplementalJournalCache }));
+vi.mock("../utils/data-loader", () => ({ DataLoader: { clearBatchCache: mockSpies.clearBatchCache } }));
 vi.mock("../utils/lint-fingerprint-cache", () => ({
   clearLintFingerprintCache: mockSpies.clearLintFingerprintCache,
   invalidateItemLintFingerprint: mockSpies.invalidateItemLintFingerprint,
@@ -43,17 +60,30 @@ vi.mock("../utils/duplicate-search-cache", () => ({ clearDuplicateSearchCache: m
 vi.mock("../utils/service-cache-storage", () => ({
   clearStoredServiceCache: mockSpies.clearStoredServiceCache,
   flushServiceCache: mockSpies.flushServiceCache,
+  getServiceCacheStatus: mockSpies.getServiceCacheStatus,
 }));
 vi.mock("../utils/cache-maintenance", () => ({
   startCacheMaintenance: mockSpies.startCacheMaintenance,
   stopCacheMaintenance: mockSpies.stopCacheMaintenance,
 }));
-vi.mock("../utils/runtime-data-storage", () => ({ flushRuntimeData: mockSpies.flushRuntimeData }));
+vi.mock("../utils/runtime-data-storage", () => ({
+  flushRuntimeData: mockSpies.flushRuntimeData,
+  clearRuntimeData: mockSpies.clearRuntimeData,
+}));
 vi.mock("../utils/journal-ranking-index", () => ({
   flushJournalRankingIndex: mockSpies.flushJournalRankingIndex,
+  clearJournalRankingIndex: mockSpies.clearJournalRankingIndex,
   resetJournalRankingIndex: mockSpies.resetJournalRankingIndex,
 }));
 vi.mock("../utils/journal-insights", () => ({ clearJournalInsights: mockSpies.clearJournalInsights }));
+vi.mock("../utils/cache-audit", () => ({
+  recordCacheAuditEvent: mockSpies.recordCacheAuditEvent,
+  flushCacheAudit: mockSpies.flushCacheAudit,
+  clearCacheAuditEvents: mockSpies.clearCacheAuditEvents,
+}));
+vi.mock("../utils/cache-inventory", () => ({
+  getDetailedCacheInventory: mockSpies.getDetailedCacheInventory,
+}));
 
 describe("host services and containers", () => {
   const originalZotero = (globalThis as any).Zotero;
@@ -206,13 +236,27 @@ describe("host services and containers", () => {
 
       coordinator.clearMemoryCaches();
       expect(mockSpies.clearRequestCache).toHaveBeenCalledTimes(1);
+      expect(mockSpies.clearSemanticScholarCache).toHaveBeenCalledTimes(1);
+      expect(mockSpies.clearBatchCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.clearLintFingerprintCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.clearDuplicateSearchCache).toHaveBeenCalledTimes(1);
       expect(memSpy).toHaveBeenCalledTimes(1);
 
       await coordinator.clearApiCaches();
       expect(mockSpies.clearStoredServiceCache).toHaveBeenCalledWith(undefined, true);
+      expect(mockSpies.recordCacheAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "clear-api-cache", outcome: "ok" }));
       expect(persistSpy).toHaveBeenCalledTimes(1);
+
+      await coordinator.clearApiCaches("easyscholar");
+      expect(mockSpies.clearServiceRequestCache).toHaveBeenCalledWith("easyscholar");
+      expect(mockSpies.clearStoredServiceCache).toHaveBeenCalledWith("easyscholar", true);
+
+      await coordinator.clearByTarget("journal-rankings");
+      expect(mockSpies.clearJournalRankingIndex).toHaveBeenCalledTimes(1);
+      await coordinator.clearByTarget("history");
+      expect(mockSpies.clearRuntimeData).toHaveBeenCalledTimes(1);
+      await coordinator.clearByTarget("audit");
+      expect(mockSpies.clearCacheAuditEvents).toHaveBeenCalledTimes(1);
 
       memDisp();
       persistDisp();
@@ -226,10 +270,11 @@ describe("host services and containers", () => {
       expect(mockSpies.flushRuntimeData).toHaveBeenCalledTimes(1);
       expect(mockSpies.flushServiceCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.flushJournalRankingIndex).toHaveBeenCalledTimes(1);
+      expect(mockSpies.flushCacheAudit).toHaveBeenCalledTimes(1);
 
       coordinator.resetInMemoryIndexes();
       expect(mockSpies.resetJournalRankingIndex).toHaveBeenCalledTimes(1);
-      expect(mockSpies.clearJournalInsights).toHaveBeenCalledTimes(1);
+      expect(mockSpies.clearJournalInsights).toHaveBeenCalledTimes(2);
     });
 
     it("subscribes to kernel bus/notifier events and cleans up on dispose", async () => {

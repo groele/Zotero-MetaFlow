@@ -25,6 +25,13 @@ export function parseResponseJSON<T = any>(res: any): T {
   return JSON.parse(typeof res?.response === "string" && res.response ? res.response : res?.responseText || "{}") as T;
 }
 
+export function getRequestCacheStats() {
+  return {
+    publicRequests: publicRequests.size,
+    serviceRequests: serviceRequests.size,
+  };
+}
+
 export function clearRequestCache() {
   for (const store of [publicRequests, serviceRequests]) {
     for (const entry of store.values()) {

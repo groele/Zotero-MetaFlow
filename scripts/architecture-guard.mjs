@@ -348,3 +348,18 @@ test("README rule and guard counts stay synchronized", () => {
   assert.ok(readmeEn.includes(`${ruleCount} governance rules`), `README.en.md missing "${ruleCount} governance rules"`);
   assert.ok(readmeEn.includes(`${guardCount} architecture guards`), `README.en.md missing "${guardCount} architecture guards"`);
 });
+
+test("cache taxonomy, safe directory fence, and audit redaction guard", () => {
+  const pathsSrc = read("src/utils/cache-paths.ts");
+  for (const symbol of ["API_CACHE_FILE", "OPERATION_HISTORY_FILE", "JOURNAL_RANKINGS_FILE", "CACHE_AUDIT_FILE", "validateCustomCacheDirectory"])
+    assert.ok(pathsSrc.includes(symbol), `cache-paths.ts missing ${symbol}`);
+
+  const auditPolicySrc = read("src/utils/cache-audit-policy.ts");
+  assert.ok(auditPolicySrc.includes("export function normalizeCacheAuditEvent"), "cache-audit-policy.ts must enforce whitelist normalization");
+  const auditSrc = read("src/utils/cache-audit.ts");
+  assert.ok(auditSrc.includes("\"cache:audit-recorded\""), "cache-audit.ts must emit cache:audit-recorded");
+
+  const coordinatorSrc = read("src/services/cache-coordinator.ts");
+  assert.ok(coordinatorSrc.includes("clearSemanticScholarCache"), "CacheCoordinatorService must clear Semantic Scholar alias cache");
+  assert.ok(coordinatorSrc.includes("DataLoader.clearBatchCache"), "CacheCoordinatorService must clear DataLoader batch cache");
+});

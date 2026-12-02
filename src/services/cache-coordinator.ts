@@ -1,21 +1,28 @@
 import type { Disposable } from "../kernel/types";
+import type { MemoryReporterSnapshot } from "../utils/cache-inventory";
+import type { ServiceNamespace } from "../utils/service-cache-storage";
 import { resolveZoteroHost } from "../kernel/host-globals";
+import { clearCacheAuditEvents, flushCacheAudit, recordCacheAuditEvent } from "../utils/cache-audit";
+import { getDetailedCacheInventory } from "../utils/cache-inventory";
 import { startCacheMaintenance, stopCacheMaintenance } from "../utils/cache-maintenance";
+import { DataLoader } from "../utils/data-loader";
 import { clearDuplicateSearchCache } from "../utils/duplicate-search-cache";
 import { clearEasyScholarCache } from "../utils/easyscholar";
-import { clearRequestCache } from "../utils/http";
+import { clearRequestCache, clearServiceRequestCache } from "../utils/http";
 import { clearJournalInsights } from "../utils/journal-insights";
-import { flushJournalRankingIndex, resetJournalRankingIndex } from "../utils/journal-ranking-index";
+import { clearJournalRankingIndex, flushJournalRankingIndex, resetJournalRankingIndex } from "../utils/journal-ranking-index";
 import { clearLintFingerprintCache } from "../utils/lint-fingerprint-cache";
-import { flushRuntimeData } from "../utils/runtime-data-storage";
-import { clearStoredServiceCache, flushServiceCache } from "../utils/service-cache-storage";
+import { clearRuntimeData, flushRuntimeData } from "../utils/runtime-data-storage";
+import { clearStoredServiceCache, flushServiceCache, getServiceCacheStatus } from "../utils/service-cache-storage";
 import { clearSupplementalJournalCache } from "../utils/supplemental-journals";
+import { clearSemanticScholarCache } from "./metadata/tool-update-metadata/services/semantic-scholar-service";
 
-export type CacheClearTarget = "memory" | "persistent" | "all";
+export type CacheClearTarget = "memory" | "api" | "journal-rankings" | "history" | "audit" | "persistent" | "all";
 
 export class CacheCoordinatorService {
   private readonly memoryCleaners = new Map<string, () => void>();
   private readonly persistentCleaners = new Map<string, () => Promise<void>>();
+  private readonly memoryReporters = new Map<string, () => MemoryReporterSnapshot>();
 
   public registerMemoryCleaner(id: string, fn: () => void): Disposable {
     this.memoryCleaners.set(id, fn);
@@ -33,27 +40,127 @@ export class CacheCoordinatorService {
     };
   }
 
-  public clearMemoryCaches(): void {
+  public registerMemoryReporter(id: string, fn: () => MemoryReporterSnapshot): Disposable {
+    this.memoryReporters.set(id, fn);
+    return () => {
+      if (this.memoryReporters.get(id) === fn)
+        this.memoryReporters.delete(id);
+    };
+  }
+
+  public clearMemoryCaches(recordAudit = false): void {
     clearRequestCache();
     clearEasyScholarCache();
+    clearSemanticScholarCache();
     clearSupplementalJournalCache();
     clearLintFingerprintCache();
     clearDuplicateSearchCache();
+    DataLoader.clearBatchCache();
     this.runMemoryCleaners();
+    if (recordAudit) {
+      void recordCacheAuditEvent({
+        category: "clear",
+        action: "clear-memory-cache",
+        target: "memory-cache",
+        outcome: "ok",
+        actor: "user",
+      });
+    }
   }
 
-  public async clearApiCaches(): Promise<void> {
-    clearRequestCache();
-    clearEasyScholarCache();
-    clearSupplementalJournalCache();
-    this.runMemoryCleaners();
-    await clearStoredServiceCache(undefined, true);
-    await this.runPersistentCleaners();
+  public async clearApiCaches(namespace?: ServiceNamespace): Promise<void> {
+    const before = await getServiceCacheStatus?.().catch(() => undefined);
+    const nsStats = namespace && before?.namespaces ? before.namespaces[namespace] : undefined;
+    const action = namespace === "easyscholar"
+      ? "clear-easyscholar-cache"
+      : namespace === "semantic-scholar"
+        ? "clear-semanticscholar-cache"
+        : namespace === "crossref"
+          ? "clear-crossref-cache"
+          : "clear-api-cache";
+
+    try {
+      if (namespace) {
+        clearServiceRequestCache(namespace);
+        if (namespace === "easyscholar") {
+          clearEasyScholarCache();
+          clearSupplementalJournalCache();
+        }
+        else if (namespace === "semantic-scholar") {
+          clearSemanticScholarCache();
+        }
+        await clearStoredServiceCache(namespace, true);
+      }
+      else {
+        clearRequestCache();
+        clearEasyScholarCache();
+        clearSemanticScholarCache();
+        clearSupplementalJournalCache();
+        this.runMemoryCleaners();
+        await clearStoredServiceCache(undefined, true);
+        await this.runPersistentCleaners();
+      }
+      await recordCacheAuditEvent({
+        category: "clear",
+        action,
+        target: "api-cache",
+        outcome: "ok",
+        actor: "user",
+        metrics: nsStats
+          ? { entries: nsStats.entries, bytes: nsStats.bytes }
+          : before
+            ? { entries: before.entries, bytes: before.bytes }
+            : undefined,
+      });
+    }
+    catch (error) {
+      await recordCacheAuditEvent({
+        category: "clear",
+        action,
+        target: "api-cache",
+        outcome: "failed",
+        actor: "user",
+        noteCode: "clear-failed",
+      });
+      throw error;
+    }
   }
 
   public async clearByTarget(target: CacheClearTarget): Promise<void> {
     if (target === "memory") {
-      this.clearMemoryCaches();
+      this.clearMemoryCaches(true);
+      return;
+    }
+    if (target === "api") {
+      await this.clearApiCaches();
+      return;
+    }
+    if (target === "journal-rankings") {
+      const removed = await clearJournalRankingIndex();
+      clearJournalInsights();
+      await recordCacheAuditEvent({
+        category: "clear",
+        action: "clear-journal-rankings",
+        target: "journal-rankings",
+        outcome: "ok",
+        actor: "user",
+        metrics: { entries: removed },
+      });
+      return;
+    }
+    if (target === "history") {
+      await clearRuntimeData();
+      await recordCacheAuditEvent({
+        category: "clear",
+        action: "clear-operation-history",
+        target: "operation-history",
+        outcome: "ok",
+        actor: "user",
+      });
+      return;
+    }
+    if (target === "audit") {
+      await clearCacheAuditEvents();
       return;
     }
     if (target === "persistent") {
@@ -61,9 +168,23 @@ export class CacheCoordinatorService {
       await this.runPersistentCleaners();
       return;
     }
-    this.clearMemoryCaches();
+    this.clearMemoryCaches(false);
     await clearStoredServiceCache(undefined, true);
     await this.runPersistentCleaners();
+    await recordCacheAuditEvent({
+      category: "clear",
+      action: "clear-all-caches",
+      target: "all",
+      outcome: "ok",
+      actor: "user",
+    });
+  }
+
+  public getInventory() {
+    const reports: MemoryReporterSnapshot[] = [];
+    for (const reporter of this.memoryReporters.values())
+      reports.push(reporter());
+    return getDetailedCacheInventory(reports);
   }
 
   public startMaintenance(): void {
@@ -80,6 +201,7 @@ export class CacheCoordinatorService {
       flushRuntimeData(),
       flushServiceCache(),
       flushJournalRankingIndex(),
+      flushCacheAudit(),
     ]);
     const debug = resolveZoteroHost()?.debug;
     for (const result of results) {

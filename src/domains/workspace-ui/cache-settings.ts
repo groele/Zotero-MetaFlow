@@ -1,5 +1,14 @@
+import { resolveAddonHost } from "../../kernel/host-globals";
+import { flushCacheAudit, recordCacheAuditEvent, resetCacheAuditSession } from "../../utils/cache-audit";
+import { getDetailedCacheInventory } from "../../utils/cache-inventory";
 import { cleanExpiredCaches, getCacheUsage } from "../../utils/cache-maintenance";
-import { ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "../../utils/cache-paths";
+import {
+  describeCacheLocationKind,
+  ensureMetaFlowCacheDirectory,
+  metaflowCacheDirectory,
+  validateCustomCacheDirectory,
+} from "../../utils/cache-paths";
+import { flushJournalRankingIndex, resetJournalRankingIndex } from "../../utils/journal-ranking-index";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { preferenceLifetime, preferenceListeners } from "../../utils/preference-listeners";
@@ -13,6 +22,7 @@ import {
   serviceCacheMaxMiB,
 } from "../../utils/service-cache-policy";
 import { flushServiceCache, resetServiceCacheSession } from "../../utils/service-cache-storage";
+import { renderCacheCategoryInventory, setupCacheCategoriesAndAudit } from "./cache-categories-ui";
 
 const logger = createLogger("cache-settings");
 const refreshTokens = new WeakMap<Element, number>();
@@ -64,20 +74,27 @@ export async function refreshCacheUsage(pane: Element) {
   syncCachePathDisplay(pane);
   const status = pane.querySelector("#metaref-cache-usage");
   try {
-    const usage = await getCacheUsage();
-    if (status && pane.isConnected && refreshTokens.get(pane) === token) {
-      status.textContent = getString("cache-usage-summary", {
-        args: {
-          entries: usage.entries,
-          maxEntries: serviceCacheLimit(),
-          runs: usage.runs,
-          maxRuns: runtimeHistoryLimit(),
-          size: (usage.diskBytes / 1024 / 1024).toFixed(2),
-          maxSize: serviceCacheMaxMiB(),
-        },
-      });
-      if (usage.writeFailed || usage.readOnly)
-        status.textContent += ` ${getString(usage.readOnly ? "cache-format-protected" : "cache-maintenance-failed")}`;
+    const coordinator = resolveAddonHost()?.services?.cache;
+    const [usage, inventory] = await Promise.all([
+      getCacheUsage(),
+      coordinator?.getInventory ? coordinator.getInventory() : getDetailedCacheInventory(),
+    ]);
+    if (pane.isConnected && refreshTokens.get(pane) === token) {
+      if (status) {
+        status.textContent = getString("cache-usage-summary", {
+          args: {
+            entries: usage.entries,
+            maxEntries: serviceCacheLimit(),
+            runs: usage.runs,
+            maxRuns: runtimeHistoryLimit(),
+            size: (usage.diskBytes / 1024 / 1024).toFixed(2),
+            maxSize: serviceCacheMaxMiB(),
+          },
+        });
+        if (usage.writeFailed || usage.readOnly || usage.writeBlocked)
+          status.textContent += ` ${getString(usage.readOnly || usage.writeBlocked ? "cache-format-protected" : "cache-maintenance-failed")}`;
+      }
+      renderCacheCategoryInventory(pane, inventory);
     }
   }
   catch (error) {
@@ -115,6 +132,8 @@ function setupCacheDirectory(pane: Element) {
   listen(pane, "syncfrompreference", syncAfterBinding, true);
   listen(pane, "metaref-preferences-synced", () => {
     resetServiceCacheSession();
+    resetJournalRankingIndex();
+    resetCacheAuditSession();
     syncCachePathDisplay(pane);
     void refreshCacheUsage(pane);
   });
@@ -141,20 +160,51 @@ function setupCacheDirectory(pane: Element) {
         status.textContent = "";
         return;
       }
-      await ensureMetaFlowCacheDirectory(selected);
-      const probe = PathUtils.join(selected, `.metaflow-write-probe-${Date.now()}.tmp`);
+      const validation = validateCustomCacheDirectory(selected);
+      if (!validation.ok) {
+        const msgKey = validation.reason === "attachment-storage" ? "cache-dir-error-storage" : "cache-dir-error-data-root";
+        status.textContent = getString(msgKey);
+        await recordCacheAuditEvent({
+          category: "security",
+          action: "directory-rejected",
+          target: "directory",
+          outcome: "blocked",
+          actor: "user",
+          noteCode: validation.reason,
+        });
+        await refreshCacheUsage(pane);
+        return;
+      }
+
+      const targetDir = validation.path;
+      await ensureMetaFlowCacheDirectory(targetDir);
+      const probe = PathUtils.join(targetDir, `.metaflow-write-probe-${Date.now()}.tmp`);
       await IOUtils.writeUTF8(probe, "ok");
       await IOUtils.remove(probe, { ignoreAbsent: true });
       if (signal.aborted || !pane.isConnected || !addon.data.alive)
         return;
-      await flushServiceCache();
-      await flushRuntimeData();
-      setPref("cache.customDirectory", selected);
+      await Promise.allSettled([
+        flushServiceCache(),
+        flushRuntimeData(),
+        flushJournalRankingIndex(),
+        flushCacheAudit(),
+      ]);
+      setPref("cache.customDirectory", targetDir);
       resetServiceCacheSession();
+      resetJournalRankingIndex();
+      resetCacheAuditSession();
       syncCachePathDisplay(pane);
       const win = doc.defaultView as Window & typeof globalThis;
       input.dispatchEvent(new win.Event("change", { bubbles: true }));
-      status.textContent = getString("cache-directory-ready");
+      status.textContent = getString("cache-directory-ready", { args: { path: targetDir } });
+      await recordCacheAuditEvent({
+        category: "directory",
+        action: "directory-changed",
+        target: "directory",
+        outcome: "ok",
+        actor: "user",
+        noteCode: `${describeCacheLocationKind(targetDir)}-dir`,
+      });
       await refreshCacheUsage(pane);
     }
     catch (error) {
@@ -190,10 +240,19 @@ function setupCachePolicyInputs(pane: Element) {
       }
       input.removeAttribute("aria-invalid");
       setPref(spec.key, parsed);
-      if (event.type === "change")
-        void cleanExpiredCaches().then(() => refreshCacheUsage(pane));
-      else
+      if (event.type === "change") {
+        void recordCacheAuditEvent({
+          category: "policy",
+          action: "policy-updated",
+          target: "policy",
+          outcome: "ok",
+          actor: "user",
+          noteCode: spec.key,
+        }).then(() => cleanExpiredCaches("user")).then(() => refreshCacheUsage(pane));
+      }
+      else {
         void refreshCacheUsage(pane);
+      }
     };
     listen(input, "input", validate, true);
     listen(input, "change", validate, true);
@@ -223,6 +282,7 @@ function setupCachePolicyInputs(pane: Element) {
 export function setupCacheSettings(pane: Element) {
   setupCacheDirectory(pane);
   setupCachePolicyInputs(pane);
+  setupCacheCategoriesAndAudit(pane, () => refreshCacheUsage(pane));
   const cleanup = pane.querySelector<HTMLButtonElement>("#metaref-clean-expired-cache");
   const refresh = pane.querySelector("#metaref-refresh-cache-usage");
   if (refresh)
@@ -233,7 +293,7 @@ export function setupCacheSettings(pane: Element) {
         return;
       cleanup.disabled = true;
       try {
-        await cleanExpiredCaches();
+        await cleanExpiredCaches("user");
         await refreshCacheUsage(pane);
       }
       catch (error) {
