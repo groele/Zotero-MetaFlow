@@ -10,9 +10,9 @@ const CUSTOM_DIR_PREF = "extensions.zotero.metaref.cache.customDirectory";
 
 export type CacheDirectoryValidationResult
   = | { ok: true; path: string }
-    | { ok: false; reason: "empty" | "data-root" | "attachment-storage" };
+    | { ok: false; reason: "empty" | "invalid-path" | "data-root" | "attachment-storage" };
 
-function normalizeComparablePath(target: string): string {
+export function normalizeComparablePath(target: string): string {
   const unified = target.trim().replace(/\\/g, "/").replace(/\/+$/, "");
   if (!unified)
     return "";
@@ -55,6 +55,12 @@ export function validateCustomCacheDirectory(candidate: string): CacheDirectoryV
   const trimmed = typeof candidate === "string" ? candidate.trim() : "";
   if (!trimmed)
     return { ok: false, reason: "empty" };
+  if (!/^(?:[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+|\/)/i.test(trimmed)
+    || trimmed.split(/[\\/]+/).some(part => part === "." || part === "..")) {
+    return { ok: false, reason: "invalid-path" };
+  }
+  if (/^[a-z]:/i.test(trimmed) && trimmed.slice(2).split(/[\\/]+/).some(part => /[~:]/.test(part) || /[. ]$/.test(part)))
+    return { ok: false, reason: "invalid-path" };
   const normalized = normalizeComparablePath(trimmed);
   const dataDirRaw = String(resolveZoteroHost()?.DataDirectory?.dir || "").trim();
   const dataDir = normalizeComparablePath(dataDirRaw);

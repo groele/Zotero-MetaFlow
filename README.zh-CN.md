@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-[![Version](https://img.shields.io/badge/version-17.4.9-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.9)
+[![Version](https://img.shields.io/badge/version-17.4.10-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.10)
 
 [简体中文](README.md) · [English](README.en.md)
 

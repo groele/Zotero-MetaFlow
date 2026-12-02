@@ -1,0 +1,194 @@
+import { windowsFileAttributes } from "../services/host/windows-file-attributes";
+import { appendCacheAuditEvent, flushCacheAudit, resetCacheAuditSession } from "./cache-audit";
+import { cacheMutation } from "./cache-mutation";
+import {
+  API_CACHE_FILE,
+  CACHE_AUDIT_FILE,
+  customMetaFlowCacheDirectory,
+  defaultMetaFlowCacheDirectory,
+  JOURNAL_RANKINGS_FILE,
+  metaflowCacheDirectory,
+  normalizeComparablePath,
+  OPERATION_HISTORY_FILE,
+  validateCustomCacheDirectory,
+} from "./cache-paths";
+import { flushJournalRankingIndex, resetJournalRankingIndex } from "./journal-ranking-index";
+import { setPref } from "./prefs";
+import { flushRuntimeData, resetRuntimeDataSession } from "./runtime-data-storage";
+import { flushServiceCache, resetServiceCacheSession } from "./service-cache-storage";
+
+const formats = [
+  [API_CACHE_FILE, "entries", 3, 128],
+  [JOURNAL_RANKINGS_FILE, "entries", 1, 32],
+  [OPERATION_HISTORY_FILE, "runs", 1, 4],
+  [CACHE_AUDIT_FILE, "events", 1, 1],
+] as const;
+
+export type CacheDirectoryFailure = "unsafe-path" | "destination-conflict" | "source-protected" | "flush-failed" | "io-error";
+
+export class CacheDirectoryError extends Error {
+  constructor(public readonly code: CacheDirectoryFailure) { super(code); }
+}
+
+async function inspectPath(path: string, expected: "directory" | "regular"): Promise<boolean> {
+  const windows = /^[a-z]:[\\/]/i.test(path);
+  const attributes = windows ? windowsFileAttributes(path) : undefined;
+  if (attributes !== undefined && attributes !== 0xFFFFFFFF && (attributes & 0x400))
+    throw new CacheDirectoryError("unsafe-path");
+  try {
+    const stat = await IOUtils.stat(path);
+    if (attributes === 0xFFFFFFFF)
+      throw new CacheDirectoryError("unsafe-path");
+    if (stat.type !== expected)
+      throw new CacheDirectoryError("unsafe-path");
+    if (!windows && await IOUtils.getFile(path).then(file => file.isSymlink()))
+      throw new CacheDirectoryError("unsafe-path");
+    return true;
+  }
+  catch (error) {
+    if ((error as { name?: string } | null)?.name === "NotFoundError")
+      return false;
+    throw error;
+  }
+}
+
+async function safeDirectory(path: string): Promise<string> {
+  if (!validateCustomCacheDirectory(path).ok || /^(?:[a-z]:[\\/]|[\\/]{2}|\/)$/i.test(path) || /^[\\/]{2}/.test(path))
+    throw new CacheDirectoryError("unsafe-path");
+  const canonical = PathUtils.normalize(path);
+  if (!validateCustomCacheDirectory(canonical).ok)
+    throw new CacheDirectoryError("unsafe-path");
+  // Check both spellings: normalization may resolve an alias before stat sees it.
+  for (const candidate of new Set([path, canonical])) {
+    let dir: string | null = candidate;
+    // Gecko represents the Windows volume boundary as D: when walking parents.
+    while (dir && !/^[a-z]:[\\/]?$/i.test(dir)) {
+      await inspectPath(dir, "directory");
+      const parent: string | null = PathUtils.parent(dir);
+      dir = parent === dir ? null : parent;
+    }
+  }
+  return canonical;
+}
+
+async function fingerprint(path: string, format: typeof formats[number]) {
+  const [name, field, version, maxMiB] = format;
+  const { size } = await IOUtils.stat(path);
+  if (size === undefined || size > maxMiB * 1024 * 1024)
+    throw new CacheDirectoryError("source-protected");
+  const data = await IOUtils.readJSON(path).catch(() => {
+    throw new CacheDirectoryError("source-protected");
+  });
+  const rows = data?.[field];
+  const validRows = name === JOURNAL_RANKINGS_FILE ? rows && typeof rows === "object" && !Array.isArray(rows) : Array.isArray(rows);
+  if (!Number.isInteger(data?.version) || data.version < 1 || data.version > version || !validRows)
+    throw new CacheDirectoryError("source-protected");
+  return IOUtils.computeHexDigest(path, "sha256");
+}
+
+async function migrate(target: string) {
+  const previous = customMetaFlowCacheDirectory();
+  const source = await safeDirectory(metaflowCacheDirectory());
+  const destination = await safeDirectory(target || defaultMetaFlowCacheDirectory());
+  const preference = target ? destination : "";
+  if (normalizeComparablePath(source) === normalizeComparablePath(destination)) {
+    setPref("cache.customDirectory", preference);
+    return { changed: previous !== preference, files: 0 };
+  }
+
+  for (const [name] of formats) {
+    for (const suffix of ["", ".bak", ".tmp", ".bak.tmp"])
+      await inspectPath(PathUtils.join(source, name + suffix), "regular");
+  }
+  const results = await Promise.allSettled([flushServiceCache(), flushRuntimeData(), flushJournalRankingIndex(), flushCacheAudit()]);
+  if (results.some(result => result.status === "rejected" || result.value === false))
+    throw new CacheDirectoryError("flush-failed");
+
+  const copies: { from: string; to: string; digest: string }[] = [];
+  for (const format of formats) {
+    for (const suffix of ["", ".bak"]) {
+      const name = format[0] + suffix;
+      let from = PathUtils.join(source, name);
+      const to = PathUtils.join(destination, name);
+      let sourceExists = await inspectPath(from, "regular");
+      const legacy = format[0] === API_CACHE_FILE ? "api-responses-v1.json" : format[0] === OPERATION_HISTORY_FILE ? "operation-history-v1.json" : undefined;
+      if (!sourceExists && legacy && !await inspectPath(PathUtils.join(source, format[0]), "regular")) {
+        from = PathUtils.join(source, legacy + suffix);
+        sourceExists = await inspectPath(from, "regular");
+      }
+      const targetExists = await inspectPath(to, "regular");
+      const digest = sourceExists ? await fingerprint(from, format) : undefined;
+      if (targetExists) {
+        if (!digest || await fingerprint(to, format).catch(() => undefined) !== digest)
+          throw new CacheDirectoryError("destination-conflict");
+      }
+      else if (digest) {
+        copies.push({ from, to, digest });
+      }
+    }
+    for (const suffix of [".tmp", ".bak.tmp"]) {
+      if (await inspectPath(PathUtils.join(destination, format[0] + suffix), "regular"))
+        throw new CacheDirectoryError("destination-conflict");
+    }
+  }
+
+  await IOUtils.makeDirectory(destination, { createAncestors: true, ignoreExisting: true });
+  await safeDirectory(destination);
+  const published: typeof copies = [];
+  const staging = await IOUtils.createUniqueDirectory(destination, ".metaflow-migration", 0o700);
+  try {
+    for (const [index, copy] of copies.entries()) {
+      const temp = PathUtils.join(staging, String(index));
+      try {
+        await IOUtils.copy(copy.from, temp, { noOverwrite: true });
+        if (await IOUtils.computeHexDigest(temp, "sha256") !== copy.digest)
+          throw new CacheDirectoryError("io-error");
+        await IOUtils.move(temp, copy.to, { noOverwrite: true });
+        published.push(copy);
+      }
+      finally {
+        await IOUtils.remove(temp, { ignoreAbsent: true }).catch(() => {});
+      }
+    }
+    if (previous !== customMetaFlowCacheDirectory())
+      throw new CacheDirectoryError("destination-conflict");
+    setPref("cache.customDirectory", preference);
+    if (customMetaFlowCacheDirectory() !== preference)
+      throw new CacheDirectoryError("io-error");
+  }
+  catch (error) {
+    for (const copy of published) {
+      if (await IOUtils.computeHexDigest(copy.to, "sha256").catch(() => undefined) === copy.digest)
+        await IOUtils.remove(copy.to, { ignoreAbsent: true }).catch(() => {});
+    }
+    throw error;
+  }
+  finally {
+    await IOUtils.remove(staging, { ignoreAbsent: true }).catch(() => {});
+  }
+
+  resetServiceCacheSession();
+  resetJournalRankingIndex();
+  resetRuntimeDataSession();
+  resetCacheAuditSession();
+  return { changed: true, files: copies.length };
+}
+
+export const switchCacheDirectory = cacheMutation(async (target: string): Promise<{ auditSaved: boolean }> => {
+  const action = target ? "directory-changed" : "directory-reset";
+  let result;
+  try {
+    result = await migrate(target);
+  }
+  catch (error) {
+    const noteCode = error instanceof CacheDirectoryError ? error.code : "io-error";
+    await appendCacheAuditEvent({ category: "directory", action, target: "directory", outcome: noteCode === "io-error" || noteCode === "flush-failed" ? "failed" : "blocked", actor: "user", noteCode });
+    await flushCacheAudit().catch(() => {});
+    throw new CacheDirectoryError(noteCode);
+  }
+  if (!result.changed)
+    return { auditSaved: true };
+  const event = await appendCacheAuditEvent({ category: "directory", action, target: "directory", outcome: "ok", actor: "user", metrics: { entries: result.files }, noteCode: target ? "custom-dir" : "default-dir" });
+  const persisted = await flushCacheAudit().then(() => true, () => false);
+  return { auditSaved: Boolean(event) && persisted };
+});

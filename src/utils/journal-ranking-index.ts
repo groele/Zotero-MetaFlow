@@ -2,6 +2,7 @@ import type { EasyScholarField, EasyScholarRank } from "./easyscholar";
 import { resolveZoteroHost } from "../kernel/host-globals";
 import { recordCacheAuditEvent } from "./cache-audit";
 import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
+import { cacheMutation } from "./cache-mutation";
 import {
   JOURNAL_RANKINGS_FILE,
   LEGACY_JOURNAL_RANKINGS_FILE,
@@ -107,19 +108,22 @@ async function load() {
       if (outcome.status === "corrupt") {
         if (candidate.kind === "primary") {
           primaryCorrupt = true;
-          await quarantineCorruptCacheFile(candidate.path);
+          if (!await quarantineCorruptCacheFile(candidate.path)) {
+            readOnly = true;
+            return;
+          }
           void recordCacheAuditEvent({ category: "recovery", action: "corrupt-quarantined", target: "journal-rankings", outcome: "warning", actor: "system", noteCode: "corrupt-json" });
         }
         continue;
       }
       const store = outcome.data;
-      if (store.version > 1) {
+      if (store?.version > 1) {
         readOnly = true;
         logger.warn("Journal ranking index uses a newer format; preserving the file without rewriting it");
         void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "journal-rankings", outcome: "blocked", actor: "system", noteCode: "version-protected" });
         return;
       }
-      if (store.version !== 1 || !store.entries || typeof store.entries !== "object" || Array.isArray(store.entries)) {
+      if (store?.version !== 1 || !store.entries || typeof store.entries !== "object" || Array.isArray(store.entries)) {
         readOnly = true;
         logger.warn("Journal ranking index has an unrecognized structure; preserving the file without rewriting it");
         return;
@@ -192,7 +196,7 @@ export function readJournalRankingIndex(item: Zotero.Item, fallback?: ReadonlyMa
   return values;
 }
 
-export async function saveJournalRankingIndex(item: Zotero.Item, values: Partial<EasyScholarRank>, selected: ReadonlySet<EasyScholarField>, mode: "blank" | "all" = "all") {
+async function saveJournalRankingIndexImpl(item: Zotero.Item, values: Partial<EasyScholarRank>, selected: ReadonlySet<EasyScholarField>, mode: "blank" | "all" = "all") {
   await load();
   const { latest, itemKeys, issns } = matchingSnapshot(item);
   if (!itemKeys.length || !selected.size)
@@ -305,7 +309,7 @@ export async function exportJournalRankingIndexJson(): Promise<string> {
   }, null, 2)}\n`;
 }
 
-export async function clearJournalRankingIndex(): Promise<number> {
+async function clearJournalRankingIndexImpl(): Promise<number> {
   await load();
   if (readOnly)
     throw new Error("A newer or protected journal ranking index format cannot be cleared by this version.");
@@ -317,12 +321,8 @@ export async function clearJournalRankingIndex(): Promise<number> {
   revision++;
   await flushJournalRankingIndex();
   const path = journalRankingIndexPath();
-  if (path && typeof IOUtils?.remove === "function") {
-    await IOUtils.remove(`${path}.bak`, { ignoreAbsent: true }).catch(() => {});
-    const legacy = legacyFilePath();
-    if (legacy && legacy !== path)
-      await IOUtils.remove(legacy, { ignoreAbsent: true }).catch(() => {});
-  }
+  if (path)
+    await IOUtils.writeJSON(`${path}.bak`, { version: 1, entries: {} }, { tmpPath: `${path}.bak.tmp` });
   return removedCount;
 }
 
@@ -341,3 +341,7 @@ export function resetJournalRankingIndex() {
   queuedRevision = -1;
   revision++;
 }
+
+export const saveJournalRankingIndex = cacheMutation(saveJournalRankingIndexImpl);
+
+export const clearJournalRankingIndex = cacheMutation(clearJournalRankingIndexImpl);

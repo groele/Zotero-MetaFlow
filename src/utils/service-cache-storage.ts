@@ -1,6 +1,7 @@
 import { resolveZoteroHost } from "../kernel/host-globals";
 import { recordCacheAuditEvent } from "./cache-audit";
 import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
+import { cacheMutation } from "./cache-mutation";
 import { API_CACHE_FILE, ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "./cache-paths";
 import { createLogger } from "./logger";
 import { SERVICE_CACHE_ENTRY_BYTES, SERVICE_CACHE_TTL, serviceCacheBytes, serviceCacheLimit, serviceCacheTTL } from "./service-cache-policy";
@@ -9,7 +10,6 @@ interface StoredResponse { status: number; response: string; responseText: strin
 interface Entry { expires: number; value?: StoredResponse; alias?: string }
 export type ServiceNamespace = "easyscholar" | "semantic-scholar" | "crossref";
 export interface ServiceNamespaceStats { entries: number; bytes: number }
-
 const logger = createLogger("service-cache");
 const textEncoder = new TextEncoder();
 const entries = new Map<string, Entry>();
@@ -28,15 +28,11 @@ let readOnly = false;
 let writeBlocked = false;
 let writeFailed = false;
 const validKey = /^(?:easyscholar|semantic-scholar|crossref):[a-f0-9]{32}$/;
-
 function path() {
   const host = resolveZoteroHost();
-  return typeof IOUtils !== "undefined" && host?.Profile?.dir
-    ? PathUtils.join(metaflowCacheDirectory(), API_CACHE_FILE)
-    : undefined;
+  return typeof IOUtils !== "undefined" && host?.Profile?.dir ? PathUtils.join(metaflowCacheDirectory(), API_CACHE_FILE) : undefined;
 }
 const digest = (key: string) => `${key.slice(0, key.indexOf(":"))}:${resolveZoteroHost().Utilities.Internal.md5(key)}`;
-
 function remove(key: string) {
   bytes -= sizes.get(key) || 0;
   sizes.delete(key);
@@ -49,7 +45,6 @@ function remove(key: string) {
     }
   }
 }
-
 function entryBytes(key: string, entry: Entry): number {
   if (!entry.value)
     return textEncoder.encode(JSON.stringify([key, entry])).byteLength + 1;
@@ -95,7 +90,11 @@ async function load() {
     const file = currentFile;
     if (!file)
       return;
-    const outcome = await readJsonOutcome<{ version?: number; entries?: [string, Entry][] }>(file, serviceCacheBytes() * 2);
+    interface Snapshot { version?: number; entries?: [string, Entry][] }
+    let outcome = await readJsonOutcome<Snapshot>(file, serviceCacheBytes() * 2);
+    const legacy = outcome.status === "missing" && typeof PathUtils.parent === "function";
+    if (legacy)
+      outcome = await readJsonOutcome<Snapshot>(PathUtils.join(PathUtils.parent(file)!, "api-responses-v1.json"), serviceCacheBytes() * 2);
     if (token !== session)
       return;
     if (outcome.status === "missing")
@@ -114,19 +113,23 @@ async function load() {
     }
     if (outcome.status === "corrupt") {
       const quarantined = await quarantineCorruptCacheFile(file);
+      if (!quarantined)
+        writeBlocked = true;
       (logger.warn ?? logger.debug)("Quarantined corrupt API cache", quarantined || "copy-unavailable");
       void recordCacheAuditEvent({ category: "recovery", action: "corrupt-quarantined", target: "api-cache", outcome: "warning", actor: "system", noteCode: quarantined ? "quarantined" : "unrecoverable" });
       return;
     }
 
     const data = outcome.data;
-    if ((data.version || 0) > 3) {
+    if ((data?.version || 0) > 3) {
       readOnly = true;
       void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "api-cache", outcome: "blocked", actor: "system", noteCode: "version-protected" });
       return;
     }
-    if (![1, 2, 3].includes(data.version || 0) || !Array.isArray(data.entries)) {
+    if (![1, 2, 3].includes(data?.version || 0) || !Array.isArray(data.entries)) {
       const quarantined = await quarantineCorruptCacheFile(file);
+      if (!quarantined)
+        writeBlocked = true;
       void recordCacheAuditEvent({ category: "recovery", action: "corrupt-quarantined", target: "api-cache", outcome: "warning", actor: "system", noteCode: quarantined ? "invalid-schema" : "unrecoverable" });
       return;
     }
@@ -153,7 +156,7 @@ async function load() {
       put(key, entry);
     for (const [key, entry] of valid.filter(([, entry]) => entry.alias))
       put(key, entry);
-    dirty = data.version !== 3 || entries.size !== data.entries.length;
+    dirty = legacy || data.version !== 3 || entries.size !== data.entries.length;
     if (dirty)
       revision++;
   })();
@@ -172,7 +175,7 @@ function schedule() {
   }, 500);
 }
 
-export async function readServiceCache(key: string) {
+async function readServiceCacheImpl(key: string) {
   if (!path())
     return;
   await load();
@@ -193,7 +196,7 @@ export async function readServiceCache(key: string) {
   return { ...target.value, _metaflowCacheExpires: expires };
 }
 
-export async function storeServiceCache(key: string, value: StoredResponse, expires: number) {
+async function storeServiceCacheImpl(key: string, value: StoredResponse, expires: number) {
   if (!path())
     return;
   const token = generation;
@@ -204,7 +207,7 @@ export async function storeServiceCache(key: string, value: StoredResponse, expi
     schedule();
 }
 
-export async function storeServiceAliases(key: string, aliases: string[], value: StoredResponse, expires: number) {
+async function storeServiceAliasesImpl(key: string, aliases: string[], value: StoredResponse, expires: number) {
   if (!path())
     return;
   const token = generation;
@@ -231,7 +234,7 @@ export async function storeServiceAliases(key: string, aliases: string[], value:
     schedule();
 }
 
-export async function removeStoredServiceCache(key: string) {
+async function removeStoredServiceCacheImpl(key: string) {
   generation++;
   const hash = digest(key);
   let removed = entries.has(hash);
@@ -248,7 +251,7 @@ export async function removeStoredServiceCache(key: string) {
     schedule();
 }
 
-export async function clearStoredServiceCache(namespace?: string, requireWrite = false) {
+async function clearStoredServiceCacheImpl(namespace?: string, requireWrite = false) {
   generation++;
   await load();
   if (readOnly || writeBlocked) {
@@ -349,3 +352,8 @@ export async function getServiceCacheStatus() {
   }
   return { entries: entries.size, bytes, readOnly, writeBlocked, writeFailed, namespaces };
 }
+export const readServiceCache = cacheMutation(readServiceCacheImpl);
+export const storeServiceCache = cacheMutation(storeServiceCacheImpl);
+export const storeServiceAliases = cacheMutation(storeServiceAliasesImpl);
+export const removeStoredServiceCache = cacheMutation(removeStoredServiceCacheImpl);
+export const clearStoredServiceCache = cacheMutation(clearStoredServiceCacheImpl);

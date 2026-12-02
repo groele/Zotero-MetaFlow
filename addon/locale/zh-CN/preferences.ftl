@@ -761,3 +761,11 @@ cache-audit-act-export-cache-audit = 导出事件留痕 JSON
 cache-audit-actor-user = 手动
 cache-audit-actor-scheduled = 定时
 cache-audit-actor-system = 系统
+
+cache-dir-error-invalid = 请选择不含相对路径片段的绝对路径。
+cache-directory-change-blocked = 无法安全切换目录：请先完成数据迁移或排除读写故障；原目录和文件保持不变。
+cache-directory-audit-failed = 目录已切换，但未能保存本次审计记录。
+cache-btn-clear-crossref =
+    .label = 清除 Crossref 响应
+cache-directory-conflict = 目标目录已有不同的 MetaFlow 数据。请另选空目录，或先备份该目录。
+cache-directory-unsafe = 此路径含链接、联接点或不受支持的路径格式。请选择本地普通目录。

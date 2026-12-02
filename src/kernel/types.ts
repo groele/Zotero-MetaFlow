@@ -20,7 +20,6 @@ export interface MetaFlowEventMap {
   "notifier:event": NotifierEventPayload;
   "tldr:updated": { readonly itemIDs: readonly number[] };
   "journal:refresh-requested": { readonly itemIDs?: readonly number[]; readonly reloadInsights?: boolean };
-  "cache:clear-requested": { readonly target: "memory" | "api" | "journal-rankings" | "history" | "audit" | "persistent" | "all" };
   "cache:audit-recorded": { readonly action: string; readonly target: string; readonly outcome: "ok" | "warning" | "blocked" | "failed" };
 }
 

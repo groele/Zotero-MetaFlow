@@ -47,5 +47,9 @@ it("migrates legacy profile-root journal rankings into metaflowCacheDirectory, e
   const removed = await index.clearJournalRankingIndex();
   expect(removed).toBe(1);
   expect(files.get(newPath).entries).toEqual({});
-  expect(files.has(legacyPath)).toBe(false);
+  expect(files.has(legacyPath)).toBe(true);
+  expect(files.get(`${newPath}.bak`).entries).toEqual({});
+  index.resetJournalRankingIndex();
+  await index.loadJournalRankingIndex();
+  expect(index.readJournalRankingIndex(item).has("jcr")).toBe(false);
 });

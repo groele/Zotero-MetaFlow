@@ -1,5 +1,32 @@
 import { runtimeHistoryTTL } from "./runtime-data-policy";
 
+const NOTE_CODES = new Set([
+  "empty",
+  "invalid-path",
+  "data-root",
+  "attachment-storage",
+  "unsafe-path",
+  "destination-conflict",
+  "source-protected",
+  "flush-failed",
+  "io-error",
+  "custom-dir",
+  "default-dir",
+  "clear-failed",
+  "corrupt-json",
+  "version-protected",
+  "oversized",
+  "quarantined",
+  "unrecoverable",
+  "invalid-schema",
+  "cache.easyScholarHours",
+  "cache.semanticScholarHours",
+  "cache.historyDays",
+  "cache.historyLimit",
+  "cache.maxMiB",
+  "cache.maxEntries",
+]);
+
 export const CACHE_AUDIT_LIMIT = 200;
 export const CACHE_AUDIT_BYTES = 512 * 1024;
 
@@ -129,7 +156,7 @@ export function normalizeCacheAuditEvent(value: unknown): CacheAuditEvent | unde
       metrics = normalized;
   }
 
-  const noteCode = typeof row.noteCode === "string" && /^[\w.-]{1,64}$/.test(row.noteCode)
+  const noteCode = typeof row.noteCode === "string" && NOTE_CODES.has(row.noteCode)
     ? row.noteCode
     : undefined;
 

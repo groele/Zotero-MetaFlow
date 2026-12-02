@@ -1,14 +1,11 @@
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { builtinAbbreviationPath } from "../../utils/builtin-abbreviation-file";
-import { flushCacheAudit, recordCacheAuditEvent, resetCacheAuditSession } from "../../utils/cache-audit";
+import { switchCacheDirectory } from "../../utils/cache-directory-migration";
 import { metaflowCacheDirectory } from "../../utils/cache-paths";
-import { flushJournalRankingIndex, resetJournalRankingIndex } from "../../utils/journal-ranking-index";
 import { getString } from "../../utils/locale";
 import { preferenceLifetime, preferenceListeners } from "../../utils/preference-listeners";
 import { getPref, setPref } from "../../utils/prefs";
-import { flushRuntimeData } from "../../utils/runtime-data-storage";
-import { flushServiceCache, resetServiceCacheSession } from "../../utils/service-cache-storage";
-import { refreshCacheUsage, syncCachePathDisplay } from "./cache-settings";
+import { cacheDirectoryErrorMessage, refreshCacheUsage, syncCachePathDisplay } from "./cache-settings";
 
 export function setupCustomDataReset(pane: Element) {
   const listen = preferenceListeners(pane);
@@ -25,9 +22,11 @@ export function setupCustomDataReset(pane: Element) {
         if (status)
           status.textContent = "";
         const key = input.getAttribute("preference")!.replace(`${addon.data.config.prefsPrefix}.`, "");
-        input.value = "";
-        const win = input.ownerDocument.defaultView as Window & typeof globalThis;
-        input.dispatchEvent(new win.Event("change", { bubbles: true }));
+        if (key !== "cache.customDirectory") {
+          input.value = "";
+          const win = input.ownerDocument.defaultView as Window & typeof globalThis;
+          input.dispatchEvent(new win.Event("change", { bubbles: true }));
+        }
         if (key === "rule.require-journal-abbr.customDataPath") {
           input.value = builtinAbbreviationPath();
           setPref(key as any, input.value);
@@ -37,28 +36,17 @@ export function setupCustomDataReset(pane: Element) {
             source.value = "auto";
         }
         else if (key === "cache.customDirectory") {
-          void Promise.allSettled([
-            flushServiceCache(),
-            flushRuntimeData(),
-            flushJournalRankingIndex(),
-            flushCacheAudit(),
-          ]).then(async () => {
-            setPref("cache.customDirectory", "");
-            resetServiceCacheSession();
-            resetJournalRankingIndex();
-            resetCacheAuditSession();
+          void switchCacheDirectory("").then(async ({ auditSaved }) => {
             syncCachePathDisplay(pane);
             if (status)
               status.textContent = getString("cache-directory-default-ready", { args: { path: metaflowCacheDirectory() } });
-            await recordCacheAuditEvent({
-              category: "directory",
-              action: "directory-reset",
-              target: "directory",
-              outcome: "ok",
-              actor: "user",
-              noteCode: "default-dir",
-            });
+            if (status && !auditSaved)
+              status.textContent += ` ${getString("cache-directory-audit-failed")}`;
             await refreshCacheUsage(pane);
+          }).catch((error) => {
+            syncCachePathDisplay(pane);
+            if (status)
+              status.textContent = cacheDirectoryErrorMessage(error);
           });
         }
         else { setPref(key as any, ""); }

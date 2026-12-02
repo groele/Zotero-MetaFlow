@@ -5,9 +5,6 @@ import {
   metaflowCacheDirectory,
   OPERATION_HISTORY_FILE,
 } from "./cache-paths";
-import { createLogger } from "./logger";
-
-const logger = createLogger("cache-hygiene");
 
 export const STALE_TMP_AGE_MS = 3_600_000;
 export const CORRUPT_RETENTION_MS = 7 * 86_400_000;
@@ -48,7 +45,7 @@ function fileBasename(filePath: string): string {
   return idx >= 0 ? normalized.slice(idx + 1) : normalized;
 }
 
-/** Sweep only MetaFlow-owned legacy, stale temporary, and expired quarantine artifacts. */
+/** Sweep only stale temporary and expired quarantine artifacts; preserve legacy files. */
 export async function sweepOwnedCacheArtifacts(directory = metaflowCacheDirectory(), now = Date.now()): Promise<HygieneSweepResult> {
   const result: HygieneSweepResult = {
     removedLegacy: 0,
@@ -58,22 +55,6 @@ export async function sweepOwnedCacheArtifacts(directory = metaflowCacheDirector
   };
   if (!directory || typeof IOUtils === "undefined" || typeof PathUtils === "undefined" || typeof IOUtils.remove !== "function")
     return result;
-
-  for (const legacy of LEGACY_CACHE_FILES) {
-    const target = PathUtils.join(directory, legacy);
-    try {
-      if (typeof IOUtils.exists === "function" && await IOUtils.exists(target)) {
-        await IOUtils.remove(target, { ignoreAbsent: true });
-        result.removedLegacy++;
-      }
-      else if (typeof IOUtils.exists !== "function") {
-        await IOUtils.remove(target, { ignoreAbsent: true });
-      }
-    }
-    catch (error) {
-      logger.debug("Ignoring legacy cache removal failure", legacy, error);
-    }
-  }
 
   if (typeof IOUtils.getChildren !== "function" || typeof IOUtils.stat !== "function") {
     result.totalRemoved = result.removedLegacy;
@@ -116,8 +97,10 @@ export async function sweepOwnedCacheArtifacts(directory = metaflowCacheDirector
       const expired = entry.stamp > 0 && now - entry.stamp > CORRUPT_RETENTION_MS;
       if (i >= MAX_CORRUPT_COPIES_PER_FILE || expired) {
         try {
-          await IOUtils.remove(entry.path, { ignoreAbsent: true });
-          result.removedOldCorrupt++;
+          if ((await IOUtils.stat(entry.path)).type === "regular") {
+            await IOUtils.remove(entry.path, { ignoreAbsent: true });
+            result.removedOldCorrupt++;
+          }
         }
         catch {
           // Ignore locked quarantine files.

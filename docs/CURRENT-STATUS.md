@@ -1,6 +1,6 @@
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated: 2026-12-02 · Version: **17.4.9**
+Updated: 2026-12-02 · Version: **17.4.10**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -21,7 +21,7 @@ This document records the authoritative runtime status, compatibility boundaries
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
 | **L2 Architecture Guard** | `pnpm run guard` | **28** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **137** test files / **875** Vitest cases covering rules, runner, categorized caching, audit trail, journal identity, HTTP transport policy, and API boundaries | Real Zotero GUI, live external API quotas |
+| **L3 Unit Tests** | `pnpm run test:unit` | **138** test files / **879** Vitest cases covering rules, runner, categorized caching, audit trail, journal identity, HTTP transport policy, and API boundaries | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
 | **Full GUI E2E** | `pnpm test:e2e` | Not executed in this patch cycle | Live GUI workflows (batch rename cancellation, live EasyScholar/Crossref network retries) |
 

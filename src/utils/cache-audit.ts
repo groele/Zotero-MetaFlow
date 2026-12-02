@@ -16,6 +16,7 @@ import {
   normalizeCacheAuditEvent,
 } from "./cache-audit-policy";
 import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
+import { cacheMutation } from "./cache-mutation";
 import { CACHE_AUDIT_FILE, ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "./cache-paths";
 import { createLogger } from "./logger";
 
@@ -61,10 +62,17 @@ export class CacheAuditStore {
           continue;
         if (outcome.status === "io-error" || outcome.status === "oversized") {
           sawIoError = true;
+          if (candidate === this.file) {
+            this.readOnly = true;
+            return;
+          }
           continue;
         }
         if (outcome.status === "corrupt") {
-          await quarantineCorruptCacheFile(candidate);
+          if (!await quarantineCorruptCacheFile(candidate)) {
+            this.readOnly = true;
+            return;
+          }
           continue;
         }
         const data = outcome.data;
@@ -221,7 +229,7 @@ function auditStore(): CacheAuditStore {
   return store;
 }
 
-export async function recordCacheAuditEvent(input: CacheAuditInput): Promise<CacheAuditEvent | undefined> {
+export async function appendCacheAuditEvent(input: CacheAuditInput): Promise<CacheAuditEvent | undefined> {
   try {
     const recorded = await auditStore().append(input);
     if (recorded) {
@@ -241,7 +249,14 @@ export async function recordCacheAuditEvent(input: CacheAuditInput): Promise<Cac
 
 export const readCacheAuditEvents = () => auditStore().read();
 export const getCacheAuditStatus = () => auditStore().status();
-export const clearCacheAuditEvents = () => auditStore().clear();
+export const clearCacheAuditEvents = cacheMutation(async () => {
+  const target = auditStore();
+  await target.clear();
+  const event = await appendCacheAuditEvent({ category: "clear", action: "clear-audit-log", target: "cache-audit", outcome: "ok", actor: "user" });
+  if (!event)
+    throw new Error("Could not append the audit clear event");
+  await target.flush();
+});
 export const flushCacheAudit = () => store?.flush() || Promise.resolve();
 export function resetCacheAuditSession(): void {
   store?.resetSession();
@@ -252,3 +267,5 @@ export async function exportCacheAuditJson(): Promise<string> {
   const data = await readCacheAuditEvents();
   return `${JSON.stringify({ format: "metaflow-cache-audit", ...data, exportedAt: new Date().toISOString() }, null, 2)}\n`;
 }
+
+export const recordCacheAuditEvent = cacheMutation(appendCacheAuditEvent);

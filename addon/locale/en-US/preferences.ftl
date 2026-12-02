@@ -761,3 +761,11 @@ cache-audit-act-export-cache-audit = Exported cache audit trail JSON
 cache-audit-actor-user = Manual
 cache-audit-actor-scheduled = Scheduled
 cache-audit-actor-system = System
+
+cache-dir-error-invalid = Choose an absolute path without relative path segments.
+cache-directory-change-blocked = The folder cannot be switched safely until data is migrated or the I/O error is resolved. The original folder and files are retained.
+cache-directory-audit-failed = The folder changed, but the audit event could not be saved.
+cache-btn-clear-crossref =
+    .label = Clear Crossref responses
+cache-directory-conflict = The destination contains different MetaFlow data. Choose an empty folder or back up the destination first.
+cache-directory-unsafe = The path contains a link, junction, or unsupported path format. Choose a regular local folder.

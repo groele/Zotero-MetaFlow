@@ -1,6 +1,5 @@
 import type { PluginKernel } from "../kernel/plugin-kernel";
 import type { Disposable, NotifierEventPayload } from "../kernel/types";
-import type { CacheClearTarget } from "./cache-coordinator";
 import { clearDuplicateSearchCache } from "../utils/duplicate-search-cache";
 import { bumpLintPrefsRevision, invalidateItemLintFingerprint } from "../utils/lint-fingerprint-cache";
 import { CacheCoordinatorService } from "./cache-coordinator";
@@ -23,10 +22,6 @@ export class ServiceContainer {
     const prefsSub = this.kernel.bus.on("prefs:changed", () => {
       bumpLintPrefsRevision();
     });
-    const cacheSub = this.kernel.bus.on(
-      "cache:clear-requested",
-      ({ target }: { target: CacheClearTarget }) => this.cache.clearByTarget(target),
-    );
     const auditSub = this.kernel.bus.on("cache:audit-recorded", () => {});
     const notifierSub = this.kernel.notifier.subscribe(["item"], (ev: NotifierEventPayload) => {
       if (ev.type !== "item")
@@ -42,7 +37,7 @@ export class ServiceContainer {
         clearDuplicateSearchCache();
     });
 
-    this.disposables.push(prefsSub, cacheSub, auditSub, notifierSub);
+    this.disposables.push(prefsSub, auditSub, notifierSub);
   }
 
   public dispose(): void {

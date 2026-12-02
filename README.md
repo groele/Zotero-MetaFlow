@@ -8,14 +8,14 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.9-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.9)
+[![Version](https://img.shields.io/badge/version-17.4.10-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.10)
 
 17.4.7 将题名搜索的产品默认改为关闭，自动入库改为读取该偏好；侧栏动作在缺少结果或仅有警告时不再显示为完全通过。
 
 17.4.6 新增本地离线流水线零网络机器守卫、全局 `defineRule` ID 唯一性守卫与 README 指标自动同步守卫（共 25 项架构守卫）；将 `complete-issn` 规则 ID 独立为 `tool-complete-issn`；收紧南农补充源期刊身份校验（无刊名/ISSN 一律拒绝）并披露其明文 HTTP 默认关闭策略；公共/服务 HTTP 缓存键纳入 `successCodes` 归一化；附件文件重命名不可回滚与工作流分段提交补充清晰双语提示；新增 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 与内置参考数据非商业边界披露。
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-875%20unit%20%7C%2028%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests Passing](https://img.shields.io/badge/tests-879%20unit%20%7C%2028%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 下载安装](#installation) · [✨ 核心亮点](#highlights) · [🛠️ 功能矩阵](#features) · [🚀 快速开始](#quick-start) · [⚙️ 设置详解](#settings) · [🛡️ 架构与安全](#architecture) · [🌐 运行环境](#compatibility) · [❓ 常见问题](#troubleshooting) · [🔗 系列插件](#series) · [📄 致谢与许可](#license)
 

@@ -308,7 +308,7 @@ describe("host services and containers", () => {
       busHandlers.get("prefs:changed")?.();
       expect(mockSpies.bumpLintPrefsRevision).toHaveBeenCalledTimes(1);
 
-      await busHandlers.get("cache:clear-requested")?.({ target: "memory" });
+      await container.cache.clearByTarget("memory");
       expect(mockSpies.clearRequestCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.clearDuplicateSearchCache).toHaveBeenCalledTimes(1);
 

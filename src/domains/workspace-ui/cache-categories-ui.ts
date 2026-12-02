@@ -33,7 +33,7 @@ function confirmAction(pane: Element, messageKey: string): boolean {
   const message = getString(messageKey as any);
   if (typeof win?.confirm === "function")
     return win.confirm(message);
-  return true;
+  return false;
 }
 
 async function exportJsonWithPicker(pane: Element, titleKey: string, defaultName: string, content: string): Promise<boolean> {
@@ -172,6 +172,15 @@ export function renderCacheCategoryInventory(pane: Element, inventory: CacheCate
     });
   }
 
+  for (const [element, protectedState] of [
+    [apiMetrics, inventory.api.readOnly || inventory.api.writeBlocked || inventory.api.writeFailed],
+    [rankingMetrics, inventory.journalRankings.readOnly],
+    [historyMetrics, inventory.operationHistory.readOnly],
+    [auditMetrics, inventory.auditTrail.readOnly || inventory.auditTrail.writeFailed],
+  ] as const) {
+    if (element && protectedState)
+      element.textContent += ` ${getString("cache-format-protected")}`;
+  }
   renderAuditList(pane, inventory.auditTrail.recentEvents);
 }
 
@@ -211,17 +220,16 @@ export function setupCacheCategoriesAndAudit(pane: Element, refresh: () => Promi
   };
   const coordinator = () => resolveAddonHost()?.services?.cache;
 
-  bindButton(pane, "#metaref-clear-easyscholar-api-cache", async () => {
-    await coordinator()?.clearApiCaches("easyscholar");
-    setStatus("cache-action-namespace-cleared");
-    await refresh();
-  });
-
-  bindButton(pane, "#metaref-clear-s2-api-cache", async () => {
-    await coordinator()?.clearApiCaches("semantic-scholar");
-    setStatus("cache-action-namespace-cleared");
-    await refresh();
-  });
+  for (const [id, namespace] of [["easyscholar", "easyscholar"], ["s2", "semantic-scholar"], ["crossref", "crossref"]] as const) {
+    bindButton(pane, `#metaref-clear-${id}-api-cache`, async () => {
+      const service = coordinator();
+      if (!service)
+        throw new Error("Cache coordinator unavailable");
+      await service.clearApiCaches(namespace);
+      setStatus("cache-action-namespace-cleared");
+      await refresh();
+    });
+  }
 
   bindButton(pane, "#metaref-export-journal-rankings", async () => {
     const json = await exportJournalRankingIndexJson();
@@ -259,11 +267,10 @@ export function setupCacheCategoriesAndAudit(pane: Element, refresh: () => Promi
   });
 
   bindButton(pane, "#metaref-clear-memory-cache", async () => {
-    const host = resolveAddonHost();
-    if (host?.kernel?.bus?.emit)
-      host.kernel.bus.emit("cache:clear-requested", { target: "memory" });
-    else
-      await host?.services?.cache?.clearByTarget("memory");
+    const service = coordinator();
+    if (!service)
+      throw new Error("Cache coordinator unavailable");
+    await service.clearByTarget("memory");
     setStatus("cache-action-memory-cleared");
     await refresh();
   });

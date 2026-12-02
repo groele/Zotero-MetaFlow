@@ -1,6 +1,7 @@
 import type { CacheAuditActor } from "./cache-audit";
 import { flushCacheAudit, recordCacheAuditEvent } from "./cache-audit";
 import { sweepOwnedCacheArtifacts } from "./cache-hygiene";
+import { cacheMutation } from "./cache-mutation";
 import {
   API_CACHE_FILE,
   CACHE_AUDIT_FILE,
@@ -58,20 +59,26 @@ export async function getCacheUsage() {
   return { ...api, readOnly: api.readOnly || runtime.readOnly, runs: history.runs.length, diskBytes };
 }
 
+const sweepAndFlush = cacheMutation(async () => {
+  const beforeHistory = await readRuntimeData();
+  const beforeApi = typeof getServiceCacheStatus === "function" ? await Promise.resolve(getServiceCacheStatus()).catch(() => undefined) : undefined;
+  const results = await Promise.allSettled([
+    flushServiceCache(),
+    flushRuntimeData(),
+    flushJournalRankingIndex(),
+  ]);
+  const swept = await sweepOwnedCacheArtifacts();
+  lastSweepAt = Date.now();
+  const afterApi = typeof getServiceCacheStatus === "function" ? await Promise.resolve(getServiceCacheStatus()).catch(() => undefined) : undefined;
+  return { beforeHistory, swept, failed: results.some(result => result.status === "rejected" || result.value === false), prunedEntries: beforeApi && afterApi ? Math.max(0, beforeApi.entries - afterApi.entries) : 0 };
+});
+
 export function cleanExpiredCaches(actor: CacheAuditActor = "user"): Promise<void> {
   if (maintenance)
     return maintenance;
   maintenance = (async () => {
-    const beforeHistory = await readRuntimeData();
-    const beforeApi = typeof getServiceCacheStatus === "function" ? await Promise.resolve(getServiceCacheStatus()).catch(() => undefined) : undefined;
-    const results = await Promise.allSettled([
-      flushServiceCache(),
-      flushRuntimeData(),
-      flushJournalRankingIndex(),
-    ]);
-    const swept = await sweepOwnedCacheArtifacts();
-    lastSweepAt = Date.now();
-    if (results.some(result => result.status === "rejected" || result.value === false)) {
+    const { beforeHistory, swept, failed, prunedEntries } = await sweepAndFlush();
+    if (failed) {
       await recordCacheAuditEvent({
         category: "maintenance",
         action: "clean-expired",
@@ -84,8 +91,6 @@ export function cleanExpiredCaches(actor: CacheAuditActor = "user"): Promise<voi
       await flushCacheAudit().catch(() => {});
       throw new Error("Cache maintenance could not persist all data");
     }
-    const afterApi = typeof getServiceCacheStatus === "function" ? await Promise.resolve(getServiceCacheStatus()).catch(() => undefined) : undefined;
-    const prunedEntries = beforeApi && afterApi ? Math.max(0, beforeApi.entries - afterApi.entries) : 0;
     if (actor === "user" || prunedEntries > 0 || swept.totalRemoved > 0) {
       await recordCacheAuditEvent({
         category: "maintenance",

@@ -1,27 +1,23 @@
 import { resolveAddonHost } from "../../kernel/host-globals";
-import { flushCacheAudit, recordCacheAuditEvent, resetCacheAuditSession } from "../../utils/cache-audit";
+import { recordCacheAuditEvent } from "../../utils/cache-audit";
+import { CacheDirectoryError, switchCacheDirectory } from "../../utils/cache-directory-migration";
 import { getDetailedCacheInventory } from "../../utils/cache-inventory";
 import { cleanExpiredCaches, getCacheUsage } from "../../utils/cache-maintenance";
 import {
-  describeCacheLocationKind,
-  ensureMetaFlowCacheDirectory,
   metaflowCacheDirectory,
   validateCustomCacheDirectory,
 } from "../../utils/cache-paths";
-import { flushJournalRankingIndex, resetJournalRankingIndex } from "../../utils/journal-ranking-index";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { preferenceLifetime, preferenceListeners } from "../../utils/preference-listeners";
 import { getPref, setPref } from "../../utils/prefs";
 import { RUNTIME_HISTORY_BYTES, runtimeHistoryDays, runtimeHistoryLimit } from "../../utils/runtime-data-policy";
-import { flushRuntimeData } from "../../utils/runtime-data-storage";
 import {
   easyScholarCacheHours,
   semanticScholarCacheHours,
   serviceCacheLimit,
   serviceCacheMaxMiB,
 } from "../../utils/service-cache-policy";
-import { flushServiceCache, resetServiceCacheSession } from "../../utils/service-cache-storage";
 import { renderCacheCategoryInventory, setupCacheCategoriesAndAudit } from "./cache-categories-ui";
 
 const logger = createLogger("cache-settings");
@@ -104,6 +100,16 @@ export async function refreshCacheUsage(pane: Element) {
   }
 }
 
+export function cacheDirectoryErrorMessage(error: unknown): string {
+  if (error instanceof CacheDirectoryError) {
+    if (error.code === "destination-conflict")
+      return getString("cache-directory-conflict");
+    if (error.code === "unsafe-path")
+      return getString("cache-directory-unsafe");
+  }
+  return getString("cache-directory-change-blocked");
+}
+
 function setupCacheDirectory(pane: Element) {
   const listen = preferenceListeners(pane);
   const signal = preferenceLifetime(pane);
@@ -131,9 +137,6 @@ function setupCacheDirectory(pane: Element) {
   listen(input, "syncfrompreference", syncAfterBinding);
   listen(pane, "syncfrompreference", syncAfterBinding, true);
   listen(pane, "metaref-preferences-synced", () => {
-    resetServiceCacheSession();
-    resetJournalRankingIndex();
-    resetCacheAuditSession();
     syncCachePathDisplay(pane);
     void refreshCacheUsage(pane);
   });
@@ -162,7 +165,7 @@ function setupCacheDirectory(pane: Element) {
       }
       const validation = validateCustomCacheDirectory(selected);
       if (!validation.ok) {
-        const msgKey = validation.reason === "attachment-storage" ? "cache-dir-error-storage" : "cache-dir-error-data-root";
+        const msgKey = validation.reason === "attachment-storage" ? "cache-dir-error-storage" : validation.reason === "data-root" ? "cache-dir-error-data-root" : "cache-dir-error-invalid";
         status.textContent = getString(msgKey);
         await recordCacheAuditEvent({
           category: "security",
@@ -176,41 +179,15 @@ function setupCacheDirectory(pane: Element) {
         return;
       }
 
-      const targetDir = validation.path;
-      await ensureMetaFlowCacheDirectory(targetDir);
-      const probe = PathUtils.join(targetDir, `.metaflow-write-probe-${Date.now()}.tmp`);
-      await IOUtils.writeUTF8(probe, "ok");
-      await IOUtils.remove(probe, { ignoreAbsent: true });
-      if (signal.aborted || !pane.isConnected || !addon.data.alive)
-        return;
-      await Promise.allSettled([
-        flushServiceCache(),
-        flushRuntimeData(),
-        flushJournalRankingIndex(),
-        flushCacheAudit(),
-      ]);
-      setPref("cache.customDirectory", targetDir);
-      resetServiceCacheSession();
-      resetJournalRankingIndex();
-      resetCacheAuditSession();
+      const { auditSaved } = await switchCacheDirectory(validation.path);
       syncCachePathDisplay(pane);
-      const win = doc.defaultView as Window & typeof globalThis;
-      input.dispatchEvent(new win.Event("change", { bubbles: true }));
-      status.textContent = getString("cache-directory-ready", { args: { path: targetDir } });
-      await recordCacheAuditEvent({
-        category: "directory",
-        action: "directory-changed",
-        target: "directory",
-        outcome: "ok",
-        actor: "user",
-        noteCode: `${describeCacheLocationKind(targetDir)}-dir`,
-      });
+      status.textContent = getString("cache-directory-ready", { args: { path: metaflowCacheDirectory() } });
+      if (!auditSaved)
+        status.textContent += ` ${getString("cache-directory-audit-failed")}`;
       await refreshCacheUsage(pane);
     }
     catch (error) {
-      status.textContent = getString("settings-file-error", {
-        args: { error: error instanceof Error ? error.message : String(error) },
-      });
+      status.textContent = cacheDirectoryErrorMessage(error);
     }
     finally {
       busy = false;

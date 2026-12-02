@@ -65,6 +65,8 @@ describe("cache governance, safe I/O, hygiene, and event audit trail", () => {
     expect(validateCustomCacheDirectory("d:\\zoterodata\\")).toEqual({ ok: false, reason: "data-root" });
     expect(validateCustomCacheDirectory("D:/ZoteroData/storage")).toEqual({ ok: false, reason: "attachment-storage" });
     expect(validateCustomCacheDirectory("D:/ZoteroData/storage/ABCD1234")).toEqual({ ok: false, reason: "attachment-storage" });
+    expect(validateCustomCacheDirectory("D:/ZoteroData/storage/../outside").ok).toBe(false);
+    expect(validateCustomCacheDirectory("relative/path").ok).toBe(false);
     expect(validateCustomCacheDirectory("D:/CustomCache/MetaFlow")).toEqual({ ok: true, path: "D:/CustomCache/MetaFlow" });
   });
 
@@ -95,6 +97,7 @@ describe("cache governance, safe I/O, hygiene, and event audit trail", () => {
     fileMeta.set(`${dir}/api-cache.json.tmp`, { type: "regular", lastModified: now - STALE_TMP_AGE_MS - 1000, size: 2 });
     files.set(`${dir}/.metaflow-write-probe-123.tmp`, "ok");
     fileMeta.set(`${dir}/.metaflow-write-probe-123.tmp`, { type: "regular", lastModified: now - STALE_TMP_AGE_MS - 1000, size: 2 });
+    files.set(`${dir}/operation-history-v1.json`, "legacy history");
     files.set(`${dir}/user-notes.txt`, "keep me");
     fileMeta.set(`${dir}/user-notes.txt`, { type: "regular", lastModified: now - CORRUPT_RETENTION_MS - 1000, size: 7 });
     files.set(`${dir}/api-cache.json.corrupt-${now - CORRUPT_RETENTION_MS - 5000}-old1`, "x");
@@ -104,7 +107,23 @@ describe("cache governance, safe I/O, hygiene, and event audit trail", () => {
     expect(res.removedStaleTmp).toBe(2);
     expect(res.removedOldCorrupt).toBe(1);
     expect(files.has(`${dir}/user-notes.txt`)).toBe(true);
+    expect(files.get(`${dir}/operation-history-v1.json`)).toBe("legacy history");
     expect(files.has(`${dir}/api-cache.json.corrupt-${now}-new1`)).toBe(true);
+  });
+
+  it("protects the audit file if a corrupt file cannot be quarantined", async () => {
+    const auditFile = "D:/ZoteroProfile/zotero-metaflow-cache/cache-audit.json";
+    files.set(auditFile, "{corrupt");
+    vi.stubGlobal("IOUtils", {
+      ...IOUtils,
+      copy: async () => {
+        throw new Error("access denied");
+      },
+    });
+    const audit = await import("./cache-audit");
+    expect((await audit.getCacheAuditStatus()).readOnly).toBe(true);
+    await audit.flushCacheAudit();
+    expect(files.get(auditFile)).toBe("{corrupt");
   });
 
   it("enforces whitelist redaction, EventBus emission, and .bak recovery in cache-audit", async () => {

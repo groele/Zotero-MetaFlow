@@ -3,6 +3,7 @@ import type { RuntimeData, RuntimeItem, RuntimeRun, RuntimeStage } from "./runti
 import { resolveZoteroHost } from "../kernel/host-globals";
 import { recordCacheAuditEvent } from "./cache-audit";
 import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
+import { cacheMutation } from "./cache-mutation";
 import { metaflowCacheDirectory, OPERATION_HISTORY_FILE } from "./cache-paths";
 import { boundRuntimeRuns, normalizeRuntimeRun, RUNTIME_HISTORY_BYTES } from "./runtime-data-policy";
 
@@ -27,7 +28,11 @@ export class RuntimeDataStore {
     this.ready ||= (async () => {
       let sawIoError = false;
       let sawCorrupt = false;
-      for (const path of [this.file, `${this.file}.bak`]) {
+      const legacy = PathUtils.join(PathUtils.parent(this.file)!, "operation-history-v1.json");
+      const candidates = [this.file, `${this.file}.bak`, legacy, `${legacy}.bak`];
+      for (const path of candidates) {
+        if (sawCorrupt && (path === legacy || path === `${legacy}.bak`))
+          break;
         const outcome = await readJsonOutcome<Partial<RuntimeData>>(path, RUNTIME_HISTORY_BYTES * 2);
         if (outcome.status === "missing")
           continue;
@@ -42,8 +47,10 @@ export class RuntimeDataStore {
         }
         if (outcome.status === "corrupt") {
           sawCorrupt = true;
-          if (path === this.file)
-            await quarantineCorruptCacheFile(path);
+          if (path === this.file && !await quarantineCorruptCacheFile(path)) {
+            this.readOnly = true;
+            return;
+          }
           continue;
         }
 
@@ -53,8 +60,10 @@ export class RuntimeDataStore {
           void recordCacheAuditEvent({ category: "security", action: "readonly-protected", target: "operation-history", outcome: "blocked", actor: "system", noteCode: "version-protected" });
           return;
         }
-        if (data?.version !== 1 || !Array.isArray(data.runs))
-          continue;
+        if (data?.version !== 1 || !Array.isArray(data.runs)) {
+          this.readOnly = true;
+          return;
+        }
         this.runs = boundRuntimeRuns(data.runs).map(run => run.status === "running" ? { ...run, status: "interrupted", stages: run.stages.map(stage => stage.status === "running" ? { ...stage, status: "interrupted" } : stage) } : run);
         this.healthy = path === this.file;
         this.persisted = { version: 1, updatedAt: typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) ? data.updatedAt : 0, runs: this.runs };
@@ -162,7 +171,10 @@ function runtimeStore() {
 }
 export const readRuntimeData = () => runtimeStore().read();
 export const getRuntimeDataStatus = () => runtimeStore().status();
-export const clearRuntimeData = () => runtimeStore().clear();
+export const clearRuntimeData = cacheMutation(() => runtimeStore().clear());
+export function resetRuntimeDataSession() {
+  store = undefined;
+}
 export const flushRuntimeData = () => store?.flush() || Promise.resolve();
 
 export async function exportRuntimeDataJson(): Promise<string> {
@@ -171,7 +183,7 @@ export async function exportRuntimeDataJson(): Promise<string> {
 }
 
 /** Update an existing run when a later related-version stage adds its final outcome. */
-export async function recordRuntimeResult(result: BatchResult, kind = "rules", operationID?: string) {
+async function recordRuntimeResultImpl(result: BatchResult, kind = "rules", operationID?: string) {
   try {
     const host = resolveZoteroHost();
     if (!runIDs.has(result))
@@ -195,7 +207,7 @@ export async function recordRuntimeResult(result: BatchResult, kind = "rules", o
   catch (error) { logger.debug("Runtime recording failed; item saving is unaffected", error); }
 }
 
-export async function beginRuntimeOperation(kind: string, total: number) {
+async function beginRuntimeOperationImpl(kind: string, total: number) {
   const host = resolveZoteroHost();
   const id = `${Date.now()}-${host.Utilities.randomString()}`;
   const entry = normalizeRuntimeRun({ id, at: Date.now(), kind, total, status: "running", stages: [], items: [], rules: [], reasons: [] });
@@ -212,7 +224,7 @@ export async function beginRuntimeOperation(kind: string, total: number) {
   }
 }
 
-async function updateRuntimeOperation(id: string, update: (run: RuntimeRun) => RuntimeRun) {
+async function updateRuntimeOperationImpl(id: string, update: (run: RuntimeRun) => RuntimeRun) {
   try {
     const current = (await runtimeStore().read()).runs.find(run => run.id === id);
     if (!current)
@@ -223,6 +235,8 @@ async function updateRuntimeOperation(id: string, update: (run: RuntimeRun) => R
   catch (error) { logger.debug("Runtime operation checkpoint could not be persisted", error); }
 }
 
+const updateRuntimeOperation = cacheMutation(updateRuntimeOperationImpl);
+
 export function beginRuntimeStage(id: string, name: string) {
   return updateRuntimeOperation(id, run => ({ ...run, status: "running", stages: [...run.stages.filter(stage => stage.name !== name), { name, startedAt: Date.now(), status: "running", processed: 0, saved: 0, failed: 0, warnings: 0, rules: [], reasons: [] }] }));
 }
@@ -230,3 +244,7 @@ export function beginRuntimeStage(id: string, name: string) {
 export function finishRuntimeStage(id: string, name: string, result?: BatchResult, failed = false) {
   return updateRuntimeOperation(id, run => ({ ...run, status: failed ? "failed" : "running", stages: run.stages.map(stage => stage.name === name && stage.status === "running" ? { ...stage, endedAt: Date.now(), status: result?.cancelled ? "cancelled" : failed || result?.failed || result?.preparationFailed ? "failed" : "completed", processed: result?.processed || 0, saved: result?.saved || 0, failed: result?.failed || 0, warnings: result?.warnings || 0, rules: result ? [...new Set([...result.records.map(row => row.ruleID), ...result.changes.map(change => change.ruleID)])] : [], reasons: result ? [...new Set(result.records.map(row => row.code || row.level || "info"))] : [] } as RuntimeStage : stage) }));
 }
+
+export const recordRuntimeResult = cacheMutation(recordRuntimeResultImpl);
+
+export const beginRuntimeOperation = cacheMutation(beginRuntimeOperationImpl);
