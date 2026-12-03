@@ -52,7 +52,7 @@ describe("credential request privacy in Zotero", function () {
   });
 
   it("cancels an active credential request before a late response", async function () {
-    const controller = new (Zotero.getMainWindow() as Window & typeof globalThis).AbortController();
+    const controller = new (Zotero.getMainWindow() as unknown as Window & typeof globalThis).AbortController();
     const pending = plugin().api.testing.requestHTTP("GET", url("/slow"), {}, controller.signal);
     await Zotero.Promise.delay(20);
     controller.abort(new Error("Fixture cancellation"));

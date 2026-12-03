@@ -55,7 +55,7 @@ describe("actions pane and settings toggle in Zotero", function () {
 
     const sidenavBtn = win.document.querySelector<HTMLElement>("#zotero-view-item-sidenav .btn[data-pane*='metaref-actions']")!;
     assert.isNotNull(sidenavBtn, "actions sidenav icon button is mounted");
-    assert.isFalse(sidenavBtn.parentElement!.hidden, "actions sidenav button wrapper is visible");
+    assert.isFalse((sidenavBtn.parentElement as HTMLElement).hidden, "actions sidenav button wrapper is visible");
     assert.include(sidenavBtn.style.getPropertyValue("--custom-sidenav-icon-light"), "metaref-actions.svg");
     assert.isAbove(sidenavBtn.getBoundingClientRect().width, 0, "actions sidenav button has visible width");
     assert.isAbove(sidenavBtn.getBoundingClientRect().height, 0, "actions sidenav button has visible height");
@@ -139,20 +139,20 @@ describe("actions pane and settings toggle in Zotero", function () {
       assert.isAbove(reorderedBody.getBoundingClientRect().height, 40, "re-expanded body has real visible height");
 
       toggle.click();
-      for (let attempt = 0; attempt < 60 && (!section.hidden || !sidenavBtn.parentElement!.hidden); attempt++)
+      for (let attempt = 0; attempt < 60 && (!section.hidden || !(sidenavBtn.parentElement as HTMLElement).hidden); attempt++)
         await Zotero.Promise.delay(50);
       assert.isFalse(Zotero.Prefs.get(pref("workflow.showActionsPane"), true) as boolean);
       assert.isTrue(posSelect.disabled, "disabling actions pane disables the position selector");
       assert.isTrue(section.hidden, "disabling the setting hides the sidebar immediately");
-      assert.isTrue(sidenavBtn.parentElement!.hidden, "disabling the setting hides the sidenav icon immediately");
+      assert.isTrue((sidenavBtn.parentElement as HTMLElement).hidden, "disabling the setting hides the sidenav icon immediately");
 
       toggle.click();
-      for (let attempt = 0; attempt < 60 && (section.hidden || sidenavBtn.parentElement!.hidden); attempt++)
+      for (let attempt = 0; attempt < 60 && (section.hidden || (sidenavBtn.parentElement as HTMLElement).hidden); attempt++)
         await Zotero.Promise.delay(50);
       assert.isTrue(Zotero.Prefs.get(pref("workflow.showActionsPane"), true) as boolean);
       assert.isFalse(posSelect.disabled, "re-enabling actions pane re-enables the position selector");
       assert.isFalse(section.hidden, "re-enabling the setting restores the sidebar immediately");
-      assert.isFalse(sidenavBtn.parentElement!.hidden, "re-enabling the setting restores the sidenav icon immediately");
+      assert.isFalse((sidenavBtn.parentElement as HTMLElement).hidden, "re-enabling the setting restores the sidenav icon immediately");
     }
     finally {
       prefsWin?.close();

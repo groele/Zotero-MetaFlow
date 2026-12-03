@@ -41,7 +41,7 @@ describe("independent journal insights in Zotero", function () {
     return item;
   };
 
-  const selectItem = async (win: Window & typeof globalThis, item: Zotero.Item) => {
+  const selectItem = async (win: _ZoteroTypes.MainWindow | (Window & typeof globalThis), item: Zotero.Item) => {
     // Preference fixtures can change 61 column definitions at once. Finish that
     // host schema refresh before simulating the next user selection.
     await waitForItemTree(win);
@@ -95,11 +95,11 @@ describe("independent journal insights in Zotero", function () {
     const summary = section.querySelector("collapsible-section > .head .title-box .summary") as HTMLElement;
     collapsedSection.open = false;
     assert.isFalse(collapsedSection.open, "the journal section is collapsed for the height check");
-    assert.equal(win.getComputedStyle(summary).display, "none", "an empty header summary does not reserve a line");
+    assert.equal(win.getComputedStyle(summary)?.display, "none", "an empty header summary does not reserve a line");
     assert.equal(summary.getBoundingClientRect().height, 0, "the empty summary adds no collapsed-row height");
     const initialBody = section.querySelector("[data-type='body']") as HTMLElement;
-    assert.equal(win.getComputedStyle(initialBody).paddingTop, "0px", "the collapsed body has no top padding");
-    assert.equal(win.getComputedStyle(initialBody).paddingBottom, "0px", "the collapsed body has no bottom padding");
+    assert.equal(win.getComputedStyle(initialBody)?.paddingTop, "0px", "the collapsed body has no top padding");
+    assert.equal(win.getComputedStyle(initialBody)?.paddingBottom, "0px", "the collapsed body has no bottom padding");
     const heading = section.querySelector("collapsible-section > .head .title");
     assert.notEqual(win.getComputedStyle(heading!, "::before")?.display, "none", "the journal section shows the unified brand icon");
     await section._handleRefresh();
@@ -116,8 +116,8 @@ describe("independent journal insights in Zotero", function () {
     assert.notInclude(body.textContent!, "legacy");
     assert.notInclude(body.textContent!, "物理学".concat("ESI"));
     collapsedSection.open = false;
-    assert.equal(win.getComputedStyle(body).paddingTop, "0px", "the rendered collapsed body preserves 0 top padding");
-    assert.equal(win.getComputedStyle(body).paddingBottom, "0px", "the rendered collapsed body preserves 0 bottom padding");
+    assert.equal(win.getComputedStyle(body)?.paddingTop, "0px", "the rendered collapsed body preserves 0 top padding");
+    assert.equal(win.getComputedStyle(body)?.paddingBottom, "0px", "the rendered collapsed body preserves 0 bottom padding");
     collapsedSection.open = true;
     assert.isNull(section.querySelector("[data-type='refresh']"), "no header refresh icon");
     assert.isFalse(section.hidden, "the journal section is initially visible");
@@ -413,7 +413,7 @@ describe("independent journal insights in Zotero", function () {
       const win = Zotero.getMainWindow();
       await selectItem(win, item);
       const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-journal-insights']") as any;
-      const view = win.ZoteroPane.itemsView;
+      const view = win.ZoteroPane.itemsView as any;
       const natureColumn = (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID }).find((column: any) => column.dataKey.endsWith("natureIndex")).dataKey;
       assert.equal(view.getCellText(view.getRowIndexByID(item.id), natureColumn), "", "prime the native row cache before the index update");
       Zotero.ItemTreeManager.refreshColumns = () => {

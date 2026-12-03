@@ -184,7 +184,7 @@ describe("metadata workflow in Zotero", function () {
       const previousTab = doc.querySelector<HTMLButtonElement>(".metaref-tab-btn.is-active, .metaref-tab-btn[aria-selected='true']");
       const toolsTab = doc.querySelector<HTMLButtonElement>(".metaref-tab-btn[data-metaref-tab='tools']");
       toolsTab?.click();
-      const shortcutCard = list.closest("details");
+      const shortcutCard = list.closest("details") as HTMLDetailsElement | null;
       const wasOpen = shortcutCard?.open ?? false;
       if (shortcutCard)
         shortcutCard.open = true;

@@ -225,7 +225,7 @@ describe("native flat menu commands", function () {
       assert.isTrue(nested.hidden);
       assert.isNotNull(primary);
       assert.isFalse(primary.hidden);
-      activateMenuItem(win, primary);
+      activateMenuItem(win, primary as unknown as XULElement);
       await closeMenu(popup, sub);
       await wait(() => item.getField("title", false, true) === "Pinned MoS<sub>2</sub>" && !item.hasChanged());
     }

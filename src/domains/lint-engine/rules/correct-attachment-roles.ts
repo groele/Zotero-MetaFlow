@@ -184,9 +184,15 @@ export const CorrectAttachmentRoles = defineRule({
           if (typeof att.saveTx === "function")
             await att.saveTx({ skipSelect: true });
           signal?.throwIfAborted();
+          const mainPrefix = typeof addon !== "undefined" && addon.data?.locale?.current
+            ? getString("attachment-role-main-prefix" as any)
+            : "Manuscript";
+          const suppPrefix = typeof addon !== "undefined" && addon.data?.locale?.current
+            ? getString("attachment-role-supplement-prefix" as any)
+            : "SI";
           const roleLabel = classification.role === "main_pdf"
-            ? (mainIndex > 1 ? `正文 (Manuscript ${mainIndex})` : "正文 (Manuscript)")
-            : `补充材料 (SI ${supplementIndex})`;
+            ? (mainIndex > 1 ? `${mainPrefix} ${mainIndex}` : mainPrefix)
+            : `${suppPrefix} ${supplementIndex}`;
           modifiedSummaries.push(roleLabel);
         }
         catch (e) {

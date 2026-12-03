@@ -39,8 +39,8 @@ export async function registerPrefs() {
     src,
     scripts: [`${rootURI}content/scripts/preferences.js`],
     label: getString("prefs-title"),
-    image: `${rootURI}/content/icons/metaref-96.png`,
-    stylesheets: [`${rootURI}/content/preferences.css`],
+    image: `${rootURI}content/icons/metaref-96.png`,
+    stylesheets: [`${rootURI}content/preferences.css`],
     helpURL: homepage,
     isAlive: () => Boolean(addon?.data?.alive),
   });

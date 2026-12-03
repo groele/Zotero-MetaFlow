@@ -15,7 +15,7 @@ describe("local runtime data persistence", function () {
     stores.push(store);
     return store;
   };
-  const entry = (id: string) => ({ id, at: Date.now(), kind: "metadata", total: 1, processed: 1, saved: 1, failed: 0, warnings: 0, cancelled: false, durationMs: 10, rules: ["tool-review-metadata"], reasons: ["metadata-field-filled"], items: [{ libraryID: 1, key: "ABCDEFGH", saved: true, fields: ["language"], reasons: ["metadata-field-filled"] }], truncated: false });
+  const entry = (id: string) => ({ id, at: Date.now(), kind: "metadata", status: "completed" as const, total: 1, processed: 1, saved: 1, failed: 0, warnings: 0, cancelled: false, durationMs: 10, rules: ["tool-review-metadata"], stages: [] as any[], reasons: ["metadata-field-filled"], items: [{ libraryID: 1, key: "ABCDEFGH", saved: true, fields: ["language"], reasons: ["metadata-field-filled"] }], truncated: false });
 
   beforeEach(async function () {
     directory = PathUtils.join(PathUtils.tempDir, `metaflow-history-test-${Zotero.Utilities.randomString()}`);

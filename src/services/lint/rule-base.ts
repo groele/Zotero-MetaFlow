@@ -57,13 +57,7 @@ interface RuleBase<Option = object> {
   category?: "rule" | "tool";
 
   /**
-   * The documentation link of the rule.
-   *
-   * Prefix is `https://github.com/groele/Zotero-MetaFlow/blob/main/docs/rules/`,
-   * prefix are not required.
-   *
-   * @default "id.md"
-   * @todo not implemented
+   * Optional documentation reference slug or URL for the rule.
    */
   documentation?: string;
 

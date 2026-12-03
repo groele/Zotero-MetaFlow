@@ -9,13 +9,30 @@ on:
       - main
 
 jobs:
-  build:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - name: Setup JS
         uses: zotero-plugin-dev/workflows/setup-js@main
+      - run: pnpm lint:check
+      - run: pnpm typecheck
+      - run: pnpm run guard
+      - run: pnpm test:unit
+      - run: pnpm audit --prod --audit-level=high
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Setup JS
+        uses: zotero-plugin-dev/workflows/setup-js@main
       - run: pnpm build
+      - run: pnpm run audit:dist
       - name: Upload XPI artifact
+        if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v7
         with:
           name: linter-for-zotero
@@ -24,6 +41,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     needs:
+      - quality
       - build
     steps:
       - name: Setup JS

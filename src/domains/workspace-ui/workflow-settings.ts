@@ -173,8 +173,8 @@ export function setupWorkflowSettings(pane: Element) {
     return { input, label };
   };
 
-  const { input: radioLocal, label: labelLocal } = makeRadio("blank", "metaref-metadata-source-local", "优先本地数据（保留已有字段，补齐空白）");
-  const { input: radioCloud, label: labelCloud } = makeRadio("all", "metaref-metadata-source-cloud", "优先云端数据（核验通过后更新差异字段）");
+  const { input: radioLocal, label: labelLocal } = makeRadio("blank", "metaref-metadata-source-local", "");
+  const { input: radioCloud, label: labelCloud } = makeRadio("all", "metaref-metadata-source-cloud", "");
 
   priorityGroup.append(priorityOptions);
 

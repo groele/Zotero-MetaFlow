@@ -32,7 +32,13 @@ export async function saveTLDRToNote(item: Zotero.Item, tldr: string, signal?: A
   if (typeof item.isRegularItem === "function" && !item.isRegularItem())
     return false;
 
-  const noteHtml = `<div data-metaflow-tldr="true"><p><strong>💡 撷论 (Semantic Scholar TL;DR)</strong></p><blockquote style="margin:8px 0;padding:8px 12px;border-left:3px solid #245ac7;background:rgba(36,90,199,0.06);line-height:1.6;">${escapeHTML(tldr)}</blockquote></div>`;
+  const localizedHeading = typeof addon !== "undefined" && addon.data?.locale?.current
+    ? getString("tldr-note-heading" as any)
+    : "";
+  const headingText = localizedHeading && !localizedHeading.endsWith("tldr-note-heading")
+    ? localizedHeading
+    : "💡 撷论 (Semantic Scholar TL;DR)";
+  const noteHtml = `<div data-metaflow-tldr="true"><p><strong>${escapeHTML(headingText)}</strong></p><blockquote style="margin:8px 0;padding:8px 12px;border-left:3px solid #245ac7;background:rgba(36,90,199,0.06);line-height:1.6;">${escapeHTML(tldr)}</blockquote></div>`;
 
   const existing = findExistingTLDRNote(item);
   if (existing) {

@@ -1,3 +1,5 @@
+import { getString } from "../../../utils/locale";
+
 export type AttachmentRole = "main_pdf" | "supplement" | "other";
 
 export interface AttachmentClassificationResult {
@@ -287,6 +289,13 @@ export function formatAttachmentFilename(
 /**
  * Format a human-readable title for display in the Zotero attachment item tree.
  */
+function resolveRolePrefix(key: "attachment-role-main-prefix" | "attachment-role-supplement-prefix", fallback: string): string {
+  if (typeof addon === "undefined" || !addon.data?.locale?.current)
+    return fallback;
+  const value = getString(key as any);
+  return value && !value.endsWith(key) ? value : fallback;
+}
+
 export function formatAttachmentItemTitle(
   originalTitle: string,
   parentTitle: string,
@@ -297,10 +306,14 @@ export function formatAttachmentItemTitle(
   // Remove existing [正文] / [补充材料] / [Main] / [Supplement] prefixes to prevent compounding
   const cleanBase = baseTitle.replace(/^\[(?:正文(?:\s*\d+)?|主手稿(?:\s*\d+)?|补充材料(?:\s*\d+)?|Main(?:\s*\d+)?|Supplement(?:\s*\d+)?)\]\s*/i, "").trim();
 
-  if (role === "main_pdf")
-    return index > 1 ? `[正文 ${index}] ${cleanBase}` : `[正文] ${cleanBase}`;
-  if (role === "supplement")
-    return index > 1 ? `[补充材料 ${index}] ${cleanBase}` : `[补充材料] ${cleanBase}`;
+  if (role === "main_pdf") {
+    const prefix = resolveRolePrefix("attachment-role-main-prefix", "正文");
+    return index > 1 ? `[${prefix} ${index}] ${cleanBase}` : `[${prefix}] ${cleanBase}`;
+  }
+  if (role === "supplement") {
+    const prefix = resolveRolePrefix("attachment-role-supplement-prefix", "补充材料");
+    return index > 1 ? `[${prefix} ${index}] ${cleanBase}` : `[${prefix}] ${cleanBase}`;
+  }
 
   return cleanBase;
 }

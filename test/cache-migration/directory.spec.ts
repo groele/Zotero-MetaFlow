@@ -7,7 +7,7 @@ describe("directory migration in Zotero", function () {
 
   it("copies history and persists a migration event in the selected directory", async function () {
     const source = defaultMetaFlowCacheDirectory();
-    const target = await IOUtils.createUniqueDirectory(Zotero.Profile.dir, "metaflow-migration-fixture");
+    const target = await IOUtils.createUniqueDirectory((Zotero as any).Profile.dir, "metaflow-migration-fixture");
     const pref = "extensions.zotero.metaref.cache.customDirectory";
     const history = PathUtils.join(source, "operation-history.json");
     await IOUtils.makeDirectory(source, { ignoreExisting: true });

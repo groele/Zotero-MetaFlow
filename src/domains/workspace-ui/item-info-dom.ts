@@ -64,7 +64,10 @@ export function findExtraRow(infoTable: HTMLElement | Element): HTMLElement | nu
         return child;
       const label = child.querySelector?.(".meta-label, label, .label");
       const labelText = (label?.textContent || "").trim();
-      if (labelText === "其他" || labelText.toLowerCase() === "extra")
+      const localizedExtra = typeof Zotero !== "undefined" && typeof (Zotero as any).getString === "function"
+        ? String((Zotero as any).getString("itemFields.extra") || "").trim().toLowerCase()
+        : "";
+      if (labelText === "其他" || labelText.toLowerCase() === "extra" || (localizedExtra && labelText.toLowerCase() === localizedExtra))
         return child;
     }
   }

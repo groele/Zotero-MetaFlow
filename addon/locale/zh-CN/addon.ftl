@@ -82,3 +82,6 @@ diag-field-volume = 卷号
 diag-field-issue = 期号
 diag-field-pages = 页码
 diag-missing-abstract = 缺少论文摘要 (Abstract)
+tldr-note-heading = 💡 撷论 (Semantic Scholar TL;DR)
+attachment-role-main-prefix = 正文
+attachment-role-supplement-prefix = 补充材料

@@ -261,7 +261,7 @@ describe("core command execution and optional costs", function () {
     Zotero.Notifier.trigger = (async (event: string, type: string, ids: number[], ...args: any[]) => {
       if (event === "redraw" && type === "item" && ids.includes(item.id))
         throw new Error("Injected presentation failure");
-      return original.call(Zotero.Notifier, event, type, ids, ...args);
+      return (original as any).call(Zotero.Notifier, event, type, ids, ...args);
     }) as typeof Zotero.Notifier.trigger;
     try {
       const result = await plugin().hooks.onLintInBatch("tool-update-metadata", [item], { review: true });

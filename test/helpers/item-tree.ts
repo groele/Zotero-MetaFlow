@@ -1,5 +1,5 @@
 /** Column fixtures must finish the host's React rebuild before selecting rows. */
-export async function waitForItemTree(win: Window & typeof globalThis) {
+export async function waitForItemTree(win: _ZoteroTypes.MainWindow | (Window & typeof globalThis)) {
   await Promise.resolve();
   await Zotero.Notifier.trigger("refresh", "itemtree", [], {});
   const deadline = Date.now() + 10_000;
