@@ -67,8 +67,8 @@ describe("actions pane and settings toggle in Zotero", function () {
     assert.isNotNull(updateBtn);
     assert.isAbove(checkBtn.getBoundingClientRect().height, 28, "check button is not clamped to Zotero's 25px default max-height");
     assert.isAbove(updateBtn.getBoundingClientRect().height, 28, "update button is not clamped to Zotero's 25px default max-height");
-    assert.equal(checkBtn.querySelectorAll(".metaref-action-icon rect, .metaref-action-icon path").length, 3);
-    assert.equal(updateBtn.querySelectorAll(".metaref-action-icon path").length, 2);
+    assert.equal(checkBtn.querySelectorAll(".metaref-action-icon rect, .metaref-action-icon path").length, 4);
+    assert.equal(updateBtn.querySelectorAll(".metaref-action-icon path").length, 3);
 
     checkBtn.click();
     for (let attempt = 0; attempt < 120 && (item.getField("title") === "a sample metadata check." || body.querySelector<HTMLButtonElement>("[data-metaref-action='update']")?.disabled !== false); attempt++)
@@ -76,19 +76,24 @@ describe("actions pane and settings toggle in Zotero", function () {
     assert.notEqual(item.getField("title"), "a sample metadata check.");
 
     const plugin = (Zotero as any)[config.addonInstance];
+    const lintPort = plugin.kernel?.ports?.get?.("lint-engine");
     const originalBatch = plugin.hooks.onLintInBatch;
+    const originalPortBatch = lintPort?.runBatch;
     let updateCalls = 0;
     let resolveUpdate!: () => void;
     const updateDone = new Promise<void>(resolve => resolveUpdate = resolve);
-    plugin.hooks.onLintInBatch = async (ruleIDs: unknown, items: unknown, context: unknown) => {
+    const interceptBatch = async (ruleIDs: unknown, items: unknown, context: unknown) => {
       if (ruleIDs === "tool-update-metadata" || (Array.isArray(ruleIDs) && ruleIDs.includes("tool-update-metadata"))) {
         updateCalls++;
         assert.deepEqual(context, { review: true });
         resolveUpdate();
         return { saved: 0, failed: 0, preparationFailed: 0, cancelled: false, records: [] };
       }
-      return originalBatch(ruleIDs, items, context);
+      return (originalPortBatch ?? originalBatch)(ruleIDs, items, context);
     };
+    plugin.hooks.onLintInBatch = interceptBatch;
+    if (lintPort && originalPortBatch)
+      lintPort.runBatch = interceptBatch;
     try {
       const refreshedUpdateBtn = body.querySelector<HTMLButtonElement>("[data-metaref-action='update']")!;
       assert.isFalse(refreshedUpdateBtn.disabled, "Update Metadata button is re-enabled after check completes");
@@ -98,6 +103,8 @@ describe("actions pane and settings toggle in Zotero", function () {
     }
     finally {
       plugin.hooks.onLintInBatch = originalBatch;
+      if (lintPort && originalPortBatch)
+        lintPort.runBatch = originalPortBatch;
     }
 
     const entry = (Zotero.PreferencePanes as any).pluginPanes.find((p: any) => p.pluginID === config.addonID);
@@ -137,6 +144,16 @@ describe("actions pane and settings toggle in Zotero", function () {
       await Zotero.Promise.delay(250);
       assert.isTrue(reorderedCollapsible.open, "section expands back on second header click");
       assert.isAbove(reorderedBody.getBoundingClientRect().height, 40, "re-expanded body has real visible height");
+
+      // Regression guard: inactive reader tabs inside Zotero's XUL <deck> hide panels via visibility:collapse;
+      // actions-pane [open] styles must inherit ancestor visibility and never bleed through.
+      reorderedSection.style.visibility = "collapse";
+      try {
+        assert.equal(win.getComputedStyle(reorderedBody)?.visibility, "collapse", "open body inherits deck visibility:collapse");
+      }
+      finally {
+        reorderedSection.style.removeProperty("visibility");
+      }
 
       toggle.click();
       for (let attempt = 0; attempt < 60 && (!section.hidden || !(sidenavBtn.parentElement as HTMLElement).hidden); attempt++)

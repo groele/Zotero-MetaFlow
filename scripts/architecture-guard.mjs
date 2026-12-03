@@ -193,8 +193,8 @@ test("sandbox safety and Zotero 11+ compatibility guard", () => {
     const base = path.basename(file);
     if (/^(?:v\d+|temp[-_])/i.test(base))
       violations.push(`${rel} (forbidden version/temp filename)`);
-    if (/@ts-ignore|@ts-nocheck|\bqueueMicrotask\s*\(|\bgetSelectedLibraryID\s*\(|\bgetSelectedCollection\s*\(/.test(read(file)))
-      violations.push(`${rel} (forbidden suppression, queueMicrotask, or singular ZoteroPane API)`);
+    if (/@ts-ignore|@ts-nocheck|\bqueueMicrotask\s*\(|\bgetSelectedLibraryID\s*\(|\bgetSelectedCollection\s*\(|visibility\s*:\s*visible\s*!important/.test(read(file)))
+      violations.push(`${rel} (forbidden suppression, queueMicrotask, singular ZoteroPane API, or XUL deck-bleeding visibility:visible !important)`);
   }
   assert.deepEqual(violations, []);
 });

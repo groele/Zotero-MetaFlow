@@ -8,7 +8,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.11-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.11)
+[![Version](https://img.shields.io/badge/version-17.4.12-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.12)
 
 17.4.7 将题名搜索的产品默认改为关闭，自动入库改为读取该偏好；侧栏动作在缺少结果或仅有警告时不再显示为完全通过。
 

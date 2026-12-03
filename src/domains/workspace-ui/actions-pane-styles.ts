@@ -156,8 +156,6 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
       max-height: none !important;
       height: auto !important;
       opacity: 1 !important;
-      visibility: visible !important;
-      overflow: visible !important;
     }
     item-pane-custom-section[data-pane*="${ACTIONS_PANE_ID}"] .head .title-box .summary:empty,
     item-pane-custom-section[data-pane*="${ACTIONS_PANE_ID}"] collapsible-section > .head .title-box .summary:empty,

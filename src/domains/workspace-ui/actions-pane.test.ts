@@ -106,7 +106,7 @@ function createMockDom() {
     defaultView: {
       requestAnimationFrame: (fn: () => void) => fn(),
     },
-    getElementById: (id: string) => styles.get(id) ?? null,
+    getElementById: (id: string) => styles.get(id) ?? head.children.find((c: any) => c.id === id) ?? null,
     createElementNS: (_ns: string, tag: string) => {
       const el = makeNode(tag);
       el.ownerDocument = doc;
@@ -340,5 +340,7 @@ describe("actions-pane module", () => {
     sectionOpts.onRender({ body, doc, item: cleanItem, setEnabled });
     expect(body.querySelector("[data-actions-status='true']")?.textContent).toBe("actions-pane-status-healthy");
     expect(body.querySelector("[data-actions-status='true']")?.parentElement?.getAttribute("data-level")).toBe("success");
+    // Must never force visibility:visible, which bleeds inactive reader tabs through Zotero's XUL <deck>
+    expect(doc.getElementById("metaref-actions-pane-styles")?.textContent).not.toMatch(/visibility\s*:\s*visible/i);
   });
 });

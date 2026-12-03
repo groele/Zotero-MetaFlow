@@ -8,7 +8,7 @@ _Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.11-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.11)
+[![Version](https://img.shields.io/badge/version-17.4.12-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.12)
 
 17.4.7 turns title search off by default and makes automatic import follow that preference. Sidebar actions no longer report a clean pass when the result is missing or only warnings remain.
 
