@@ -1030,6 +1030,29 @@
         preference="rule.correct-creators-punctuation"
         native="true"
       />
+      <vbox class="indented-pref">
+        <label
+          id="metaref-creators-name-style-label"
+          data-l10n-id="creator-name-style"
+        />
+        <radiogroup
+          id="metaref-creators-name-style"
+          preference="metadata.creators.nameStyle"
+          orient="vertical"
+          aria-labelledby="metaref-creators-name-style-label"
+        >
+          <radio
+            data-l10n-id="creator-name-style-full"
+            value="full"
+            native="true"
+          />
+          <radio
+            data-l10n-id="creator-name-style-initials"
+            value="initials"
+            native="true"
+          />
+        </radiogroup>
+      </vbox>
     </html:details>
 
     <!-- General Field: Language -->

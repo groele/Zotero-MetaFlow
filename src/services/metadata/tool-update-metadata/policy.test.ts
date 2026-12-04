@@ -1,6 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { hasMissingJournalBiblio, isDateRefinement, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
+import { creatorsUseInitials, hasMissingJournalBiblio, isDateRefinement, isInitialsCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
 import { getOrderedMetadataServices, hasConfiguredSemanticScholarAPI, transformOpenAlexWork } from "./services";
+
+describe("creator name style detection", () => {
+  it("recognizes initials-only given names from Semantic Scholar", () => {
+    expect(isInitialsCreator({ creatorType: "author", firstName: "X.", lastName: "Subirats" })).toBe(true);
+    expect(isInitialsCreator({ creatorType: "author", firstName: "M.", lastName: "Abraham" })).toBe(true);
+    expect(isInitialsCreator({ creatorType: "author", firstName: "M. H.", lastName: "Smith" })).toBe(true);
+    expect(creatorsUseInitials([
+      { creatorType: "author", firstName: "X.", lastName: "Subirats" },
+      { creatorType: "author", firstName: "M.", lastName: "Abraham" },
+    ])).toBe(true);
+  });
+  it("keeps full given names including middle initials and accented letters", () => {
+    expect(isInitialsCreator({ creatorType: "author", firstName: "Xavier", lastName: "Subirats" })).toBe(false);
+    expect(isInitialsCreator({ creatorType: "author", firstName: "Michael H.", lastName: "Abraham" })).toBe(false);
+    expect(isInitialsCreator({ creatorType: "author", firstName: "Martí", lastName: "Rosés" })).toBe(false);
+    expect(creatorsUseInitials([
+      { creatorType: "author", firstName: "Xavier", lastName: "Subirats" },
+      { creatorType: "author", firstName: "Michael H.", lastName: "Abraham" },
+    ])).toBe(false);
+  });
+  it("does not classify single-field or placeholder creators as initials", () => {
+    expect(isInitialsCreator({ creatorType: "author", name: "X. Subirats" })).toBe(false);
+    expect(isInitialsCreator(undefined)).toBe(false);
+    expect(creatorsUseInitials(undefined)).toBe(false);
+  });
+});
 
 describe("metadata identity and completion", () => {
   it("normalizes resolver forms and rejects a different DOI even for an identical title", () => {

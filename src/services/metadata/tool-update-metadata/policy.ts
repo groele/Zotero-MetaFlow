@@ -159,6 +159,23 @@ export function isPlaceholderCreator(creator: any): boolean {
 
   return false;
 }
+/** A given name made only of single-letter tokens (e.g. "X." or "M. H.") is an initials form. */
+const INITIAL_GIVEN_TOKEN = /^\p{Script=Latin}\.?$/u;
+
+export function isInitialsCreator(creator: NonNullable<TransformedData["creators"]>[number] | undefined): boolean {
+  if (!creator || isPlaceholderCreator(creator))
+    return false;
+  const first = typeof creator === "object" && "firstName" in creator ? String(creator.firstName || "").trim() : "";
+  if (!first)
+    return false;
+  const tokens = first.split(/\s+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every(token => INITIAL_GIVEN_TOKEN.test(token));
+}
+
+export function creatorsUseInitials(creators: TransformedData["creators"]): boolean {
+  return Boolean(creators?.some(creator => isInitialsCreator(creator)));
+}
+
 export function isDateRefinement(before?: unknown, after?: unknown): boolean {
   const b = String(before ?? "").trim();
   const a = String(after ?? "").trim();

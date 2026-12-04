@@ -145,6 +145,7 @@ export const DEFAULT_PREFS: Partial<PluginPrefsMap> = {
   "rule.correct-creators-case": true,
   "rule.correct-creators-pinyin": false,
   "rule.correct-creators-punctuation": true,
+  "metadata.creators.nameStyle": "full",
   "rule.correct-date-format": true,
   "rule.correct-filing-date-format": true,
   "rule.correct-issue-date-format": true,

@@ -118,6 +118,15 @@ rule-correct-creators-punctuation-menu-field =
   .label = Normalize punctuation hyphens (Zotero MetaFlow)
 
 
+## creator-name-style (metadata source preference)
+creator-name-style =
+  .label = Creator name style (metadata source preference)
+creator-name-style-full =
+  .label = Prefer full names (e.g. Xavier Subirats)
+creator-name-style-initials =
+  .label = Accept initials (e.g. X. Subirats)
+
+
 ## correct-shortTitle-sentence-case
 rule-correct-shortTitle-sentence-case =
   .label = ShortTitle should be sentence case

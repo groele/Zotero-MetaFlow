@@ -118,6 +118,15 @@ rule-correct-creators-punctuation-menu-field =
   .label = 规范符号（Zotero MetaFlow）
 
 
+## creator-name-style (metadata source preference)
+creator-name-style =
+  .label = 作者姓名形态（元数据来源判别）
+creator-name-style-full =
+  .label = 优先完整姓名（如 Xavier Subirats）
+creator-name-style-initials =
+  .label = 接受首字母缩写（如 X. Subirats）
+
+
 ## correct-shortTitle-sentence-case
 rule-correct-shortTitle-sentence-case =
   .label = ShortTitle 也以句子式大写存储

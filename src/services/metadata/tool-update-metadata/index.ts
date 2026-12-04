@@ -7,7 +7,7 @@ import { discoverSnapshotIdentifiers, isSnapshotItem } from "../snapshot-reviver
 import { applyItemCreators, applyItemFields, applyItemType, hasAuthors, normalizeMetadata } from "./applier";
 import { extractIdentifiers, isPreprint } from "./identifiers";
 import { resolveMissingISSN } from "./issn-resolver";
-import { hasMissingJournalBiblio, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
+import { creatorsUseInitials, hasMissingJournalBiblio, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
 import * as serviceRegistry from "./services";
 import { backfillItemTLDR } from "./tldr";
 
@@ -147,6 +147,14 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
         }
         const transformedData = normalizeMetadata(service.transform?.(res));
         if (transformedData) {
+          // Creator name style preference: in "full" mode an initials-only
+          // creator list is not authoritative, so drop it and let a later
+          // service supply full names. Other fields from this service are kept.
+          if (getPref("metadata.creators.nameStyle", "full") === "full"
+            && creatorsUseInitials(transformedData.creators)) {
+            debug(`Service ${service.name} returned initials-only creators; skipped.`);
+            delete transformedData.creators;
+          }
           const identity = metadataIdentity(original, identifiers, transformedData, service.lookup);
           if (!identity) {
             report({ level: "warning", message: getString("rule-tool-update-metadata-identity-conflict", { args: { service: service.name } }) });
