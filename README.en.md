@@ -8,7 +8,7 @@ _Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.5.2-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.5.2)
+[![Version](https://img.shields.io/badge/version-17.5.3-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.5.3)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-916%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
@@ -16,6 +16,8 @@ _Connect each step of research._
 [📦 Installation](#installation) · [✨ Key Highlights](#highlights) · [🛠️ Feature Matrix](#features) · [🚀 Quick Start](#quick-start) · [⚙️ Settings Guide](#settings) · [🛡️ Architecture & Safety](#architecture) · [🌐 Compatibility](#compatibility) · [❓ Troubleshooting & FAQ](#troubleshooting) · [🔗 Flow Series](#series) · [📄 Credits & License](#license)
 
 > [!TIP]
+> **What's New in v17.5.3**: Fixes the invisible Creators name-style heading in XUL preferences, aligns the radio group to the 16px/40px preference grid, and unifies rule label phrasing.
+>
 > **What's New in v17.5.2**: Closes all gaps in creator name style handling across both `inspectMetadata` and `tool-update-metadata`: supports hyphenated/compact initials (`J.-P.`, `M.H.`), prevents early loop exit when upgrading initials to full names, falls back to initials only when the item had no authors and no full-name source exists, and formats Latin given names to initials in online updates and local case formatting when "Initials" is selected. Settings examples now use generic placeholder names (`John Doe` / `J. Doe`).
 >
 > **What's New in v17.5.1**: The Creators settings card gains a Creator Name Style selector, defaulting to full names. Online metadata updates now skip initials-only sources so full-name providers win.
