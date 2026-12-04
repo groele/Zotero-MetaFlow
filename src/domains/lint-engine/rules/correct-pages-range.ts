@@ -55,8 +55,11 @@ async function getPDFPages(item: Zotero.Item): Promise<number | void> {
 }
 
 export function generateRange(first: string, total: number): string {
-  if (Number(first))
-    return `${Number(first)}-${Number(first) + total - 1}`;
+  const start = Number(first);
+  if (total <= 1)
+    return start > 0 ? String(start) : "1";
+  if (start)
+    return `${start}-${start + total - 1}`;
   else
     return `${1}-${total}`;
 }

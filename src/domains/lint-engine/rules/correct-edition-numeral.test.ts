@@ -71,5 +71,7 @@ describe("normalizeField", () => {
     expect(normalizeField("Vol. IV")).toBe("Vol. 4");
     expect(normalizeField("3rd Edition")).toBe("3");
     expect(normalizeField("影印")).toBe("影印本");
+    expect(normalizeField("X-ray Edition")).toBe("X-ray");
+    expect(normalizeField("J. V. Smith")).toBe("J. V. Smith");
   });
 });

@@ -1,5 +1,6 @@
 import type { Identifiers } from "../identifiers";
 import { clearServiceRequestCache, parseResponseJSON, rememberServiceAliases, requestServiceGET } from "../../../../utils/http";
+import { requestTransport } from "../../../../utils/http-transport";
 import { getPref } from "../../../../utils/prefs";
 import { abortableDelay } from "../../../../utils/rule-execution";
 import { defineService } from "./base-service";
@@ -254,4 +255,27 @@ interface Result {
 
 interface Error {
   error: string;
+}
+
+export async function testSemanticScholarConnection(
+  apiKeyOverride?: string,
+): Promise<{ ok: boolean; status?: number; message?: string }> {
+  const key = typeof apiKeyOverride === "string"
+    ? apiKeyOverride.trim()
+    : String(getPref("semanticScholarToken") || "").trim();
+  const url = "https://api.semanticscholar.org/graph/v1/paper/DOI:10.1038/nature12373?fields=paperId";
+  try {
+    const res = await requestTransport("GET", url, {
+      responseType: "json",
+      timeout: 10_000,
+      successCodes: [200, 400, 401, 403, 404, 429],
+      headers: key ? { "x-api-key": key } : undefined,
+    });
+    if (res.status === 200)
+      return { ok: true, status: 200 };
+    return { ok: false, status: res.status, message: `HTTP ${res.status}` };
+  }
+  catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : String(err) };
+  }
 }

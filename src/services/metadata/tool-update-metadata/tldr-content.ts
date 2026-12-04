@@ -12,13 +12,69 @@ export function escapeHTML(str: string): string {
     .replace(/'/g, "&#039;");
 }
 
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  "&quot;": "\"",
+  "&#039;": "'",
+  "&apos;": "'",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&nbsp;": " ",
+  "&mdash;": "—",
+  "&ndash;": "–",
+  "&hellip;": "…",
+  "&lsquo;": "‘",
+  "&rsquo;": "’",
+  "&ldquo;": "“",
+  "&rdquo;": "”",
+};
+
+const HTML_ENTITY_RE = /&(?:#(\d+)|#x([0-9a-f]+)|quot|apos|lt|gt|nbsp|mdash|ndash|hellip|lsquo|rsquo|ldquo|rdquo);/gi;
+const TLDR_METAFLOW_BLOCK_RE = /<div\s(?:[^>]*\s)?data-metaflow-tldr\b[^>]*>[\s\S]*?<\/div>/i;
+const DEDICATED_TLDR_HEADING_RE = /^\s*(?:<div[^>]*>\s*)?<(?:h[1-6]|strong|b|p)[^>]*>\s*(?:<(?:strong|b)[^>]*>\s*)?(?:💡\s*)?(?:TL;?DR|撷论)(?:\s*\([^)]*\))?\s*(?:[:：]|<\/(?:strong|b|h[1-6])>)/i;
+
 export function unescapeHTML(str: string): string {
   return str
-    .replace(/&quot;/g, "\"")
-    .replace(/&#039;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
+    .replace(HTML_ENTITY_RE, (match, dec?: string, hex?: string) => {
+      if (dec) {
+        const code = Number.parseInt(dec, 10);
+        return code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : match;
+      }
+      if (hex) {
+        const code = Number.parseInt(hex, 16);
+        return code > 0 && code <= 0x10FFFF ? String.fromCodePoint(code) : match;
+      }
+      return NAMED_HTML_ENTITIES[match.toLowerCase()] ?? match;
+    })
     .replace(/&amp;/g, "&");
+}
+
+export function isDedicatedTLDRNoteContent(noteContent: string): boolean {
+  if (!noteContent)
+    return false;
+  return (
+    TLDR_METAFLOW_BLOCK_RE.test(noteContent)
+    || noteContent.includes("TL;DR (Semantic Scholar)")
+    || noteContent.includes("TL;DR 核心论点")
+    || DEDICATED_TLDR_HEADING_RE.test(noteContent)
+    || /^(?:💡\s*)?(?:TL;?DR|撷论)\s*[:：]/i.test(noteContent.trim())
+  );
+}
+
+export function upsertTLDRBlockInNoteHtml(existingHtml: string, blockHtml: string): string {
+  if (TLDR_METAFLOW_BLOCK_RE.test(existingHtml))
+    return existingHtml.replace(TLDR_METAFLOW_BLOCK_RE, blockHtml);
+  return blockHtml;
+}
+
+export function stripTLDRBlockFromNoteHtml(existingHtml: string): { remainingHtml: string; shouldErase: boolean } {
+  if (TLDR_METAFLOW_BLOCK_RE.test(existingHtml)) {
+    const remainingHtml = existingHtml.replace(TLDR_METAFLOW_BLOCK_RE, "").trim();
+    const visibleText = remainingHtml.replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").trim();
+    const hasEmbeddedMedia = /<(?:img|table|hr|iframe)\b/i.test(remainingHtml);
+    if (visibleText || hasEmbeddedMedia)
+      return { remainingHtml, shouldErase: false };
+  }
+  return { remainingHtml: "", shouldErase: true };
 }
 
 export function extractTLDRFromExtra(extra: string): string | undefined {
@@ -39,32 +95,28 @@ export function extractTLDRFromExtra(extra: string): string | undefined {
 }
 
 export function extractTLDRFromNote(noteContent: string): string | undefined {
-  if (!noteContent)
+  if (!isDedicatedTLDRNoteContent(noteContent))
     return undefined;
-  if (
-    !noteContent.includes("data-metaflow-tldr")
-    && !noteContent.includes("TL;DR (Semantic Scholar)")
-    && !noteContent.includes("TL;DR 核心论点")
-    && !noteContent.includes("撷论")
-    && !/<(?:h[1-6]|strong|b|p)[^>]*>\s*(?:💡\s*)?(?:TL;?DR|撷论)/i.test(noteContent)
-    && !/^(?:💡\s*)?(?:TL;?DR|撷论)\s*[:：]/i.test(noteContent.trim())
-  ) {
-    return undefined;
-  }
 
-  const bqMatch = noteContent.match(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/i);
+  const metaflowBlock = noteContent.match(TLDR_METAFLOW_BLOCK_RE)?.[0] ?? noteContent;
+  const bqMatch = metaflowBlock.match(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/i);
   if (bqMatch)
     return unescapeHTML(bqMatch[1].replace(/<[^>]+>/g, "").trim());
 
-  const pMatch = noteContent.match(/<p[^>]*>([\s\S]*?)<\/p>/gi);
+  const pMatch = metaflowBlock.match(/<p[^>]*>([\s\S]*?)<\/p>/gi);
   if (pMatch && pMatch.length > 1)
     return unescapeHTML(pMatch[pMatch.length - 1].replace(/<[^>]+>/g, "").trim());
 
-  const plain = noteContent.replace(/<[^>]+>/g, "").replace(/(?:💡\s*)?(?:TL;?DR|撷论)[^\n:：]*[:：]\s*/i, "").trim();
+  const plain = metaflowBlock.replace(/<[^>]+>/g, "").replace(/(?:💡\s*)?(?:TL;?DR|撷论)[^\n:：]*[:：]\s*/i, "").trim();
   return unescapeHTML(plain);
 }
 
 const tldrItemCache = new WeakMap<Zotero.Item, { cacheKey: string; value: string | undefined }>();
+let tldrNoteMutationEpoch = 0;
+
+export function bumpTLDRNoteMutationEpoch(): void {
+  tldrNoteMutationEpoch++;
+}
 
 export function extractTLDRFromItem(item: Zotero.Item): string | undefined {
   if (!item)
@@ -74,11 +126,14 @@ export function extractTLDRFromItem(item: Zotero.Item): string | undefined {
   const extra = typeof item.getField === "function" ? String(item.getField("extra") || "") : "";
   const canReadNotes = typeof item.getNotes === "function" && typeof Zotero !== "undefined" && Boolean(Zotero.Items?.get);
   const noteIDs = canReadNotes ? item.getNotes() : [];
-  const noteKey = canReadNotes
-    ? noteIDs.map((id) => {
-        const n = Zotero.Items?.get?.(id) || undefined;
-        return `${id}:${(n as any)?.version ?? 0}:${n?.deleted ? 1 : 0}:${typeof n?.getNote === "function" ? n.getNote().length : 0}`;
-      }).join(",")
+  const noteKey = canReadNotes && noteIDs.length > 0
+    ? `${tldrNoteMutationEpoch}|${noteIDs.map((id) => {
+      const n = Zotero.Items?.get?.(id) || undefined;
+      const version = (n as any)?.version;
+      if (typeof version === "number" && version > 0)
+        return `${id}:${version}:${n?.deleted ? 1 : 0}`;
+      return `${id}:0:${n?.deleted ? 1 : 0}:${typeof n?.getNote === "function" ? n.getNote().length : 0}`;
+    }).join(",")}`
     : "";
   const cacheKey = `${extra}\0${noteKey}`;
   if (typeof item === "object") {
@@ -165,20 +220,16 @@ export function findExistingTLDRNote(item: Zotero.Item): Zotero.Item | null {
   if (typeof item.getNotes !== "function" || typeof Zotero === "undefined" || !Zotero.Items?.get)
     return null;
   const noteIDs = item.getNotes();
+  let legacyFallback: Zotero.Item | null = null;
   for (const id of noteIDs) {
     const note = Zotero.Items.get(id);
     if (note && !note.deleted && typeof note.getNote === "function") {
       const content = String(note.getNote() || "");
-      if (
-        content.includes("data-metaflow-tldr")
-        || content.includes("TL;DR (Semantic Scholar)")
-        || content.includes("TL;DR 核心论点")
-        || content.includes("撷论")
-        || /<(?:h[1-6]|strong|b|p)[^>]*>\s*(?:💡\s*)?(?:TL;?DR|撷论)(?:\s*\([^)]*\))?\s*[:：<]/i.test(content)
-      ) {
+      if (TLDR_METAFLOW_BLOCK_RE.test(content))
         return note;
-      }
+      if (!legacyFallback && isDedicatedTLDRNoteContent(content))
+        legacyFallback = note;
     }
   }
-  return null;
+  return legacyFallback;
 }

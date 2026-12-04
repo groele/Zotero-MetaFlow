@@ -4,13 +4,41 @@ export function isRegularItem() {
   return isRegularItem;
 }
 
+const fieldValidityCache = new WeakMap<object, Map<string, boolean>>();
+const allFieldNamesCache = new WeakMap<object, string[]>();
+
 export function isFieldValidForItemType(field: _ZoteroTypes.Item.ItemField, itemTypeID: number): boolean;
 export function isFieldValidForItemType(field: _ZoteroTypes.Item.ItemField, itemType: _ZoteroTypes.Item.ItemType): boolean;
 export function isFieldValidForItemType(field: _ZoteroTypes.Item.ItemField, itemType: _ZoteroTypes.Item.ItemType | number) {
-  return Zotero.ItemFields.isValidForType(
-    Zotero.ItemFields.getID(field),
-    typeof itemType === "number" ? itemType : Zotero.ItemTypes.getID(itemType),
-  );
+  const itemFields = Zotero.ItemFields;
+  if (typeof itemType === "number") {
+    return itemFields.isValidForType(itemFields.getID(field), itemType);
+  }
+  let cache = fieldValidityCache.get(itemFields);
+  if (!cache) {
+    cache = new Map<string, boolean>();
+    fieldValidityCache.set(itemFields, cache);
+  }
+  const key = `${itemType}:${field}`;
+  const cached = cache.get(key);
+  if (cached !== undefined)
+    return cached;
+  const valid = Boolean(itemFields.isValidForType(
+    itemFields.getID(field),
+    Zotero.ItemTypes.getID(itemType),
+  ));
+  cache.set(key, valid);
+  return valid;
+}
+
+export function getAllItemFieldNames(): string[] {
+  const itemFields = Zotero.ItemFields;
+  let cached = allFieldNamesCache.get(itemFields);
+  if (!cached) {
+    cached = (itemFields.getAll() as { id: number; name: string }[]).map(f => f.name);
+    allFieldNamesCache.set(itemFields, cached);
+  }
+  return cached;
 }
 
 export function getUsedItemFields(item: Zotero.Item): _ZoteroTypes.Item.ItemField[] {

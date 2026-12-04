@@ -5,10 +5,8 @@ menuitem-label =
 menuitem-stdFormatFlow = 
   .label = Zotero MetaFlow：检查并修复元数据
 field-nature-index = Nature Index
-    .value = 撷论
-    .label = 撷论
-    .value = 撷论
-    .label = 撷论
+    .value = Nature Index
+    .label = Nature Index
 
 menu-group-primary = 常用操作
 menu-group-title = 标题与富文本

@@ -15,5 +15,6 @@ describe("require-short-title", () => {
     const setField = vi.fn();
     await RequireShortTitle.apply({ item: { getField: (field: string) => field === "title" ? "A long title: Subtitle" : "", setField } as unknown as Zotero.Item, options: {}, debug: vi.fn(), report: vi.fn() });
     expect(setField).toHaveBeenCalledWith("shortTitle", "A long title");
+    expect(getShortTitle("<i>In situ: catalytic oxidation</i>")).toBe("<i>In situ</i>");
   });
 });

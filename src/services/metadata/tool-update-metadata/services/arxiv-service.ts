@@ -1,9 +1,32 @@
 import type { TransformedData } from "./base-service";
-import { requestCachedGET } from "../../../../utils/http";
+import { hasWarmPublicGET, requestCachedGET } from "../../../../utils/http";
 import { getString } from "../../../../utils/locale";
 import { normalizeArxiv } from "../../review-policy";
 import { normalizeDOI } from "../policy";
 import { defineService } from "./base-service";
+
+function splitArxivCreator(rawName: string): _ZoteroTypes.Item.CreatorJSON | null {
+  const clean = rawName.trim().replace(/\s+/g, " ");
+  if (!clean)
+    return null;
+  if (/\b(?:collaboration|consortium|group|team|institute|laboratory|project)\b/i.test(clean))
+    return { creatorType: "author", name: clean };
+  if (typeof Zotero !== "undefined" && Zotero.Utilities?.cleanAuthor) {
+    const parsed = Zotero.Utilities.cleanAuthor(clean, "author", clean.includes(","));
+    if (parsed?.lastName)
+      return { creatorType: "author", firstName: parsed.firstName || "", lastName: parsed.lastName };
+  }
+  if (clean.includes(",")) {
+    const [last, ...rest] = clean.split(",").map(s => s.trim());
+    return last ? { creatorType: "author", firstName: rest.join(" "), lastName: last } : { creatorType: "author", name: clean };
+  }
+  const parts = clean.split(" ");
+  if (parts.length >= 2) {
+    const lastName = parts.pop()!;
+    return { creatorType: "author", firstName: parts.join(" "), lastName };
+  }
+  return { creatorType: "author", name: clean };
+}
 
 export interface ArxivRecord {
   id: string;
@@ -40,24 +63,38 @@ export function parseArxiv(xml: string, requested = "", latest?: boolean): Trans
       throw new Error(getString("review-no-data"));
     return doi ? { DOI: doi } : null;
   }
-  const creators = [...entry.getElementsByTagNameNS("http://www.w3.org/2005/Atom", "author")].map(author => ({ creatorType: "author" as const, name: (author.getElementsByTagNameNS("http://www.w3.org/2005/Atom", "name")[0]?.textContent || "").trim().replace(/\s+/g, " ") })).filter(creator => creator.name);
+  const creators = [...entry.getElementsByTagNameNS("http://www.w3.org/2005/Atom", "author")]
+    .map(author => splitArxivCreator(author.getElementsByTagNameNS("http://www.w3.org/2005/Atom", "name")[0]?.textContent || ""))
+    .filter((creator): creator is _ZoteroTypes.Item.CreatorJSON => Boolean(creator));
   const data: TransformedData = { itemType: "preprint", title, abstractNote: atom("summary"), date: atom("published").slice(0, 10), url: `https://arxiv.org/abs/${id}`, creators, ...doi ? { DOI: doi } : {} };
   return latest !== undefined ? { id, doi, data } : data;
 }
 
-export const ArxivService = defineService<{ xml: string }>({
+function arxivQueryUrl(rawId?: string): string {
+  const id = rawId?.trim().toLowerCase() || "";
+  return id ? `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(id)}` : "";
+}
+
+export const ArxivService = defineService<{ xml: string; arxivId?: string }>({
   id: "arxiv-service",
   name: "ArXiv Service",
   cooldown: 3_000,
+  shouldThrottle: ({ identifiers }) => {
+    const url = arxivQueryUrl(identifiers.arXiv);
+    return Boolean(url && !hasWarmPublicGET(url));
+  },
   shouldApply: ({ identifiers }) => {
     return !!identifiers.arXiv;
   },
   async fetch({ identifiers, signal }) {
-    const arxivId = identifiers.arXiv?.trim();
+    const arxivId = identifiers.arXiv?.trim().toLowerCase();
     if (!arxivId)
       return undefined;
-    const response = await requestCachedGET(`https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}`, {}, signal);
-    return response?.response ? { xml: String(response.response) } : undefined;
+    const response = await requestCachedGET(arxivQueryUrl(arxivId), {}, signal);
+    return response?.response ? { xml: String(response.response), arxivId } : undefined;
+  },
+  transform(response) {
+    return parseArxiv(response.xml, response.arxivId || "") || {};
   },
   async updateIdentifiers({ identifiers, debug, signal }) {
     const arxivId = identifiers.arXiv?.trim().toLowerCase();
@@ -65,9 +102,7 @@ export const ArxivService = defineService<{ xml: string }>({
       return false;
     }
 
-    const url = `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}`;
-
-    const res = await requestCachedGET(url, {}, signal);
+    const res = await requestCachedGET(arxivQueryUrl(arxivId), {}, signal);
     const result = res.response as string;
     if (!result) {
       debug("Failed to get DOI from arXiv");

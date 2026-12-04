@@ -3,6 +3,7 @@ import { useDialog } from "../../utils/dialog";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { reportPage } from "../../utils/report-view";
+import { createReportActionButtons, createVisualDiffDetails } from "./report-diff";
 import { Rules } from "./rule-registry";
 
 export interface FieldChange {
@@ -60,7 +61,7 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
       fontFamily: "Segoe UI, sans-serif",
       fontSize: "14px",
     },
-    children: [...(summary ? [{ tag: "p", properties: { textContent: summary } } satisfies TagElementProps] : []), {
+    children: [...(summary ? [{ tag: "p", properties: { textContent: summary } } satisfies TagElementProps] : []), ...createReportActionButtons(infos, changes, summary), {
       tag: "button",
       properties: {
         id: "metaref-report-export",
@@ -182,14 +183,7 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
           ],
         },
         ...entry.infos.map(createRuleResultRows),
-        ...entry.changes.map(change => ({
-          tag: "details",
-          children: [{ tag: "summary", properties: { textContent: `${change.field}${change.source ? ` · ${change.source}` : ""}` } }, {
-            tag: "pre",
-            properties: { textContent: JSON.stringify({ before: change.before, after: change.after, saved: change.saved }, null, 2) },
-            styles: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-          }],
-        } satisfies TagElementProps)),
+        ...entry.changes.map(change => createVisualDiffDetails(change)),
       ],
     };
   }

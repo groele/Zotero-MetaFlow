@@ -14,7 +14,6 @@ import { registerNotifier, unregisterNotifier } from "./services/notifier";
 import { ServiceContainer } from "./services/service-container";
 import { cleanupResources } from "./utils/cleanup";
 import { migrateGreenFrogPreferences } from "./utils/greenfrog-migration";
-import { bumpLintPrefsRevision } from "./utils/lint-fingerprint-cache";
 import { logger } from "./utils/logger";
 import { registerPersistenceShutdown } from "./utils/persistence-shutdown";
 
@@ -210,7 +209,6 @@ async function onNotify(
 }
 
 async function onPrefsEvent(type: string, data: { [key: string]: never }): Promise<void> {
-  bumpLintPrefsRevision();
   if (type === "load-script")
     registerPrefsWindow(data.window);
   else if (type === "load")

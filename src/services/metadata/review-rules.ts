@@ -11,7 +11,7 @@ import { updateBatchFeedback } from "../lint/batch-feedback";
 import { defineRule } from "../lint/rule-base";
 import { automaticIdentifier, automaticSelection, hasLocalCorroboration } from "./automatic-policy";
 import { discoverIdentifiers, inspectMetadata, inspectPreprint } from "./metadata-inspector";
-import { isUnconvertedArxivPreprint, isUnconvertedBiorxivPreprint } from "./preprint-status";
+import { isSupportedPreprintDOI, isUnconvertedArxivPreprint, isUnconvertedBiorxivPreprint } from "./preprint-status";
 import { applyReviewedMetadata, createRelatedVersion, selectionIssue } from "./review-apply";
 import { identityConflicts, reviewChanges } from "./review-policy";
 import { isSnapshotItem } from "./snapshot-reviver";
@@ -35,6 +35,7 @@ export interface ReviewFeatures {
   repairCreators?: boolean;
   overwrite?: boolean;
   reviveSnapshots?: boolean;
+  preprintMode?: "related" | "in-place";
 }
 
 export function reviewRule(
@@ -72,8 +73,8 @@ export function reviewRule(
               allCandidates.push({ kind: "Title", value: original.title, source: getString("review-source-title") });
             const isPreprintItem = isUnconvertedArxivPreprint(item) || isUnconvertedBiorxivPreprint(item);
             const arxiv = allCandidates.filter(candidate => candidate.kind === "arXiv");
-            const biorxiv = allCandidates.filter(candidate => candidate.kind === "DOI" && /^10\.1101\//.test(candidate.value));
-            const preprintCandidates = arxiv.length ? arxiv : biorxiv;
+            const otherPreprint = allCandidates.filter(candidate => candidate.kind === "DOI" && isSupportedPreprintDOI(candidate.value));
+            const preprintCandidates = arxiv.length ? arxiv : otherPreprint;
             const shouldInspectPreprint = version || (integrated && isPreprintItem && preprintCandidates.length > 0);
             const candidates = shouldInspectPreprint ? preprintCandidates : allCandidates;
             if (!candidates.length)
@@ -86,7 +87,7 @@ export function reviewRule(
               failureCodes.set(item.id, "metadata-auto-evidence");
               return;
             }
-            const preprint = shouldInspectPreprint && (identifier.kind === "arXiv" || (identifier.kind === "DOI" && /^10\.1101\//.test(identifier.value)));
+            const preprint = shouldInspectPreprint && (identifier.kind === "arXiv" || (identifier.kind === "DOI" && isSupportedPreprintDOI(identifier.value)));
             const snapshot = isSnapshotItem(item);
             const key = `${preprint}:${snapshot}:${item.itemType}:${identifier.kind}:${identifier.value}:${identifier.kind === "Title" ? item.id : ""}`;
             let request = evidence.get(key);
@@ -117,8 +118,9 @@ export function reviewRule(
       }
       signal?.throwIfAborted();
       const selections: MetadataDecision[] = [];
+      const preprintMode = features.preprintMode ?? (getPref("workflow.preprintUpgradeMode" as any, "related") === "in-place" ? "in-place" : "related");
       for (const proposal of proposals) {
-        const decision = automaticSelection(proposal, overwrite, repairCreators);
+        const decision = automaticSelection(proposal, overwrite, repairCreators, preprintMode);
         if (decision.selection) {
           selections.push(decision.selection);
         }
@@ -189,6 +191,8 @@ export function emptyReviewResult(total: number): BatchResult {
 
 export function publishReviewResult(result: BatchResult, history = true) {
   addon.runner.lastResult = result;
+  if (result.changes.some(change => Boolean(change?.saved) && change.field !== "relations" && change.itemID > 0))
+    addon.runner.lastUndoableResult = result;
   if (history)
     recordRuntimeResult(result, "review");
   if (addon.data.alive)

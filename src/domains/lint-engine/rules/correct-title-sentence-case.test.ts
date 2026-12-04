@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import officialData from "../../../../test/data/sentenceCase.json";
-import { toSentenceCase } from "./correct-title-sentence-case";
+import { keepOriginalTitle, toSentenceCase } from "./correct-title-sentence-case";
 
 /**
  * Test item / 测试项目信息
@@ -167,5 +167,13 @@ describe("audit regressions", () => {
       .toBe("CO2 conversion over CaCO3, LiCoO2 and Co3O4 in H2O");
     expect(toSentenceCase("CATALYTIC DECOMPOSITION OF N<sub>2</sub>O OVER TIO2"))
       .toBe("Catalytic decomposition of N<sub>2</sub>O over TiO2");
+  });
+  it("never throws RangeError on non-BCP47 language strings and preserves DFT/XRD/GPU/PCR/Roman numerals", () => {
+    expect(toSentenceCase("DFT AND XRD STUDY OF IRON(III) CATALYSTS ON GPU", "English")).toBe("DFT and XRD study of iron(III) catalysts on GPU");
+    expect(toSentenceCase("QPCR AND ELISA ASSAYS IN VIVO", "en_US")).toBe("qPCR and ELISA assays in vivo");
+    expect(toSentenceCase("İSTANBUL STUDY WITH <i>TAG</i>", "en-US")).not.toContain("\uFFFD");
+    expect(keepOriginalTitle("Chinese", "zh")).toBe(true);
+    expect(keepOriginalTitle("chi", "zh")).toBe(true);
+    expect(keepOriginalTitle("zh_CN", "zh")).toBe(true);
   });
 });

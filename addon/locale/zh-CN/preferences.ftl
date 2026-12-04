@@ -769,3 +769,15 @@ cache-btn-clear-crossref =
     .label = 清除 Crossref 响应
 cache-directory-conflict = 目标目录已有不同的 MetaFlow 数据。请另选空目录，或先备份该目录。
 cache-directory-unsafe = 此路径含链接、联接点或不受支持的路径格式。请选择本地普通目录。
+
+workflow-preprint-mode-label = 预印本发现正式发表版时的默认处理方式：
+workflow-preprint-mode-related = 创建正式发表条目并与预印本建立关联（默认）
+workflow-preprint-mode-inplace = 原位升级预印本条目（完整保留已有 PDF 批注、笔记与标签）
+workflow-preprint-mode-desc = 侧边栏预印本提醒卡片始终同时提供“原位升级”和“新建关联”两种快捷方式。
+metadata-s2-test-button =
+    .label = 测试连接
+metadata-s2-test-running = 正在测试 Semantic Scholar API 连通性…
+metadata-s2-test-ok = 连接正常（HTTP 200）。
+metadata-s2-test-failed = 连接失败：{ $reason }
+metadata-polite-email-label = Crossref Polite Pool 联系邮箱：
+metadata-polite-email-desc = 可选。填写邮箱后请求将进入 Crossref 与 OpenAlex 礼貌队列，可获得更高的限流配额与稳定性。

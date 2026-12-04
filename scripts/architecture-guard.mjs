@@ -363,3 +363,13 @@ test("cache taxonomy, safe directory fence, and audit redaction guard", () => {
   assert.ok(coordinatorSrc.includes("clearSemanticScholarCache"), "CacheCoordinatorService must clear Semantic Scholar alias cache");
   assert.ok(coordinatorSrc.includes("DataLoader.clearBatchCache"), "CacheCoordinatorService must clear DataLoader batch cache");
 });
+
+test("DEFAULT_PREFS keys are all declared in addon/prefs.js", () => {
+  const prefsJs = read("addon/prefs.js");
+  const prefsTs = read("src/utils/prefs.ts");
+  const jsKeys = new Set([...prefsJs.matchAll(/pref\("([^"]+)"/g)].map(m => m[1]));
+  const block = prefsTs.match(/export const DEFAULT_PREFS = \{([\s\S]*?)\} as const/)?.[1] || "";
+  const tsKeys = [...block.matchAll(/^\s*"([^"]+)":/gm)].map(m => m[1]);
+  const missing = tsKeys.filter(key => !jsKeys.has(key));
+  assert.deepEqual(missing, [], `DEFAULT_PREFS keys missing in addon/prefs.js: ${missing.join(", ")}`);
+});

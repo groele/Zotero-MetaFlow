@@ -37,6 +37,32 @@ describe("inspectItemDefects", () => {
     expect(codes).toContain("missing-abstract");
   });
 
+  it("does not flag issue-less electronic journals that already have volume and pages, and renders localized field names", () => {
+    const mockElec = {
+      isRegularItem: () => true,
+      deleted: false,
+      itemType: "journalArticle",
+      getField: (f: string) => ({
+        title: "Quantum Spin Hall States in Monolayer Crystals",
+        DOI: "10.1038/s41467-024-00001-1",
+        publicationTitle: "Nature Communications",
+        date: "2024",
+        volume: "15",
+        pages: "4123",
+        abstractNote: "Abstract present.",
+      }[f] || ""),
+      getCreators: () => [{ lastName: "Lin", firstName: "Wei", creatorType: "author" }],
+    } as unknown as Zotero.Item;
+    expect(inspectItemDefects(mockElec)).toHaveLength(0);
+
+    const mockMissingVol = {
+      ...mockElec,
+      getField: (f: string) => (f === "volume" ? "" : (mockElec as any).getField(f)),
+    } as unknown as Zotero.Item;
+    const pagination = inspectItemDefects(mockMissingVol).find(d => d.code === "missing-pagination");
+    expect(pagination?.message).toContain("\"fields\"");
+  });
+
   it("reports extractable DOI from URL when DOI field is empty", () => {
     const fields: Record<string, string> = {
       title: "Ferroelectricity in ReS2",

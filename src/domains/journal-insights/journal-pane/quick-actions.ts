@@ -1,5 +1,7 @@
 import type { CardContext } from "./types";
+import { resolveAddonHost } from "../../../kernel/host-globals";
 import {
+  detectPreprintPlatformLabel,
   extractArxivID,
   extractPreprintDOI,
 } from "../../../services/metadata/preprint-status";
@@ -27,7 +29,7 @@ export function renderPreprintCard(
   badgeRow.setAttribute("style", "display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:8px;");
 
   const badge = doc.createElementNS("http://www.w3.org/1999/xhtml", "span");
-  badge.textContent = arxivID ? "arXiv Preprint" : "bioRxiv / medRxiv Preprint";
+  badge.textContent = detectPreprintPlatformLabel(arxivID || preprintDOI);
   badge.setAttribute("style", "display:inline-flex;align-items:center;background:color-mix(in srgb, #b31b1b 15%, transparent);color:#b31b1b;border:1px solid color-mix(in srgb, #b31b1b 30%, transparent);padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;letter-spacing:0.3px;");
   badgeRow.append(badge);
 
@@ -62,32 +64,62 @@ export function renderPreprintCard(
   wrap.append(desc);
 
   const writable = isWritableItem(item);
-  const convertBtn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
-  convertBtn.type = "button";
-  convertBtn.disabled = !writable;
-  convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "arXiv Preprint to Published (Check Official Version)…"}`;
-  convertBtn.setAttribute("style", `display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #245ac7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #245ac7) 30%, transparent);color:var(--accent-blue, #245ac7);cursor:${writable ? "pointer" : "not-allowed"};${writable ? "" : "opacity:0.55;"}`);
-  convertBtn.addEventListener("click", async (e) => {
-    e.stopPropagation();
-    if (convertBtn.disabled || !isWritableItem(item))
+  const actionsWrap = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
+  actionsWrap.setAttribute("style", "display:flex;flex-direction:column;gap:6px;");
+
+  const inPlaceLabel = `⚡ ${getString("preprint-card-inplace-button") || "Upgrade in Place (Keep Notes & Annotations)"}`;
+  const inPlaceBtn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
+  inPlaceBtn.type = "button";
+  inPlaceBtn.disabled = !writable;
+  inPlaceBtn.textContent = inPlaceLabel;
+  inPlaceBtn.setAttribute("style", `display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:8px 12px;font-size:13px;font-weight:600;border-radius:6px;background:color-mix(in srgb, var(--accent-blue, #245ac7) 12%, transparent);border:1px solid color-mix(in srgb, var(--accent-blue, #245ac7) 30%, transparent);color:var(--accent-blue, #245ac7);cursor:${writable ? "pointer" : "not-allowed"};${writable ? "" : "opacity:0.55;"}`);
+
+  const relatedLabel = `🔗 ${getString("preprint-card-related-button") || "Create Linked Published Item"}`;
+  const relatedBtn = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
+  relatedBtn.type = "button";
+  relatedBtn.disabled = !writable;
+  relatedBtn.textContent = relatedLabel;
+  relatedBtn.setAttribute("style", `display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:6px 12px;font-size:12px;font-weight:500;border-radius:6px;background:transparent;border:1px solid color-mix(in srgb, var(--fill-primary, currentColor) 18%, transparent);color:var(--fill-primary);cursor:${writable ? "pointer" : "not-allowed"};${writable ? "" : "opacity:0.55;"}`);
+
+  const runUpgrade = async (mode: "in-place" | "related", btn: HTMLButtonElement, restoreText: string) => {
+    if (btn.disabled || !isWritableItem(item))
       return;
-    convertBtn.disabled = true;
-    convertBtn.textContent = `⏳ ${getString("rule-tool-update-metadata") || "Update metadata"}…`;
+    inPlaceBtn.disabled = true;
+    relatedBtn.disabled = true;
+    btn.textContent = `⏳ ${getString("rule-tool-update-metadata") || "Update metadata"}…`;
     try {
-      await addon.hooks.onLintInBatch("tool-update-metadata", [item], { review: true });
+      const reviewPort = resolveAddonHost()?.kernel?.ports?.get?.("review-duplicates");
+      if (reviewPort?.runReview)
+        await reviewPort.runReview("tool-review-preprint", [item], true, { preprintMode: mode });
+      else
+        await addon.hooks.onLintInBatch("tool-update-metadata", [item], { review: true });
       await refreshPane([item.id]);
     }
     catch (err) {
       logger.error("Preprint conversion failed:", err);
     }
     finally {
-      if (convertBtn.isConnected) {
-        convertBtn.disabled = !isWritableItem(item);
-        convertBtn.textContent = `⚡ ${getString("rule-tool-review-preprint-menu-item") || "arXiv Preprint to Published (Check Official Version)…"}`;
-      }
+      const canEdit = isWritableItem(item);
+      if (inPlaceBtn.isConnected)
+        inPlaceBtn.disabled = !canEdit;
+      if (relatedBtn.isConnected)
+        relatedBtn.disabled = !canEdit;
+      if (btn.isConnected)
+        btn.textContent = restoreText;
     }
+  };
+
+  inPlaceBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void runUpgrade("in-place", inPlaceBtn, inPlaceLabel);
   });
-  wrap.append(convertBtn);
+  relatedBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    void runUpgrade("related", relatedBtn, relatedLabel);
+  });
+
+  actionsWrap.append(inPlaceBtn, relatedBtn);
+  wrap.append(actionsWrap);
   body.replaceChildren(wrap);
 }
 

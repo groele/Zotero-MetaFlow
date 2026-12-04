@@ -33,6 +33,8 @@ declare namespace _ZoteroTypes {
       "rule.correct-attachment-roles.syncTitle": boolean;
       "rule.correct-attachment-roles.template": string;
       "rule.no-title-trailing-dot": boolean;
+      "rule.correct-title-web-artifacts": boolean;
+      "rule.require-title": boolean;
       "rule.no-doi-prefix": boolean;
       "rule.no-issue-extra-zeros": boolean;
       "rule.no-pages-extra-zeros": boolean;
@@ -200,11 +202,13 @@ declare namespace _ZoteroTypes {
       "rule.correct-thesis-type": boolean;
       "rule.correct-university-punctuation": boolean;
       "rule.correct-doi-long": boolean;
+      "rule.correct-identifier-format": boolean;
       "rule.correct-edition-numeral": boolean;
       "rule.correct-volume-numeral": boolean;
       "rule.correct-bookTitle-sentence-case": boolean;
       "rule.correct-proceedingsTitle-sentence-case": boolean;
       "rule.correct-extra-order": boolean;
+      "rule.correct-url-clean": boolean;
       "rule.correct-abstract-format": boolean;
       "rule.tool-update-metadata.option.slient": boolean;
       "rule.tool-update-metadata.option.mode": string;
@@ -291,6 +295,8 @@ declare namespace _ZoteroTypes {
       "workflow.reviveSnapshots": boolean;
       "workflow.tldrEnabled": boolean;
       "workflow.tldrTarget": string;
+      "workflow.preprintUpgradeMode": string;
+      "metadata.politeEmail": string;
       "workflow.tldrExtraFormat": string;
       "workflow.tldrShowInInfoPane": boolean;
       "workflow.formatAfterUpdate": boolean;

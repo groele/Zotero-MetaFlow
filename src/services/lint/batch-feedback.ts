@@ -110,7 +110,11 @@ export function showCoreCompletionToast(result: BatchResult) {
     const notice = new ztoolkit.ProgressWindow(addon.data.config.addonName, { closeOnClick: false, closeTime: -1 })
       .createLine({ type: result.failed || result.preparationFailed ? "fail" : "default", text: `${outcome} · ${summary}`, progress: 100, idx: 0 })
       .show();
-    void configureCompletionNotice(notice, openReport);
+    const hasIssues = result.failed > 0
+      || result.preparationFailed > 0
+      || result.warnings > 0
+      || result.records.some(record => record.level === "error" || record.level === "warning");
+    void configureCompletionNotice(notice, openReport, false, hasIssues);
   }
   catch (error) {
     logger.error("Cannot show core workflow completion toast", error);

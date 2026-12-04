@@ -66,8 +66,8 @@ export const NoFieldMisuse = defineRule({
         case "libraryCatalog":
           if (
             hasEmoji(value)
-            // Q1
-            || /^[A-Z]\d$/.test(value)
+            // Q1..Q4, T1..T3, B1..B4, C1..C4 rank codes (avoid flagging CLC call numbers such as O4, O6, F8, R5, K2)
+            || /^(?:Q[1-4]|T[1-3]|B[1-4]|C[1-4])$/.test(value)
             // 31 citations
             || /^\d+\s+citation/.test(value)
             // 工程技术 2 区

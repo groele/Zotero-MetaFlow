@@ -218,7 +218,10 @@ export class RichTextToolBar {
           }
         }
       });
-      const root = this.window.document.documentElement || this.window.document.body;
+      const root = this.window.document.getElementById("zotero-item-pane")
+        || this.window.document.getElementById("zotero-pane")
+        || this.window.document.body
+        || this.window.document.documentElement;
       if (root) {
         this.observer.observe(root, {
           attributes: true,

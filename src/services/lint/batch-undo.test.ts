@@ -120,4 +120,72 @@ describe("batch-undo", () => {
     expect(fields.get("title")).toBe("Original Title");
     expect(saveTx).toHaveBeenCalledTimes(1);
   });
+
+  it("reverts itemType first so original itemType fields (e.g. publicationTitle) are restored without loss, supports tags, and preserves lastUndoableResult across empty runs", async () => {
+    const fields = new Map<string, string>([
+      ["proceedingsTitle", "Proc. ICML"],
+    ]);
+    let currentType = "conferencePaper";
+    let tags = [{ tag: "auto-tag" }];
+    const saveTx = vi.fn(async () => {});
+    const item = {
+      id: 103,
+      deleted: false,
+      get itemType() { return currentType; },
+      isRegularItem: () => true,
+      isEditable: () => true,
+      setType: (typeID: number) => {
+        if (typeID === 10)
+          currentType = "journalArticle";
+      },
+      getField: (field: string) => fields.get(field) || "",
+      setField: (field: string, value: string) => { fields.set(field, value); },
+      getCreators: () => [],
+      setCreators: vi.fn(),
+      getTags: () => tags,
+      setTags: (next: typeof tags) => { tags = next; },
+      toJSON: () => ({ creators: [], tags }),
+      saveTx,
+    };
+    vi.stubGlobal("Zotero", {
+      Items: { get: (id: number) => (id === 103 ? item : undefined) },
+      ItemTypes: { getID: (name: string) => (name === "journalArticle" ? 10 : name === "conferencePaper" ? 20 : 0) },
+      ItemFields: {
+        getID: (field: string) => (field === "publicationTitle" ? 1 : field === "proceedingsTitle" ? 2 : 3),
+        isValidForType: (fieldID: number, typeID: number) => {
+          if (fieldID === 1)
+            return typeID === 10; // publicationTitle ONLY valid on journalArticle!
+          if (fieldID === 2)
+            return typeID === 20; // proceedingsTitle ONLY valid on conferencePaper!
+          return true;
+        },
+      },
+    });
+    const undoableBatch: any = {
+      changes: [
+        { itemID: 103, ruleID: "tool-update-metadata", field: "publicationTitle", before: "J. Mach. Learn. Res.", after: "", saved: true },
+        { itemID: 103, ruleID: "tool-update-metadata", field: "itemType", before: "journalArticle", after: "conferencePaper", saved: true },
+        { itemID: 103, ruleID: "tool-update-metadata", field: "proceedingsTitle", before: null, after: "Proc. ICML", saved: true },
+        { itemID: 103, ruleID: "tool-update-metadata", field: "tags", before: [{ tag: "original-tag" }], after: [{ tag: "auto-tag" }], saved: true },
+      ],
+    };
+    const emptySubsequentRun: any = { changes: [] };
+    vi.stubGlobal("addon", {
+      data: { alive: false },
+      runner: {
+        lastResult: emptySubsequentRun,
+        lastUndoableResult: undoableBatch,
+        exclusive: async (fn: () => Promise<unknown>) => fn(),
+      },
+    });
+
+    expect(canUndoLastBatch()).toBe(true);
+    const outcome = await undoLastBatch();
+    expect(outcome).toEqual({ restored: 1, skipped: 0 });
+    expect(currentType).toBe("journalArticle");
+    expect(fields.get("publicationTitle")).toBe("J. Mach. Learn. Res.");
+    expect(fields.get("proceedingsTitle")).toBe("");
+    expect(tags).toEqual([{ tag: "original-tag" }]);
+    expect(canUndoLastBatch()).toBe(false);
+  });
 });

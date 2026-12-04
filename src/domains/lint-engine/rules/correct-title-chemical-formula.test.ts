@@ -193,4 +193,15 @@ describe("transformTitle", () => {
     expect(fields.get("shortTitle")).toBe("CO<sub>2</sub>RR");
     expect(fields.get("proceedingsTitle")).toBe("Symposium on H<sub>2</sub>SO<sub>4</sub> and LiFePO<sub>4</sub>");
   });
+
+  it("protects immunology markers, CRISPR-Cas9, AI precision formats, plain-text oxyanions, and internal isotopes", () => {
+    expect(formatChemicalFormula("CRISPR-Cas9 editing in CD4+ and CD8+ T cells with PD1, TH17, HSP70 and SH2 domains"))
+      .toBe("CRISPR-Cas9 editing in CD4+ and CD8+ T cells with PD1, TH17, HSP70 and SH2 domains");
+    expect(formatChemicalFormula("Mixed-precision FP16, BF16 and TF32 training for SN1 and SN2 reactions"))
+      .toBe("Mixed-precision FP16, BF16 and TF32 training for SN1 and SN2 reactions");
+    const casedCas = toSentenceCase("GENE EDITING WITH CRISPR-CAS9 IN CD4+ CELLS");
+    expect(formatChemicalFormula(casedCas)).toBe("Gene editing with CRISPR-Cas9 in CD4+ cells");
+    expect(formatChemicalFormula("Removal of SO42-, PO43-, CO32-, Cr2O72- and (UO2)2+ in H2^18O and CH3^13CN"))
+      .toBe("Removal of SO<sub>4</sub><sup>2-</sup>, PO<sub>4</sub><sup>3-</sup>, CO<sub>3</sub><sup>2-</sup>, Cr<sub>2</sub>O<sub>7</sub><sup>2-</sup> and (UO<sub>2</sub>)<sup>2+</sup> in H<sub>2</sub><sup>18</sup>O and CH<sub>3</sub><sup>13</sup>CN");
+  });
 });

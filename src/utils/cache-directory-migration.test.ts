@@ -33,8 +33,8 @@ beforeEach(() => {
     makeDirectory: async () => {},
     createUniqueDirectory: async (p: string) => `${p}/.metaflow-migration-test`,
     copy: async (from: string, to: string) => files.set(to, files.get(from)!),
-    move: async (from: string, to: string) => {
-      if (files.has(to))
+    move: async (from: string, to: string, options?: { noOverwrite?: boolean }) => {
+      if (options?.noOverwrite !== false && files.has(to))
         throw new Error("EEXIST");
       files.set(to, files.get(from)!);
       files.delete(from);
@@ -88,4 +88,14 @@ it("rolls back files published before an I/O error and queues writers until the 
   const writer = cacheMutation(async () => [custom, files.has(`${destination}/api-cache.json`)])();
   await expect(result).rejects.toThrow("io-error");
   await expect(writer).resolves.toEqual(["", false]);
+});
+
+it("allows resetting back to the default directory even when the custom directory received newer writes", async () => {
+  const { switchCacheDirectory } = await import("./cache-directory-migration");
+  await expect(switchCacheDirectory(destination)).resolves.toEqual({ auditSaved: true });
+  expect(custom).toBe(destination);
+  // Directory switch appended directory-changed to destination/cache-audit.json, making it differ from any stale copy or letting reset migrate cleanly back
+  files.set(`${current}/cache-audit.json`, JSON.stringify({ version: 1, events: [] }));
+  await expect(switchCacheDirectory("")).resolves.toEqual({ auditSaved: true });
+  expect(custom).toBe("");
 });

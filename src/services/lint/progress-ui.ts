@@ -149,7 +149,8 @@ export class ProgressUI {
     const records = details?.records || [];
     const changes = details?.changes || [];
     const summary = `${text} · ${details ? getString("info-batch-details", { args: details }) : ""}`;
-    void configureCompletionNotice(this.progressWindow, () => createReporter(records, changes, summary));
+    const hasIssues = records.some(record => record.level === "error" || record.level === "warning");
+    void configureCompletionNotice(this.progressWindow, () => createReporter(records, changes, summary), false, hasIssues);
     if (preparationFailed && successCount + errorCount)
       this.showError();
   }

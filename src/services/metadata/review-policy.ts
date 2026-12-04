@@ -4,7 +4,7 @@ import { isPlaceholderCreator, normalizeDOI, titlesAgree } from "./tool-update-m
 
 export { isPlaceholderCreator };
 
-export const REVIEW_FIELDS = ["title", "creators", "date", "publicationTitle", "proceedingsTitle", "journalAbbreviation", "volume", "issue", "pages", "DOI", "ISSN", "ISBN", "publisher", "place", "edition", "language", "url", "abstractNote"] as const;
+export const REVIEW_FIELDS = ["title", "creators", "date", "publicationTitle", "proceedingsTitle", "bookTitle", "conferenceName", "series", "journalAbbreviation", "volume", "issue", "pages", "DOI", "ISSN", "ISBN", "publisher", "place", "edition", "language", "url", "abstractNote"] as const;
 export type ReviewField = typeof REVIEW_FIELDS[number];
 export interface IdentifierCandidate {
   kind: "DOI" | "arXiv" | "ISBN" | "Title" | "PMID" | "PMCID";

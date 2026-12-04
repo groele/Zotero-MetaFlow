@@ -198,13 +198,17 @@ async function completeFromNavigation(item: Zotero.Item) {
       : "";
     const missingRankings = Boolean(secretKey) && EASYSCHOLAR_FIELD_DEFINITIONS.some(field => enabled.has(field.key) && !saved.has(field.key));
     const missingIndexes = Boolean(secretKey) && item.itemType === "journalArticle" && ((isJournalIndexEnabled("esi") && (!insights.categories.length || insights.esiAPIWarning)) || (isJournalIndexEnabled("nature") && (insights.natureIndex === undefined || insights.natureAPIWarning)));
-    if (!missingRankings && !missingIndexes)
+    if (!missingRankings && !missingIndexes) {
+      navigationQueries.remember(item.id, navigationQueryKey(item), false);
       return;
+    }
     queryMessages.set(item.id, [{ message: getString("journal-insights-loading") }]);
     await refreshJournalPane([item.id]);
     const result = await addon.hooks.onRefreshJournal(item) as BatchResult | undefined;
-    if (!result?.cancelled)
-      navigationQueries.remember(item.id, navigationQueryKey(item), Boolean(result?.failed || result?.records.some(record => record.level === "warning" || record.level === "error")));
+    if (!result?.cancelled) {
+      const hasHardFailure = Boolean(result?.failed || result?.records.some(record => record.level === "error"));
+      navigationQueries.remember(item.id, navigationQueryKey(item), hasHardFailure);
+    }
   }
   catch (error) {
     navigationQueries.remember(item.id, navigationQueryKey(item), true);

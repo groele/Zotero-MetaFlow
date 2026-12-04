@@ -28,6 +28,8 @@ export interface MetadataService<T extends MetadataResponse> {
   supportedItemTypes?: string[];
   /** @see {@link Rule.cooldown}   */
   cooldown: number;
+  /** Optional predicate to skip artificial throttle delay when response is already warm in memory cache. */
+  shouldThrottle?: (ctx: MetadataContext) => boolean;
   /**
    * Determines whether this service should be applied to the current item.
    * Returns `true` if this service is relevant for the item.
@@ -56,10 +58,14 @@ export function defineService<T extends MetadataResponse>(service: MetadataServi
   let slots: Promise<void> = Promise.resolve();
   let lastStart = Number.NEGATIVE_INFINITY;
   const run = <Result>(fn: (ctx: MetadataContext) => Promise<Result>, ctx: MetadataContext) => {
+    if (service.shouldThrottle && !service.shouldThrottle(ctx)) {
+      ctx.signal?.throwIfAborted();
+      return fn(ctx);
+    }
     const slot = slots.then(async () => {
       ctx.signal?.throwIfAborted();
       const wait = Math.max(0, lastStart + service.cooldown - Date.now());
-      if (wait)
+      if (wait && (!service.shouldThrottle || service.shouldThrottle(ctx)))
         await abortableDelay(wait, ctx.signal);
       lastStart = Date.now();
     });

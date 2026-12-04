@@ -33,10 +33,11 @@ vi.mock("../../../utils/locale", () => ({
 }));
 
 describe("tldr extraction and manipulation", () => {
-  it("escapes and unescapes HTML special characters", () => {
+  it("escapes and unescapes HTML special characters including numeric and named entities", () => {
     const escaped = escapeHTML("<script>alert('xss') & \"safe\"</script>");
     expect(escaped).toBe("&lt;script&gt;alert(&#039;xss&#039;) &amp; &quot;safe&quot;&lt;/script&gt;");
     expect(unescapeHTML(escaped)).toBe("<script>alert('xss') & \"safe\"</script>");
+    expect(unescapeHTML("A&#39;s&#160;method&#8212;fast &amp; &#x201C;clean&#x201D;&nbsp;test")).toBe("A's\u00A0method—fast & “clean” test");
   });
 
   it("extracts TLDR from extra field without interfering with remark or 简记", () => {

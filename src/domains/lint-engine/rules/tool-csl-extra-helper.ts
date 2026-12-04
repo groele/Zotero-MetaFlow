@@ -195,7 +195,9 @@ export const ToolCSLHelper = defineRule<Options>({
                         return;
                       const value = textarea.value || "";
                       const newValue = value.split("\n").map((line) => {
-                        const [lastName, firstName] = line.split("||").map(s => s.trim());
+                        if (!line.includes("||"))
+                          return line.trim();
+                        const [lastName, firstName = ""] = line.split("||").map(s => s.trim());
                         const newFirstName = capitalizeFirstLetter(firstName.replaceAll(" ", ""));
                         return `${lastName} || ${newFirstName}`;
                       }).join("\n");
@@ -265,7 +267,7 @@ export const ToolCSLHelper = defineRule<Options>({
         ? value.split("\n").map(v => v.trim()).filter(v => !!v)
         // in dialog, some fields are multiline for better display,
         // but they are stored as single line, e.g. title
-        : [value.replace("\n", "")].filter(v => !!v);
+        : [value.replace(/\r?\n/g, " ").trim()].filter(v => !!v);
     }
 
     return { data: outputData };

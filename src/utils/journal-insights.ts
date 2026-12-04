@@ -41,7 +41,12 @@ let currentPath: string | undefined;
 let pending: Promise<IndexData> | undefined;
 let loaded: IndexData | undefined;
 let generation: object | undefined;
-let itemInsightsCache = new WeakMap<Zotero.Item, { key: string; result: JournalInsights }>();
+let itemInsightsCache = new WeakMap<Zotero.Item, { key: string; quickKey?: string; result: JournalInsights }>();
+let insightsConfigRevision = 0;
+
+export function bumpJournalInsightsRevision(): void {
+  insightsConfigRevision++;
+}
 const ESI_CATEGORY_LOOKUP = new Map(
   Object.entries(ESI_CATEGORIES).flatMap(([key, names]) => [key, names.zh, names.en].map(name => [name.toUpperCase(), key] as const)),
 );
@@ -55,6 +60,7 @@ export function clearJournalInsights() {
   pending = undefined;
   loaded = undefined;
   generation = undefined;
+  insightsConfigRevision++;
   itemInsightsCache = new WeakMap();
 }
 
@@ -67,6 +73,7 @@ export function loadJournalInsights(): Promise<IndexData> {
   loaded = undefined;
   const token = {};
   generation = token;
+  insightsConfigRevision++;
   itemInsightsCache = new WeakMap();
   const task: Promise<IndexData> = (async () => {
     const data: IndexData = { path, naturePath };
@@ -124,6 +131,18 @@ export function cachedJournalInsights(item: Zotero.Item): JournalInsights | unde
   const rankingRev = "getJournalRankingIndexRevision" in journalRankingIndex && typeof journalRankingIndex.getJournalRankingIndexRevision === "function"
     ? journalRankingIndex.getJournalRankingIndexRevision()
     : 0;
+  const cached = itemInsightsCache.get(item);
+  const itemVersion = typeof (item as any).version === "number" && (item as any).version > 0 ? (item as any).version : 0;
+  const quickKey = itemVersion
+    ? `${currentPath}|${rankingRev}|${insightsConfigRevision}|${itemVersion}`
+    : undefined;
+  if (quickKey && cached && cached.quickKey === quickKey && typeof peekEasyScholarRank === "function") {
+    const title = String(item.getField?.("publicationTitle") || "");
+    const issn = String(item.getField?.("ISSN") || "");
+    const apiStatus = peekEasyScholarRank(title, extractValidISSNs(issn))?.status || "";
+    if (cached.key.endsWith(`|${apiStatus}`))
+      return { ...cached.result, categories: [...cached.result.categories] };
+  }
   const savedEsi = journalRankingIndex.readJournalRankingIndex(item).get("esi") || "";
   const title = String(item.getField?.("publicationTitle") || "");
   const issn = String(item.getField?.("ISSN") || "");
@@ -131,11 +150,10 @@ export function cachedJournalInsights(item: Zotero.Item): JournalInsights | unde
   const extra = String(item.getField?.("extra") || "");
   const apiStatus = peekEasyScholarRank(title, extractValidISSNs(issn))?.status || "";
   const cacheKey = `${currentPath}|${rankingRev}|${savedEsi}|${sourcePriority("esi")}|${sourcePriority("nature")}|${getPref("insights.esiFormat") || ""}|${item.itemType}|${issn}|${title}|${abbr}|${extra}|${apiStatus}`;
-  const cached = itemInsightsCache.get(item);
   if (cached && cached.key === cacheKey)
     return { ...cached.result, categories: [...cached.result.categories] };
   const result = calculate(item, loaded);
-  itemInsightsCache.set(item, { key: cacheKey, result });
+  itemInsightsCache.set(item, { key: cacheKey, quickKey, result });
   return { ...result, categories: [...result.categories] };
 }
 export async function getJournalInsights(item: Zotero.Item, options: { queryAPI?: boolean; signal?: AbortSignal } = {}): Promise<JournalInsights> {

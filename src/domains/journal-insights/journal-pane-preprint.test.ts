@@ -133,5 +133,9 @@ describe("supportsSection", () => {
     expect(extractPreprintDOI(biorxiv)).toBe("10.1101/2024.01.01.573822");
     expect(isUnconvertedBiorxivPreprint(biorxiv)).toBe(true);
     expect(supportsSection(biorxiv)).toBe(true);
+
+    const chemrxiv = mockItem({ DOI: "10.26434/chemrxiv-2025-abc12-v2" }, "preprint");
+    expect(extractPreprintDOI(chemrxiv)).toBe("10.26434/chemrxiv-2025-abc12");
+    expect(isUnconvertedBiorxivPreprint(chemrxiv)).toBe(true);
   });
 });

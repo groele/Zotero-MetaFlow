@@ -3,6 +3,7 @@ import { extractDOIFromUrl } from "../../services/metadata/tool-update-metadata/
 import { sanitizeWebTitle } from "../../services/metadata/tool-update-metadata/policy";
 import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
+import { removeTrailingDot } from "./rules/no-title-trailing-dot";
 
 export interface ItemDefect {
   code: string;
@@ -33,8 +34,9 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
   };
 
   const title = safeGet("title");
-  const extraDOI = typeof ztoolkit !== "undefined" && ztoolkit.ExtraField ? ztoolkit.ExtraField.getExtraField(item, "DOI") : "";
-  const rawDOI = safeGet("DOI") || String(extraDOI || "").trim();
+  const primaryDOI = safeGet("DOI");
+  const extraDOI = String((typeof ztoolkit !== "undefined" && ztoolkit.ExtraField ? ztoolkit.ExtraField.getExtraField(item, "DOI") : "") || "").trim();
+  const rawDOI = primaryDOI || extraDOI;
   const urlDOI = extractDOIFromUrl(safeGet("url")) || "";
   const creators = item.getCreators?.() || [];
   const publication = safeGet("publicationTitle");
@@ -58,13 +60,23 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
     });
   }
 
-  // 2. Non-standard DOI format
+  // 2. Non-standard DOI format or DOI stranded in Extra
   if (rawDOI && (rawDOI.startsWith("http") || /^doi:/i.test(rawDOI))) {
     defects.push({
       code: "non-standard-doi",
       level: "suggestion",
       field: "DOI",
       message: getString("diag-non-standard-doi"),
+      fixable: true,
+      fixAction: "format",
+    });
+  }
+  else if (!primaryDOI && extraDOI && isFieldValidForItemType("DOI", itemType)) {
+    defects.push({
+      code: "doi-in-extra",
+      level: "suggestion",
+      field: "DOI",
+      message: getString("diag-doi-in-extra", { args: { doi: extraDOI } }),
       fixable: true,
       fixAction: "format",
     });
@@ -93,7 +105,27 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
   }
 
   // 4. Title anomalies
-  if (title) {
+  if (!title) {
+    defects.push({
+      code: "missing-title",
+      level: "error",
+      field: "title",
+      message: getString("diag-missing-title"),
+      fixable: true,
+      fixAction: "update",
+    });
+  }
+  else {
+    if (/\.pdf$/i.test(title) && !/\s/.test(title)) {
+      defects.push({
+        code: "unparsed-pdf-title",
+        level: "warning",
+        field: "title",
+        message: getString("diag-unparsed-pdf-title"),
+        fixable: true,
+        fixAction: "update",
+      });
+    }
     const sanitized = sanitizeWebTitle(title);
     if (sanitized !== title) {
       defects.push({
@@ -102,10 +134,10 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
         field: "title",
         message: getString("diag-contaminated-title"),
         fixable: true,
-        fixAction: "update",
+        fixAction: "format",
       });
     }
-    if (title.endsWith(".")) {
+    if (removeTrailingDot(title) !== title) {
       defects.push({
         code: "trailing-dot-title",
         level: "suggestion",
@@ -141,8 +173,8 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
     });
   }
 
-  // 7. Missing Volume / Issue / Pages
-  if (itemType === "journalArticle" && (!volume || !issue || !pages)) {
+  // 7. Missing Volume / Issue / Pages (issue-less electronic journals with both volume and pages/article-ID are complete)
+  if (itemType === "journalArticle" && (!volume || !pages)) {
     const missingParts = [
       !volume && getString("diag-field-volume"),
       !issue && getString("diag-field-issue"),
@@ -154,7 +186,7 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
       code: "missing-pagination",
       level: "suggestion",
       field: "pages",
-      message: getString("diag-missing-pagination", { args: { parts: missingParts } }),
+      message: getString("diag-missing-pagination", { args: { fields: missingParts } }),
       fixable: true,
       fixAction: "update",
     });

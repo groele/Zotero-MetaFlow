@@ -238,6 +238,19 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
     .metaref-action-chevron { width: 13px; height: 13px; flex: 0 0 13px; display: block; color: var(--fill-secondary); opacity: 0.5; transition: transform 0.15s ease, opacity 0.15s ease; }
     .metaref-actions-status-card[data-level="readonly"] .metaref-action-chevron { display: none; }
     .metaref-actions-pane-wrap .metaref-actions-status-card:hover:not(:disabled) .metaref-action-chevron { opacity: 0.95; transform: translateX(2px); }
+    .metaref-defects-toggle { appearance: none; -moz-appearance: none; align-self: flex-start; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius: 999px; background: color-mix(in srgb, currentColor 4%, transparent); color: var(--fill-secondary); font: inherit; font-size: 11px; line-height: 1.4; padding: 3px 10px; cursor: pointer; }
+    .metaref-defects-toggle:hover:not(:disabled) { border-color: color-mix(in srgb, #2563eb 42%, transparent); color: var(--fill-primary); }
+    .metaref-defects-drawer { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 9px; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); background: color-mix(in srgb, currentColor 3%, transparent); }
+    .metaref-defect-row { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.4; color: var(--fill-primary); }
+    .metaref-defect-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; background: #2563eb; }
+    .metaref-defect-row[data-level="warning"] .metaref-defect-dot { background: #d97706; }
+    .metaref-defect-row[data-level="error"] .metaref-defect-dot { background: #dc2626; }
+    .metaref-defect-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .metaref-defect-fix-btn { appearance: none; -moz-appearance: none; flex: 0 0 auto; border: 1px solid color-mix(in srgb, #2563eb 36%, transparent); border-radius: 6px; background: color-mix(in srgb, #2563eb 10%, transparent); color: var(--fill-primary); font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
+    .metaref-defect-fix-btn:hover:not(:disabled) { background: color-mix(in srgb, #2563eb 18%, transparent); }
+    .metaref-undo-bar { display: flex; justify-content: flex-end; }
+    .metaref-undo-pill { appearance: none; -moz-appearance: none; border: 1px solid color-mix(in srgb, #d97706 42%, transparent); border-radius: 999px; background: color-mix(in srgb, #d97706 10%, transparent); color: var(--fill-primary); font: inherit; font-size: 11px; font-weight: 500; padding: 3px 10px; cursor: pointer; }
+    .metaref-undo-pill:hover:not(:disabled) { background: color-mix(in srgb, #d97706 18%, transparent); }
   `;
   (doc.head || doc.documentElement)?.append(style);
 }

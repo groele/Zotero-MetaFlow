@@ -28,6 +28,7 @@ export class RunnerState {
   protected lastProgressPhase?: RunnerStats["phase"];
   protected checkpoint = createWorkCheckpoint();
   public lastResult?: BatchResult;
+  public lastUndoableResult?: BatchResult;
   protected readonly ui = new ProgressUI({
     onCancel: () => this.cancel(),
   });
@@ -102,6 +103,8 @@ export class RunnerState {
       notApplicable: this.stats.current - this.applicableIDs.size,
       warnings: this.stats.records.filter(record => record.level === "warning").length,
     };
+    if (this.lastResult.changes.some(change => change.saved && change.field !== "relations" && change.itemID > 0))
+      this.lastUndoableResult = this.lastResult;
     if (history)
       recordRuntimeResult(this.lastResult);
     // Release batch state before opening UI, which may fail when a window closes.

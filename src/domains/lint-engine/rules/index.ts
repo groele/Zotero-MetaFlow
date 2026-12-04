@@ -12,6 +12,7 @@ import { CorrectDateFormat, CorrectFilingDateFormat, CorrectIssueDateFormat, Cor
 import { CorrectDOILong } from "./correct-doi-long";
 import { CorrectEditionNumeral, CorrectVolumeNumeral } from "./correct-edition-numeral";
 import { CorrectExtraOrder } from "./correct-extra-order";
+import { CorrectIdentifierFormat } from "./correct-identifier-format";
 import { CorrectPagesConnector } from "./correct-pages-connector";
 import { CorrectPagesRange } from "./correct-pages-range";
 import { CorrectPublicationTitleAlias } from "./correct-publication-title-alias";
@@ -20,7 +21,9 @@ import { CorrectCreatorsPunctuation, CorrectTitlePunctuation } from "./correct-p
 import { CorrectThesisType } from "./correct-thesis-type";
 import { CorrectTitleChemicalFormula } from "./correct-title-chemical-formula";
 import { CorrectBookTitleSentenceCase, CorrectProceedingsTitleSentenceCase, CorrectShortTitleSentenceCase, CorrectTitleSentenceCase } from "./correct-title-sentence-case";
+import { CorrectTitleWebArtifacts } from "./correct-title-web-artifacts";
 import { CorrectUniversityPunctuation } from "./correct-university-punctuation";
+import { CorrectUrlClean } from "./correct-url-clean";
 import { NoArticleWebPage } from "./no-article-webpage";
 import { NoDOIPrefix } from "./no-doi-prefix";
 import { NoIssueExtraZeros, NoPagesExtraZeros, NoVolumeExtraZeros } from "./no-extra-zeros";
@@ -33,6 +36,7 @@ import { RequireCreators } from "./require-creators";
 import { RequireDOI } from "./require-doi";
 import { RequireLanguage } from "./require-language";
 import { RequireShortTitle } from "./require-short-title";
+import { RequireTitle } from "./require-title";
 import { RequireUniversityPlace } from "./require-university-place";
 import { ToolCleanExtra } from "./tool-clean-extra";
 import { ToolCreatorsExt } from "./tool-creators-ext";
@@ -57,8 +61,10 @@ const register: Rule<any>[] = [
   RequireLanguage,
 
   // Title
+  CorrectTitleWebArtifacts,
   NoTitleTrailingDot,
   CorrectTitlePunctuation,
+  RequireTitle,
   CorrectTitleSentenceCase,
   CorrectTitleChemicalFormula,
   RequireShortTitle,
@@ -74,11 +80,13 @@ const register: Rule<any>[] = [
   CorrectAbstractFormat,
   CorrectDateFormat,
   CorrectExtraOrder,
+  CorrectUrlClean,
 
   // Identifiers
   RequireDOI,
   NoDOIPrefix,
   CorrectDOILong,
+  CorrectIdentifierFormat,
 
   // Article specific fields
   CorrectPublicationTitleAlias,

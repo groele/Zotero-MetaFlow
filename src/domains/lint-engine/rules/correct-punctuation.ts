@@ -9,8 +9,11 @@ import { getActualField } from "../../../utils/zotero";
  * HORIZONTAL BAR (U+2015), FULLWIDTH HYPHEN-MINUS (U+FF0D), MINUS SIGN (U+2212)
  */
 export function normalizeHyphens(text: string): string {
-  const hyphenPattern = /[\u2010\u2011\u2012\u2015\uFF0D\u2212]/g;
-  return text.replace(hyphenPattern, "-");
+  return text
+    .replace(/[\u2010\u2011\u2012\u2015\uFF0D]/g, "-")
+    // Convert MINUS SIGN (U+2212) only when misused as an intra-word hyphen between letters (e.g. C−D),
+    // preserving mathematical negative values (e.g. −196 °C, ΔG = −2.4 eV, 10^−3) and ionic charges (SO4^2−)
+    .replace(/(?<=\p{L})\u2212(?=\p{L})/gu, "-");
 }
 
 export function convertQuotesToCurly(text: string): string {

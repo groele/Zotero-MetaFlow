@@ -7,7 +7,15 @@ import { createLogger } from "../../../utils/logger";
 import { getPref } from "../../../utils/prefs";
 import { fetchPaperTLDR } from "./services/semantic-scholar-service";
 
-import { escapeHTML, extractTLDRFromNote, findExistingTLDRNote, resolvePaperIDForTLDR } from "./tldr-content";
+import {
+  bumpTLDRNoteMutationEpoch,
+  escapeHTML,
+  extractTLDRFromNote,
+  findExistingTLDRNote,
+  resolvePaperIDForTLDR,
+  stripTLDRBlockFromNoteHtml,
+  upsertTLDRBlockInNoteHtml,
+} from "./tldr-content";
 
 export * from "./tldr-content";
 
@@ -44,18 +52,22 @@ export async function saveTLDRToNote(item: Zotero.Item, tldr: string, signal?: A
   if (existing) {
     if (existing.deleted || (existing as any).inTrash || (typeof existing.isEditable === "function" && !existing.isEditable()))
       return false;
-    if (typeof existing.getNote === "function" && existing.getNote() === noteHtml)
+    const original = typeof existing.getNote === "function" ? String(existing.getNote() || "") : "";
+    const mergedHtml = upsertTLDRBlockInNoteHtml(original, noteHtml);
+    if (original === mergedHtml)
       return false;
     if (typeof existing.setNote === "function") {
-      const original = existing.getNote();
-      existing.setNote(noteHtml);
+      existing.setNote(mergedHtml);
+      bumpTLDRNoteMutationEpoch();
       try {
         if (typeof existing.saveTx === "function")
           await existing.saveTx({ skipSelect: true });
       }
       catch (error) {
-        if (existing.getNote() === noteHtml)
+        if (existing.getNote() === mergedHtml) {
           existing.setNote(original);
+          bumpTLDRNoteMutationEpoch();
+        }
         throw error;
       }
       return true;
@@ -68,6 +80,7 @@ export async function saveTLDRToNote(item: Zotero.Item, tldr: string, signal?: A
     if ("parentItemID" in newNote)
       (newNote as any).parentItemID = item.id;
     newNote.setNote(noteHtml);
+    bumpTLDRNoteMutationEpoch();
     if (typeof newNote.saveTx === "function")
       await newNote.saveTx({ skipSelect: true });
     return true;
@@ -145,9 +158,21 @@ export async function saveTLDRToItem(item: Zotero.Item, value: string): Promise<
     const note = findExistingTLDRNote(item);
     if (note && (isTrashedItem(note) || (typeof note.isEditable === "function" && !note.isEditable())))
       return false;
-    if (note && typeof note.eraseTx === "function") {
-      await note.eraseTx();
-      changed = true;
+    if (note) {
+      const noteHtml = typeof note.getNote === "function" ? String(note.getNote() || "") : "";
+      const { remainingHtml, shouldErase } = stripTLDRBlockFromNoteHtml(noteHtml);
+      if (!shouldErase && typeof note.setNote === "function") {
+        note.setNote(remainingHtml);
+        bumpTLDRNoteMutationEpoch();
+        if (typeof note.saveTx === "function")
+          await note.saveTx({ skipSelect: true });
+        changed = true;
+      }
+      else if (shouldErase && typeof note.eraseTx === "function") {
+        await note.eraseTx();
+        bumpTLDRNoteMutationEpoch();
+        changed = true;
+      }
     }
     if (isTrashedItem(item) || (typeof item.isEditable === "function" && !item.isEditable()) || String(item.getField("extra") || "") !== originalExtra)
       return changed;
@@ -173,6 +198,11 @@ export async function saveTLDRToItem(item: Zotero.Item, value: string): Promise<
     else {
       const cleansed = cleanseTLDRFromExtra(item);
       if (cleansed)
+        changed = true;
+    }
+    if (target === "abstract") {
+      const abstractSaved = saveTLDRToAbstract(item, cleanTLDR);
+      if (abstractSaved)
         changed = true;
     }
   }

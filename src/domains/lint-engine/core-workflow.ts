@@ -19,38 +19,59 @@ import { combineWorkflowResults, CoreWorkflowQueue } from "../../utils/workflow-
 import { inspectItemDefects } from "./item-diagnostics";
 import { Rules } from "./rules";
 
-export function localDOICheck() {
-  return {
-    ...Rules.getByID("require-doi")!,
-    cooldown: 0,
-    apply({ item, report }: Parameters<typeof ToolUpdateEasyScholar.apply>[0]) {
-      const defects = inspectItemDefects(item);
-      if (!defects.length)
-        return;
-      for (const defect of defects) {
-        report({
-          level: defect.level === "suggestion" ? "info" : defect.level,
-          code: defect.code,
-          field: defect.field,
-          message: defect.message,
-          action: defect.fixAction
-            ? {
-                label: defect.fixAction === "update" ? getString("rule-tool-update-metadata-menu-item") : getString("menuitem-stdFormatFlow"),
-                callback: async () => {
-                  const current = Zotero.Items.get(item.id);
-                  if (current && !current.deleted) {
-                    if (defect.fixAction === "update")
-                      await addon.hooks.onLintInBatch("tool-update-metadata", [current], { review: true });
-                    else
-                      await addon.hooks.onLintInBatch("standard", [current], { core: true });
-                  }
-                },
+let cachedLocalDOICheckRule: ReturnType<typeof buildLocalDOICheckRule> | undefined;
+
+function applyLocalDiagnosticInspection({ item, report }: Parameters<typeof ToolUpdateEasyScholar.apply>[0]) {
+  const defects = inspectItemDefects(item);
+  if (!defects.length)
+    return;
+  for (const defect of defects) {
+    if (defect.code === "missing-creators" && !getPref("rule.require-creators", true))
+      continue;
+    if (defect.code === "missing-title" && !getPref("rule.require-title", true))
+      continue;
+    // Diagnostic findings must never emit level="error" (which triggers rule rollback & marks saved batches as failed)
+    report({
+      level: defect.level === "suggestion" ? "info" : "warning",
+      code: defect.code,
+      field: defect.field,
+      message: defect.message,
+      action: defect.fixAction
+        ? {
+            label: defect.fixAction === "update" ? getString("rule-tool-update-metadata-menu-item") : getString("menuitem-stdFormatFlow"),
+            callback: async () => {
+              const current = Zotero.Items.get(item.id);
+              if (current && !current.deleted) {
+                if (defect.fixAction === "update")
+                  await addon.hooks.onLintInBatch("tool-update-metadata", [current], { review: true });
+                else
+                  await addon.hooks.onLintInBatch("standard", [current], { core: true });
               }
-            : undefined,
-        });
-      }
-    },
+            },
+          }
+        : undefined,
+    });
+  }
+}
+
+function buildLocalDOICheckRule() {
+  const base = Rules.getByID("require-doi");
+  return {
+    ...(base || { id: "require-doi" as ID, scope: "item" as const }),
+    cooldown: 0,
+    apply: applyLocalDiagnosticInspection,
   };
+}
+
+export function localDOICheck() {
+  if (!cachedLocalDOICheckRule || !cachedLocalDOICheckRule.id) {
+    const base = Rules.getByID("require-doi");
+    if (base)
+      cachedLocalDOICheckRule = { ...base, cooldown: 0, apply: applyLocalDiagnosticInspection };
+    else
+      return buildLocalDOICheckRule();
+  }
+  return cachedLocalDOICheckRule;
 }
 
 const queue = new CoreWorkflowQueue<BatchResult | undefined>();
@@ -228,6 +249,8 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
   await recordRuntimeResult(result, `core-${command}`, operationID);
   if (addon.data.alive) {
     addon.runner.lastResult = result;
+    if (result.changes.some(change => Boolean(change?.saved) && change.field !== "relations" && change.itemID > 0))
+      addon.runner.lastUndoableResult = result;
     addon.data.lastCoreWorkflow = { lastResult: result, stages };
     showCoreCompletionToast(result);
     updateBatchFeedback(result);

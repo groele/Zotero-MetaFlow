@@ -104,7 +104,8 @@ async function migrate(target: string) {
   if (results.some(result => result.status === "rejected" || result.value === false))
     throw new CacheDirectoryError("flush-failed");
 
-  const copies: { from: string; to: string; digest: string }[] = [];
+  const isResetToDefault = !target;
+  const copies: { from: string; to: string; digest: string; overwrite: boolean }[] = [];
   for (const format of formats) {
     for (const suffix of ["", ".bak"]) {
       const name = format[0] + suffix;
@@ -119,11 +120,15 @@ async function migrate(target: string) {
       const targetExists = await inspectPath(to, "regular");
       const digest = sourceExists ? await fingerprint(from, format) : undefined;
       if (targetExists) {
-        if (!digest || await fingerprint(to, format).catch(() => undefined) !== digest)
+        if (digest && await fingerprint(to, format).catch(() => undefined) === digest)
+          continue;
+        if (!isResetToDefault)
           throw new CacheDirectoryError("destination-conflict");
+        if (digest)
+          copies.push({ from, to, digest, overwrite: true });
       }
       else if (digest) {
-        copies.push({ from, to, digest });
+        copies.push({ from, to, digest, overwrite: false });
       }
     }
     for (const suffix of [".tmp", ".bak.tmp"]) {
@@ -143,7 +148,7 @@ async function migrate(target: string) {
         await IOUtils.copy(copy.from, temp, { noOverwrite: true });
         if (await IOUtils.computeHexDigest(temp, "sha256") !== copy.digest)
           throw new CacheDirectoryError("io-error");
-        await IOUtils.move(temp, copy.to, { noOverwrite: true });
+        await IOUtils.move(temp, copy.to, { noOverwrite: !copy.overwrite });
         published.push(copy);
       }
       finally {

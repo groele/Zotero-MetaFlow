@@ -1,7 +1,7 @@
 import { validateISO2 } from "tinyld";
 import { defineRule } from "../../../services/lint/rule-base";
 import { getPref } from "../../../utils/prefs";
-import { getTextLanguage } from "../../../utils/str";
+import { getTextLanguage, normalizeLanguageTag } from "../../../utils/str";
 
 export const RequireLanguage = defineRule({
   id: "require-language",
@@ -16,14 +16,19 @@ export const RequireLanguage = defineRule({
     l10nID: "rule-require-language-menu-field",
   },
   async apply({ item, debug }) {
-    // Check if language field already has a valid ISO 639-1 code
-    const existingLanguage = item.getField("language") as string;
+    // Check if language field already has a valid ISO 639-1 / BCP-47 code or recognizable language name
+    const existingLanguage = (item.getField("language") as string || "").trim();
     if (existingLanguage && getPref("rule.require-language.verify-before")) {
-      const iso2Code = existingLanguage.substring(0, 2).toLowerCase();
-      const validated = validateISO2(iso2Code);
-      if (validated) {
-        debug(`The item has been skipped due to the presence of valid ISO 639-1 code: ${validated}`);
-        return;
+      const canonical = normalizeLanguageTag(existingLanguage);
+      if (canonical) {
+        const primaryIso2 = canonical.split("-")[0].toLowerCase();
+        if (validateISO2(primaryIso2)) {
+          if (canonical !== existingLanguage && !/^[a-z]{2}(?:-[A-Za-z0-9]{2,8})*$/.test(existingLanguage)) {
+            item.setField("language", canonical);
+          }
+          debug(`The item has been skipped/normalized due to valid language code: ${canonical}`);
+          return;
+        }
       }
     }
 

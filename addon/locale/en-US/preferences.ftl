@@ -769,3 +769,15 @@ cache-btn-clear-crossref =
     .label = Clear Crossref responses
 cache-directory-conflict = The destination contains different MetaFlow data. Choose an empty folder or back up the destination first.
 cache-directory-unsafe = The path contains a link, junction, or unsupported path format. Choose a regular local folder.
+
+workflow-preprint-mode-label = Default handling when a preprint has a published version:
+workflow-preprint-mode-related = Create published item and link it as related (Default)
+workflow-preprint-mode-inplace = Upgrade preprint in-place (preserve existing annotations, notes, and tags)
+workflow-preprint-mode-desc = The preprint card in the right sidebar always offers both in-place upgrade and linked creation actions.
+metadata-s2-test-button =
+    .label = Test Connection
+metadata-s2-test-running = Testing Semantic Scholar API connection…
+metadata-s2-test-ok = Connection verified (HTTP 200).
+metadata-s2-test-failed = Connection failed: { $reason }
+metadata-polite-email-label = Crossref Polite Pool email:
+metadata-polite-email-desc = Optional. Providing an email routes requests through Crossref and OpenAlex polite pools for higher reliability and rate limits.

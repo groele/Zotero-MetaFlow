@@ -35,13 +35,12 @@ export const CorrectCreatorsCase = defineRule({
         }
       }
       else if (creator.lastName) {
-        // For creators with single field, if it is already all uppercase,
-        // it may be an abbreviation of an institutional name, keep it as is.
-        // https://github.com/northword/zotero-format-metadata/issues/378
+        // For single-field institutional creators, preserve both ALL-CAPS acronyms (NASA, IEEE)
+        // and camelCase / stylized brands (OpenAI, DeepMind, bioRxiv, GitHub); only capitalize all-lowercase names.
         const trimmed = creator.lastName.trim();
-        const newLast = isFullUpperCase(trimmed)
-          ? creator.lastName
-          : Zotero.Utilities.capitalizeName(trimmed);
+        const newLast = isFullLowerCase(trimmed)
+          ? Zotero.Utilities.capitalizeName(trimmed)
+          : creator.lastName;
         if (newLast !== creator.lastName) {
           creator.lastName = newLast;
           changed = true;

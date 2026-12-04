@@ -29,13 +29,11 @@ function schedulePlaceTLDRBeforeExtra() {
   clearPendingTimers();
   if (typeof setTimeout !== "function")
     return;
-  for (const delay of [0, 50, 200]) {
-    const timer = setTimeout(() => {
-      activeTimers.delete(timer);
-      placeTLDRBeforeExtra();
-    }, delay);
-    activeTimers.add(timer);
-  }
+  const timer = setTimeout(() => {
+    activeTimers.delete(timer);
+    placeTLDRBeforeExtra();
+  }, 60);
+  activeTimers.add(timer);
 }
 
 function clearPendingTimers() {

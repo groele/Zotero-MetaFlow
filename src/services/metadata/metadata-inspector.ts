@@ -6,6 +6,8 @@ import { requestCachedGET } from "../../utils/http";
 import { getString } from "../../utils/locale";
 import { createAbortController, waitForOperation } from "../../utils/rule-execution";
 import { isFieldValidForItemType } from "../../utils/zotero";
+import { lookupBiorxivPublishedDOI, resolvePublishedCandidate } from "./preprint-lookup";
+import { detectPreprintPlatformLabel, isSupportedPreprintDOI, normalizePreprintDOI } from "./preprint-status";
 import { identifiersFromText, identityConflicts, isbnEquivalent, normalizeArxiv, normalizeISBN, reviewChanges } from "./review-policy";
 import { discoverSnapshotIdentifiers, isSnapshotItem, reviveProposal } from "./snapshot-reviver";
 import { normalizeMetadata } from "./tool-update-metadata";
@@ -278,11 +280,14 @@ export async function inspectPreprint(item: Zotero.Item, identifier: IdentifierC
   let publishedDOI = "";
   let preprintLabel = "";
   let preprintURL = "";
-  if (identifier.kind === "DOI" && /^10\.1101\//.test(identifier.value)) {
-    const preprintDOI = normalizeDOI(identifier.value);
+  if (identifier.kind === "DOI" && isSupportedPreprintDOI(identifier.value)) {
+    const preprintDOI = normalizePreprintDOI(identifier.value) || normalizeDOI(identifier.value);
     const preRes = await CrossrefService.fetch!({ item, identifiers: { DOI: preprintDOI }, isPreprint: true, debug: () => {}, signal });
     publishedDOI = (preRes?.message && extractCrossrefPublishedDOI(preRes.message)) || "";
-    preprintLabel = `bioRxiv ${preprintDOI}`;
+    if (!publishedDOI && /^10\.1101\//.test(preprintDOI))
+      publishedDOI = await lookupBiorxivPublishedDOI(preprintDOI, signal);
+    const platform = detectPreprintPlatformLabel(preprintDOI).replace(/\s*Preprint$/i, "");
+    preprintLabel = `${platform} ${preprintDOI}`;
     preprintURL = `https://doi.org/${preprintDOI}`;
     const unpublishedData = normalizeMetadata(preRes && CrossrefService.transform!(preRes)) || undefined;
     if (!publishedDOI && allowUnpublished && unpublishedData?.title)
@@ -300,42 +305,9 @@ export async function inspectPreprint(item: Zotero.Item, identifier: IdentifierC
     preprintLabel = `arXiv ${record.id}`;
     preprintURL = `https://arxiv.org/abs/${normalizeArxiv(identifier.value)}`;
   }
-  let candidate: TransformedData | undefined;
-  let candidateSource = "";
-  try {
-    const response = await CrossrefService.fetch!({ item, identifiers: { DOI: publishedDOI }, isPreprint: false, debug: () => {}, signal });
-    const transformed = normalizeMetadata(response && CrossrefService.transform!(response));
-    if (transformed?.title) {
-      candidate = transformed;
-      candidateSource = "Crossref";
-    }
-  }
-  catch {
-    signal?.throwIfAborted();
-  }
-  if (!candidate?.title) {
-    try {
-      candidate = await translateIdentifier(item, { DOI: publishedDOI }, signal);
-      candidateSource = candidate.libraryCatalog || getString("review-source-translator");
-    }
-    catch {
-      signal?.throwIfAborted();
-      const s2Service = serviceRegistry.services.find(s => s.id === "semantic-scholar-service");
-      if (s2Service?.fetch) {
-        try {
-          const res = await s2Service.fetch({ item, identifiers: { DOI: publishedDOI }, isPreprint: false, debug: () => {}, signal });
-          const data = normalizeMetadata(res && s2Service.transform?.(res));
-          if (data?.title) {
-            candidate = data;
-            candidateSource = "Semantic Scholar";
-          }
-        }
-        catch {
-          signal?.throwIfAborted();
-        }
-      }
-    }
-  }
+  const resolved = await resolvePublishedCandidate(item, publishedDOI, translateIdentifier, signal);
+  const candidate = resolved.candidate;
+  const candidateSource = resolved.source;
   if (!candidate?.title)
     throw new Error(getString("review-no-data"));
   const blocked = normalizeDOI(candidate.DOI) !== publishedDOI || !["journalArticle", "conferencePaper"].includes(candidate.itemType || "");

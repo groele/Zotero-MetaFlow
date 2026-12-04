@@ -269,11 +269,11 @@ describe("authenticated service response cache", () => {
 
   it("bounds the serialized durable cache by bytes as well as count", async () => {
     request.mockResolvedValue(response({ paperId: "large", abstract: "x".repeat(200_000) } as any));
-    for (let index = 0; index < 30; index++)
+    for (let index = 0; index < 45; index++)
       await requestServiceGET("semantic-scholar", `https://example.test/large/${index}`);
     await flushServiceCache();
     const snapshot = files.values().next().value;
-    expect(snapshot.entries.length).toBeLessThan(30);
+    expect(snapshot.entries.length).toBeLessThan(45);
     expect(new TextEncoder().encode(JSON.stringify(snapshot)).byteLength).toBeLessThanOrEqual(8 * 1024 * 1024);
   });
 

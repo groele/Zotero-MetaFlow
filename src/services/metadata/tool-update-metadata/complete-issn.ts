@@ -1,7 +1,7 @@
 import { getString } from "../../../utils/locale";
 import { defineRule } from "../../lint/rule-base";
 import { extractIdentifiers } from "./identifiers";
-import { resolveMissingISSN, wasISSNResolutionAttempted } from "./issn-resolver";
+import { markISSNResolutionAttempted, resolveMissingISSN, wasISSNResolutionAttempted } from "./issn-resolver";
 
 /** Runs after review so rejected or unavailable article metadata does not block ISSN. */
 export const CompleteMissingISSN = defineRule({
@@ -21,6 +21,7 @@ export const CompleteMissingISSN = defineRule({
     const resolved = await resolveMissingISSN({ doi, publicationTitle: original[1], signal, debug });
     signal?.throwIfAborted();
     if (!resolved) {
+      markISSNResolutionAttempted(item, doi, original[1]);
       report({ level: "warning", field: "ISSN", code: "issn-unresolved", message: getString("journal-issn-unresolved" as any) });
       return;
     }

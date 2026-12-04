@@ -1,4 +1,5 @@
 import { defineRule } from "../../../services/lint/rule-base";
+import { getAllItemFieldNames } from "../../../utils/zotero";
 
 const COLLATOR = new Intl.Collator("en", { sensitivity: "base" });
 
@@ -12,7 +13,7 @@ export const CorrectExtraOrder = defineRule({
   async apply({ item }) {
     if (!item.getField?.("extra"))
       return;
-    const zoteroFields = (Zotero.ItemFields.getAll() as { id: number; name: string }[]).map(f => f.name);
+    const zoteroFields = getAllItemFieldNames();
     const extraFields = ztoolkit.ExtraField.getExtraFields(item);
     if (!extraFields || extraFields.size === 0)
       return;

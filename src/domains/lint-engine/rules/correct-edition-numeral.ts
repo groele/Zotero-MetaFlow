@@ -115,9 +115,9 @@ function normalizeOrdinal(value: string): string {
   return value.replace(/\b(\d+)(st|nd|rd|th)\b/gi, (_, num) => num);
 }
 
-/** Convert Roman numerals to numbers */
+/** Convert Roman numerals to numbers without corrupting hyphenated terms (X-ray) or initials (J. V. Smith) */
 function normalizeRoman(value: string): string {
-  return value.replace(/\b([ivxlcdm]+)\b/gi, (match) => {
+  return value.replace(/(?<![-\w])([ivxlcdm]+)(?![-.\w])/gi, (match) => {
     const num = ROMAN_MAP[match.toLowerCase()];
     return num !== undefined ? String(num) : match;
   });

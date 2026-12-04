@@ -110,6 +110,75 @@ export function parseXML(xml: string) {
   return doc.body || doc.documentElement;
 }
 
+const LANGUAGE_NAME_TO_ISO2: Record<string, string> = {
+  english: "en",
+  eng: "en",
+  chinese: "zh",
+  chi: "zh",
+  zho: "zh",
+  cmn: "zh",
+  chs: "zh-CN",
+  cht: "zh-TW",
+  中文: "zh",
+  汉语: "zh",
+  简体中文: "zh-CN",
+  繁体中文: "zh-TW",
+  繁體中文: "zh-TW",
+  german: "de",
+  deutsch: "de",
+  deu: "de",
+  ger: "de",
+  french: "fr",
+  français: "fr",
+  francais: "fr",
+  fra: "fr",
+  fre: "fr",
+  spanish: "es",
+  español: "es",
+  espanol: "es",
+  spa: "es",
+  japanese: "ja",
+  jpn: "ja",
+  日本語: "ja",
+  korean: "ko",
+  kor: "ko",
+  한국어: "ko",
+  russian: "ru",
+  rus: "ru",
+  italian: "it",
+  ita: "it",
+  portuguese: "pt",
+  por: "pt",
+  dutch: "nl",
+  nld: "nl",
+  dut: "nl",
+};
+
+export function normalizeLanguageTag(rawLanguage: string): string | null {
+  const cleaned = String(rawLanguage || "")
+    .trim()
+    .split(/[;,/]/)[0]
+    .trim()
+    .replace(/_/g, "-");
+  if (!cleaned)
+    return null;
+  const alias = LANGUAGE_NAME_TO_ISO2[cleaned.toLowerCase()];
+  const candidate = alias || cleaned;
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(candidate))
+    return null;
+  try {
+    const canonical = Intl.getCanonicalLocales(candidate)[0];
+    return canonical || null;
+  }
+  catch {
+    return null;
+  }
+}
+
+export function normalizeBcp47Locale(rawLanguage: string, fallback = "en-US"): string {
+  return normalizeLanguageTag(rawLanguage) || fallback;
+}
+
 /**
  * Gets text language
  * @param text

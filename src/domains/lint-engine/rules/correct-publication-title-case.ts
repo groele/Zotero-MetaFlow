@@ -1,6 +1,7 @@
 import { defineRule } from "../../../services/lint/rule-base";
 import { DataLoader } from "../../../utils/data-loader";
 import { watchItemFields } from "../../../utils/field-conflicts";
+import { journalTitleKey } from "../../../utils/journal-abbreviation";
 import { functionWords, isFullUpperCase } from "../../../utils/str";
 import { SpecialWords } from "./correct-publication-title-case-data";
 
@@ -22,11 +23,11 @@ export const CorrectPublicationTitleCase = defineRule({
       return;
     const unchanged = watchItemFields(item, ["publicationTitle"], report);
 
-    // If this publicationTitle matches key of build-in data, do not change it
-    const data = await DataLoader.load("journalAbbr");
+    // Reuse pre-built derived journal maps instead of pinning the multi-MB raw JSON dictionary
+    const maps = await DataLoader.getJournalAbbrMaps();
     if (!unchanged())
       return;
-    if (data[publicationTitle]) {
+    if (maps.exactAbbrMap?.has(journalTitleKey(publicationTitle))) {
       debug(`Skip capitalize for ${publicationTitle}, it's a standard name in build-in data`);
       return;
     }
@@ -40,49 +41,40 @@ export const CorrectPublicationTitleCase = defineRule({
   },
 });
 
+function capitalizeJournalToken(token: string, isFirstWord: boolean, isFullStringUpperCase: boolean): string {
+  const upperCaseVariant = token.toUpperCase();
+  const lowerCaseVariant = token.toLowerCase();
+  const capitalizeVariant = token.charAt(0).toUpperCase() + token.slice(1).toLowerCase();
+
+  if (FUNCTION_WORDS_SET.has(lowerCaseVariant))
+    return isFirstWord ? capitalizeVariant : lowerCaseVariant;
+
+  const specialWord = SPECIAL_WORDS_MAP.get(lowerCaseVariant);
+  if (specialWord !== undefined)
+    return specialWord;
+
+  if (isFullStringUpperCase)
+    return capitalizeVariant;
+
+  if (token === upperCaseVariant)
+    return token;
+
+  if (token !== upperCaseVariant && token !== lowerCaseVariant && token !== capitalizeVariant)
+    return token;
+
+  return capitalizeVariant;
+}
+
 export function capitalizePublicationTitle(publicationTitle: string) {
   const isFullStringUpperCase = isFullUpperCase(publicationTitle);
 
   return publicationTitle.split(/(\s+)/).map((word, index) => {
-    // Keep spaces
     if (/^\s+$/.test(word))
       return word;
-
-    const upperCaseVariant = word.toUpperCase();
-    const lowerCaseVariant = word.toLowerCase();
-    const capitalizeVariant = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-
-    // Functions words: use lowercase
-    if (FUNCTION_WORDS_SET.has(lowerCaseVariant)) {
-      // but if it's the first word, use capitalize variant
-      if (index === 0)
-        return capitalizeVariant;
-      return lowerCaseVariant;
-    }
-
-    // Special words: build-in words use its own case
-    // e.g. publisher name like "ACS", "IEEE", "npj"
-    const specialWord = SPECIAL_WORDS_MAP.get(lowerCaseVariant);
-    if (specialWord !== undefined)
-      return specialWord;
-
-    // If all words are uppercase, use capitalize variant
-    if (isFullStringUpperCase) {
-      return capitalizeVariant;
-    }
-
-    // Special words: if this word is uppercase, keep case
-    if (word === upperCaseVariant) {
-      return word;
-    }
-
-    // Special words: capital letters appear in the middle of words
-    // e.g. iScience
-    if (word !== upperCaseVariant && word !== lowerCaseVariant && word !== capitalizeVariant) {
-      return word;
-    }
-
-    // Otherwise, use capitalize variant
-    return capitalizeVariant;
+    // Handle punctuation-wrapped or slash/hyphen-joined journal tokens such as "IEEE/CAA" or "(CAD)"
+    return word.replace(/[A-Z0-9]+/gi, (subToken, offset) => {
+      const isFirst = index === 0 && offset === 0;
+      return capitalizeJournalToken(subToken, isFirst, isFullStringUpperCase);
+    });
   }).join("");
 }

@@ -6,7 +6,7 @@ import { API_CACHE_FILE, ensureMetaFlowCacheDirectory, metaflowCacheDirectory } 
 import { createLogger } from "./logger";
 import { SERVICE_CACHE_ENTRY_BYTES, SERVICE_CACHE_TTL, serviceCacheBytes, serviceCacheLimit, serviceCacheTTL } from "./service-cache-policy";
 
-interface StoredResponse { status: number; response: string; responseText: string }
+interface StoredResponse { status: number; response: string; responseText?: string }
 interface Entry { expires: number; value?: StoredResponse; alias?: string }
 export type ServiceNamespace = "easyscholar" | "semantic-scholar" | "crossref";
 export interface ServiceNamespaceStats { entries: number; bytes: number }
@@ -49,10 +49,10 @@ function entryBytes(key: string, entry: Entry): number {
   if (!entry.value)
     return textEncoder.encode(JSON.stringify([key, entry])).byteLength + 1;
   const { response, responseText } = entry.value;
-  if (response === responseText) {
-    entry.value.responseText = response;
+  if (!responseText || response === responseText) {
+    delete entry.value.responseText;
     const bodyBytes = textEncoder.encode(JSON.stringify(response)).byteLength;
-    return key.length + String(entry.expires).length + bodyBytes * 2 + 52;
+    return key.length + String(entry.expires).length + bodyBytes + 40;
   }
   return textEncoder.encode(JSON.stringify([key, entry])).byteLength + 1;
 }
@@ -146,10 +146,10 @@ async function load() {
       const expires = data.version === 3 ? entry.expires : Math.min(entry.expires, entry.expires - legacyTTL + ttl);
       if (expires <= Date.now() || expires > Date.now() + ttl)
         continue;
-      if ((entry.value?.status === 200 && typeof entry.value.response === "string" && typeof entry.value.responseText === "string") || (typeof entry.alias === "string" && validKey.test(entry.alias) && entry.alias.split(":")[0] === key.split(":")[0] && entry.alias !== key)) {
+      if ((entry.value?.status === 200 && typeof entry.value.response === "string") || (typeof entry.alias === "string" && validKey.test(entry.alias) && entry.alias.split(":")[0] === key.split(":")[0] && entry.alias !== key)) {
         const response = entry.value?.response;
-        const responseText = entry.value?.responseText === response ? response! : entry.value?.responseText;
-        valid.push([key, entry.value ? { expires, value: { status: 200, response: response!, responseText: responseText! } } : { expires, alias: entry.alias }]);
+        const responseText = entry.value?.responseText && entry.value.responseText !== response ? entry.value.responseText : undefined;
+        valid.push([key, entry.value ? { expires, value: responseText ? { status: 200, response: response!, responseText } : { status: 200, response: response! } } : { expires, alias: entry.alias }]);
       }
     }
     for (const [key, entry] of valid.filter(([, entry]) => entry.value))
@@ -193,7 +193,7 @@ async function readServiceCacheImpl(key: string) {
   if (entry?.alias)
     touch(entry.alias);
   touch(hash);
-  return { ...target.value, _metaflowCacheExpires: expires };
+  return { ...target.value, responseText: target.value.responseText ?? target.value.response, _metaflowCacheExpires: expires };
 }
 
 async function storeServiceCacheImpl(key: string, value: StoredResponse, expires: number) {

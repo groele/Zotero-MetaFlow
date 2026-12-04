@@ -93,8 +93,8 @@ describe("systematic performance & optimization benchmarks", () => {
     }
     const elapsedMs = performance.now() - start;
 
-    // getNote() content is only inspected asynchronously via lightweight length/version check, never re-parsed via regex
-    expect(getNote.mock.calls.length).toBe(callsAfterWarmup + 200);
+    // With version > 0 present on real Zotero items, getNote() is NEVER called again on cached scroll frames!
+    expect(getNote.mock.calls.length).toBe(callsAfterWarmup);
     expect(elapsedMs).toBeLessThan(50);
     clearJournalInsights();
   });

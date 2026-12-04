@@ -17,9 +17,10 @@ export const CorrectPagesConnector = defineRule({
 
 });
 
-function normalizePages(pages: string): string {
+export function normalizePages(pages: string): string {
   return pages
     .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\uFF0D\u2212~]/g, "-")
     .replace(/\s*-\s*/g, "-")
-    .replace(/\+/g, ", ");
+    // Replace '+' only when connecting two page tokens (e.g. "12+15" -> "12, 15"), preserving "15+" (15ff)
+    .replace(/\s*\+\s*(?=[A-Z0-9])/gi, ", ");
 }

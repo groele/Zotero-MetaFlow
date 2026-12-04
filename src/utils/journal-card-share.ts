@@ -260,7 +260,7 @@ function showShareModal(opts: ModalOptions) {
   const toastBar = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
   toastBar.textContent = opts.message;
   toastBar.setAttribute("role", "status");
-  toastBar.setAttribute("style", "background:color-mix(in srgb,currentColor 4%,transparent);color:var(--fill-primary);font-size:13px;padding:8px 16px;text-align:center;font-weight:500;border-bottom:1px solid #d1fae5;");
+  toastBar.setAttribute("style", "background:color-mix(in srgb,currentColor 4%,transparent);color:var(--fill-primary);font-size:13px;padding:8px 16px;text-align:center;font-weight:500;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);");
 
   // Preview Body
   const previewBody = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
@@ -276,7 +276,7 @@ function showShareModal(opts: ModalOptions) {
   else {
     const pre = doc.createElementNS("http://www.w3.org/1999/xhtml", "pre") as HTMLElement;
     pre.textContent = cardText;
-    pre.setAttribute("style", "white-space:pre-wrap;font-size:12px;margin:0;padding:12px;background:#ffffff;border-radius:8px;");
+    pre.setAttribute("style", "white-space:pre-wrap;font-size:12px;margin:0;padding:12px;background:color-mix(in srgb,currentColor 6%,transparent);color:var(--fill-primary);border-radius:8px;");
     previewBody.append(pre);
   }
 

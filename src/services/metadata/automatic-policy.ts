@@ -28,7 +28,12 @@ export function automaticIdentifier(candidates: IdentifierCandidate[]): Identifi
   }
 }
 
-export function automaticSelection(proposal: ReviewProposal, overwrite = false, repairCreators = false): { selection?: MetadataDecision; reason?: "blocked" | "conflict" | "evidence" } {
+export function automaticSelection(
+  proposal: ReviewProposal,
+  overwrite = false,
+  repairCreators = false,
+  preprintMode: "related" | "in-place" = "related",
+): { selection?: MetadataDecision; reason?: "blocked" | "conflict" | "evidence" } {
   if (proposal.blocked)
     return { reason: "blocked" };
   const originalDOI = normalizeDOI(
@@ -80,7 +85,7 @@ export function automaticSelection(proposal: ReviewProposal, overwrite = false, 
     if (proposal.identifier.kind === "Title" ? (!firstAuthorMatch && !journalMatch) : (!yearsMatch && !authorsMatch))
       return { reason: "evidence" };
   }
-  const related = !!proposal.preprintURL;
+  const related = Boolean(proposal.preprintURL) && preprintMode !== "in-place";
   // A revived snapshot's local title/date are capture artefacts: adopt the verified record.
   const revived = !!proposal.revival;
   const excluded = new Set<string>(proposal.excludedFields);

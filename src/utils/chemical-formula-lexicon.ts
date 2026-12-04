@@ -55,12 +55,25 @@ export function mapUnicodeSup(raw: string): string {
   return [...raw].map(ch => SUP_CHARS[ch] ?? ch).join("");
 }
 
-/** Multi-element lookalikes from virology, computing, pharmacology, and engineering. */
+/** Multi-element lookalikes from virology, immunology, AI/computing, pharmacology, and engineering. */
 export function isNonChemicalToken(token: string): boolean {
   if (NON_CHEMICAL_EXACT.has(token))
     return true;
-  // Influenza virus subtypes (H1N1, H3N2, H5N1, H7N9, H9N2...) and assay endpoints (IC50, CC50)
-  return /^H\d{1,2}N\d{1,2}$/.test(token) || /^(?:IC|CC|TC|PC|FC|BC|NC|SC)50$/.test(token);
+  const clean = token.replace(/[+−-]$/, "");
+  return (
+    // Influenza virus subtypes (H1N1, H3N2, H5N1, H7N9, H9N2...)
+    /^H\d{1,2}N\d{1,2}$/.test(token)
+    // Pharmacology / toxicology endpoints (IC50, CC50, EC50, LD50, LC50, ED50, GI50)
+    || /^(?:IC|CC|TC|PC|FC|BC|NC|SC|EC|LD|LC|ED|GI)50$/.test(token)
+    // Immunology cluster of differentiation & checkpoint markers (CD4, CD4+, CD8+, CD19, PD1, TH17)
+    || /^CD\d{1,3}[+−-]?$/.test(token)
+    || /^(?:PD1|PDL1|TH(?:[129]|17|22))$/i.test(clean)
+    // Molecular biology proteins, domains, viral capsids & CRISPR-Cas nucleases (HSP70, HSP90, SH2, SH3, VP9, Cas9, CAS12)
+    || /^(?:HSP\d{2,3}|SH[23]|VP\d{1,2}|CAS\d{1,2}[A-Z]?|CaS\d+)$/i.test(token)
+    // AI / ML numeric precision formats & organic reaction mechanisms (FP16, FP32, BF16, TF32, SN1, SN2, SP1..SP3)
+    || /^(?:FP|BF|TF)(?:4|8|16|32|64)$/.test(token)
+    || /^(?:SN[12]|SP[1-9])$/.test(token)
+  );
 }
 
 /** Exclude synthetic superheavy / ambiguous symbols when canonicalizing ALL-CAPS formulas. */
@@ -175,7 +188,7 @@ function canonicalizeAllCapsCore(upper: string): string | null {
 
 /** Restore canonical element casing for an ALL-CAPS token if it represents a chemical formula with digits. */
 export function restoreAllCapsChemicalCandidate(upperToken: string): string | null {
-  if (!/\d/.test(upperToken) || /\d{4}/.test(upperToken) || upperToken.length < 2)
+  if (!/\d/.test(upperToken) || /\d{4}/.test(upperToken) || upperToken.length < 2 || isNonChemicalToken(upperToken))
     return null;
   let core = upperToken;
   let suffix = "";

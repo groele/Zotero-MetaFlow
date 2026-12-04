@@ -2,7 +2,9 @@ import type { JournalInsights } from "./journal-insights";
 import { formatESICategories } from "./esi";
 import { getString } from "./locale";
 
-export function presentJournalInsights(result: JournalInsights, locale: string) {
+const presentationCache = new Map<string, ReturnType<typeof computePresentation>>();
+
+function computePresentation(result: JournalInsights, locale: string) {
   const basis = (value?: JournalInsights["esiBasis"]) => value
     ? getString("journal-insights-match-detail", { args: { basis: getString(`journal-insights-basis-${value}`) } })
     : "";
@@ -28,4 +30,18 @@ export function presentJournalInsights(result: JournalInsights, locale: string) 
       warning: (result.natureError === "journal-insights-api-missing" ? getString("journal-insights-api-missing") : result.natureError) || (result.natureFallback ? `${getString("journal-insights-nature-fallback")} ${result.natureFallback}` : ""),
     },
   ];
+}
+
+export function presentJournalInsights(result: JournalInsights, locale: string) {
+  if (result.esiError || result.natureError || result.customFallback || result.natureFallback)
+    return computePresentation(result, locale);
+  const key = `${locale}|${result.esi}|${result.esiSource}|${result.esiBasis || ""}|${result.natureIndex}|${result.natureSource}|${result.natureBasis || ""}|${result.natureAPIDataset || ""}`;
+  const cached = presentationCache.get(key);
+  if (cached)
+    return cached;
+  const computed = computePresentation(result, locale);
+  if (presentationCache.size > 512)
+    presentationCache.delete(presentationCache.keys().next().value!);
+  presentationCache.set(key, computed);
+  return computed;
 }

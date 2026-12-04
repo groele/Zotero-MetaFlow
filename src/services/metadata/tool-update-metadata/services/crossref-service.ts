@@ -1,5 +1,6 @@
 import type { TransformedData } from "./base-service";
 import { parseResponseJSON, requestServiceGET } from "../../../../utils/http";
+import { getPref } from "../../../../utils/prefs";
 import { normalizeDOI } from "../policy";
 import { defineService } from "./base-service";
 
@@ -7,17 +8,28 @@ export interface CrossrefWork {
   "DOI"?: string;
   "type"?: string;
   "title"?: string[];
+  "subtitle"?: string[];
   "author"?: {
     given?: string;
     family?: string;
     name?: string;
     sequence?: string;
   }[];
+  "editor"?: {
+    given?: string;
+    family?: string;
+    name?: string;
+  }[];
   "container-title"?: string[];
   "short-container-title"?: string[];
   "volume"?: string | number;
   "issue"?: string | number;
   "page"?: string;
+  "article-number"?: string;
+  "event"?: {
+    name?: string;
+    location?: string;
+  };
   "ISSN"?: string[];
   "ISBN"?: string[];
   "issued"?: { "date-parts"?: number[][] };
@@ -66,7 +78,7 @@ export function extractCrossrefPublishedDOI(work: CrossrefWork): string | undefi
     return undefined;
   for (const entry of relation) {
     const doi = normalizeDOI(entry?.id);
-    if (doi && !/^10\.(?:48550\/arxiv\.|1101\/)/i.test(doi))
+    if (doi && !/^10\.(?:48550\/arxiv\.|1101\/|26434\/chemrxiv|21203\/rs\.|2139\/ssrn\.|31219\/osf\.io|20944\/preprints)/i.test(doi))
       return doi;
   }
   return undefined;
@@ -99,10 +111,15 @@ export function transformCrossrefWork(work: CrossrefWork): TransformedData {
     result.itemType = typeMap[work.type];
   }
 
-  // 2. Title
+  // 2. Title + Subtitle
   const rawTitle = Array.isArray(work.title) ? work.title[0] : (work.title as unknown as string);
   if (rawTitle && typeof rawTitle === "string") {
-    result.title = rawTitle.trim();
+    const cleanMain = rawTitle.trim();
+    const rawSub = Array.isArray(work.subtitle) ? work.subtitle[0] : "";
+    const cleanSub = typeof rawSub === "string" ? rawSub.trim() : "";
+    result.title = cleanSub && !cleanMain.includes(": ") && !cleanMain.toLowerCase().includes(cleanSub.toLowerCase())
+      ? `${cleanMain}: ${cleanSub}`
+      : cleanMain;
   }
 
   // 3. Creators / Authors
@@ -128,13 +145,21 @@ export function transformCrossrefWork(work: CrossrefWork): TransformedData {
     }).filter(Boolean) as (_ZoteroTypes.Item.Creator | _ZoteroTypes.Item.CreatorJSON)[];
   }
 
-  // 4. Publication title / Proceedings title
+  // 4. Publication title / Proceedings title / Book title / Conference metadata
   const container = Array.isArray(work["container-title"]) ? work["container-title"][0] : (work["container-title"] as unknown as string);
   if (container && typeof container === "string") {
     if (result.itemType === "conferencePaper")
       result.proceedingsTitle = container.trim();
+    else if (result.itemType === "bookSection")
+      result.bookTitle = container.trim();
     else
       result.publicationTitle = container.trim();
+  }
+  if (result.itemType === "conferencePaper") {
+    if (work.event?.name)
+      result.conferenceName = String(work.event.name).trim();
+    if (work.event?.location)
+      result.place = String(work.event.location).trim();
   }
 
   // 5. Journal abbreviation
@@ -143,13 +168,14 @@ export function transformCrossrefWork(work: CrossrefWork): TransformedData {
     result.journalAbbreviation = shortContainer.trim();
   }
 
-  // 6. Volume / Issue / Pages
+  // 6. Volume / Issue / Pages (fallback to article-number for electronic journals)
   if (work.volume !== undefined && work.volume !== null)
     result.volume = String(work.volume).trim();
   if (work.issue !== undefined && work.issue !== null)
     result.issue = String(work.issue).trim();
-  if (work.page)
-    result.pages = String(work.page).trim();
+  const pageOrArticleNumber = work.page || work["article-number"];
+  if (pageOrArticleNumber)
+    result.pages = String(pageOrArticleNumber).trim();
 
   // 7. DOI
   if (work.DOI)
@@ -179,10 +205,11 @@ export function transformCrossrefWork(work: CrossrefWork): TransformedData {
   if (work.publisher)
     result.publisher = String(work.publisher).trim();
 
-  // 11. Abstract (Clean JATS XML tags & decode XML entities)
+  // 11. Abstract (Clean JATS XML tags without injecting spaces inside sub/sup/italic formulas)
   if (work.abstract && typeof work.abstract === "string") {
     const cleanAbstract = work.abstract
-      .replace(/<jats:title\b[^>]*>[\s\S]*?<\/jats:title>/gi, "")
+      .replace(/<(?:jats:)?title\b[^>]*>[\s\S]*?<\/(?:jats:)?title>/gi, "")
+      .replace(/<\/?(?:jats:)?(?:sub|sup|italic|bold|i|b|em|strong|sc|scp|underline|monospace|roman|span)\b[^>]*>/gi, "")
       .replace(/<[^>]+>/g, " ")
       .replace(/&amp;/g, "&")
       .replace(/&lt;/g, "<")
@@ -223,11 +250,13 @@ export const CrossrefService = defineService<CrossrefResponse>({
     if (!doi)
       return undefined;
 
+    const customEmail = String(getPref("metadata.politeEmail" as any, "") || "").trim();
+    const mailto = /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(customEmail) ? customEmail : "gro_ele@163.com";
     const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}`;
     const options = {
       timeout: 15_000,
       headers: {
-        "User-Agent": "Zotero MetaFlow (https://github.com/groele/Zotero-MetaFlow; mailto:gro_ele@163.com)",
+        "User-Agent": `Zotero MetaFlow (https://github.com/groele/Zotero-MetaFlow; mailto:${mailto})`,
         "Accept": "application/json",
       },
     };

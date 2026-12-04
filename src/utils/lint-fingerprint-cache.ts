@@ -34,6 +34,8 @@ function getRuleFnId(fn: (...args: any[]) => any): number {
 function safeSerialize(value: unknown): string {
   try {
     return JSON.stringify(value, (_key, item) => {
+      if (item instanceof RegExp)
+        return { __regex: item.source, flags: item.flags };
       if (item instanceof Map)
         return { __map: [...item.entries()] };
       if (item instanceof Set)
@@ -95,6 +97,7 @@ function relevantRulePrefsSnapshot(): string {
     "rule.correct-title-sentence-case.disabled-languages",
     "rule.correct-title-chemical-formula.normalize-spaces",
     "rule.correct-title-punctuation.quotes",
+    "duplicates.nonDuplicatePairs",
   ];
   return keys.map(key => `${key}=${String(getPref(key as any, ""))}`).join("&");
 }

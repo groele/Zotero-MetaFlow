@@ -404,7 +404,7 @@ describe("core command execution and optional costs", function () {
       assert.equal(item.getField("date"), "2026");
       assert.equal(translations, 1);
       assert.lengthOf(batches, 2);
-      assert.deepEqual(batches[0], ["tool-review-metadata", "tool-update-metadata"]);
+      assert.deepEqual(batches[0], ["tool-review-metadata", "tool-complete-issn"]);
       assert.equal(item.getField("ISSN"), "1530-6984", "the review persists ISSN before the missing-ISSN fallback");
       for (const id of ["no-item-duplication", "tool-update-metadata", "correct-doi-long"])
         assert.notInclude(batches[1], id);

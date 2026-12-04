@@ -1,4 +1,5 @@
 import type { BatchResult } from "../../services/lint/runner";
+import type { DrawerDefect } from "./actions-pane-drawer";
 import type { ActionsPanePosition } from "./actions-pane-order";
 import type { ActionSummaryKey } from "./actions-pane-status";
 import { resolveAddonHost, resolveZoteroHost } from "../../kernel/host-globals";
@@ -8,6 +9,7 @@ import { isTrashedItem, isWritableItem } from "../../utils/item-write-policy";
 import { getLocaleID, getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { getPref } from "../../utils/prefs";
+import { clearExpandedDefects, createActionsDrawerElements, readLintDefects, resolvePostActionStatus } from "./actions-pane-drawer";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
 import { interpretSidebarActionResult } from "./actions-pane-status";
 import { ACTIONS_PANE_ID, createActionTileButton, createStatusCardButton, ensureActionsPaneStyles } from "./actions-pane-styles";
@@ -21,6 +23,7 @@ interface ActionStatus {
   message: string;
   tooltip?: string;
   recommendedAction?: ActionKind;
+  defects?: DrawerDefect[];
 }
 
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
@@ -150,7 +153,7 @@ async function runSidebarAction(kind: ActionKind, item: Zotero.Item): Promise<vo
     if (resolveAddonHost()?.data?.alive === false)
       return;
     const outcome = interpretSidebarActionResult(result);
-    setStatusMessage(item.id, { level: outcome.level, message: formatDoneStatus(kind, outcome.summaryKey) });
+    setStatusMessage(item.id, resolvePostActionStatus(kind, outcome, item, formatDoneStatus(kind, outcome.summaryKey)));
   }
   catch (error) {
     logger.error(`Sidebar action (${kind}) failed:`, error);
@@ -211,6 +214,7 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
 
   const statusInfo = statusMessages.get(item.id) || resolveIdleStatus(item, editable);
   const statusAction = statusInfo.recommendedAction || "check";
+  const defects = editable ? (statusInfo.defects ?? readLintDefects(item)) : [];
   const statusCard = createStatusCardButton(doc, {
     level: statusInfo.level,
     message: statusInfo.message,
@@ -218,8 +222,20 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
     disabled,
     onRecheck: () => { void runSidebarAction(statusAction, item); },
   });
+  const drawerElements = createActionsDrawerElements(doc, {
+    item,
+    defects,
+    disabled,
+    onFixAction: k => void runSidebarAction(k, item),
+    onToggleDrawer: () => refreshActionsPane([item.id]),
+    onUndoDone: async () => {
+      statusMessages.delete(item.id);
+      clearExpandedDefects();
+      await refreshActionsPane([item.id]);
+    },
+  });
 
-  wrap.append(grid, statusCard);
+  wrap.append(grid, statusCard, ...drawerElements);
   body.replaceChildren(wrap);
   ensureOpenHeightUnlocked(body);
 }

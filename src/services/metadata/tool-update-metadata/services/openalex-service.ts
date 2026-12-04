@@ -1,5 +1,6 @@
 import type { TransformedData } from "./base-service";
-import { parseResponseJSON, requestCachedGET } from "../../../../utils/http";
+import { parseResponseJSON, requestServiceGET } from "../../../../utils/http";
+import { getPref } from "../../../../utils/prefs";
 import { normalizeDOI } from "../policy";
 import { defineService } from "./base-service";
 
@@ -11,6 +12,7 @@ export interface OpenAlexWork {
   publication_year?: number;
   publication_date?: string;
   type?: string;
+  abstract_inverted_index?: Record<string, number[]> | null;
   biblio?: {
     volume?: string | number | null;
     issue?: string | number | null;
@@ -30,6 +32,32 @@ export interface OpenAlexWork {
       display_name?: string | null;
     } | null;
   }[];
+}
+
+function reconstructOpenAlexAbstract(inverted?: Record<string, number[]> | null): string {
+  if (!inverted || typeof inverted !== "object")
+    return "";
+  let maxIndex = -1;
+  for (const positions of Object.values(inverted)) {
+    if (Array.isArray(positions)) {
+      for (const pos of positions) {
+        if (Number.isInteger(pos) && pos >= 0 && pos < 20_000 && pos > maxIndex)
+          maxIndex = pos;
+      }
+    }
+  }
+  if (maxIndex < 0)
+    return "";
+  const words = Array.from({ length: maxIndex + 1 }).fill("");
+  for (const [word, positions] of Object.entries(inverted)) {
+    if (!Array.isArray(positions))
+      continue;
+    for (const pos of positions) {
+      if (Number.isInteger(pos) && pos >= 0 && pos <= maxIndex)
+        words[pos] = word;
+    }
+  }
+  return words.filter(Boolean).join(" ").replace(/^Abstract\s*[:.]?\s*/i, "").trim();
 }
 
 export function transformOpenAlexWork(work: OpenAlexWork): TransformedData {
@@ -91,6 +119,11 @@ export function transformOpenAlexWork(work: OpenAlexWork): TransformedData {
       const displayName = String(entry?.author?.display_name || "").trim();
       if (!displayName)
         return null;
+      if (typeof Zotero !== "undefined" && Zotero.Utilities?.cleanAuthor) {
+        const parsed = Zotero.Utilities.cleanAuthor(displayName, "author", displayName.includes(","));
+        if (parsed?.lastName)
+          return { creatorType: "author" as const, firstName: parsed.firstName || "", lastName: parsed.lastName };
+      }
       const parts = displayName.split(/\s+/);
       if (parts.length >= 2) {
         const lastName = parts.pop()!;
@@ -102,6 +135,10 @@ export function transformOpenAlexWork(work: OpenAlexWork): TransformedData {
     if (creators.length)
       result.creators = creators;
   }
+
+  const abstractText = reconstructOpenAlexAbstract(work.abstract_inverted_index);
+  if (abstractText)
+    result.abstractNote = abstractText;
 
   result.libraryCatalog = "OpenAlex";
   return result;
@@ -119,10 +156,17 @@ export const OpenAlexService = defineService<OpenAlexWork>({
     if (!doi)
       return undefined;
 
+    const customEmail = String(getPref("metadata.politeEmail" as any, "") || "").trim();
+    const mailto = /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(customEmail) ? customEmail : "gro_ele@163.com";
     const url = `https://api.openalex.org/works/https://doi.org/${encodeURIComponent(doi)}`;
     debug(`Querying OpenAlex API: ${url}`);
     try {
-      const res = await requestCachedGET(url, { responseType: "json" }, signal);
+      const res = await requestServiceGET("openalex", url, {
+        headers: {
+          "User-Agent": `Zotero MetaFlow (https://github.com/groele/Zotero-MetaFlow; mailto:${mailto})`,
+          "Accept": "application/json",
+        },
+      }, signal);
       if (res.status === 200 && res.response) {
         const parsed = parseResponseJSON<OpenAlexWork>(res);
         if (parsed && (parsed.id || parsed.title || parsed.display_name || parsed.biblio))

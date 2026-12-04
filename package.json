@@ -1,7 +1,7 @@
 {
   "name": "zotero-metaflow",
   "type": "module",
-  "version": "17.4.12",
+  "version": "17.5.0",
   "packageManager": "pnpm@12.3.4",
   "description": "Validate, normalize, and enrich reference metadata.",
   "config": {
@@ -42,7 +42,6 @@
     "typecheck": "tsc --noEmit && tsc -p test/tsconfig.json --noEmit"
   },
   "dependencies": {
-    "csvtojson": "^2.0.14",
     "es-toolkit": "^1.52.0",
     "p-throttle": "^8.1.0",
     "quote-quote": "^1.4.0",

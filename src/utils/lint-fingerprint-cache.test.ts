@@ -140,4 +140,12 @@ describe("lint fingerprint cache (Incremental Dirty-Checking)", () => {
     await runner.add({ items: [item], rules: [rule], silent: true, history: false });
     expect(toJSONSpy).toHaveBeenCalledTimes(1);
   });
+
+  it("differentiates RegExp options in batchRuleSig instead of collapsing them to empty objects", async () => {
+    const { computeBatchRuleSignature } = await import("./lint-fingerprint-cache");
+    const rule = defineRule({ id: "correct-title-sentence-case" as any, scope: "field", targetItemField: "title", apply() {} });
+    const sigA = computeBatchRuleSignature([rule], new Map([[rule.id, { terms: [{ pattern: /foo/i, replace: "Foo" }] }]]));
+    const sigB = computeBatchRuleSignature([rule], new Map([[rule.id, { terms: [{ pattern: /bar/g, replace: "Bar" }] }]]));
+    expect(sigA).not.toBe(sigB);
+  });
 });

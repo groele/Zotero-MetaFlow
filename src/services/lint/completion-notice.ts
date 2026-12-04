@@ -7,6 +7,7 @@ import { tileProgressWindow } from "../host";
 const notices = new Set<() => void>();
 const logger = createLogger("completion-notice");
 export const COMPLETION_NOTICE_MS = 5000;
+export const COMPLETION_NOTICE_WARNING_MS = 10000;
 
 export function closeCompletionNotices() {
   for (const close of notices)
@@ -14,7 +15,12 @@ export function closeCompletionNotices() {
 }
 
 /** Keep native bottom-right positioning, with a fixed lifetime and an explicit report action. */
-export async function configureCompletionNotice(helper: ProgressWindowHelper, openReport: () => Promise<void>, compact = false) {
+export async function configureCompletionNotice(
+  helper: ProgressWindowHelper,
+  openReport: () => Promise<void>,
+  compact = false,
+  keepLonger = false,
+) {
   const parent = Zotero.getMainWindow();
   closeCompletionNotices();
   const lines = (helper as unknown as { lines: { _itemText?: Element; _hbox?: Element }[] }).lines;
@@ -92,7 +98,7 @@ export async function configureCompletionNotice(helper: ProgressWindowHelper, op
     });
     win.addEventListener("unload", close, { once: true });
     parent.addEventListener("unload", close, { once: true });
-    timer = setTimeout(close, COMPLETION_NOTICE_MS);
+    timer = setTimeout(close, keepLonger ? COMPLETION_NOTICE_WARNING_MS : COMPLETION_NOTICE_MS);
   }
   catch (error) {
     close();

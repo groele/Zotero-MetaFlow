@@ -22,25 +22,30 @@ export const CorrectCreatorsPinyin = defineRule({
   },
 });
 
+/* eslint-disable antfu/consistent-list-newline */
 const WESTERN_NAMES = new Set([
-  "alice",
-  "tina",
-  "nina",
-  "lina",
-  "mina",
-  "dana",
-  "shane",
-  "faye",
-  "celine",
-  "marine",
-  "bale",
-  "gale",
-  "dale",
-  "gene",
-  "rose",
-  "diane",
-  "anne",
+  "alice", "tina", "nina", "lina", "mina", "dana", "shane", "faye", "celine", "marine",
+  "bale", "gale", "dale", "gene", "rose", "diane", "anne",
+  "mike", "luke", "kate", "pete", "june", "jane", "lane", "kane", "dane", "zane", "jude",
+  "alan", "owen", "sean", "dean", "maya", "mika", "kana", "hana", "kenji", "yuji", "shinji", "koji",
+  "susan", "megan", "karen", "dylan", "milan", "aria", "mila", "lila", "elena", "sara", "tara",
+  "lara", "clara", "laura", "paula", "maria", "julia", "diana", "fiona", "lisa", "rita", "mona", "lena", "nora",
 ]);
+
+const CHINESE_COMPOUND_SURNAMES = new Set([
+  "ouyang", "shangguan", "situ", "sima", "zhuge", "dugu", "murong", "huangfu", "yuchi",
+  "gongsun", "zhangsun", "zhongsun", "xuanyuan", "linghu", "dongfang", "nangong", "ximen",
+  "baili", "dongguo", "duanmu", "wuma", "gongyang", "tantai", "gongye", "zongzheng", "puyang",
+  "chunyu", "chanyu", "taishu", "shentu", "zhongli", "yuwen", "xianyu", "sikong", "luqiu", "lvqiu",
+]);
+/* eslint-enable antfu/consistent-list-newline */
+
+function isChinesePinyinSurname(lastName: string): boolean {
+  const cleaned = lastName.trim().toLowerCase().replace(/\s+/g, "");
+  if (!cleaned)
+    return false;
+  return isValidPinyinSegment(cleaned) || CHINESE_COMPOUND_SURNAMES.has(cleaned);
+}
 
 export function correctCreatorPinyin(creator: _ZoteroTypes.Item.Creator) {
   if (creator.fieldMode !== 0)
@@ -49,14 +54,13 @@ export function correctCreatorPinyin(creator: _ZoteroTypes.Item.Creator) {
   if (!creator.firstName || !creator.lastName)
     return creator;
 
-  if (WESTERN_NAMES.has(creator.firstName.toLowerCase()))
+  if (WESTERN_NAMES.has(creator.firstName.trim().toLowerCase()))
     return creator;
 
-  const lastNamePinyin = splitPinyin(creator.lastName);
-  if (lastNamePinyin.length === 0)
+  if (!isChinesePinyinSurname(creator.lastName))
     return creator;
 
-  if (/[ -]/.test(creator.firstName))
+  if (/[\s.-]/.test(creator.firstName))
     return creator;
 
   const firstNamePinyin = splitPinyin(creator.firstName);
@@ -99,8 +103,8 @@ const pinyinArray = [
   "bin pin min nin lin jin qin xin yin",
   "bing ping ming ding ting ning ling jing qing xing ying",
   "jiong qiong xiong yong",
-  "nü lü ju qu xu yu",
-  "nüe lüe jue que xue yue",
+  "nü lü nv lv ju qu xu yu",
+  "nüe lüe nve lve jue que xue yue",
   "juan quan xuan yuan",
   "jun qun xun yun",
 ].flatMap(item => item.split(" ").filter(Boolean));
@@ -134,7 +138,7 @@ function backtrack(pinyin: string, start: number, currentSegments: string[], res
     return;
   }
 
-  for (let end = start + 1; end <= pinyin.length; end++) {
+  for (let end = Math.min(pinyin.length, start + 6); end >= start + 1; end--) {
     const segment = pinyin.substring(start, end);
     if (isValidPinyinSegment(segment.toLowerCase())) {
       currentSegments.push(capitalizeFirstLetter(segment));

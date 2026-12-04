@@ -31,5 +31,8 @@ describe("removeLeadingZeros", () => {
   it("should handle mixed text and numbers", () => {
     expect(removeLeadingZeros("Vol. 0012")).toBe("Vol. 12");
     expect(removeLeadingZeros("p.0007")).toBe("p.7");
+    expect(removeLeadingZeros("045102", "pages")).toBe("045102");
+    expect(removeLeadingZeros("100-05", "pages")).toBe("100-05");
+    expect(removeLeadingZeros("2.01", "issue")).toBe("2.01");
   });
 });

@@ -16,8 +16,15 @@ interface CachedRequest {
 }
 const publicRequests = new Map<string, CachedRequest>();
 const serviceRequests = new Map<string, CachedRequest>();
+const hostCooldownUntil = new Map<string, number>();
 const textEncoder = new TextEncoder();
 const SENSITIVE_HEADER_RE = /^(?:authorization|x-api-key|zotero-api-key)$/i;
+
+export function hasWarmPublicGET(url: string, options: RequestOptions = {}): boolean {
+  const key = JSON.stringify([url, options.responseType || "text", normalizeSuccessCodes(options.successCodes), normalizeHeaders(options.headers)]);
+  const entry = publicRequests.get(key);
+  return Boolean(entry && entry.expires > Date.now());
+}
 
 export function parseResponseJSON<T = any>(res: any): T {
   if (typeof res?.response === "object" && res.response !== null)
@@ -33,6 +40,7 @@ export function getRequestCacheStats() {
 }
 
 export function clearRequestCache() {
+  hostCooldownUntil.clear();
   for (const store of [publicRequests, serviceRequests]) {
     for (const entry of store.values()) {
       if (!entry.settled)
@@ -246,8 +254,20 @@ export async function requestGET(url: string, options: RequestOptions = {}, sign
 }
 
 export async function requestHTTP(method: "GET" | "POST", url: string, options: RequestOptions = {}, signal?: AbortSignal) {
+  let hostname = "";
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  }
+  catch {
+    hostname = "";
+  }
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted();
+    if (hostname) {
+      const pendingWait = (hostCooldownUntil.get(hostname) || 0) - Date.now();
+      if (pendingWait > 0)
+        await abortableDelay(pendingWait, signal);
+    }
     let abort: (() => void) | undefined;
     try {
       // The native throttle opt-out is verified on Zotero 10.0.6 but is not
@@ -280,6 +300,8 @@ export async function requestHTTP(method: "GET" | "POST", url: string, options: 
       const retryAfter = response.xmlhttp?.getResponseHeader?.("Retry-After");
       const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined;
       const wait = seconds !== undefined ? seconds * 1000 : retryAfter ? Date.parse(retryAfter) - Date.now() : 1000;
+      if (hostname && Number.isFinite(wait) && wait > 0 && wait <= 5000)
+        hostCooldownUntil.set(hostname, Date.now() + wait);
       // Respect long server backoffs by returning the error, rather than retrying early.
       if (!Number.isFinite(wait) || wait > 5000)
         throw error;

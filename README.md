@@ -4,20 +4,19 @@
 
 _让研究的每一步衔接起来。 / Connect each step of research._
 
-`60 项治理规则` · `28 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
+`64 项治理规则` · `29 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.4.12-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.4.12)
-
-17.4.7 将题名搜索的产品默认改为关闭，自动入库改为读取该偏好；侧栏动作在缺少结果或仅有警告时不再显示为完全通过。
-
-17.4.6 新增本地离线流水线零网络机器守卫、全局 `defineRule` ID 唯一性守卫与 README 指标自动同步守卫（共 25 项架构守卫）；将 `complete-issn` 规则 ID 独立为 `tool-complete-issn`；收紧南农补充源期刊身份校验（无刊名/ISSN 一律拒绝）并披露其明文 HTTP 默认关闭策略；公共/服务 HTTP 缓存键纳入 `successCodes` 归一化；附件文件重命名不可回滚与工作流分段提交补充清晰双语提示；新增 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 与内置参考数据非商业边界披露。
+[![Version](https://img.shields.io/badge/version-17.5.0-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.5.0)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-879%20unit%20%7C%2028%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests Passing](https://img.shields.io/badge/tests-904%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 下载安装](#installation) · [✨ 核心亮点](#highlights) · [🛠️ 功能矩阵](#features) · [🚀 快速开始](#quick-start) · [⚙️ 设置详解](#settings) · [🛡️ 架构与安全](#architecture) · [🌐 运行环境](#compatibility) · [❓ 常见问题](#troubleshooting) · [🔗 系列插件](#series) · [📄 致谢与许可](#license)
+
+> [!TIP]
+> **v17.5.0 深度优化**：新增 4 项纯离线规则（URL 追踪参数清理、标题网页后缀清理、空标题告警、ISSN/ISBN 校验位规范化）；侧栏操作面板支持可展开缺陷抽屉与内联撤销；报告窗口升级为可视化 Before/After Diff、单字段撤销与 Markdown 导出；预印本卡片支持“原位升级”与“新建关联”双按钮；设置页新增 Semantic Scholar 连通性测试与 Crossref/OpenAlex Polite Pool 邮箱配置；移除 `csvtojson` 依赖并优化缓存体积与重置安全性。
 
 ---
 
@@ -25,7 +24,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 日常科研中，从各大文献数据库（如 Web of Science、IEEE Xplore、PubMed、arXiv、知网）、浏览器网页剪藏或通过 DOI 批量导入的条目元数据往往良莠不齐：标题全大写或全小写、化学式上下标丢失、作者名颠倒错乱、缺少标准期刊缩写、缺少权威影响因子与分区评级，甚至充斥大量冗余重复项与混乱命名的多 PDF 附件。
 
-**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **60 项自动化元数据清洗规则**、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 61 项学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
+**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **64 项自动化元数据治理规则**（46 项格式与校验规则 + 18 项按需工具）、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）与快捷操作面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
 
 > [!NOTE]
 > 本插件为独立开源项目，不依赖特定环境，可单兵作战，亦可按需与 Zotero Flow 系列其他插件（如 RefFlow、MindFlow、ViewFlow 等）协同使用。
@@ -49,7 +48,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 <table>
   <tr>
-    <td align="center" width="50%"><br>🧹<br><br><b>60 项规则治理</b><br><sub>大小写 · 化学式 · 作者 · 页码 · DOI</sub><br><br></td>
+    <td align="center" width="50%"><br>🧹<br><br><b>64 项规则治理</b><br><sub>大小写 · 化学式 · 作者 · URL · ISSN/ISBN</sub><br><br></td>
     <td align="center" width="50%"><br>📚<br><br><b>ISO 4 期刊缩写</b><br><sub>JabRef 权威库 + LTWA 离线词根</sub><br><br></td>
   </tr>
   <tr>
@@ -166,7 +165,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 - **100% 纯本地离线执行**：
   - 严格恪守双核解耦长期原则，整个解耦与重命名过程纯本地算法执行，零网络请求、零外部通信，飞行模式或内网隔离环境下瞬时完成。
 
-### 7. 🧹 60 项多维元数据治理流水线
+### 7. 🧹 64 项多维元数据治理流水线
 
 - **题名智能规范化**：
   - 支持句首字母大写（Sentence case）与首字母大写（Title Case）智能转换；
@@ -327,7 +326,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 - **标题规则**：Sentence case 句子首字母大写、化学式/分子式下标排版保护（如 $\text{MoS}_2$）、末尾句号清理、短标题生成。
 - **作者规则**：作者姓名大小写、中国作者拼音校正（Zhang, San）、标点清洗、在线修复不完整作者名单。
 - **标识符规则**：Clean DOI 提取、剥离 `https://doi.org/` 冗余前缀、ShortDOI 模式校验。
-- **期刊与会议规则**：出版物别名映射、ISO 4 权威缩写推断（内置 56,000+ 离线词库）、19 种学科 Profile、点号保留与自定义字典路径。
+- **期刊与会议规则**：出版物别名映射、ISO 4 权威缩写推断（内置 44,304 条离线刊名映射）、18 种学科 Profile、点号保留与自定义字典路径。
 - **卷期页码规则**：En-dash 连接符（`–`）、缩写页码区间展开（`123-28` ➔ `123-128`）、前导零清理、Extra 字母序重排与摘要排版整理。
 
 ### 4. 按需工具中心 (On-Demand Tool Center)
@@ -380,7 +379,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 6. **设置面板三级层级对齐标准与首组展开铁律**：
    - 统一执行绝对横向网格基准（卡片外边框 0px，标准内边距 16px，二级文字标签 40px 黄金基准线，三级从属 40px/64px）；
    - 面板有且仅有第 1 张核心卡片声明 `open="open"` 默认展开，结构克制，排版严密；
-   - 零硬编码文本，4 套 Fluent 语言包 867 个键 100% 镜像对称。
+   - 零硬编码文本，中英文（`zh-CN`、`en-US`）Fluent 语言包键值 100% 镜像对称。
 
 ---
 
@@ -390,7 +389,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.4.7/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.5.0/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -409,9 +408,9 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 | ------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Zotero 版本**    | **声明 10.0 ～ 12.*** · **本机实测 Zotero 10.0.8**                              | 基于 Zotero 10 开发打磨，前瞻兼容 11/12（详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md)） |
 | **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
-| **验证矩阵**       | **860 项单元测试 + 27 项架构守卫 + 7 项宿主契约检查**（100% 通过）              | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
+| **验证矩阵**       | **904 项单元测试 + 29 项架构守卫 + 229 项 E2E + 7 项宿主契约检查**（100% 通过） | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
 | **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
-| **插件版本**       | **v17.4.7**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
+| **插件版本**       | **v17.5.0**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 

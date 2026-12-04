@@ -5,10 +5,8 @@ menuitem-label =
 menuitem-stdFormatFlow = 
   .label = Zotero MetaFlow: Check and Fix Metadata
 field-nature-index = Nature Index
-    .value = TL;DR Takeaway
-    .label = TL;DR Takeaway
-    .value = TL;DR Takeaway
-    .label = TL;DR Takeaway
+    .value = Nature Index
+    .label = Nature Index
 
 menu-group-primary = Common actions
 menu-group-title = Title & rich text

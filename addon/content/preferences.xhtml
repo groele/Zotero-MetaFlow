@@ -957,6 +957,18 @@
         preference="rule.no-title-trailing-dot"
         native="true"
       />
+      <!-- correct-title-web-artifacts -->
+      <checkbox
+        data-l10n-id="rule-correct-title-web-artifacts"
+        preference="rule.correct-title-web-artifacts"
+        native="true"
+      />
+      <!-- require-title -->
+      <checkbox
+        data-l10n-id="rule-require-title"
+        preference="rule.require-title"
+        native="true"
+      />
 
       <!-- correct-title-punctuation -->
       <checkbox
@@ -1927,6 +1939,12 @@
         preference="rule.correct-doi-long"
         native="true"
       />
+      <!-- 规范化 ISSN / ISBN 与校验位检查 -->
+      <checkbox
+        data-l10n-id="rule-correct-identifier-format"
+        preference="rule.correct-identifier-format"
+        native="true"
+      />
     </html:details>
 
     <!-- General Field: Others -->
@@ -1951,6 +1969,12 @@
       <checkbox
         data-l10n-id="rule-correct-extra-order"
         preference="rule.correct-extra-order"
+        native="true"
+      />
+      <!-- 清理追踪 URL 参数 -->
+      <checkbox
+        data-l10n-id="rule-correct-url-clean"
+        preference="rule.correct-url-clean"
         native="true"
       />
     </html:details>
@@ -2058,11 +2082,38 @@
       class="metaref-pref-description"
     />
 
+    <groupbox id="metaref-preprint-mode-options">
+      <hbox align="center">
+        <label
+          id="metaref-preprint-mode-label"
+          data-l10n-id="workflow-preprint-mode-label"
+          control="metaref-preprint-mode-select"
+        />
+        <html:select
+          id="metaref-preprint-mode-select"
+          aria-labelledby="metaref-preprint-mode-label"
+        >
+          <html:option
+            value="related"
+            data-l10n-id="workflow-preprint-mode-related"
+          />
+          <html:option
+            value="in-place"
+            data-l10n-id="workflow-preprint-mode-inplace"
+          />
+        </html:select>
+      </hbox>
+      <description
+        data-l10n-id="workflow-preprint-mode-desc"
+        class="metaref-pref-description"
+      />
+    </groupbox>
     <!-- Semantic Scholar Token -->
     <groupbox id="metaref-metadata-provider-options">
       <label><html:h3 data-l10n-id="metadata-provider-options" /></label>
       <hbox align="center">
         <label
+          id="metaref-s2-token-label"
           data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken"
         />
         <html:input
@@ -2071,8 +2122,13 @@
           size="30"
           autocomplete="new-password"
           spellcheck="false"
+          aria-labelledby="metaref-s2-token-label"
           data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken"
           preference="semanticScholarToken"
+        />
+        <button
+          id="metaref-s2-test-btn"
+          data-l10n-id="metadata-s2-test-button"
         />
         <label
           data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken-link"
@@ -2082,7 +2138,29 @@
         />
       </hbox>
       <description
+        id="metaref-s2-test-status"
+        class="metaref-pref-description"
+      />
+      <description
         data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken-desc"
+        class="metaref-pref-description"
+      />
+      <hbox align="center">
+        <label
+          id="metaref-polite-email-label"
+          data-l10n-id="metadata-polite-email-label"
+        />
+        <html:input
+          id="metaref-polite-email-input"
+          style="flex: 1"
+          type="email"
+          spellcheck="false"
+          aria-labelledby="metaref-polite-email-label"
+          preference="metadata.politeEmail"
+        />
+      </hbox>
+      <description
+        data-l10n-id="metadata-polite-email-desc"
         class="metaref-pref-description"
       />
     </groupbox>

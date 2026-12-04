@@ -95,5 +95,10 @@ describe("correctCreatorPinyin", () => {
       lastName: "chen",
     };
     expect(correctCreatorPinyin(creator3).firstName).toBe("Celine");
+
+    expect(correctCreatorPinyin({ ...creatorBase, firstName: "Mike", lastName: "Long" }).firstName).toBe("Mike");
+    expect(correctCreatorPinyin({ ...creatorBase, firstName: "Alan", lastName: "Li" }).firstName).toBe("Alan");
+    expect(correctCreatorPinyin({ ...creatorBase, firstName: "Kenji", lastName: "Mori" }).firstName).toBe("Kenji");
+    expect(correctCreatorPinyin({ ...creatorBase, firstName: "lvye", lastName: "ouyang" }).firstName).toBe("Lv Ye");
   });
 });

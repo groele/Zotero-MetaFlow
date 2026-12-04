@@ -3,7 +3,7 @@ import { defineRule } from "../../../services/lint/rule-base";
 import { COORDINATION_METALS, restoreAllCapsChemicalCandidate } from "../../../utils/chemical-formula-lexicon";
 import contryJson from "../../../utils/country-by-capital-city.json";
 import { getPref } from "../../../utils/prefs";
-import { escapeRegex, functionWords } from "../../../utils/str";
+import { escapeRegex, functionWords, normalizeBcp47Locale, normalizeLanguageTag } from "../../../utils/str";
 import { applyTitleTerms, compileTitleTerms, loadTitleTerms } from "../../../utils/title-terms";
 import { formatPart } from "./correct-title-chemical-formula";
 
@@ -57,47 +57,17 @@ const localityWords = [
 ];
 
 const chinaCapitals = [
-  "Beijing", "Tianjin", "Shijiazhuang", "Taiyuan", "Hohhot", "Shenyang",
-  "Changchun", "Harbin", "Shanghai", "Nanjing", "Hangzhou", "Hefei",
-  "Fuzhou", "Nanchang", "Jinan", "Zhengzhou", "Wuhan", "Changsha",
-  "Guangzhou", "Nanning", "Haikou", "Chongqing", "Chengdu", "Guiyang",
-  "Kunming", "Lhasa", "Xi’an", "Lanzhou", "Xining", "Yinchuan",
-  "Urumqi", "Hong Kong", "Macao",
+  "Beijing", "Tianjin", "Shijiazhuang", "Taiyuan", "Hohhot", "Shenyang", "Changchun", "Harbin", "Shanghai", "Nanjing", "Hangzhou",
+  "Hefei", "Fuzhou", "Nanchang", "Jinan", "Zhengzhou", "Wuhan", "Changsha", "Guangzhou", "Nanning", "Haikou", "Chongqing",
+  "Chengdu", "Guiyang", "Kunming", "Lhasa", "Xi’an", "Lanzhou", "Xining", "Yinchuan", "Urumqi", "Hong Kong", "Macao",
 ];
 
 const worldCities = [
-  "New York", "Los Angeles", "San Francisco", "Chicago", "Miami", // United States
-  "London", // United Kingdom
-  "Paris", // France
-  "Berlin", "Munich", // Germany
-  "Rome", "Milan", // Italy
-  "Madrid", "Barcelona", // Spain
-  "Amsterdam", // Netherlands
-  "Brussels", // Belgium
-  "Vienna", // Austria
-  "Zurich", // Switzerland
-  "Moscow", "Saint Petersburg", // Russia
-  "Istanbul", // Turkey
-  "Dubai", "Abu Dhabi", // United Arab Emirates
-  "Doha", // Qatar
-  "Riyadh", // Saudi Arabia
-  "Tel Aviv", // Israel
-  "Singapore", // Singapore
-  "Tokyo", "Osaka", "Kyoto", // Japan
-  "Seoul", "Busan", // South Korea
-  "Bangkok", // Thailand
-  "Jakarta", // Indonesia
-  "Kuala Lumpur", // Malaysia
-  "Manila", // Philippines
-  "Hanoi", "Ho Chi Minh City", // Vietnam
-  "Sydney", "Melbourne", // Australia
-  "Auckland", // New Zealand
-  "Toronto", "Vancouver", "Montreal", // Canada
-  "Mexico City", // Mexico
-  "São Paulo", "Rio de Janeiro", // Brazil
-  "Buenos Aires", // Argentina
-  "Lima", // Peru
-  "Cape Town", "Johannesburg", // South Africa
+  "New York", "Los Angeles", "San Francisco", "Chicago", "Miami", "London", "Paris", "Berlin", "Munich", "Rome", "Milan",
+  "Madrid", "Barcelona", "Amsterdam", "Brussels", "Vienna", "Zurich", "Moscow", "Saint Petersburg", "Istanbul", "Dubai", "Abu Dhabi",
+  "Doha", "Riyadh", "Tel Aviv", "Singapore", "Tokyo", "Osaka", "Kyoto", "Seoul", "Busan", "Bangkok", "Jakarta", "Kuala Lumpur",
+  "Manila", "Hanoi", "Ho Chi Minh City", "Sydney", "Melbourne", "Auckland", "Toronto", "Vancouver", "Montreal", "Mexico City",
+  "São Paulo", "Rio de Janeiro", "Buenos Aires", "Lima", "Cape Town", "Johannesburg",
 ];
 
 /* eslint-enable antfu/consistent-list-newline */
@@ -132,7 +102,13 @@ const ambiguousNames = new Set(["turkey", "chad", "jordan", "georgia", "reading"
 const standaloneNames = [...new Set([...geographyWords, ...contriesAndCities, "America"])].filter(word => !ambiguousNames.has(word.toLowerCase()));
 const standaloneNameMap = new Map(standaloneNames.map(word => [word.toLowerCase(), word]));
 const standaloneNamePattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${standaloneNames.sort((a, b) => b.length - a.length).map(escapeRegex).join("|")})(?![\\p{L}\\p{N}_])`, "giu");
-const scientificTerms = new Map(["COVID", "CRISPR", "LLM", "DNA", "RNA", "MRI", "fMRI", "EEG", "VASP"].map(word => [word.toLowerCase(), word]));
+const scientificTerms = new Map(
+  "COVID CRISPR Cas9 Cas12 Cas12a Cas13 LLM LLMs DNA cDNA mRNA rRNA tRNA siRNA miRNA lncRNA RNA MRI fMRI EEG ECG EMG CT PET VASP DFT TDDFT AIMD XRD XPS TEM HRTEM STEM SEM AFM STM FTIR NMR EPR ESR BET TGA ICP HPLC HER OER ORR NRR MOF MOFs COF COFs ZIF GPU GPUs CPU TPU FPGA CNN CNNs RNN LSTM GNN GNNs GCN GAN VAE NLP RAG BERT GPT PCR qPCR ELISA ATP ADP NADH NADPH ROS HIV SARS MERS WHO IEEE ACM ACS NASA II III IV VI VII VIII IX XI XII"
+    .split(" ")
+    .map(word => [word.toLowerCase(), word]),
+);
+let cachedCustomTermsPath = "";
+let cachedCustomTerms: CompiledTitleTerm[] | undefined;
 
 /** =============================  Special Words End  ============================= */
 
@@ -154,10 +130,25 @@ function restoreAllCapsFormulaWord(word: string): string | null {
   return [...word].map(ch => ch === "\uFFFD" ? ch : restored[pos++]).join("");
 }
 
+function safeLowerWord(word: string, safeLocale: string): string {
+  // Prevent U+0130 (İ -> i\u0307) in non-Turkic locales from shifting UTF-16 preserve indices
+  const normalized = !/^(?:tr|az)\b/i.test(safeLocale) && word.includes("\u0130")
+    ? word.replace(/\u0130/g, "I")
+    : word;
+  const lowered = normalized.toLocaleLowerCase(safeLocale);
+  return lowered.length === word.length
+    ? lowered
+    : [...word].map((ch) => {
+        const c = ch.toLocaleLowerCase(safeLocale);
+        return c.length === ch.length ? c : ch.toLowerCase();
+      }).join("");
+}
+
 export function toSentenceCase(text: string, locale: string = "en-US") {
+  const safeLocale = normalizeBcp47Locale(locale);
   const preserve = [] as any[]; // northword: add for tsc
   const plainForCase = text.replace(/<[^>]+>/g, "");
-  const allcaps = /\p{Lu}/u.test(plainForCase) && plainForCase === plainForCase.toLocaleUpperCase(locale);
+  const allcaps = /\p{Lu}/u.test(plainForCase) && plainForCase === plainForCase.toLocaleUpperCase(safeLocale);
 
   // sub-sentence start
   text.replace(/([.?!]\s+)(<[^>]+>)?(\p{Lu})/gu, (match, end, markup, char, i) => {
@@ -202,23 +193,28 @@ export function toSentenceCase(text: string, locale: string = "en-US") {
   });
 
   masked = masked
-    .replace(/[;:]\uFFFD*\s+\uFFFD*A\s/g, match => match.toLocaleLowerCase(locale))
-    .replace(/[–—]\uFFFD*(?:\s+\uFFFD*)?A\s/g, match => match.toLocaleLowerCase(locale))
+    .replace(/[;:]\uFFFD*\s+\uFFFD*A\s/g, match => safeLowerWord(match, safeLocale))
+    .replace(/[–—]\uFFFD*(?:\s+\uFFFD*)?A\s/g, match => safeLowerWord(match, safeLocale))
     // words, compound words, and acronyms (latter also catches U.S.A.)
     .replace(/([\u{FFFD}\p{L}\p{N}]+([\u{FFFD}\p{L}\p{N}\p{Pc}]*))|(\s(\p{Lu}+\.){2,})?/gu, (word) => {
       if (!word)
         return word;
       if (allcaps) {
         const unmaskedAllCaps = word.replace(/\uFFFD/g, "");
-        return scientificTerms.get(unmaskedAllCaps.toLowerCase())
-          ?? restoreAllCapsFormulaWord(word)
-          ?? word.toLocaleLowerCase(locale);
+        const mappedTerm = scientificTerms.get(unmaskedAllCaps.toLowerCase())
+          ?? (/^(?:CD\d{1,3}|PD1|PDL1|TH(?:[129]|17|22)|HSP\d{2,3}|SH[23]|VP\d{1,2}|(?:FP|BF|TF)(?:4|8|16|32|64)|SN[12]|H\dN\d|(?:IC|EC|CC|LD)50)$/.test(unmaskedAllCaps) ? unmaskedAllCaps : undefined);
+        if (mappedTerm && mappedTerm.length === unmaskedAllCaps.length) {
+          let pos = 0;
+          return word.includes("\uFFFD") ? [...word].map(ch => ch === "\uFFFD" ? ch : mappedTerm[pos++]).join("") : mappedTerm;
+        }
+        return restoreAllCapsFormulaWord(word)
+          ?? safeLowerWord(word, safeLocale);
       }
 
       const unmasked = word.replace(/\uFFFD/g, "");
 
       if (unmasked.length === 1) {
-        return unmasked === "A" ? word.toLocaleLowerCase(locale) : word;
+        return unmasked === "A" ? safeLowerWord(word, safeLocale) : word;
       }
 
       // inner capital somewhere
@@ -236,7 +232,7 @@ export function toSentenceCase(text: string, locale: string = "en-US") {
         return word;
       }
 
-      return word.toLocaleLowerCase(locale);
+      return safeLowerWord(word, safeLocale);
     })
 
     // northword patch: 支持月、周、国家城市、大洲大洋等专有名词
@@ -274,12 +270,12 @@ interface Options {
 }
 
 export function keepOriginalTitle(language: string, disabledLanguagesList: string) {
-  const normalizedLanguage = language.toLowerCase();
+  const canonical = (normalizeLanguageTag(language) || language).trim().toLowerCase().replace(/_/g, "-");
   return disabledLanguagesList
     .split(",")
-    .map(item => item.trim().toLowerCase())
+    .map(item => (normalizeLanguageTag(item) || item).trim().toLowerCase().replace(/_/g, "-"))
     .filter(Boolean)
-    .some(item => normalizedLanguage === item || normalizedLanguage.startsWith(`${item}-`));
+    .some(item => canonical === item || canonical.startsWith(`${item}-`));
 }
 
 function createCorrectTitleSentenceCaseRule(targetItemField: "title" | "shortTitle" | "bookTitle" | "proceedingsTitle") {
@@ -311,13 +307,15 @@ function createCorrectTitleSentenceCaseRule(targetItemField: "title" | "shortTit
     async prepare() {
       const customTermFilePath = getPref("rule.correct-title-sentence-case.custom-term-path");
       if (customTermFilePath) {
-        return {
-          terms: compileTitleTerms(await loadTitleTerms(customTermFilePath)),
-        };
+        if (cachedCustomTermsPath !== customTermFilePath || !cachedCustomTerms) {
+          cachedCustomTerms = compileTitleTerms(await loadTitleTerms(customTermFilePath));
+          cachedCustomTermsPath = customTermFilePath;
+        }
+        return { terms: cachedCustomTerms };
       }
-      else {
-        return {};
-      }
+      cachedCustomTermsPath = "";
+      cachedCustomTerms = undefined;
+      return {};
     },
   });
 }

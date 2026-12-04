@@ -27,6 +27,8 @@ export function countElementSymbols(token: string): number {
   return count;
 }
 
+const POLYATOMIC_CHARGE_TERMINAL_ELEMENTS = new Set(["O", "S", "Se", "Te", "F", "Cl", "Br", "I", "N", "Hg"]);
+
 /** Parse complete formula tokens; partial element matches must not modify ordinary words. */
 export function parseFormula(source: string): ParsedFormula | null {
   if (UNMAPPED_SUB_LETTER_RE.test(source))
@@ -76,16 +78,17 @@ export function parseFormula(source: string): ParsedFormula | null {
           break;
         }
         if (source[index] === "^") {
-          const charge = source.slice(index).match(/^\^(\d{1,3}[+−-])$/);
-          if (!charge)
-            return null;
-          hasExplicitScript = true;
-          text += `<sup>${charge[1]}</sup>`;
-          index = source.length;
-          break;
+          const charge = source.slice(index).match(/^\^(\d{0,3}[+−-])$/);
+          if (charge) {
+            hasExplicitScript = true;
+            text += `<sup>${charge[1]}</sup>`;
+            index = source.length;
+            break;
+          }
         }
       }
 
+      let lastSymbol = "";
       const group = source[index] === "(";
       if (group) {
         index++;
@@ -97,10 +100,23 @@ export function parseFormula(source: string): ParsedFormula | null {
         elements += inner.elements;
       }
       else {
+        const internalUnicodeIso = source.slice(index).match(/^[⁰¹²³⁴⁵⁶⁷⁸⁹]{1,3}(?=[A-Z])/);
+        const internalCaretIso = !internalUnicodeIso ? source.slice(index).match(/^\^(\d{1,3})(?=[A-Z])/) : null;
+        if (internalUnicodeIso) {
+          hasExplicitScript = true;
+          index += internalUnicodeIso[0].length;
+          text += `<sup>${mapUnicodeSup(internalUnicodeIso[0])}</sup>`;
+        }
+        else if (internalCaretIso) {
+          hasExplicitScript = true;
+          index += internalCaretIso[0].length;
+          text += `<sup>${internalCaretIso[1]}</sup>`;
+        }
         const twoChar = source.slice(index, index + 2);
         const symbol = elementSet.has(twoChar) ? twoChar : source[index];
         if (!elementSet.has(symbol))
           return null;
+        lastSymbol = symbol;
         text += symbol;
         elements++;
         index += symbol.length;
@@ -137,9 +153,27 @@ export function parseFormula(source: string): ParsedFormula | null {
         number = readStoichiometry(true);
       }
       if (number) {
-        const ion = !explicitSub && !group && elements === 1 && !nested
+        const atTrailingSign = !explicitSub && !nested
           && /^[+−-]$/.test(source[index] ?? "") && index === source.length - 1;
-        text += ion ? `<sup>${number}${source[index++]}</sup>` : `<sub>${number}</sub>`;
+        if (atTrailingSign && !group && elements === 1 && number.length === 1) {
+          text += `<sup>${number}${source[index++]}</sup>`;
+        }
+        else if (atTrailingSign && group && source[0] === "(" && /^[1-4]$/.test(number)) {
+          // Parenthesized polyatomic ions such as (UO2)2+ or (VO)2+
+          text += `<sup>${number}${source[index++]}</sup>`;
+        }
+        else if (
+          atTrailingSign
+          && !group
+          && /^[2-8][2-4]$/.test(number)
+          && POLYATOMIC_CHARGE_TERMINAL_ELEMENTS.has(lastSymbol)
+        ) {
+          // Plain-text oxyanions / complex ions such as SO42-, PO43-, CO32-, Cr2O72-, UO22+, PtCl62-, O22-
+          text += `<sub>${number[0]}</sub><sup>${number[1]}${source[index++]}</sup>`;
+        }
+        else {
+          text += `<sub>${number}</sub>`;
+        }
       }
     }
     return elements ? { text, elements, hasExplicitScript } : null;

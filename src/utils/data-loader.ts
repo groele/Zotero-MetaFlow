@@ -1,7 +1,7 @@
+import type { CSVParseOptions } from "./csv";
 import type { ESIJournalEntry, ESILookupMaps } from "./esi";
 import type { NatureIndexLookupMaps } from "./nature-index";
-import csv from "csvtojson";
-import { detectCSVDelimiter } from "./csv";
+import { parseCSVString } from "./csv";
 import { buildESILookupMaps } from "./esi";
 import { buildJournalMaps, journalTitleKey } from "./journal-abbreviation";
 import { parseESIDataset, parseNatureDataset } from "./journal-datasets";
@@ -43,22 +43,39 @@ export class DataLoader {
     return pending;
   }
 
+  private static releaseRawBuiltin(key: string) {
+    const { type, path } = this.resolvePath(key);
+    const rawKey = `${type}:${path}:{}`;
+    this.cache.delete(rawKey);
+    this.persistentKeys.delete(rawKey);
+  }
+
   static getJournalAbbrMaps(profile = "combined"): Promise<JournalLookupMaps> {
     return this.derived(`journal-abbr:${profile}`, async () => {
       const combined = await this.load("journalAbbr");
-      if (profile === "combined")
-        return buildJournalMaps(combined);
+      if (profile === "combined") {
+        const maps = buildJournalMaps(combined);
+        this.releaseRawBuiltin("journalAbbr");
+        return maps;
+      }
       const profiles = await this.load("journalAbbrProfiles") as Record<string, Record<string, string>>;
       const selected = profiles[profile];
-      if (!selected)
-        return buildJournalMaps(combined);
+      if (!selected) {
+        const maps = buildJournalMaps(combined);
+        this.releaseRawBuiltin("journalAbbr");
+        this.releaseRawBuiltin("journalAbbrProfiles");
+        return maps;
+      }
       const merged = { ...selected };
       const keys = new Set(Object.keys(selected).map(journalTitleKey));
       for (const [title, abbr] of Object.entries(combined)) {
         if (!keys.has(journalTitleKey(title)))
           merged[title] = abbr;
       }
-      return buildJournalMaps(merged);
+      const maps = buildJournalMaps(merged);
+      this.releaseRawBuiltin("journalAbbr");
+      this.releaseRawBuiltin("journalAbbrProfiles");
+      return maps;
     }, true);
   }
 
@@ -76,6 +93,7 @@ export class DataLoader {
       }
       for (const key of ambiguous)
         map.delete(key);
+      this.releaseRawBuiltin("conferencesAbbr");
       return map;
     }, true);
   }
@@ -85,7 +103,10 @@ export class DataLoader {
       const entries = customDataPath
         ? await this.load(/\.csv$/i.test(customDataPath) ? "csv" : "json", customDataPath, { noheader: false })
         : await this.load("esiJournals");
-      return buildESILookupMaps(parseESIDataset(entries));
+      const maps = buildESILookupMaps(parseESIDataset(entries));
+      if (!customDataPath)
+        this.releaseRawBuiltin("esiJournals");
+      return maps;
     }, !customDataPath);
   }
 
@@ -94,7 +115,10 @@ export class DataLoader {
       const data = customDataPath
         ? await this.load(/\.csv$/i.test(customDataPath) ? "csv" : "json", customDataPath, { noheader: false })
         : await this.load("natureIndexJournals");
-      return buildNatureIndexLookupMaps(parseNatureDataset(data));
+      const maps = buildNatureIndexLookupMaps(parseNatureDataset(data));
+      if (!customDataPath)
+        this.releaseRawBuiltin("natureIndexJournals");
+      return maps;
     }, !customDataPath);
   }
   static async load(key: "esiJournals"): Promise<ESIJournalEntry[]>;
@@ -102,7 +126,7 @@ export class DataLoader {
 
   static async load(key: "journalAbbr" | "conferencesAbbr" | "universityPlace"): Promise<Data>;
   static async load(key: "json", path: string): Promise<Data>;
-  static async load(key: "csv", path: string, loaderOptions?: Parameters<typeof csv>[0]): Promise<any[]>;
+  static async load(key: "csv", path: string, loaderOptions?: CSVParseOptions): Promise<any[]>;
   static async load(key: "txt", path: string): Promise<string>;
   static async load(key: string, path?: string, loaderOptions?: any): Promise<any>;
   static async load(key: string, path?: string, options?: any): Promise<any> {
@@ -127,7 +151,7 @@ export class DataLoader {
     });
     // Share the in-flight read as well as its result between concurrent items.
     this.cache.set(cacheKey, pending);
-    if (["journalAbbr", "journalAbbrProfiles", "conferencesAbbr", "universityPlace", "esiJournals", "natureIndexJournals"].includes(key))
+    if (["universityPlace"].includes(key))
       this.persistentKeys.add(cacheKey);
     try {
       return await pending;
@@ -196,13 +220,8 @@ export class DataLoader {
     }
   }
 
-  private static async parseCSV(data: string, options?: any): Promise<any[]> {
-    return csv({
-      delimiter: detectCSVDelimiter(data),
-      trim: true,
-      noheader: true,
-      ...options,
-    }).fromString(data.replace(/^\uFEFF/, ""));
+  private static async parseCSV(data: string, options?: CSVParseOptions): Promise<any[]> {
+    return parseCSVString(data, options);
   }
 
   private static parseJSON(data: string): any {

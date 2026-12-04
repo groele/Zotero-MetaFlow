@@ -6,39 +6,81 @@ import { isWritableItem } from "../../utils/item-write-policy";
 import { isFieldValidForItemType } from "../../utils/zotero";
 
 const undoneResults = new WeakSet<BatchResult>();
+const undoneSingleFields = new WeakMap<BatchResult, Set<string>>();
 
-export function canUndoLastBatch(result = addon?.runner?.lastResult): boolean {
+function hasUndoableSavedChanges(result?: BatchResult): result is BatchResult {
   if (!result || undoneResults.has(result) || !Array.isArray(result.changes))
     return false;
-  return result.changes.some(change => change.saved && change.field !== "relations" && change.itemID > 0);
+  const revertedFields = undoneSingleFields.get(result);
+  return result.changes.some(change =>
+    change.saved
+    && change.field !== "relations"
+    && change.itemID > 0
+    && !revertedFields?.has(`${change.itemID}:${change.field}`),
+  );
+}
+
+export function resolveUndoTargetResult(explicitResult?: BatchResult): BatchResult | undefined {
+  if (explicitResult !== undefined)
+    return explicitResult;
+  if (hasUndoableSavedChanges(addon?.runner?.lastResult))
+    return addon.runner.lastResult;
+  if (hasUndoableSavedChanges(addon?.runner?.lastUndoableResult))
+    return addon.runner.lastUndoableResult;
+  return addon?.runner?.lastResult;
+}
+
+export function canUndoLastBatch(explicitResult?: BatchResult): boolean {
+  return hasUndoableSavedChanges(resolveUndoTargetResult(explicitResult));
 }
 
 function readItemFieldValue(item: Zotero.Item, field: string): unknown {
   if (field === "itemType")
     return item.itemType;
   if (field === "creators")
-    return (item.toJSON() as Record<string, unknown>).creators;
-  return item.getField(field as _ZoteroTypes.Item.ItemField);
+    return (item.toJSON() as Record<string, unknown>).creators ?? (typeof item.getCreators === "function" ? item.getCreators() : []);
+  if (field === "tags")
+    return (item.toJSON() as Record<string, unknown>).tags ?? (typeof item.getTags === "function" ? item.getTags() : []);
+  try {
+    return item.getField(field as _ZoteroTypes.Item.ItemField);
+  }
+  catch {
+    return (item.toJSON() as Record<string, unknown>)[field] ?? "";
+  }
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
-  if (a === undefined && b === undefined)
-    return true;
-  return JSON.stringify(a ?? "") === JSON.stringify(b ?? "");
+  const norm = (val: unknown) => (val ?? "");
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
 }
 
 function applySingleRevert(item: Zotero.Item, change: FieldChange): boolean {
   if (change.field === "itemType") {
-    const typeID = typeof change.before === "string" && Zotero.ItemTypes?.getID(change.before);
+    const typeName = typeof change.before === "string" ? change.before : "";
+    const typeID = typeName ? Zotero.ItemTypes?.getID(typeName) : 0;
     if (!typeID)
       return false;
     item.setType(typeID);
+    if ("itemType" in item && typeof item.itemType === "string" && item.itemType !== typeName) {
+      try {
+        (item as any).itemType = typeName;
+      }
+      catch {
+        // Real Zotero items expose itemType via getter updated by setType(typeID)
+      }
+    }
     return true;
   }
   if (change.field === "creators") {
     if (!Array.isArray(change.before))
       return false;
     item.setCreators(change.before);
+    return true;
+  }
+  if (change.field === "tags") {
+    if (!Array.isArray(change.before) || typeof item.setTags !== "function")
+      return false;
+    item.setTags(change.before as any);
     return true;
   }
   if ((typeof change.before === "string" || change.before === null || change.before === undefined) && isFieldValidForItemType(change.field as _ZoteroTypes.Item.ItemField, item.itemType)) {
@@ -48,18 +90,69 @@ function applySingleRevert(item: Zotero.Item, change: FieldChange): boolean {
   return false;
 }
 
-export async function undoLastBatch(result = addon?.runner?.lastResult): Promise<{ restored: number; skipped: number }> {
-  if (!result || !canUndoLastBatch(result))
+export async function revertSingleFieldChange(
+  itemID: number,
+  field: string,
+  explicitResult?: BatchResult,
+): Promise<boolean> {
+  const result = resolveUndoTargetResult(explicitResult);
+  if (!result || undoneResults.has(result))
+    return false;
+  const key = `${itemID}:${field}`;
+  const revertedSet = undoneSingleFields.get(result) ?? new Set<string>();
+  if (revertedSet.has(key))
+    return false;
+  const itemChanges = result.changes.filter(c => c.itemID === itemID && c.field === field);
+  if (!itemChanges.some(c => c.saved))
+    return false;
+
+  const runSingle = async () => {
+    const item = Zotero.Items.get(itemID);
+    if (!item || item.deleted || !item.isRegularItem() || !isWritableItem(item))
+      return false;
+    const reversed = [...itemChanges].reverse();
+    if (!sameValue(readItemFieldValue(item, field), reversed[0].after))
+      return false;
+    let mutated = false;
+    for (const change of reversed) {
+      if (applySingleRevert(item, change))
+        mutated = true;
+    }
+    if (!mutated)
+      return false;
+    await item.saveTx();
+    revertedSet.add(key);
+    undoneSingleFields.set(result, revertedSet);
+    if (!hasUndoableSavedChanges(result))
+      undoneResults.add(result);
+    if (addon?.data?.alive) {
+      await redrawItemValues([item.id]);
+      await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane([item.id]);
+    }
+    return true;
+  };
+
+  return addon?.runner?.exclusive
+    ? Boolean(await addon.runner.exclusive(() => runSingle()))
+    : runSingle();
+}
+
+export async function undoLastBatch(explicitResult?: BatchResult): Promise<{ restored: number; skipped: number }> {
+  const result = resolveUndoTargetResult(explicitResult);
+  if (!result || !hasUndoableSavedChanges(result))
     return { restored: 0, skipped: 0 };
   const runUndo = async () => {
+    const revertedSingle = undoneSingleFields.get(result);
     const savedKeys = new Set<string>();
     for (const change of result.changes) {
-      if (change.saved && change.field !== "relations" && change.itemID)
-        savedKeys.add(`${change.itemID}:${change.field}`);
+      const key = `${change.itemID}:${change.field}`;
+      if (change.saved && change.field !== "relations" && change.itemID && !revertedSingle?.has(key))
+        savedKeys.add(key);
     }
     const byItem = new Map<number, FieldChange[]>();
     for (const change of result.changes) {
-      if (change.field === "relations" || !change.itemID || !savedKeys.has(`${change.itemID}:${change.field}`))
+      const key = `${change.itemID}:${change.field}`;
+      if (change.field === "relations" || !change.itemID || !savedKeys.has(key))
         continue;
       const list = byItem.get(change.itemID) || [];
       list.push(change);
@@ -86,8 +179,36 @@ export async function undoLastBatch(result = addon?.runner?.lastResult): Promise
           conflictFields.add(change.field);
       }
       let mutated = false;
+      const itemTypeChanges = reversed.filter(c => c.field === "itemType" && verifiedFields.has("itemType"));
+      const targetBeforeType = typeof itemTypeChanges[itemTypeChanges.length - 1]?.before === "string"
+        ? (itemTypeChanges[itemTypeChanges.length - 1].before as string)
+        : undefined;
+
+      // 1. Clear newly added fields that belong only to the post-batch itemType before switching back
+      if (targetBeforeType) {
+        for (const change of reversed) {
+          if (change.field === "itemType" || !verifiedFields.has(change.field))
+            continue;
+          const isScalarClear = change.before === null || change.before === undefined || change.before === "";
+          if (
+            isScalarClear
+            && isFieldValidForItemType(change.field as _ZoteroTypes.Item.ItemField, item.itemType)
+            && !isFieldValidForItemType(change.field as _ZoteroTypes.Item.ItemField, targetBeforeType as _ZoteroTypes.Item.ItemType)
+          ) {
+            if (applySingleRevert(item, change))
+              mutated = true;
+          }
+        }
+        // 2. Revert itemType FIRST so fields belonging to the original itemType become valid again
+        for (const change of itemTypeChanges) {
+          if (applySingleRevert(item, change))
+            mutated = true;
+        }
+      }
+
+      // 3. Revert all remaining verified fields/creators/tags on the restored itemType
       for (const change of reversed) {
-        if (!verifiedFields.has(change.field))
+        if (change.field === "itemType" || !verifiedFields.has(change.field))
           continue;
         if (applySingleRevert(item, change))
           mutated = true;

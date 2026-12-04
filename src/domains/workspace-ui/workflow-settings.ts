@@ -2,6 +2,7 @@ import { Rules } from "../../services/lint/rule-registry";
 import { getString } from "../../utils/locale";
 import { preferenceListeners } from "../../utils/preference-listeners";
 import { getPref, setPref } from "../../utils/prefs";
+import { setupProviderAndPreprintSettings } from "./provider-settings";
 
 export function workflowGroup(id: string) {
   id = id.toLowerCase();
@@ -11,7 +12,7 @@ export function workflowGroup(id: string) {
     return "creators";
   if (/title/.test(id) && !/publication/.test(id))
     return "title";
-  if (/doi/.test(id))
+  if (/doi|identifier/.test(id))
     return "identifiers";
   if (/pages|volume|issue/.test(id))
     return "pagination";
@@ -252,6 +253,7 @@ export function setupWorkflowSettings(pane: Element) {
   moveChoice("workflow.tldrEnabled", update);
   moveElement("#metaref-tldr-options", update);
 
+  const providerSettings = setupProviderAndPreprintSettings(pane, listen);
   const tldrTargetSelect = pane.querySelector<HTMLSelectElement>("#metaref-tldr-target-select");
   if (tldrTargetSelect) {
     tldrTargetSelect.value = String(getPref("workflow.tldrTarget" as any, "note"));
@@ -314,6 +316,7 @@ export function setupWorkflowSettings(pane: Element) {
       tldrTargetSelect.value = String(getPref("workflow.tldrTarget" as any, "note"));
     if (actionsPanePosSelect)
       actionsPanePosSelect.value = String(getPref("workflow.actionsPanePosition" as any, "after-journal"));
+    providerSettings.sync();
     updateDependencies();
   });
   updateDependencies();

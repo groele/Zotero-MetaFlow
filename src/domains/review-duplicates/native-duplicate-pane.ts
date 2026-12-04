@@ -197,8 +197,9 @@ export function registerNativeDuplicatePane(win: Window) {
     section.append(button);
     native.parentElement!.after(section);
   };
+  const observerRoot = doc.getElementById("zotero-duplicates-merge-pane") || root;
   const observer = new host.MutationObserver(mount);
-  observer.observe(root, { childList: true, subtree: true });
+  observer.observe(observerRoot, { childList: true, subtree: true });
   mount();
   windows.set(win, () => {
     controller?.abort();
