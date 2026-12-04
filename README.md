@@ -4,11 +4,11 @@
 
 _让研究的每一步衔接起来。 / Connect each step of research._
 
-`64 项治理规则` · `29 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
+`65 项治理规则` · `29 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.5.3-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.5.3)
+[![Version](https://img.shields.io/badge/version-17.5.4-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.5.4)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-916%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
@@ -16,6 +16,8 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 [📦 下载安装](#installation) · [✨ 核心亮点](#highlights) · [🛠️ 功能矩阵](#features) · [🚀 快速开始](#quick-start) · [⚙️ 设置详解](#settings) · [🛡️ 架构与安全](#architecture) · [🌐 运行环境](#compatibility) · [❓ 常见问题](#troubleshooting) · [🔗 系列插件](#series) · [📄 致谢与许可](#license)
 
 > [!TIP]
+> **v17.5.4 作者姓名治理独立开关与保护控制**：在「作者与创作者」设置中新增 3 项独立开关（本地规范化独立规则 `correct-creators-name-style`、完整姓名防覆盖保护、无作者缩写兜底），并同步补齐预印本升级路径的姓名格式支持。
+>
 > **v17.5.3 设置界面样式统一**：修复「作者姓名格式」小标题显示缺失，统一单选组 16px/40px 边缘对齐基准与规则文案风格。
 >
 > **v17.5.2 作者姓名格式全链路闭环**：补齐元数据审查器（`inspectMetadata`）的完整姓名优先策略，修复全量更新与无作者兜底场景，并在「作者姓名格式」切换为「首字母缩写」时支持在线更新与本地规范化自动转写；设置示例已统一采用泛指姓名（`John Doe` / `J. Doe`）。
@@ -30,7 +32,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 日常科研中，从各大文献数据库（如 Web of Science、IEEE Xplore、PubMed、arXiv、知网）、浏览器网页剪藏或通过 DOI 批量导入的条目元数据往往良莠不齐：标题全大写或全小写、化学式上下标丢失、作者名颠倒错乱、缺少标准期刊缩写、缺少权威影响因子与分区评级，甚至充斥大量冗余重复项与混乱命名的多 PDF 附件。
 
-**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **64 项自动化元数据治理规则**（46 项格式与校验规则 + 18 项按需工具）、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）与快捷操作面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
+**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **65 项自动化元数据治理规则**（47 项格式与校验规则 + 18 项按需工具）、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）与快捷操作面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
 
 > [!NOTE]
 > 本插件为独立开源项目，不依赖特定环境，可单兵作战，亦可按需与 Zotero Flow 系列其他插件（如 RefFlow、MindFlow、ViewFlow 等）协同使用。
@@ -54,7 +56,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 <table>
   <tr>
-    <td align="center" width="50%"><br>🧹<br><br><b>64 项规则治理</b><br><sub>大小写 · 化学式 · 作者 · URL · ISSN/ISBN</sub><br><br></td>
+    <td align="center" width="50%"><br>🧹<br><br><b>65 项规则治理</b><br><sub>大小写 · 化学式 · 作者 · URL · ISSN/ISBN</sub><br><br></td>
     <td align="center" width="50%"><br>📚<br><br><b>ISO 4 期刊缩写</b><br><sub>JabRef 权威库 + LTWA 离线词根</sub><br><br></td>
   </tr>
   <tr>
@@ -171,7 +173,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 - **100% 纯本地离线执行**：
   - 严格恪守双核解耦长期原则，整个解耦与重命名过程纯本地算法执行，零网络请求、零外部通信，飞行模式或内网隔离环境下瞬时完成。
 
-### 7. 🧹 64 项多维元数据治理流水线
+### 7. 🧹 65 项多维元数据治理流水线
 
 - **题名智能规范化**：
   - 支持句首字母大写（Sentence case）与首字母大写（Title Case）智能转换；
@@ -395,7 +397,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.5.3/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.5.4/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -416,7 +418,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 | **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
 | **验证矩阵**       | **904 项单元测试 + 29 项架构守卫 + 229 项 E2E + 7 项宿主契约检查**（100% 通过） | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
 | **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
-| **插件版本**       | **v17.5.3**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
+| **插件版本**       | **v17.5.4**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 

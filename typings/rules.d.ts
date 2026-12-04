@@ -20,6 +20,7 @@ type ID =
   | "correct-creators-punctuation"
   | "correct-creators-case"
   | "correct-creators-pinyin"
+  | "correct-creators-name-style"
   | "correct-abstract-format"
   | "correct-date-format"
   | "correct-extra-order"

@@ -7,6 +7,7 @@ import { ToolUpdateMetadata } from "../../../services/metadata/tool-update-metad
 import { CorrectAbstractFormat } from "./correct-abstract-format";
 import { CorrectAttachmentRoles } from "./correct-attachment-roles";
 import { CorrectCreatorsCase } from "./correct-creators-case";
+import { CorrectCreatorsNameStyle } from "./correct-creators-name-style";
 import { CorrectCreatorsPinyin } from "./correct-creators-pinyin";
 import { CorrectDateFormat, CorrectFilingDateFormat, CorrectIssueDateFormat, CorrectPriorityDateFormat } from "./correct-date-format";
 import { CorrectDOILong } from "./correct-doi-long";
@@ -75,6 +76,7 @@ const register: Rule<any>[] = [
   CorrectCreatorsPunctuation,
   CorrectCreatorsCase,
   CorrectCreatorsPinyin,
+  CorrectCreatorsNameStyle,
 
   // Other general fields
   CorrectAbstractFormat,

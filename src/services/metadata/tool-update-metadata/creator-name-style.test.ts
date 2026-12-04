@@ -58,14 +58,23 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function stubNameStyle(style: "full" | "initials") {
+function stubNameStyle(
+  style: "full" | "initials",
+  overrides: Record<string, unknown> = {},
+) {
+  const prefs: Record<string, unknown> = {
+    "extensions.zotero.metaref.metadata.creators.nameStyle": style,
+    "extensions.zotero.metaref.metadata.creators.protectFullNames": true,
+    "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": true,
+    ...overrides,
+  };
   vi.stubGlobal("Zotero", {
     CreatorTypes: { getID: () => 1, isValidForItemType: () => true },
     ItemTypes: { getID: () => 1 },
     ItemFields: { getID: () => 1 },
     Utilities: { trimInternal: (value: string) => String(value || "").replace(/\s+/g, " ").trim() },
     Date: { dateToSQL: (value: Date) => value.toISOString() },
-    Prefs: { get: () => style },
+    Prefs: { get: (key: string) => prefs[key] ?? style },
   });
 }
 
@@ -144,5 +153,23 @@ describe("creator name style preference", () => {
     services.push(response("crossref", { DOI: "10.1234/original", creators: fullAuthors }));
     await run(item);
     expect(item.getCreators()).toEqual(fullAuthors);
+  });
+
+  it("skips initials fallback for authorless items when allowInitialsFallback is false", async () => {
+    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": false });
+    const item = createItem();
+    services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors, abstractNote: "Only from S2" }));
+    await run(item);
+    expect(item.getCreators()).toEqual([]);
+    expect(item.getField("abstractNote")).toBe("Only from S2");
+  });
+
+  it("allows initials overwrite when protectFullNames is disabled", async () => {
+    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.protectFullNames": false });
+    const item = createItem();
+    item.setCreators(fullAuthors);
+    services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors }));
+    await run(item);
+    expect(item.getCreators()).toEqual(initialsAuthors);
   });
 });

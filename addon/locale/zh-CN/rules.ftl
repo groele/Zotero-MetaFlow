@@ -119,6 +119,12 @@ rule-correct-creators-punctuation-menu-field =
 
 
 ## creator-name-style (metadata source & display preference)
+rule-correct-creators-name-style =
+  .label = 在「检查并修复元数据」时同步规范作者姓名格式
+metadata-creators-protect-full-names =
+  .label = 保护本地已有完整姓名，禁止被缩写来源覆盖
+metadata-creators-allow-initials-fallback =
+  .label = 所有在线来源均无完整姓名时，为无作者条目保留缩写兜底
 creator-name-style = 作者姓名格式
 creator-name-style-full =
   .label = 作者应使用完整姓名（如 John Doe）

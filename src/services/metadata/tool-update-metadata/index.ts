@@ -126,6 +126,8 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
     const sources = new Map<string, string>();
     const successfulServices = new Set<string>();
     const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
+    const protectFullNames = getPref("metadata.creators.protectFullNames", true) !== false;
+    const allowInitialsFallback = getPref("metadata.creators.allowInitialsFallback", true) !== false;
     let initialsFallbackCreators: TransformedData["creators"] | undefined;
     let initialsFallbackSource = "";
     const expectedType = (result: TransformedData) => options.mode === "all" && options.allowTypeChanged && result.itemType
@@ -200,10 +202,16 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
       }
     }
 
-    if (data && !hasAuthors(data.creators) && initialsFallbackCreators?.length
-      && !original.creators?.some(c => !isPlaceholderCreator(c))) {
-      data.creators = initialsFallbackCreators;
-      sources.set("creators", initialsFallbackSource);
+    if (data && !hasAuthors(data.creators) && initialsFallbackCreators?.length) {
+      const hasOriginalCreators = Boolean(original.creators?.some(c => !isPlaceholderCreator(c)));
+      const originalHasFullNames = hasOriginalCreators && !creatorsUseInitials(original.creators);
+      const canFallback = hasOriginalCreators
+        ? (!protectFullNames || !originalHasFullNames)
+        : allowInitialsFallback;
+      if (canFallback) {
+        data.creators = initialsFallbackCreators;
+        sources.set("creators", initialsFallbackSource);
+      }
     }
     if (data?.creators && !preferFullCreators)
       data.creators = applyCreatorNameStyle(data.creators, "initials");

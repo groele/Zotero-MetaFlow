@@ -119,6 +119,12 @@ rule-correct-creators-punctuation-menu-field =
 
 
 ## creator-name-style (metadata source & display preference)
+rule-correct-creators-name-style =
+  .label = Normalize creator name style during local check & repair
+metadata-creators-protect-full-names =
+  .label = Protect existing full names from being overwritten by initials-only sources
+metadata-creators-allow-initials-fallback =
+  .label = Fall back to initials for authorless items when no source provides full names
 creator-name-style = Creator name style
 creator-name-style-full =
   .label = Use full given names (e.g. John Doe)

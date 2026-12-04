@@ -118,6 +118,27 @@ async function searchCrossrefByTitle(original: TransformedData, signal?: AbortSi
   return undefined;
 }
 
+function finalizeCreatorStyle(original: TransformedData, candidate: TransformedData): void {
+  const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
+  if (!preferFullCreators) {
+    if (candidate.creators)
+      candidate.creators = applyCreatorNameStyle(candidate.creators, "initials");
+    return;
+  }
+  if (!creatorsUseInitials(candidate.creators))
+    return;
+  const protectFullNames = getPref("metadata.creators.protectFullNames", true) !== false;
+  const allowInitialsFallback = getPref("metadata.creators.allowInitialsFallback", true) !== false;
+  const hasOriginalCreators = Boolean(original.creators?.some(c => !isPlaceholderCreator(c)));
+  if (hasOriginalCreators) {
+    if (protectFullNames && !creatorsUseInitials(original.creators))
+      delete candidate.creators;
+  }
+  else if (!allowInitialsFallback) {
+    delete candidate.creators;
+  }
+}
+
 export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, reviveSnapshots = true): Promise<ReviewProposal> {
   const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
   let candidate: TransformedData;
@@ -271,13 +292,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       blocked = returned.toUpperCase() !== identifier.value.toUpperCase();
     }
   }
-  if (preferFullCreators && creatorsUseInitials(candidate.creators)
-    && original.creators?.some(c => !isPlaceholderCreator(c)) && !creatorsUseInitials(original.creators)) {
-    delete candidate.creators;
-  }
-  else if (!preferFullCreators && candidate.creators) {
-    candidate.creators = applyCreatorNameStyle(candidate.creators, "initials");
-  }
+  finalizeCreatorStyle(original, candidate);
   const conflicts = identityConflicts(original, candidate);
   if (blocked)
     conflicts.unshift(identifier.kind);
@@ -299,15 +314,19 @@ export async function inspectPreprint(item: Zotero.Item, identifier: IdentifierC
     preprintLabel = `${platform} ${preprintDOI}`;
     preprintURL = `https://doi.org/${preprintDOI}`;
     const unpublishedData = normalizeMetadata(preRes && CrossrefService.transform!(preRes)) || undefined;
-    if (!publishedDOI && allowUnpublished && unpublishedData?.title)
+    if (!publishedDOI && allowUnpublished && unpublishedData?.title) {
+      finalizeCreatorStyle(original, unpublishedData);
       return { itemID: item.id, original, candidate: unpublishedData, identifier, source: preprintLabel, conflicts: identityConflicts(original, unpublishedData, true), blocked: false, changes: reviewChanges(original, unpublishedData) };
+    }
     if (!publishedDOI)
       throw new Error(getString("review-preprint-unpublished", { args: { version: preprintDOI } }));
   }
   else {
     const record = await arxivRecord(item, identifier.value, true, signal);
-    if ((!record.doi || /10\.48550\/arxiv\./i.test(record.doi)) && allowUnpublished)
+    if ((!record.doi || /10\.48550\/arxiv\./i.test(record.doi)) && allowUnpublished) {
+      finalizeCreatorStyle(original, record.data);
       return { itemID: item.id, original, candidate: record.data, identifier, source: `arXiv ${record.id}`, conflicts: identityConflicts(original, record.data, true), blocked: false, changes: reviewChanges(original, record.data) };
+    }
     if (!record.doi || /10\.48550\/arxiv\./i.test(record.doi))
       throw new Error(getString("review-preprint-unpublished", { args: { version: record.id } }));
     publishedDOI = record.doi;
@@ -319,6 +338,7 @@ export async function inspectPreprint(item: Zotero.Item, identifier: IdentifierC
   const candidateSource = resolved.source;
   if (!candidate?.title)
     throw new Error(getString("review-no-data"));
+  finalizeCreatorStyle(original, candidate);
   const blocked = normalizeDOI(candidate.DOI) !== publishedDOI || !["journalArticle", "conferencePaper"].includes(candidate.itemType || "");
   const conflicts = identityConflicts(original, candidate, true);
   if (blocked)

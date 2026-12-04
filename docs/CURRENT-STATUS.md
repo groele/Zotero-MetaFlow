@@ -1,6 +1,6 @@
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated: 2026-12-04 · Version: **17.5.3**
+Updated: 2026-12-04 · Version: **17.5.4**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -20,8 +20,8 @@ This document records the authoritative runtime status, compatibility boundaries
 | Tier | Command | Current Scope | What It Does **Not** Prove |
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
-| **L2 Architecture Guard** | `pnpm run guard` | **28** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **138** test files / **879** Vitest cases covering rules, runner, categorized caching, audit trail, journal identity, HTTP transport policy, and API boundaries | Real Zotero GUI, live external API quotas |
+| **L2 Architecture Guard** | `pnpm run guard` | **29** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction) | Live UI interaction flows |
+| **L3 Unit Tests** | `pnpm run test:unit` | **148** test files / **916+** Vitest cases covering rules, runner, categorized caching, audit trail, journal identity, HTTP transport policy, and API boundaries | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
 | **Full GUI E2E** | `pnpm test:e2e` | Not executed in this patch cycle | Live GUI workflows (batch rename cancellation, live EasyScholar/Crossref network retries) |
 
@@ -47,4 +47,4 @@ This document records the authoritative runtime status, compatibility boundaries
 
 - **`scope: "tag" | "attachment"`**: Declared in `src/services/lint/rule-base.ts` (`@todo unimplemented`) and explicitly skipped in `src/services/lint/runner/execution.ts`.
 - **Pre-save field-by-field diff dialog**: Intentionally not implemented; real-time sidebar defect diagnostics (`actions-pane.ts`) and post-run report views serve as the current inspection UX.
-- **Planned rules**: Additional roadmap rules such as `require-title` and `correct-creators-full` remain future work.
+- **Planned rules**: Additional roadmap rules such as `correct-creators-full` remain future work.

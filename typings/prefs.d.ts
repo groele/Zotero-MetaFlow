@@ -190,7 +190,10 @@ declare namespace _ZoteroTypes {
       "rule.correct-creators-case": boolean;
       "rule.correct-creators-pinyin": boolean;
       "rule.correct-creators-punctuation": boolean;
+      "rule.correct-creators-name-style": boolean;
       "metadata.creators.nameStyle": string;
+      "metadata.creators.protectFullNames": boolean;
+      "metadata.creators.allowInitialsFallback": boolean;
       "rule.correct-date-format": boolean;
       "rule.correct-filing-date-format": boolean;
       "rule.correct-issue-date-format": boolean;

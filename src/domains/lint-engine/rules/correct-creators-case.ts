@@ -1,6 +1,4 @@
 import { defineRule } from "../../../services/lint/rule-base";
-import { formatGivenNameInitials } from "../../../services/metadata/tool-update-metadata/policy";
-import { getPref } from "../../../utils/prefs";
 import { isFullLowerCase, isFullUpperCase } from "../../../utils/str";
 
 export const CorrectCreatorsCase = defineRule({
@@ -9,19 +7,16 @@ export const CorrectCreatorsCase = defineRule({
   targetItemField: "creators",
   apply({ item }) {
     const creators = item.getCreators();
-    const useInitials = getPref("metadata.creators.nameStyle", "full") === "initials";
 
     let changed = false;
     for (const creator of creators) {
       if (creator.fieldMode === 0) {
         if (creator.firstName) {
           const trimmed = creator.firstName.trim();
-          let newFirst
+          const newFirst
             = (isFullUpperCase(trimmed) || isFullLowerCase(trimmed))
               ? Zotero.Utilities.capitalizeName(trimmed)
               : creator.firstName;
-          if (useInitials)
-            newFirst = formatGivenNameInitials(newFirst);
           if (newFirst !== creator.firstName) {
             creator.firstName = newFirst;
             changed = true;
