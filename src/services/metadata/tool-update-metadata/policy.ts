@@ -159,8 +159,8 @@ export function isPlaceholderCreator(creator: any): boolean {
 
   return false;
 }
-/** A given name made only of single-letter tokens (e.g. "X." or "M. H.") is an initials form. */
-const INITIAL_GIVEN_TOKEN = /^\p{Script=Latin}\.?$/u;
+/** A given name made only of single-letter tokens (e.g. "X.", "M. H.", "J.-P.", "M.H.") is an initials form. */
+const INITIAL_GIVEN_TOKEN = /^(?:\p{Script=Latin}\.?|(?:\p{Script=Latin}\.)+\p{Script=Latin}?)$/u;
 
 export function isInitialsCreator(creator: NonNullable<TransformedData["creators"]>[number] | undefined): boolean {
   if (!creator || isPlaceholderCreator(creator))
@@ -168,12 +168,34 @@ export function isInitialsCreator(creator: NonNullable<TransformedData["creators
   const first = typeof creator === "object" && "firstName" in creator ? String(creator.firstName || "").trim() : "";
   if (!first)
     return false;
-  const tokens = first.split(/\s+/).filter(Boolean);
+  const tokens = first.split(/[\s-]+/).filter(Boolean);
   return tokens.length > 0 && tokens.every(token => INITIAL_GIVEN_TOKEN.test(token));
 }
 
 export function creatorsUseInitials(creators: TransformedData["creators"]): boolean {
   return Boolean(creators?.some(creator => isInitialsCreator(creator)));
+}
+
+export function countFullNameCreators(creators: TransformedData["creators"]): number {
+  if (!creators?.length)
+    return 0;
+  return creators.filter((creator) => {
+    if (!creator || isPlaceholderCreator(creator))
+      return false;
+    const first = typeof creator === "object" && "firstName" in creator ? String(creator.firstName || "").trim() : "";
+    return Boolean(first) && !isInitialsCreator(creator);
+  }).length;
+}
+
+export function isFullerCreatorList(incoming: TransformedData["creators"], current: TransformedData["creators"]): boolean {
+  const validIncoming = incoming?.some(c => !isPlaceholderCreator(c));
+  if (!validIncoming)
+    return false;
+  if (!current?.length || current.every(isPlaceholderCreator))
+    return true;
+  if (creatorsUseInitials(current) && !creatorsUseInitials(incoming))
+    return true;
+  return countFullNameCreators(incoming) > countFullNameCreators(current) && (incoming?.length || 0) >= current.length;
 }
 
 export function isDateRefinement(before?: unknown, after?: unknown): boolean {
@@ -186,12 +208,52 @@ export function isDateRefinement(before?: unknown, after?: unknown): boolean {
   return a.startsWith(`${b}-`) && /^\d{4}-\d{2}(?:-\d{2})?$/.test(a);
 }
 
-export function mergeMetadata(current: TransformedData, incoming: TransformedData): TransformedData {
+export function formatGivenNameInitials(firstName: string): string {
+  const trimmed = firstName.trim();
+  if (!trimmed || /[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/.test(trimmed))
+    return firstName;
+  const words = trimmed.split(/\s+/).filter(Boolean);
+  const formatted = words.map((word) => {
+    if (word.includes("-")) {
+      return word.split("-").filter(Boolean).map((part) => {
+        const match = part.match(/^(\p{Script=Latin})/u);
+        return match ? `${match[1].toUpperCase()}.` : part;
+      }).join("-");
+    }
+    if (/^(?:\p{Script=Latin}\.)+\p{Script=Latin}?$/u.test(word)) {
+      return [...word.replace(/\./g, "")].map(ch => `${ch.toUpperCase()}.`).join(" ");
+    }
+    const match = word.match(/^(\p{Script=Latin})/u);
+    return match ? `${match[1].toUpperCase()}.` : word;
+  });
+  return formatted.join(" ");
+}
+
+export function applyCreatorNameStyle(
+  creators: TransformedData["creators"],
+  style: "full" | "initials",
+): TransformedData["creators"] {
+  if (!creators?.length || style !== "initials")
+    return creators;
+  return creators.map((creator) => {
+    if (!creator || isPlaceholderCreator(creator) || !("firstName" in creator) || !creator.firstName)
+      return creator;
+    if ("fieldMode" in creator && creator.fieldMode === 1)
+      return creator;
+    const nextFirst = formatGivenNameInitials(creator.firstName);
+    return nextFirst === creator.firstName ? creator : { ...creator, firstName: nextFirst };
+  });
+}
+
+export function mergeMetadata(current: TransformedData, incoming: TransformedData, preferFullCreators = false): TransformedData {
   const result = { ...current };
   const placeholderAbstract = /^(?:abstract|no\s+abstract(?:\s+available)?|none|\[none\]|n\/a|摘要)$/i;
   for (const [field, value] of Object.entries(incoming)) {
     if (field === "creators") {
-      if ((!result.creators?.length || result.creators.every(isPlaceholderCreator)) && incoming.creators?.some(c => !isPlaceholderCreator(c)))
+      const shouldReplace = preferFullCreators
+        ? isFullerCreatorList(incoming.creators, result.creators)
+        : (!result.creators?.length || result.creators.every(isPlaceholderCreator)) && incoming.creators?.some(c => !isPlaceholderCreator(c));
+      if (shouldReplace)
         result.creators = incoming.creators;
     }
     else if (field === "abstractNote") {

@@ -81,21 +81,61 @@ describe("creator name style preference", () => {
     expect(item.getCreators()).toEqual(fullAuthors);
   });
 
-  it("keeps initials when the user accepts them", async () => {
+  it("keeps initials when the user accepts them and formats full names to initials", async () => {
     stubNameStyle("initials");
     const item = createItem();
     services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors }));
     await run(item);
     expect(item.getCreators()).toEqual(initialsAuthors);
+
+    const itemFromFull = createItem();
+    services.splice(0, services.length, response("crossref", { DOI: "10.1234/original", creators: fullAuthors }));
+    await run(itemFromFull);
+    expect(itemFromFull.getCreators()).toEqual([
+      { creatorType: "author", firstName: "X.", lastName: "Subirats" },
+      { creatorType: "author", firstName: "M. H.", lastName: "Abraham" },
+    ]);
   });
 
-  it("preserves other fields from a skipped initials source", async () => {
+  it("preserves other fields from an initials source and falls back to initials when item had no authors", async () => {
     stubNameStyle("full");
     const item = createItem();
     services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors, abstractNote: "Only from S2" }));
     await run(item);
-    expect(item.getCreators()).toEqual([]);
+    expect(item.getCreators()).toEqual(initialsAuthors);
     expect(item.getField("abstractNote")).toBe("Only from S2");
+  });
+
+  it("never downgrades existing full-name creators to initials when only an initials source responds", async () => {
+    stubNameStyle("full");
+    const item = createItem();
+    item.setCreators(fullAuthors);
+    services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors, abstractNote: "Only from S2" }));
+    await run(item);
+    expect(item.getCreators()).toEqual(fullAuthors);
+    expect(item.getField("abstractNote")).toBe("Only from S2");
+  });
+
+  it("continues past a complete-biblio initials source to fetch full names even in mode=all without repairCreators", async () => {
+    stubNameStyle("full");
+    const item = createItem();
+    item.setCreators(initialsAuthors);
+    services.push(
+      response("semantic-scholar", {
+        DOI: "10.1234/original",
+        title: "Original title",
+        date: "2026",
+        publicationTitle: "Analytica Chimica Acta",
+        volume: "100",
+        issue: "1",
+        pages: "1-10",
+        ISSN: "0003-2670",
+        creators: initialsAuthors,
+      }),
+      response("crossref", { DOI: "10.1234/original", creators: fullAuthors }),
+    );
+    await run(item);
+    expect(item.getCreators()).toEqual(fullAuthors);
   });
 
   it("accepts full names when no initials source is present", async () => {

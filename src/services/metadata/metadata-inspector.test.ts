@@ -158,4 +158,66 @@ describe("metadata-inspector fallback and URL scheme validation", () => {
       debug: () => {},
     })).toBe(true);
   });
+
+  it("continues past an initials-only source in inspectMetadata to obtain full creator names from Crossref", async () => {
+    vi.stubGlobal("Zotero", {
+      getMainWindow: () => ({ AbortController }),
+      HTTP: { processDocuments: vi.fn() },
+      Prefs: { get: () => "full" },
+      CreatorTypes: { getID: () => 1, isValidForItemType: () => true },
+      ItemTypes: { getID: () => 1 },
+      ItemFields: { getID: () => 1 },
+      Utilities: {
+        cleanAuthor: (name: string) => {
+          const parts = name.split(/\s+/);
+          const lastName = parts.pop() || "";
+          return { firstName: parts.join(" "), lastName, creatorType: "author" };
+        },
+        trimInternal: (v: string) => v.trim(),
+      },
+    });
+    vi.spyOn(serviceRegistry, "hasConfiguredSemanticScholarAPI").mockReturnValue(true);
+    const s2 = serviceRegistry.services.find(s => s.id === "semantic-scholar-service")!;
+    vi.spyOn(s2, "fetch").mockResolvedValue({
+      paperId: "s2-initials",
+      title: "Comparison to reversed- and normal-phase retentions",
+      externalIds: { DOI: "10.1016/j.aca.2007.01.001" },
+      authors: [{ name: "X. Subirats" }, { name: "M. Abraham" }, { name: "M. Rosés" }],
+      journal: { name: "Analytica Chimica Acta", volume: "584", pages: "1-10" },
+      publicationDate: "2007-02-01",
+    } as any);
+    vi.spyOn(IdentifiersTranslateService, "fetch").mockResolvedValue(undefined as any);
+    vi.spyOn(CrossrefService, "fetch").mockResolvedValue({
+      message: {
+        "DOI": "10.1016/j.aca.2007.01.001",
+        "title": ["Comparison to reversed- and normal-phase retentions"],
+        "container-title": ["Analytica Chimica Acta"],
+        "author": [
+          { given: "Xavier", family: "Subirats" },
+          { given: "Michael H.", family: "Abraham" },
+          { given: "Martí", family: "Rosés" },
+        ],
+        "type": "journal-article",
+      },
+    } as any);
+
+    const item = {
+      id: 10,
+      itemType: "journalArticle",
+      getField: () => "",
+      toJSON: () => ({ itemType: "journalArticle", title: "Comparison to reversed- and normal-phase retentions", DOI: "10.1016/j.aca.2007.01.001" }),
+    } as unknown as Zotero.Item;
+
+    const proposal = await inspectMetadata(
+      item,
+      { kind: "DOI", value: "10.1016/j.aca.2007.01.001", source: "item" },
+      { itemType: "journalArticle", title: "Comparison to reversed- and normal-phase retentions", DOI: "10.1016/j.aca.2007.01.001" },
+    );
+
+    expect(proposal.candidate.creators).toEqual([
+      { creatorType: "author", firstName: "Xavier", lastName: "Subirats" },
+      { creatorType: "author", firstName: "Michael H.", lastName: "Abraham" },
+      { creatorType: "author", firstName: "Martí", lastName: "Rosés" },
+    ]);
+  });
 });

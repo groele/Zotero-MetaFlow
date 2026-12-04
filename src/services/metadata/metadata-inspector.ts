@@ -4,6 +4,7 @@ import type { ArxivRecord } from "./tool-update-metadata/services/arxiv-service"
 import type { TransformedData } from "./tool-update-metadata/services/base-service";
 import { requestCachedGET } from "../../utils/http";
 import { getString } from "../../utils/locale";
+import { getPref } from "../../utils/prefs";
 import { createAbortController, waitForOperation } from "../../utils/rule-execution";
 import { isFieldValidForItemType } from "../../utils/zotero";
 import { lookupBiorxivPublishedDOI, resolvePublishedCandidate } from "./preprint-lookup";
@@ -13,7 +14,7 @@ import { discoverSnapshotIdentifiers, isSnapshotItem, reviveProposal } from "./s
 import { normalizeMetadata } from "./tool-update-metadata";
 import { extractIdentifiers } from "./tool-update-metadata/identifiers";
 import { markISSNResolutionAttempted, resolveMissingISSN } from "./tool-update-metadata/issn-resolver";
-import { mergeMetadata, metadataIdentity, normalizeDOI, titlesAgree } from "./tool-update-metadata/policy";
+import { applyCreatorNameStyle, creatorsUseInitials, isPlaceholderCreator, mergeMetadata, metadataIdentity, normalizeDOI, titlesAgree } from "./tool-update-metadata/policy";
 import * as serviceRegistry from "./tool-update-metadata/services";
 import { ArxivService, parseArxiv } from "./tool-update-metadata/services/arxiv-service";
 import { CrossrefService, extractCrossrefPublishedDOI, transformCrossrefWork } from "./tool-update-metadata/services/crossref-service";
@@ -118,6 +119,7 @@ async function searchCrossrefByTitle(original: TransformedData, signal?: AbortSi
 }
 
 export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, reviveSnapshots = true): Promise<ReviewProposal> {
+  const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
   let candidate: TransformedData;
   let source: string;
   let blocked = false;
@@ -137,9 +139,9 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         const response = await waitForOperation(() => service.fetch!(ctx), ctx.signal, 30_000);
         const result = normalizeMetadata(response && service.transform?.(response));
         if (result?.title && metadataIdentity(original, {}, result)) {
-          matched = matched ? mergeMetadata(matched, result) : result;
+          matched = matched ? mergeMetadata(matched, result, preferFullCreators) : result;
           matchedSource ||= service.name;
-          if (!lacksJournalKeyFields(matched, original))
+          if (!lacksJournalKeyFields(matched, original) && !(preferFullCreators && creatorsUseInitials(matched.creators)))
             break;
         }
       }
@@ -147,11 +149,11 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         signal?.throwIfAborted();
       }
     }
-    if (!matched || lacksJournalKeyFields(matched, original)) {
+    if (!matched || lacksJournalKeyFields(matched, original) || (preferFullCreators && creatorsUseInitials(matched.creators))) {
       try {
         const crMatch = await searchCrossrefByTitle(original, ctx.signal);
         if (crMatch) {
-          matched = matched ? mergeMetadata(matched, crMatch) : crMatch;
+          matched = matched ? mergeMetadata(matched, crMatch, preferFullCreators) : crMatch;
           matchedSource ||= "Crossref";
         }
       }
@@ -188,7 +190,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         mismatched ??= { data: incoming, source: label };
         return false;
       }
-      matched = matched ? mergeMetadata(matched, incoming) : incoming;
+      matched = matched ? mergeMetadata(matched, incoming, preferFullCreators) : incoming;
       matchedSource ||= label;
       return true;
     };
@@ -213,7 +215,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       ? [() => fetchService(s2Service, "Semantic Scholar"), runTranslator, () => fetchService(CrossrefService, "Crossref"), () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
       : [runTranslator, () => fetchService(CrossrefService, "Crossref"), () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()];
     for (const step of pipeline) {
-      if (matched?.title && normalizeDOI(matched.DOI) === value.toLowerCase())
+      if (matched?.title && normalizeDOI(matched.DOI) === value.toLowerCase() && !(preferFullCreators && creatorsUseInitials(matched.creators)))
         break;
       try {
         await step();
@@ -268,6 +270,13 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       const returned = String((candidate as Record<string, unknown>)[identifier.kind] || candidate.extra?.match(pattern)?.[1] || "");
       blocked = returned.toUpperCase() !== identifier.value.toUpperCase();
     }
+  }
+  if (preferFullCreators && creatorsUseInitials(candidate.creators)
+    && original.creators?.some(c => !isPlaceholderCreator(c)) && !creatorsUseInitials(original.creators)) {
+    delete candidate.creators;
+  }
+  else if (!preferFullCreators && candidate.creators) {
+    candidate.creators = applyCreatorNameStyle(candidate.creators, "initials");
   }
   const conflicts = identityConflicts(original, candidate);
   if (blocked)

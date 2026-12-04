@@ -7,7 +7,7 @@ import { discoverSnapshotIdentifiers, isSnapshotItem } from "../snapshot-reviver
 import { applyItemCreators, applyItemFields, applyItemType, hasAuthors, normalizeMetadata } from "./applier";
 import { extractIdentifiers, isPreprint } from "./identifiers";
 import { resolveMissingISSN } from "./issn-resolver";
-import { creatorsUseInitials, hasMissingJournalBiblio, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
+import { applyCreatorNameStyle, creatorsUseInitials, hasMissingJournalBiblio, isFullerCreatorList, isPlaceholderCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
 import * as serviceRegistry from "./services";
 import { backfillItemTLDR } from "./tldr";
 
@@ -125,6 +125,9 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
     let data: TransformedData | null = null;
     const sources = new Map<string, string>();
     const successfulServices = new Set<string>();
+    const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
+    let initialsFallbackCreators: TransformedData["creators"] | undefined;
+    let initialsFallbackSource = "";
     const expectedType = (result: TransformedData) => options.mode === "all" && options.allowTypeChanged && result.itemType
       && Zotero.ItemTypes.getID(result.itemType)
       ? result.itemType
@@ -148,11 +151,14 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
         const transformedData = normalizeMetadata(service.transform?.(res));
         if (transformedData) {
           // Creator name style preference: in "full" mode an initials-only
-          // creator list is not authoritative, so drop it and let a later
-          // service supply full names. Other fields from this service are kept.
-          if (getPref("metadata.creators.nameStyle", "full") === "full"
-            && creatorsUseInitials(transformedData.creators)) {
-            debug(`Service ${service.name} returned initials-only creators; skipped.`);
+          // creator list is not authoritative, so hold it as fallback and let a
+          // later service supply full names. Other fields from this service are kept.
+          if (preferFullCreators && creatorsUseInitials(transformedData.creators)) {
+            if (isFullerCreatorList(transformedData.creators, initialsFallbackCreators)) {
+              initialsFallbackCreators = transformedData.creators;
+              initialsFallbackSource = service.name;
+            }
+            debug(`Service ${service.name} returned initials-only creators; deferred.`);
             delete transformedData.creators;
           }
           const identity = metadataIdentity(original, identifiers, transformedData, service.lookup);
@@ -161,9 +167,9 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
             continue;
           }
           // An echoed identifier alone is not a metadata update.
-          if (!Object.entries(transformedData).some(([field, value]) => !["DOI", "itemType", "libraryCatalog"].includes(field) && (Array.isArray(value) ? value.length > 0 : Boolean(value))))
+          if (!Object.entries(transformedData).some(([field, value]) => !["DOI", "itemType", "libraryCatalog"].includes(field) && (Array.isArray(value) ? value.length > 0 : Boolean(value))) && !initialsFallbackCreators?.length)
             continue;
-          const merged = mergeMetadata(data ?? {}, transformedData);
+          const merged = mergeMetadata(data ?? {}, transformedData, preferFullCreators);
           if (options.repairCreators && !hasAuthors(data?.creators) && hasAuthors(transformedData.creators)) {
             merged.creators = transformedData.creators;
             sources.set("creators", service.name);
@@ -174,10 +180,13 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
           }
           data = merged;
           successfulServices.add(service.name);
+          const needsCreatorUpgrade = preferFullCreators && options.repairCreators !== false && !hasAuthors(data.creators)
+            && (options.mode === "all" || options.repairCreators || !hasAuthors(original.creators));
           const missing = options.creatorsOnly
             ? !hasAuthors(data.creators)
             : metadataMissing(data, original, options.mode, expectedType(data)).length
               || hasMissingJournalBiblio(data, original, options.mode, expectedType(data))
+              || needsCreatorUpgrade
               || (options.repairCreators && !hasAuthors(data.creators));
           if (!missing)
             break;
@@ -190,6 +199,14 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
         errorMessage += `${service.name}: ${message}\n`;
       }
     }
+
+    if (data && !hasAuthors(data.creators) && initialsFallbackCreators?.length
+      && !original.creators?.some(c => !isPlaceholderCreator(c))) {
+      data.creators = initialsFallbackCreators;
+      sources.set("creators", initialsFallbackSource);
+    }
+    if (data?.creators && !preferFullCreators)
+      data.creators = applyCreatorNameStyle(data.creators, "initials");
 
     // Resolve independently of article metadata; merge before the shared edit guards.
     if (!options.creatorsOnly && isFieldValidForItemType("ISSN", item.itemType)

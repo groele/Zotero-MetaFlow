@@ -118,13 +118,13 @@ rule-correct-creators-punctuation-menu-field =
   .label = Normalize punctuation hyphens (Zotero MetaFlow)
 
 
-## creator-name-style (metadata source preference)
+## creator-name-style (metadata source & display preference)
 creator-name-style =
-  .label = Creator name style (metadata source preference)
+  .label = Creator name style (update & formatting)
 creator-name-style-full =
-  .label = Prefer full names (e.g. Xavier Subirats)
+  .label = Full given names (e.g. John Doe)
 creator-name-style-initials =
-  .label = Accept initials (e.g. X. Subirats)
+  .label = Initials (e.g. J. Doe)
 
 
 ## correct-shortTitle-sentence-case

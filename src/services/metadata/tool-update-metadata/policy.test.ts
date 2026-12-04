@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatorsUseInitials, hasMissingJournalBiblio, isDateRefinement, isInitialsCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
+import { applyCreatorNameStyle, creatorsUseInitials, formatGivenNameInitials, hasMissingJournalBiblio, isDateRefinement, isFullerCreatorList, isInitialsCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
 import { getOrderedMetadataServices, hasConfiguredSemanticScholarAPI, transformOpenAlexWork } from "./services";
 
 describe("creator name style detection", () => {
@@ -7,6 +7,8 @@ describe("creator name style detection", () => {
     expect(isInitialsCreator({ creatorType: "author", firstName: "X.", lastName: "Subirats" })).toBe(true);
     expect(isInitialsCreator({ creatorType: "author", firstName: "M.", lastName: "Abraham" })).toBe(true);
     expect(isInitialsCreator({ creatorType: "author", firstName: "M. H.", lastName: "Smith" })).toBe(true);
+    expect(isInitialsCreator({ creatorType: "author", firstName: "J.-P.", lastName: "Sartre" })).toBe(true);
+    expect(isInitialsCreator({ creatorType: "author", firstName: "M.H.", lastName: "Abraham" })).toBe(true);
     expect(creatorsUseInitials([
       { creatorType: "author", firstName: "X.", lastName: "Subirats" },
       { creatorType: "author", firstName: "M.", lastName: "Abraham" },
@@ -25,6 +27,29 @@ describe("creator name style detection", () => {
     expect(isInitialsCreator({ creatorType: "author", name: "X. Subirats" })).toBe(false);
     expect(isInitialsCreator(undefined)).toBe(false);
     expect(creatorsUseInitials(undefined)).toBe(false);
+  });
+  it("upgrades initials-only creators to fuller creator lists when preferFullCreators is enabled", () => {
+    const initials = [{ creatorType: "author" as const, firstName: "X.", lastName: "Subirats" }];
+    const full = [{ creatorType: "author" as const, firstName: "Xavier", lastName: "Subirats" }];
+    expect(isFullerCreatorList(full, initials)).toBe(true);
+    expect(isFullerCreatorList(initials, full)).toBe(false);
+    expect(mergeMetadata({ creators: initials }, { creators: full }, true).creators).toEqual(full);
+    expect(mergeMetadata({ creators: full }, { creators: initials }, true).creators).toEqual(full);
+  });
+  it("formats Latin given names to initials while preserving CJK and institutional names", () => {
+    expect(formatGivenNameInitials("Xavier")).toBe("X.");
+    expect(formatGivenNameInitials("Michael H.")).toBe("M. H.");
+    expect(formatGivenNameInitials("Jean-Paul")).toBe("J.-P.");
+    expect(formatGivenNameInitials("小明")).toBe("小明");
+    expect(applyCreatorNameStyle([
+      { creatorType: "author" as const, firstName: "Xavier", lastName: "Subirats" },
+      { creatorType: "author" as const, firstName: "Michael H.", lastName: "Abraham" },
+      { creatorType: "author" as const, name: "NASA" },
+    ], "initials")).toEqual([
+      { creatorType: "author", firstName: "X.", lastName: "Subirats" },
+      { creatorType: "author", firstName: "M. H.", lastName: "Abraham" },
+      { creatorType: "author", name: "NASA" },
+    ]);
   });
 });
 
