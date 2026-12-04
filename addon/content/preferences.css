@@ -1039,6 +1039,35 @@ groupbox:has(#metaref) > label:first-child {
   font-size: 14px;
 }
 
+/* Level 2: Creator Name Style Group (Flush with Level 2 checkboxes at 16px / 40px) */
+#metaref #metaref-creators-name-style-row {
+  margin-inline: 0;
+  margin-block: 8px 4px;
+}
+
+#metaref #metaref-creators-name-style-row > #metaref-creators-name-style-label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin-inline: 0;
+  margin-block-end: 4px;
+  color: inherit;
+}
+
+#metaref #metaref-creators-name-style-row > radiogroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-inline: 0;
+}
+
+#metaref #metaref-creators-name-style-row > radiogroup radio {
+  margin-inline: 0;
+  margin-block: 3px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
 /* Level 3: Subordinate Checkboxes & General Indented Preferences */
 #metaref .metaref-collapsible-card > #metaref-tldr-options,
 #metaref .indented-pref {

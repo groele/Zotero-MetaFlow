@@ -119,12 +119,11 @@ rule-correct-creators-punctuation-menu-field =
 
 
 ## creator-name-style (metadata source & display preference)
-creator-name-style =
-  .label = Creator name style (update & formatting)
+creator-name-style = Creator name style
 creator-name-style-full =
-  .label = Full given names (e.g. John Doe)
+  .label = Use full given names (e.g. John Doe)
 creator-name-style-initials =
-  .label = Initials (e.g. J. Doe)
+  .label = Use initials (e.g. J. Doe)
 
 
 ## correct-shortTitle-sentence-case
