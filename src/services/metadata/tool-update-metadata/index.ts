@@ -4,7 +4,7 @@ import { getPref } from "../../../utils/prefs";
 import { isFieldValidForItemType } from "../../../utils/zotero";
 import { defineRule } from "../../lint/rule-base";
 import { discoverSnapshotIdentifiers, isSnapshotItem } from "../snapshot-reviver";
-import { applyItemCreators, applyItemFields, applyItemType, hasAuthors, normalizeMetadata } from "./applier";
+import { applyCrossrefEditorial, applyItemCreators, applyItemFields, applyItemType, hasAuthors, normalizeMetadata } from "./applier";
 import { extractIdentifiers, isPreprint } from "./identifiers";
 import { resolveMissingISSN } from "./issn-resolver";
 import { applyCreatorNameStyle, creatorsUseInitials, hasMissingJournalBiblio, isFullerCreatorList, isPlaceholderCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
@@ -130,16 +130,21 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
     const allowInitialsFallback = getPref("metadata.creators.allowInitialsFallback", true) !== false;
     let initialsFallbackCreators: TransformedData["creators"] | undefined;
     let initialsFallbackSource = "";
+    const metadataServices = orderedServices.filter(isAvailable);
+    const crossref = options.creatorsOnly ? undefined : metadataServices.find(service => service.id === "crossref-service" && service.fetch);
+    let triedCrossref = false;
     const expectedType = (result: TransformedData) => options.mode === "all" && options.allowTypeChanged && result.itemType
       && Zotero.ItemTypes.getID(result.itemType)
       ? result.itemType
       : item.itemType;
-    for (const service of orderedServices.filter(isAvailable)) {
+    for (const service of metadataServices) {
       signal?.throwIfAborted();
       if (!service.fetch)
         continue;
       if (data && service.lookup === "url")
         continue;
+      if (service === crossref)
+        triedCrossref = true;
 
       debug(`Service ${service.name} processing...`);
 
@@ -190,7 +195,7 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
               || hasMissingJournalBiblio(data, original, options.mode, expectedType(data))
               || needsCreatorUpgrade
               || (options.repairCreators && !hasAuthors(data.creators));
-          if (!missing)
+          if (!missing && (!crossref || triedCrossref || !isAvailable(crossref)))
             break;
         }
       }
@@ -281,12 +286,16 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
     }
 
     // 4. apply field changes
+    const canUpdateEditorial = !options.creatorsOnly && data.crossrefEditorial && unchanged("extra", item.getField("extra"));
     if (!options.creatorsOnly)
       applyItemType(item, data, options, original, unchanged, report, debug);
     applyItemCreators(item, data, options, original, sources, unchanged, report, debug);
-    const { itemType, creators, ...fields } = data;
-    if (!options.creatorsOnly)
+    const { itemType, creators, crossrefEditorial, ...fields } = data;
+    if (!options.creatorsOnly) {
       applyItemFields(item, fields, options, sources, unchanged, report, debug);
+      if (canUpdateEditorial && applyCrossrefEditorial(item, data))
+        report({ level: "info", code: "metadata-editorial-notice", field: "extra", source: "Crossref", message: getString("rule-tool-update-metadata-field-source", { args: { field: "Extra", source: "Crossref" } }) });
+    }
 
     if (options.tldrEnabled && !options.creatorsOnly) {
       await backfillItemTLDR(item, identifiers, {

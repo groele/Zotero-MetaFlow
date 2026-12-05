@@ -1,4 +1,5 @@
 import type { ApplyContext, Rule } from "../../../lint/rule-base";
+import type { CrossrefEditorialRelations } from "../../editorial-notices";
 import type { Identifiers } from "../identifiers";
 import { abortableDelay } from "../../../../utils/rule-execution";
 
@@ -7,6 +8,7 @@ type MetadataResponse = Record<string, any>;
 export type TransformedData = {
   itemType?: _ZoteroTypes.Item.ItemType;
   creators?: (_ZoteroTypes.Item.Creator | _ZoteroTypes.Item.CreatorJSON)[];
+  crossrefEditorial?: CrossrefEditorialRelations;
 } & {
   [field in _ZoteroTypes.Item.ItemField]?: string
 };
@@ -49,7 +51,7 @@ export interface MetadataService<T extends MetadataResponse> {
   fetch?: (ctx: MetadataContext) => Promise<T | null | undefined>;
   /**
    * Transforms the fetched metadata into a Zotero-compatible data structure.
-   * Returned data should contain only fields acceptable by Zotero's item API.
+   * Returns Zotero item fields and explicitly declared metadata sidecars.
    */
   transform?: (response: T) => TransformedData;
 }

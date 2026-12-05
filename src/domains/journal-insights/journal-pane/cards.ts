@@ -1,5 +1,7 @@
+import type { EditorialNotice } from "../../../services/metadata/editorial-notices";
 import type { JournalInsights } from "../../../utils/journal-insights";
 import type { CardContext, CardRenderOptions } from "./types";
+import { readEditorialNotices } from "../../../services/metadata/editorial-notices";
 import {
   isUnconvertedArxivPreprint,
   isUnconvertedBiorxivPreprint,
@@ -121,16 +123,7 @@ async function renderInsightsCard(
     : extraText.includes("MetaFlow revived from")
       ? "revived"
       : "";
-  const noticeMatch = extraText.match(/^Editorial Notice:\s*(Retracted|Expression of Concern|Correction)(?:\s*\(([^)]+)\))?/im);
-  const titleRetracted = /^(?:\[(?:retracted|withdrawn)\]|retracted\s*:)/i.test(itemTitle);
-  const noticeKind = (noticeMatch || titleRetracted)
-    ? ((noticeMatch?.[1] || "Retracted").toLowerCase().includes("concern")
-        ? "concern"
-        : (noticeMatch?.[1] || "Retracted").toLowerCase().includes("correction")
-            ? "correction"
-            : "retracted")
-    : "";
-  const noticeDOI = noticeMatch?.[2]?.trim() || "";
+  const notices = readEditorialNotices(extraText, item.getField("DOI"));
   const editable = Boolean(supportsRankings(item) && isWritableItem(item));
   const messages = options.queryMessages.get(item.id)?.filter(message => message.message !== getString("journal-rankings-query-complete")) || [];
 
@@ -139,8 +132,7 @@ async function renderInsightsCard(
     itemType: item.itemType,
     headingText,
     badgeKind,
-    noticeKind,
-    noticeDOI,
+    notices,
     supportsRankings: supportsRankings(item),
     editable,
     messages,
@@ -158,8 +150,7 @@ async function renderInsightsCard(
       item,
       headingText,
       badgeKind,
-      noticeKind,
-      noticeDOI,
+      notices,
       hasIndexResults,
       messages,
       displayedRankings,
@@ -178,12 +169,11 @@ async function renderInsightsCard(
       actionGroup.append(setupRefreshButton(doc, item));
     actionGroup.append(setupShareButton(doc, { publication, displayedRankings, sciRanking, rows, matchBases, issn }));
   }
-  const noticeLink = container.querySelector<HTMLAnchorElement>("[data-editorial-notice-link='true']");
-  if (noticeLink && noticeDOI) {
-    noticeLink.addEventListener("click", (e) => {
+  for (const noticeLink of container.querySelectorAll<HTMLAnchorElement>("[data-editorial-notice-link='true']")) {
+    noticeLink.addEventListener("click", (e: MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      Zotero.launchURL(`https://doi.org/${noticeDOI}`);
+      Zotero.launchURL(noticeLink.href);
     });
   }
   container.setAttribute("data-card-cache-key", cardCacheKey);
@@ -197,8 +187,7 @@ function buildJournalCardTemplate(
     item: Zotero.Item;
     headingText: string;
     badgeKind: string;
-    noticeKind: string;
-    noticeDOI: string;
+    notices: EditorialNotice[];
     hasIndexResults: boolean;
     messages: { level?: string; message: string }[];
     displayedRankings: { key: string; labelID: string; value: string }[];
@@ -208,7 +197,7 @@ function buildJournalCardTemplate(
     issn: string;
   },
 ): HTMLElement {
-  const { item, headingText, badgeKind, noticeKind, noticeDOI, hasIndexResults, messages, displayedRankings, sciRanking, rows, matchBases, issn } = data;
+  const { item, headingText, badgeKind, notices, hasIndexResults, messages, displayedRankings, sciRanking, rows, matchBases, issn } = data;
   const text = (tag: string, value: string, style = "") => {
     const node = doc.createElementNS("http://www.w3.org/1999/xhtml", tag);
     node.textContent = value;
@@ -238,7 +227,7 @@ function buildJournalCardTemplate(
   headerRow.append(journalTitle, actionGroup);
   container.append(headerRow);
 
-  if (noticeKind) {
+  for (const { kind: noticeKind, doi: noticeDOI } of notices) {
     const color = noticeKind === "retracted" ? "#c62828" : "#d97706";
     const banner = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
     banner.setAttribute("data-editorial-notice", noticeKind);

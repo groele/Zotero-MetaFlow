@@ -70,6 +70,10 @@ const KNOW_PREPRINTER_SERVICES: {
 /**
  * Extract identifiers from a Zotero item
  */
+export function extraWithoutEditorialNotices(extra: string): string {
+  return extra.replace(/^Editorial Notice:[^\r\n]*/gim, "");
+}
+
 export function extractIdentifiers(item: Zotero.Item): Identifiers {
   const result: Identifiers = {};
 
@@ -84,7 +88,7 @@ export function extractIdentifiers(item: Zotero.Item): Identifiers {
   const DOI_Field = cleanDOI(item.getField("DOI") || "");
   let DOI_Extra = cleanDOI(ztoolkit.ExtraField.getExtraField(item, "DOI") || "");
   if (!DOI_Extra) {
-    const rawExtra = String(item.getField("extra") || "");
+    const rawExtra = extraWithoutEditorialNotices(String(item.getField("extra") || ""));
     const extraMatch = rawExtra.match(/\b(?:doi:\s*|https?:\/\/doi\.org\/)?(10\.\d{4,9}\/[^\s?#&<>"]+)/i);
     if (extraMatch)
       DOI_Extra = cleanDOI(extraMatch[1]);

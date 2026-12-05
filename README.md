@@ -8,14 +8,16 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.5.4-245ac7?style=flat-square)](https://github.com/groele/Zotero-MetaFlow/releases/tag/v17.5.4)
+[![Version](https://img.shields.io/badge/version-17.5.5-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-916%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests Passing](https://img.shields.io/badge/tests-923%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 下载安装](#installation) · [✨ 核心亮点](#highlights) · [🛠️ 功能矩阵](#features) · [🚀 快速开始](#quick-start) · [⚙️ 设置详解](#settings) · [🛡️ 架构与安全](#architecture) · [🌐 运行环境](#compatibility) · [❓ 常见问题](#troubleshooting) · [🔗 系列插件](#series) · [📄 致谢与许可](#license)
 
 > [!TIP]
+> **v17.5.5 编辑公告识别修复**：区分原文收到的编辑公告与公告指向的原文。侧栏可列出同一篇文章的多条撤稿、关注声明和更正。再次联网更新时，若 Crossref 证实了旧误报的反向关系，会清理对应记录。
+>
 > **v17.5.4 作者姓名治理独立开关与保护控制**：在「作者与创作者」设置中新增 3 项独立开关（本地规范化独立规则 `correct-creators-name-style`、完整姓名防覆盖保护、无作者缩写兜底），并同步补齐预印本升级路径的姓名格式支持。
 >
 > **v17.5.3 设置界面样式统一**：修复「作者姓名格式」小标题显示缺失，统一单选组 16px/40px 边缘对齐基准与规则文案风格。
@@ -397,7 +399,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.5.4/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.5.5/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -418,7 +420,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 | **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
 | **验证矩阵**       | **904 项单元测试 + 29 项架构守卫 + 229 项 E2E + 7 项宿主契约检查**（100% 通过） | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
 | **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
-| **插件版本**       | **v17.5.4**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
+| **源码版本**       | **v17.5.5**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 

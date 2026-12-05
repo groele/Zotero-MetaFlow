@@ -16,6 +16,20 @@ describe("metadata-inspector fallback and URL scheme validation", () => {
     });
   });
 
+  it("checks Crossref notices even when the DOI translator already matches", async () => {
+    const original = { itemType: "journalArticle", title: "Original work", DOI: "10.1234/original", volume: "1", issue: "2", pages: "10-15", date: "2012", publicationTitle: "Original Journal", ISSN: "1234-5678" } as const;
+    vi.spyOn(serviceRegistry, "hasConfiguredSemanticScholarAPI").mockReturnValue(false);
+    vi.spyOn(IdentifiersTranslateService, "fetch").mockResolvedValue({ ...original });
+    const crossref = vi.spyOn(CrossrefService, "fetch").mockResolvedValue({
+      status: "ok",
+      message: { "DOI": original.DOI, "title": [original.title], "updated-by": [{ DOI: "10.1234/retraction", type: "retraction" }] },
+    });
+    const item = { id: 1, itemType: original.itemType, getField: () => "" } as unknown as Zotero.Item;
+    const proposal = await inspectMetadata(item, { kind: "DOI", value: original.DOI, source: "item" }, original);
+    expect(crossref).toHaveBeenCalledTimes(1);
+    expect(proposal.candidate.crossrefEditorial?.incoming).toEqual([{ kind: "retracted", doi: "10.1234/retraction" }]);
+  });
+
   it("continues DOI fallback when translator omits DOI and retries S2 after a transient fetch failure", async () => {
     vi.spyOn(IdentifiersTranslateService, "fetch").mockResolvedValue({
       itemType: "journalArticle",

@@ -139,7 +139,7 @@ function finalizeCreatorStyle(original: TransformedData, candidate: TransformedD
   }
 }
 
-export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, reviveSnapshots = true): Promise<ReviewProposal> {
+export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, reviveSnapshots = true, checkEditorial = true): Promise<ReviewProposal> {
   const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
   let candidate: TransformedData;
   let source: string;
@@ -203,6 +203,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
     let usedMismatched = false;
     let lastError: unknown;
     let triedS2 = false;
+    let triedCrossref = false;
 
     const acceptIncoming = (incoming: TransformedData | null | undefined, label: string) => {
       if (!incoming?.title)
@@ -232,9 +233,13 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       const data = await translateIdentifier(item, { DOI: value }, signal);
       acceptIncoming(data, data.libraryCatalog || getString("review-source-translator"));
     };
+    const runCrossref = () => {
+      triedCrossref = true;
+      return fetchService(CrossrefService, "Crossref");
+    };
     const pipeline = hasApi
-      ? [() => fetchService(s2Service, "Semantic Scholar"), runTranslator, () => fetchService(CrossrefService, "Crossref"), () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
-      : [runTranslator, () => fetchService(CrossrefService, "Crossref"), () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()];
+      ? [() => fetchService(s2Service, "Semantic Scholar"), runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
+      : [runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()];
     for (const step of pipeline) {
       if (matched?.title && normalizeDOI(matched.DOI) === value.toLowerCase() && !(preferFullCreators && creatorsUseInitials(matched.creators)))
         break;
@@ -244,6 +249,14 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       catch (err) {
         signal?.throwIfAborted();
         lastError = err;
+      }
+    }
+    if (checkEditorial && !triedCrossref && !value.startsWith("10/")) {
+      try {
+        await runCrossref();
+      }
+      catch {
+        signal?.throwIfAborted();
       }
     }
     if (!matched?.title && mismatched) {

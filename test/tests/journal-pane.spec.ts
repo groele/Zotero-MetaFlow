@@ -52,6 +52,35 @@ describe("independent journal insights in Zotero", function () {
     assert.equal(section.item?.id, item.id, "the native item pane has applied the selection");
   };
 
+  it("renders each editorial notice with its own DOI link", async function () {
+    const item = await create("Physical Review Letters");
+    const doi = "10.1234/metaflow-editorial-original";
+    item.setField("DOI", doi);
+    item.setField("extra", "Research note: keep this");
+    await item.saveTx();
+    const original = item.toJSON();
+    const proposal = {
+      itemID: item.id,
+      original,
+      candidate: { DOI: doi, crossrefEditorial: { incoming: [{ kind: "retracted", doi: "10.1234/retraction" }, { kind: "correction", doi: "10.1234/correction" }], outgoing: [] } },
+      identifier: { kind: "DOI", value: doi, source: "item" },
+      source: "Crossref",
+      conflicts: [],
+      blocked: false,
+      changes: [],
+    };
+    plugin().api.review.applyReviewedMetadata(item, { proposal, fields: new Set(), action: "update", acknowledged: true }, () => {});
+    await item.saveTx();
+    assert.equal(item.getField("extra"), "Research note: keep this\nEditorial Notice: Retracted (10.1234/retraction)\nEditorial Notice: Correction (10.1234/correction)");
+    const win = Zotero.getMainWindow();
+    await selectItem(win, item);
+    const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-journal-insights']") as any;
+    await section._handleRefresh();
+    const notices = Array.from<HTMLElement>(section.querySelectorAll("[data-editorial-notice]"));
+    assert.deepEqual(notices.map(notice => notice.getAttribute("data-editorial-notice")), ["retracted", "correction"]);
+    assert.deepEqual(notices.map(notice => notice.querySelector("a")?.href), ["https://doi.org/10.1234/retraction", "https://doi.org/10.1234/correction"]);
+  });
+
   it("keeps SCI under indexing with aligned results at narrow width", async function () {
     const pref = `${prefix}.easyscholar.fields.sci`;
     const previous = Zotero.Prefs.get(pref, true);

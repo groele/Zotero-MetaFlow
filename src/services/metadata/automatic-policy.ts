@@ -2,7 +2,7 @@ import type { IdentifierCandidate, MetadataDecision, ReviewProposal } from "./re
 import type { TransformedData } from "./tool-update-metadata/services/base-service";
 
 import { creatorsAgree, firstCreator, isbnEquivalent, isPlaceholderCreator, normalizeArxiv } from "./review-policy";
-import { extractDOIFromUrl } from "./tool-update-metadata/identifiers";
+import { extractDOIFromUrl, extraWithoutEditorialNotices } from "./tool-update-metadata/identifiers";
 import { normalizeDOI, sanitizeWebTitle, titlesAgree } from "./tool-update-metadata/policy";
 
 export function hasLocalCorroboration(original: TransformedData, kind?: IdentifierCandidate["kind"]): boolean {
@@ -39,7 +39,7 @@ export function automaticSelection(
   const originalDOI = normalizeDOI(
     proposal.original.DOI
     || extractDOIFromUrl(proposal.original.url || "")
-    || (typeof proposal.original.extra === "string" ? extractDOIFromUrl(proposal.original.extra) || "" : ""),
+    || (typeof proposal.original.extra === "string" ? extractDOIFromUrl(extraWithoutEditorialNotices(proposal.original.extra)) || "" : ""),
   );
   const returnedDOI = normalizeDOI(proposal.candidate.DOI);
   if (!proposal.preprintURL && originalDOI && returnedDOI && !originalDOI.startsWith("10/") && originalDOI !== returnedDOI)

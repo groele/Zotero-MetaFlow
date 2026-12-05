@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { extractCrossrefEditorialNotice, extractCrossrefPublishedDOI, transformCrossrefWork } from "./crossref-service";
+import { mergeCrossrefEditorialExtra, readEditorialNotices } from "../../editorial-notices";
+import { extractCrossrefPublishedDOI, transformCrossrefWork } from "./crossref-service";
 
 describe("crossrefService transformation", () => {
   it("transforms official Crossref JSON into complete TransformedData", () => {
@@ -65,32 +66,51 @@ describe("crossrefService transformation", () => {
     expect(transformed.date).toBe("2024");
   });
 
-  it("extracts editorial notices (Retracted, Expression of Concern, Correction) and published preprint DOIs", () => {
-    const retractedWork = {
-      "DOI": "10.1038/s41586-020-00000-x",
-      "type": "journal-article",
-      "title": ["Retracted Study"],
-      "update-to": [{ type: "retraction", label: "Retraction", DOI: "10.1038/s41586-024-99999-z" }],
-    };
-    expect(extractCrossrefEditorialNotice(retractedWork as any)).toEqual({
-      kind: "retracted",
-      label: "Retracted",
-      doi: "10.1038/s41586-024-99999-z",
+  it("reads the incoming relation on the original work in Crossref's Retraction Watch example", () => {
+    // Relation fields from https://api.crossref.org/works/10.1021/am300292v.
+    const work = transformCrossrefWork({
+      "DOI": "10.1021/am300292v",
+      "updated-by": [{ DOI: "10.1021/acsami.9b11759", type: "retraction", label: "Retraction" }],
     });
-    expect(transformCrossrefWork(retractedWork as any).extra).toBe("Editorial Notice: Retracted (10.1038/s41586-024-99999-z)");
+    expect(work.crossrefEditorial).toEqual({
+      incoming: [{ kind: "retracted", doi: "10.1021/acsami.9b11759" }],
+      outgoing: [],
+    });
+  });
 
-    const concernWork = {
-      "DOI": "10.1016/j.cell.2023.01.001",
-      "update-to": [{ type: "expression_of_concern", label: "Expression of Concern" }],
-    };
-    expect(extractCrossrefEditorialNotice(concernWork as any)?.kind).toBe("concern");
+  it("cleans up the old false alert only when the outgoing relation identifies the same target", () => {
+    const work = transformCrossrefWork({
+      "DOI": "10.1021/acsami.9b11759",
+      "update-to": [{ DOI: "10.1021/am300292v", type: "retraction" }],
+    });
+    const userExtra = "Research note: keep this\nEditorial Notice: Correction (10.1234/notice-correcting-the-notice)";
+    const before = `${userExtra}\nEditorial Notice: Retracted (10.1021/am300292v)`;
+    expect(work.crossrefEditorial?.incoming).toEqual([]);
+    expect(mergeCrossrefEditorialExtra(before, work.crossrefEditorial!)).toBe(userExtra);
+  });
 
-    const correctionWork = {
-      "DOI": "10.1016/j.cell.2023.01.002",
-      "update-to": [{ type: "erratum", label: "Corrigendum" }],
-    };
-    expect(extractCrossrefEditorialNotice(correctionWork as any)?.kind).toBe("correction");
+  it("preserves, orders and deduplicates multiple notices across repeated refreshes", () => {
+    const work = transformCrossrefWork({
+      "DOI": "10.1234/original",
+      "updated-by": [
+        { type: "erratum", DOI: "10.1234/erratum(foo)" },
+        { type: "expression_of_concern" },
+        { type: "retraction", DOI: "10.1234/RETRACTION" },
+        { type: "retraction", DOI: "10.1234/original" },
+      ],
+      "relation": { "is-retracted-by": [{ id: "10.1234/retraction" }] },
+    });
+    const extra = mergeCrossrefEditorialExtra("Research note: preserve\r\n", work.crossrefEditorial!);
+    expect(extra.startsWith("Research note: preserve\r\n\r\n")).toBe(true);
+    expect(readEditorialNotices(extra, work.DOI)).toEqual([
+      { kind: "retracted", doi: "10.1234/retraction" },
+      { kind: "concern" },
+      { kind: "correction", doi: "10.1234/erratum(foo)" },
+    ]);
+    expect(mergeCrossrefEditorialExtra(extra, work.crossrefEditorial!)).toBe(extra);
+  });
 
+  it("extracts published preprint DOIs", () => {
     const biorxivWork = {
       DOI: "10.1101/2024.01.01.573822",
       relation: {

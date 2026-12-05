@@ -1,7 +1,9 @@
 import type { TransformedData } from "./services/base-service";
 import { getString } from "../../../utils/locale";
 import { isFieldValidForItemType } from "../../../utils/zotero";
+import { mergeCrossrefEditorialExtra } from "../editorial-notices";
 import { isSnapshotItem, revivalExtra } from "../snapshot-reviver";
+import { extractIdentifiers } from "./identifiers";
 import { isDateRefinement, isPlaceholderCreator, metadataValuesEqual, normalizeDOI, sanitizeWebTitle, titlesAgree } from "./policy";
 
 export interface UpdateMetadataApplyOptions {
@@ -33,6 +35,10 @@ export function normalizeMetadata(response: unknown): TransformedData | null {
         && ((typeof creator.lastName === "string" && creator.lastName.trim()) || (typeof creator.name === "string" && creator.name.trim()))
         && (creator.firstName === undefined || typeof creator.firstName === "string"));
       data.creators = creators;
+    }
+    else if (field === "crossrefEditorial") {
+      if (value && Array.isArray(value.incoming) && Array.isArray(value.outgoing))
+        data.crossrefEditorial = value;
     }
     else if (typeof value === "number" && Number.isFinite(value)) {
       data[field] = String(value);
@@ -171,7 +177,7 @@ export function applyItemCreators(
 
 export function applyItemFields(
   item: Zotero.Item,
-  data: Omit<TransformedData, "itemType" | "creators">,
+  data: Omit<TransformedData, "itemType" | "creators" | "crossrefEditorial">,
   options: UpdateMetadataApplyOptions,
   sources: Map<string, string>,
   unchanged: (field: string, value: unknown) => boolean,
@@ -184,17 +190,6 @@ export function applyItemFields(
 
     let newFieldValue = "";
     const oldFieldValue = item.getField(field);
-
-    if (field === "extra" && String(value || "").startsWith("Editorial Notice:")) {
-      const existingExtra = String(oldFieldValue || "").trim();
-      const noticeLine = String(value).trim();
-      if (!existingExtra.split(/\r?\n/).includes(noticeLine)) {
-        const mergedExtra = existingExtra ? `${existingExtra}\n${noticeLine}` : noticeLine;
-        item.setField("extra", mergedExtra);
-        report({ level: "warning", field: "extra", source: sources.get(field), message: noticeLine });
-      }
-      continue;
-    }
 
     if (options.mode !== "all" && !!String(oldFieldValue || "").trim()
       && !(field === "title" && sanitizeWebTitle(oldFieldValue) !== oldFieldValue && titlesAgree(oldFieldValue, String(value || "")))
@@ -230,4 +225,18 @@ export function applyItemFields(
     item.setField(field, newFieldValue);
     report({ level: "info", field, source: sources.get(field), message: getString("rule-tool-update-metadata-field-source", { args: { field, source: sources.get(field) || "" } }) });
   }
+}
+
+export function applyCrossrefEditorial(item: Zotero.Item, data: TransformedData): boolean {
+  if (!data.crossrefEditorial)
+    return false;
+  const doi = normalizeDOI(data.DOI);
+  if (!doi || normalizeDOI(extractIdentifiers(item).DOI) !== doi)
+    return false;
+  const currentExtra = String(item.getField("extra") || "");
+  const nextExtra = mergeCrossrefEditorialExtra(currentExtra, data.crossrefEditorial);
+  if (nextExtra === currentExtra)
+    return false;
+  item.setField("extra", nextExtra);
+  return true;
 }

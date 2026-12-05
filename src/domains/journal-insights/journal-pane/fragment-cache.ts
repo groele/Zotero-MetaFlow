@@ -1,3 +1,5 @@
+import type { EditorialNotice } from "../../../services/metadata/editorial-notices";
+
 const MAX_FRAGMENTS_PER_DOC = 128;
 
 let docCaches = new WeakMap<Document, Map<string, HTMLElement>>();
@@ -10,8 +12,7 @@ export interface JournalCardCachePayload {
   itemType: string;
   headingText: string;
   badgeKind: string;
-  noticeKind: string;
-  noticeDOI: string;
+  notices: EditorialNotice[];
   supportsRankings: boolean;
   editable: boolean;
   messages: { level?: string; message: string }[];

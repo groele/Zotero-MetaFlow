@@ -1,6 +1,6 @@
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated: 2026-12-04 · Version: **17.5.4**
+Updated: 2026-12-05 · Version **17.5.5**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -10,7 +10,7 @@ This document records the authoritative runtime status, compatibility boundaries
 
 | Dimension | Declared in `manifest.json` / `update.json` | Verified in Current Cycle | Notes |
 | --- | --- | --- | --- |
-| **Zotero Host** | `10.0` – `12.*` | **Zotero 10.0.8** (Gecko 140.17.0, Windows) | Zotero 11 / 12 compatibility is forward-looking (ESM, Firefox 140+ target, Gecko 153 checks) and has **not** yet been verified on real Zotero 11/12 binaries. |
+| **Zotero Host** | `10.0` – `12.*` | **Zotero 10.0.10** (Windows, isolated profile) | The local XPI activated in a headless smoke run. Zotero 11 / 12 compatibility is forward-looking (ESM, Firefox 140+ target, Gecko 153 checks) and has **not** yet been verified on real Zotero 11/12 binaries. |
 | **Operating Systems** | Windows, macOS, Linux | **Windows** | macOS and Linux real-host runs are not part of the local verification baseline. |
 
 ---
@@ -21,9 +21,9 @@ This document records the authoritative runtime status, compatibility boundaries
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
 | **L2 Architecture Guard** | `pnpm run guard` | **29** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **148** test files / **916+** Vitest cases covering rules, runner, categorized caching, audit trail, journal identity, HTTP transport policy, and API boundaries | Real Zotero GUI, live external API quotas |
+| **L3 Unit Tests** | `pnpm run test:unit` | **148** test files / **923** Vitest cases, including Crossref notice direction, multiple notices, and legacy false-alert cleanup | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
-| **Full GUI E2E** | `pnpm test:e2e` | Not executed in this patch cycle | Live GUI workflows (batch rename cancellation, live EasyScholar/Crossref network retries) |
+| **Journal pane E2E** | Isolated Zotero test runner | The editorial-notice regression verified that the review workflow saves both notices and the pane renders each DOI link. The broader pane suite reported four passes and six EasyScholar-related failures with its existing HTTP fixtures. | Full GUI E2E and live external service behavior |
 
 ---
 

@@ -6,6 +6,7 @@ import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
 import { REVIEW_FIELDS } from "./review-policy";
 import { revivalExtra } from "./snapshot-reviver";
+import { applyCrossrefEditorial } from "./tool-update-metadata/applier";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
 export function selectionIssue(selection: MetadataDecision): string | undefined {
@@ -94,12 +95,6 @@ export function applyReviewedMetadata(item: Zotero.Item, selection: MetadataDeci
     item.setType(targetID);
   if (extra !== undefined)
     item.setField("extra", extra);
-  if (proposal.candidate.extra?.startsWith("Editorial Notice:")) {
-    const currentExtra = String(item.getField("extra") || "").trim();
-    const noticeLine = proposal.candidate.extra.trim();
-    if (!currentExtra.split(/\r?\n/).includes(noticeLine))
-      item.setField("extra", currentExtra ? `${currentExtra}\n${noticeLine}` : noticeLine);
-  }
   for (const change of proposal.changes) {
     if (!fields.has(change.field) || change.field === "itemType")
       continue;
@@ -122,6 +117,8 @@ export function applyReviewedMetadata(item: Zotero.Item, selection: MetadataDeci
     }
     report({ level: "info", code: "metadata-field-filled", field: change.field, source: proposal.source, message: getString("review-field-applied", { args: { field: change.field } }) });
   }
+  if (applyCrossrefEditorial(item, proposal.candidate))
+    report({ level: "info", code: "metadata-editorial-notice", field: "extra", source: "Crossref", message: getString("review-field-applied", { args: { field: "Extra" } }) });
   if (proposal.revival) {
     report({
       level: "info",
@@ -170,6 +167,7 @@ export async function createRelatedVersion(item: Zotero.Item, selection: Metadat
       }
     }
     published.setField("DOI", doi);
+    applyCrossrefEditorial(published, selection.proposal.candidate);
     published.setCollections(item.getCollections());
   }
   let sourceMutated = false;

@@ -48,6 +48,11 @@ describe("extractDOIFromUrl", () => {
 });
 
 describe("extractIdentifiers", () => {
+  it("does not use an editorial notice's DOI as the item's identifier", () => {
+    const item = mockItem({ extra: "Editorial Notice: Retracted (10.1234/notice)", url: "https://doi.org/10.1234/article" });
+    expect(extractIdentifiers(item).DOI).toBe("10.1234/article");
+  });
+
   it("extracts DOI, URL and arXiv", () => {
     const item = mockItem({
       DOI: "10.48550/arXiv.1234.5678",

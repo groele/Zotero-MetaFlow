@@ -94,7 +94,7 @@ export function reviewRule(
             if (!request) {
               request = preprint
                 ? inspectPreprint(item, identifier, original, signal, integrated)
-                : inspectMetadata(item, identifier, original, signal, reviveSnapshots);
+                : inspectMetadata(item, identifier, original, signal, reviveSnapshots, !features.creatorsOnly);
               evidence.set(key, request);
             }
             const proposal = await request;
@@ -113,6 +113,8 @@ export function reviewRule(
       );
       const proposals = inspected.filter((proposal): proposal is ReviewProposal => Boolean(proposal));
       for (const proposal of proposals) {
+        if (features.creatorsOnly)
+          delete proposal.candidate.crossrefEditorial;
         proposal.excludedFields = !repairCreators ? ["creators"] : [];
         proposal.changes = proposal.changes.filter(change => features.creatorsOnly ? change.field === "creators" : repairCreators || change.field !== "creators");
       }
