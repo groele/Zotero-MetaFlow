@@ -1,7 +1,7 @@
 import type { BatchResult } from "../../services/lint/runner";
 import type { DrawerDefect } from "./actions-pane-drawer";
 import type { ActionsPanePosition } from "./actions-pane-order";
-import type { ActionSummaryKey } from "./actions-pane-status";
+import type { ActionSummaryKey, SidebarActionKind } from "./actions-pane-status";
 import { resolveAddonHost, resolveZoteroHost } from "../../kernel/host-globals";
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { cleanupResourcesSync } from "../../utils/cleanup";
@@ -11,12 +11,12 @@ import { createLogger } from "../../utils/logger";
 import { getPref } from "../../utils/prefs";
 import { clearExpandedDefects, createActionsDrawerElements, readLintDefects, resolvePostActionStatus } from "./actions-pane-drawer";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
-import { interpretSidebarActionResult } from "./actions-pane-status";
+import { interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
 import { ACTIONS_PANE_ID, createActionTileButton, createStatusCardButton, ensureActionsPaneStyles } from "./actions-pane-styles";
 
 export { type ActionsPanePosition, applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder };
 
-type ActionKind = "check" | "update";
+type ActionKind = SidebarActionKind;
 
 interface ActionStatus {
   level: "idle" | "readonly" | "running" | "success" | "warning" | "error";
@@ -35,29 +35,7 @@ const activeActions = new Map<number, ActionKind>();
 const statusMessages = new Map<number, ActionStatus>();
 
 function resolveIdleStatus(item: Zotero.Item, editable: boolean): ActionStatus {
-  if (!editable)
-    return { level: "readonly", message: getString("actions-pane-status-readonly") };
-  const inspect = resolveAddonHost()?.kernel?.ports?.get?.("lint-engine")?.inspectDefects;
-  if (typeof inspect === "function") {
-    try {
-      const defects = inspect(item) as ReadonlyArray<{ fixAction?: "update" | "format"; message?: string }>;
-      if (defects.length > 0) {
-        const hasFormat = defects.some(d => d.fixAction === "format");
-        const hasUpdate = defects.some(d => d.fixAction === "update");
-        return {
-          level: "warning",
-          message: getString("actions-pane-status-defects", { args: { count: defects.length } }),
-          tooltip: defects.map(d => d.message).filter(Boolean).join("\n"),
-          recommendedAction: !hasFormat && hasUpdate ? "update" : "check",
-        };
-      }
-      return { level: "success", message: getString("actions-pane-status-healthy"), recommendedAction: "check" };
-    }
-    catch (error) {
-      logger.debug("Item defect inspection skipped:", error);
-    }
-  }
-  return { level: "idle", message: getString("actions-pane-status-idle"), recommendedAction: "check" };
+  return resolveIdleActionsStatus(item, editable, error => logger.debug("Item defect inspection skipped:", error));
 }
 
 function formatClockTime(date = new Date()): string {
@@ -143,7 +121,11 @@ async function runSidebarAction(kind: ActionKind, item: Zotero.Item): Promise<vo
   await refreshActionsPane([item.id]);
 
   try {
-    const ruleID = kind === "check" ? "standard" : "tool-update-metadata";
+    const ruleID = kind === "check"
+      ? "standard"
+      : kind === "preprint"
+        ? "tool-review-preprint"
+        : "tool-update-metadata";
     const context = kind === "check" ? { core: true } : { review: true };
     const lintPort = hostAddon?.kernel?.ports?.get?.("lint-engine");
     const result = (lintPort?.runBatch

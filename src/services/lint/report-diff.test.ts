@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createVisualDiffDetails, formatDiffValue, formatReportMarkdown } from "./report-diff";
+import { createReportSummaryBar, createVisualDiffDetails, formatDiffValue, formatReportCSV, formatReportMarkdown } from "./report-diff";
 
 const undoMocks = vi.hoisted(() => ({
   revertSingleFieldChange: vi.fn(async () => true),
@@ -44,5 +44,25 @@ describe("report-diff", () => {
     expect(md).toContain("> Checked 1 item");
     expect(md).toContain("- **title** (rule-a) [saved]: `old` -> `New`");
     expect(md).toContain("- **[WARNING]** Test Paper [require-doi]: Missing DOI");
+  });
+
+  it("formats RFC 4180 CSV report and builds summary count chips", () => {
+    const csv = formatReportCSV(
+      [{ itemID: 12, title: "Paper, \"Quoted\"", ruleID: "require-doi", level: "warning", message: "Missing DOI" }],
+      [{ itemID: 12, ruleID: "rule-a", field: "title", before: "old, a", after: "New", saved: true, source: "Crossref" }],
+    );
+    expect(csv.split("\n")[0]).toBe("kind,itemID,title,ruleID,level,field,source,status,before,after,message");
+    expect(csv).toContain("\"Paper, \"\"Quoted\"\"\"");
+    expect(csv).toContain("\"old, a\"");
+
+    const bar = createReportSummaryBar(
+      [
+        { itemID: 12, title: "A", ruleID: "r1", level: "warning", message: "w" },
+        { itemID: 13, title: "B", ruleID: "r2", level: "error", message: "e" },
+      ],
+      [{ itemID: 12, ruleID: "r1", field: "title", before: "a", after: "b", saved: true }],
+    );
+    expect(bar.properties?.id).toBe("metaref-report-summary-bar");
+    expect(bar.children).toHaveLength(4);
   });
 });

@@ -7,73 +7,24 @@ import { getString } from "../../utils/locale";
 import { getPref } from "../../utils/prefs";
 import { createAbortController, waitForOperation } from "../../utils/rule-execution";
 import { isFieldValidForItemType } from "../../utils/zotero";
-import { lookupBiorxivPublishedDOI, resolvePublishedCandidate } from "./preprint-lookup";
-import { detectPreprintPlatformLabel, isSupportedPreprintDOI, normalizePreprintDOI } from "./preprint-status";
-import { identifiersFromText, identityConflicts, isbnEquivalent, normalizeArxiv, normalizeISBN, reviewChanges } from "./review-policy";
-import { discoverSnapshotIdentifiers, isSnapshotItem, reviveProposal } from "./snapshot-reviver";
+import { discoverIdentifiers } from "./identifier-discovery";
+import { fetchArxivRecord, inspectPreprintProposal } from "./preprint-inspector";
+import { identityConflicts, isbnEquivalent, reviewChanges } from "./review-policy";
+import { isSnapshotItem, reviveProposal } from "./snapshot-reviver";
 import { normalizeMetadata } from "./tool-update-metadata";
 import { extractIdentifiers } from "./tool-update-metadata/identifiers";
 import { markISSNResolutionAttempted, resolveMissingISSN } from "./tool-update-metadata/issn-resolver";
 import { applyCreatorNameStyle, creatorsUseInitials, isPlaceholderCreator, mergeMetadata, metadataIdentity, normalizeDOI, titlesAgree } from "./tool-update-metadata/policy";
 import * as serviceRegistry from "./tool-update-metadata/services";
-import { ArxivService, parseArxiv } from "./tool-update-metadata/services/arxiv-service";
-import { CrossrefService, extractCrossrefPublishedDOI, transformCrossrefWork } from "./tool-update-metadata/services/crossref-service";
+import { parseArxiv } from "./tool-update-metadata/services/arxiv-service";
+import { CrossrefService, transformCrossrefWork } from "./tool-update-metadata/services/crossref-service";
+import { DataCiteService } from "./tool-update-metadata/services/datacite-service";
+import { EuropePMCService } from "./tool-update-metadata/services/europepmc-service";
 import { OpenAlexService } from "./tool-update-metadata/services/openalex-service";
 import { IdentifiersTranslateService, ItemTranslateService, URLTranslateService } from "./tool-update-metadata/services/translate-service";
 
 export type { ArxivRecord };
-export { parseArxiv };
-
-export async function discoverIdentifiers(item: Zotero.Item, signal?: AbortSignal, scanPDF = true, reviveSnapshots = true): Promise<IdentifierCandidate[]> {
-  const existing = extractIdentifiers(item);
-  const candidates: IdentifierCandidate[] = [];
-  const sourceItem = getString("review-source-item");
-  if (existing.DOI)
-    candidates.push({ kind: "DOI", value: normalizeDOI(existing.DOI), source: sourceItem });
-  if (!existing.DOI) {
-    const match = String(item.getField("extra") || "").match(/\b(?:doi:\s*|https?:\/\/doi\.org\/)?(10\.\d{4,9}\/[^\s?#&<>"]+)/i);
-    const extracted = match ? normalizeDOI(match[1]) : "";
-    if (extracted) {
-      existing.DOI = extracted;
-      candidates.push({ kind: "DOI", value: extracted, source: sourceItem });
-    }
-  }
-  if (existing.arXiv && normalizeArxiv(existing.arXiv))
-    candidates.push({ kind: "arXiv", value: normalizeArxiv(existing.arXiv), source: sourceItem });
-  if (existing.PMID && /^\d+$/.test(existing.PMID.trim()))
-    candidates.push({ kind: "PMID", value: existing.PMID.trim(), source: sourceItem });
-  if (existing.PMCID && /^PMC\d+$/i.test(existing.PMCID.trim()))
-    candidates.push({ kind: "PMCID", value: existing.PMCID.trim().toUpperCase(), source: sourceItem });
-  if (item.itemType === "book" && existing.ISBN) {
-    for (const value of existing.ISBN.match(/(?:97[89][ -]?)?(?:\d[ -]?){9}[\dX]/gi) || []) {
-      if (normalizeISBN(value))
-        candidates.push({ kind: "ISBN", value: normalizeISBN(value), source: sourceItem });
-    }
-  }
-  if (reviveSnapshots && isSnapshotItem(item))
-    candidates.push(...await discoverSnapshotIdentifiers(item, signal));
-  if (candidates.length || !scanPDF)
-    return candidates;
-  for (const id of item.getAttachments()) {
-    signal?.throwIfAborted();
-    const attachment = await Zotero.Items.getAsync(id);
-    if (!attachment || attachment.deleted || attachment.attachmentContentType !== "application/pdf")
-      continue;
-    const path = Zotero.Fulltext.getItemCacheFile(attachment).path;
-    if (!await IOUtils.exists(path))
-      continue;
-    const text = new TextDecoder().decode(await IOUtils.read(path, { maxBytes: 32_000 }));
-    candidates.push(...identifiersFromText(text, `${getString("review-source-pdf")}: ${attachment.getDisplayTitle()}`));
-  }
-  signal?.throwIfAborted();
-  return [...new Map(candidates.map(candidate => [`${candidate.kind}:${candidate.value}`, candidate])).values()].slice(0, 20);
-}
-
-async function arxivRecord(item: Zotero.Item, value: string, latest: boolean, signal?: AbortSignal) {
-  const requested = latest ? value.replace(/v\d+$/, "") : value;
-  const result = await ArxivService.fetch!({ item, identifiers: { arXiv: requested }, isPreprint: true, debug: () => {}, signal });
-  return parseArxiv(result?.xml || "", value, latest);
-}
+export { discoverIdentifiers, parseArxiv };
 
 async function resolveDOI(value: string, signal?: AbortSignal): Promise<string> {
   if (!/^10\//.test(value))
@@ -144,6 +95,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
   let candidate: TransformedData;
   let source: string;
   let blocked = false;
+
   if (identifier.kind === "Title") {
     const controller = createAbortController();
     const url = String(original.url || item.getField("url") || "").trim();
@@ -188,7 +140,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
     source = matchedSource;
   }
   else if (identifier.kind === "arXiv") {
-    candidate = (await arxivRecord(item, identifier.value, false, signal)).data;
+    candidate = (await fetchArxivRecord(item, identifier.value, false, signal)).data;
     source = "arXiv";
   }
   else if (identifier.kind === "DOI") {
@@ -196,6 +148,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
     const hasApi = "hasConfiguredSemanticScholarAPI" in serviceRegistry && typeof serviceRegistry.hasConfiguredSemanticScholarAPI === "function" && serviceRegistry.hasConfiguredSemanticScholarAPI();
     const s2Service = serviceRegistry.services.find(s => s.id === "semantic-scholar-service");
     const openAlexService = serviceRegistry.services.find(s => s.id === "openalex-service") || OpenAlexService;
+    const dataCiteService = serviceRegistry.services.find(s => s.id === "datacite-service") || DataCiteService;
     const itemUrl = String(original.url || item.getField("url") || "").trim();
     let matched: TransformedData | undefined;
     let matchedSource = "";
@@ -238,8 +191,8 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       return fetchService(CrossrefService, "Crossref");
     };
     const pipeline = hasApi
-      ? [() => fetchService(s2Service, "Semantic Scholar"), runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
-      : [runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()];
+      ? [() => fetchService(s2Service, "Semantic Scholar"), runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(dataCiteService, "DataCite"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
+      : [runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(dataCiteService, "DataCite"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()];
     for (const step of pipeline) {
       if (matched?.title && normalizeDOI(matched.DOI) === value.toLowerCase() && !(preferFullCreators && creatorsUseInitials(matched.creators)))
         break;
@@ -294,10 +247,44 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
   }
   else {
     const value = identifier.value;
-    candidate = await translateIdentifier(item, { [identifier.kind]: value }, signal);
-    source = candidate.libraryCatalog || getString("review-source-translator");
+    let resolvedCandidate: TransformedData | undefined;
+    let resolvedSource = "";
+    let lastError: unknown;
+    try {
+      resolvedCandidate = await translateIdentifier(item, { [identifier.kind]: value }, signal);
+      resolvedSource = resolvedCandidate.libraryCatalog || getString("review-source-translator");
+    }
+    catch (err) {
+      signal?.throwIfAborted();
+      lastError = err;
+    }
+    if (!resolvedCandidate?.title && (identifier.kind === "PMID" || identifier.kind === "PMCID")) {
+      const ids = { [identifier.kind]: value };
+      for (const [svc, label] of [[EuropePMCService, "Europe PMC"], [OpenAlexService, "OpenAlex"]] as const) {
+        try {
+          const res = await svc.fetch?.({ item, identifiers: ids, isPreprint: false, debug: () => {}, signal });
+          const data = normalizeMetadata(res && svc.transform?.(res as any));
+          if (data?.title) {
+            resolvedCandidate = data;
+            resolvedSource = label;
+            break;
+          }
+        }
+        catch (err) {
+          signal?.throwIfAborted();
+          lastError = err;
+        }
+      }
+    }
+    if (!resolvedCandidate?.title)
+      throw lastError instanceof Error ? lastError : new Error(getString("review-no-data"));
+    candidate = resolvedCandidate;
+    source = resolvedSource;
     if (identifier.kind === "ISBN") {
       blocked = !(candidate.ISBN?.match(/(?:97[89][ -]?)?(?:\d[ -]?){9}[\dX]/gi) || []).some(isbn => isbnEquivalent(value, isbn));
+    }
+    else if (source === "Europe PMC" || source === "OpenAlex") {
+      blocked = false;
     }
     else {
       const pattern = identifier.kind === "PMID" ? /^PMID:\s*(\d+)\s*$/im : /^PMCID:\s*(PMC\d+)\s*$/im;
@@ -305,6 +292,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       blocked = returned.toUpperCase() !== identifier.value.toUpperCase();
     }
   }
+
   finalizeCreatorStyle(original, candidate);
   const conflicts = identityConflicts(original, candidate);
   if (blocked)
@@ -313,48 +301,6 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
   return (reviveSnapshots && isSnapshotItem(item)) ? reviveProposal(proposal, item.itemType) : proposal;
 }
 
-export async function inspectPreprint(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, allowUnpublished = false): Promise<ReviewProposal> {
-  let publishedDOI = "";
-  let preprintLabel = "";
-  let preprintURL = "";
-  if (identifier.kind === "DOI" && isSupportedPreprintDOI(identifier.value)) {
-    const preprintDOI = normalizePreprintDOI(identifier.value) || normalizeDOI(identifier.value);
-    const preRes = await CrossrefService.fetch!({ item, identifiers: { DOI: preprintDOI }, isPreprint: true, debug: () => {}, signal });
-    publishedDOI = (preRes?.message && extractCrossrefPublishedDOI(preRes.message)) || "";
-    if (!publishedDOI && /^10\.1101\//.test(preprintDOI))
-      publishedDOI = await lookupBiorxivPublishedDOI(preprintDOI, signal);
-    const platform = detectPreprintPlatformLabel(preprintDOI).replace(/\s*Preprint$/i, "");
-    preprintLabel = `${platform} ${preprintDOI}`;
-    preprintURL = `https://doi.org/${preprintDOI}`;
-    const unpublishedData = normalizeMetadata(preRes && CrossrefService.transform!(preRes)) || undefined;
-    if (!publishedDOI && allowUnpublished && unpublishedData?.title) {
-      finalizeCreatorStyle(original, unpublishedData);
-      return { itemID: item.id, original, candidate: unpublishedData, identifier, source: preprintLabel, conflicts: identityConflicts(original, unpublishedData, true), blocked: false, changes: reviewChanges(original, unpublishedData) };
-    }
-    if (!publishedDOI)
-      throw new Error(getString("review-preprint-unpublished", { args: { version: preprintDOI } }));
-  }
-  else {
-    const record = await arxivRecord(item, identifier.value, true, signal);
-    if ((!record.doi || /10\.48550\/arxiv\./i.test(record.doi)) && allowUnpublished) {
-      finalizeCreatorStyle(original, record.data);
-      return { itemID: item.id, original, candidate: record.data, identifier, source: `arXiv ${record.id}`, conflicts: identityConflicts(original, record.data, true), blocked: false, changes: reviewChanges(original, record.data) };
-    }
-    if (!record.doi || /10\.48550\/arxiv\./i.test(record.doi))
-      throw new Error(getString("review-preprint-unpublished", { args: { version: record.id } }));
-    publishedDOI = record.doi;
-    preprintLabel = `arXiv ${record.id}`;
-    preprintURL = `https://arxiv.org/abs/${normalizeArxiv(identifier.value)}`;
-  }
-  const resolved = await resolvePublishedCandidate(item, publishedDOI, translateIdentifier, signal);
-  const candidate = resolved.candidate;
-  const candidateSource = resolved.source;
-  if (!candidate?.title)
-    throw new Error(getString("review-no-data"));
-  finalizeCreatorStyle(original, candidate);
-  const blocked = normalizeDOI(candidate.DOI) !== publishedDOI || !["journalArticle", "conferencePaper"].includes(candidate.itemType || "");
-  const conflicts = identityConflicts(original, candidate, true);
-  if (blocked)
-    conflicts.unshift("DOI / itemType");
-  return { itemID: item.id, original, candidate, identifier, source: `${preprintLabel} → ${candidateSource}`, conflicts, blocked, changes: reviewChanges(original, candidate, true), preprintURL };
+export function inspectPreprint(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, allowUnpublished = false): Promise<ReviewProposal> {
+  return inspectPreprintProposal(item, identifier, original, { translateIdentifier, finalizeCreatorStyle }, signal, allowUnpublished);
 }

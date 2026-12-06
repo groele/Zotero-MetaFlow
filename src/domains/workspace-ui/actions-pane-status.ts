@@ -1,8 +1,54 @@
+import { resolveAddonHost } from "../../kernel/host-globals";
+import { getString } from "../../utils/locale";
+
 export type ActionSummaryKey = "clean" | "saved" | "cancelled" | "failed" | "warning";
+export type SidebarActionKind = "check" | "update" | "preprint";
 
 export interface InterpretedActionStatus {
   level: "success" | "warning" | "error";
   summaryKey: ActionSummaryKey;
+}
+
+export interface IdleActionsStatus {
+  level: "idle" | "readonly" | "success" | "warning" | "error";
+  message: string;
+  tooltip?: string;
+  recommendedAction?: SidebarActionKind;
+}
+
+export function resolveIdleActionsStatus(item: Zotero.Item, editable: boolean, onSkip?: (error: unknown) => void): IdleActionsStatus {
+  if (!editable)
+    return { level: "readonly", message: getString("actions-pane-status-readonly") };
+  const inspect = resolveAddonHost()?.kernel?.ports?.get?.("lint-engine")?.inspectDefects;
+  if (typeof inspect === "function") {
+    try {
+      const defects = inspect(item) as ReadonlyArray<{
+        code?: string;
+        level: "error" | "warning" | "suggestion";
+        message?: string;
+        fixAction?: "update" | "format" | "preprint";
+      }>;
+      if (defects.length > 0) {
+        const hasRetracted = defects.some(d => d.code === "editorial-retracted");
+        const hasFormat = defects.some(d => d.fixAction === "format");
+        const hasPreprint = defects.some(d => d.fixAction === "preprint");
+        const hasUpdate = defects.some(d => d.fixAction === "update");
+        return {
+          level: hasRetracted ? "error" : "warning",
+          message: hasRetracted
+            ? getString("diag-editorial-retracted")
+            : getString("actions-pane-status-defects", { args: { count: defects.length } }),
+          tooltip: defects.map(d => d.message).filter(Boolean).join("\n"),
+          recommendedAction: !hasFormat && hasPreprint ? "preprint" : !hasFormat && hasUpdate ? "update" : "check",
+        };
+      }
+      return { level: "success", message: getString("actions-pane-status-healthy"), recommendedAction: "check" };
+    }
+    catch (error) {
+      onSkip?.(error);
+    }
+  }
+  return { level: "idle", message: getString("actions-pane-status-idle"), recommendedAction: "check" };
 }
 
 interface ActionResultSnapshot {

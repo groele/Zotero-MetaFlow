@@ -2,11 +2,15 @@ import type { MetadataService } from "./base-service";
 import { getPref } from "../../../../utils/prefs";
 import { ArxivService } from "./arxiv-service";
 import { CrossrefService } from "./crossref-service";
+import { DataCiteService } from "./datacite-service";
+import { EuropePMCService } from "./europepmc-service";
 import { OpenAlexService } from "./openalex-service";
 import { SemanticScholarService } from "./semantic-scholar-service";
 import { IdentifiersTranslateService, ItemTranslateService, URLTranslateService } from "./translate-service";
 
 export { CrossrefService } from "./crossref-service";
+export { DataCiteService, transformDataCiteWork } from "./datacite-service";
+export { EuropePMCService, transformEuropePMCResult } from "./europepmc-service";
 export { OpenAlexService, transformOpenAlexWork } from "./openalex-service";
 
 export const services: MetadataService<any>[] = [
@@ -18,6 +22,8 @@ export const services: MetadataService<any>[] = [
   CrossrefService,
   ItemTranslateService,
   OpenAlexService,
+  EuropePMCService,
+  DataCiteService,
 
   // Semantic Scholar (promoted dynamically when API key is configured)
   SemanticScholarService,
@@ -32,6 +38,8 @@ const BUILTIN_SERVICE_IDS = new Set([
   CrossrefService.id,
   ItemTranslateService.id,
   OpenAlexService.id,
+  EuropePMCService.id,
+  DataCiteService.id,
   SemanticScholarService.id,
   URLTranslateService.id,
 ]);
@@ -58,6 +66,8 @@ export function getOrderedMetadataServices(allServices: MetadataService<any>[] =
         IdentifiersTranslateService.id,
         ItemTranslateService.id,
         OpenAlexService.id,
+        EuropePMCService.id,
+        DataCiteService.id,
         URLTranslateService.id,
       ]
     : [
@@ -66,6 +76,8 @@ export function getOrderedMetadataServices(allServices: MetadataService<any>[] =
         CrossrefService.id,
         ItemTranslateService.id,
         OpenAlexService.id,
+        EuropePMCService.id,
+        DataCiteService.id,
         SemanticScholarService.id,
         URLTranslateService.id,
       ];

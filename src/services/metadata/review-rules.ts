@@ -29,6 +29,7 @@ export interface ReviewOptions {
 export interface ReviewFeatures {
   signal?: AbortSignal;
   history?: boolean;
+  automatic?: boolean;
   scanPDF?: boolean;
   searchTitle?: boolean;
   creatorsOnly?: boolean;
@@ -36,6 +37,11 @@ export interface ReviewFeatures {
   overwrite?: boolean;
   reviveSnapshots?: boolean;
   preprintMode?: "related" | "in-place";
+  selectProposals?: (
+    proposals: ReviewProposal[],
+    defaults: MetadataDecision[],
+    signal?: AbortSignal,
+  ) => Promise<MetadataDecision[] | false>;
 }
 
 export function reviewRule(
@@ -131,7 +137,14 @@ export function reviewRule(
           failureCodes.set(proposal.itemID, `metadata-auto-${decision.reason!}`);
         }
       }
-      const options = { selections, selectionsByItem: new Map(selections.map(selection => [selection.proposal.itemID, selection])), failures, failureCodes };
+      let finalSelections = selections;
+      if (features.selectProposals && selections.length > 0) {
+        const reviewed = await features.selectProposals(proposals, selections, signal);
+        if (reviewed === false)
+          return false;
+        finalSelections = reviewed;
+      }
+      const options = { selections: finalSelections, selectionsByItem: new Map(finalSelections.map(selection => [selection.proposal.itemID, selection])), failures, failureCodes };
       prepared?.(options);
       return options;
     },

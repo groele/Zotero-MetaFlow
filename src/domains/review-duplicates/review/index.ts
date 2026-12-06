@@ -11,8 +11,10 @@ import {
 } from "../../../services/metadata/review-rules";
 import { isWritableItem } from "../../../utils/item-write-policy";
 import { getString } from "../../../utils/locale";
+import { getPref } from "../../../utils/prefs";
 import { chooseDuplicateBatch, runDuplicateBatch } from "./bulk-review";
 import { applyDuplicateDecision, findDuplicates, reviewDuplicate } from "./duplicates";
+import { MAX_INTERACTIVE_REVIEW_ITEMS, reviewMetadataProposals } from "./metadata-review-panel";
 
 export {
   REVIEW_COMMANDS,
@@ -37,8 +39,14 @@ export async function runReviewCommand(
   ];
   if (!eligible.length)
     return;
-  if (command !== "tool-review-duplicates")
-    return runMetadataReview(command, eligible, integrated, features);
+  if (command !== "tool-review-duplicates") {
+    const interactive = !features.automatic
+      && !features.selectProposals
+      && eligible.length <= MAX_INTERACTIVE_REVIEW_ITEMS
+      && getPref("workflow.interactiveReview" as any, false) === true;
+    const effectiveFeatures = interactive ? { ...features, selectProposals: reviewMetadataProposals } : features;
+    return runMetadataReview(command, eligible, integrated, effectiveFeatures);
+  }
 
   return addon.runner.exclusive(async (signal) => {
     const result = emptyReviewResult(eligible.length);

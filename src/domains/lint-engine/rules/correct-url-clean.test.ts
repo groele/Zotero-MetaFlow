@@ -13,4 +13,9 @@ describe("correct-url-clean", () => {
     expect(cleanTrackingUrl("https://arxiv.org/abs/2403.12345")).toBe("https://arxiv.org/abs/2403.12345");
     expect(cleanTrackingUrl("zotero://select/items/1_ABC")).toBe("zotero://select/items/1_ABC");
   });
+
+  it("strips scholarly publisher campaign and newsletter tracking parameters", () => {
+    expect(cleanTrackingUrl("https://link.springer.com/article/10.1007/s00000?wt_mc=alerts&dgcid=email&cmpid=123&elqTrackId=abc"))
+      .toBe("https://link.springer.com/article/10.1007/s00000");
+  });
 });

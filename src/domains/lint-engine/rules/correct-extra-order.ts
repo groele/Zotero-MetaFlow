@@ -21,9 +21,16 @@ export const CorrectExtraOrder = defineRule({
     const newExtraFields = sortExtraFieldMap(extraFields, zoteroFields);
     const oldKeys = [...extraFields.keys()];
     const newKeys = [...newExtraFields.keys()];
-    const hasOrderChanged = oldKeys.length !== newKeys.length || oldKeys.some((k, i) => k !== newKeys[i]);
+    const hasChanged = oldKeys.length !== newKeys.length
+      || oldKeys.some((k, i) => {
+        if (k !== newKeys[i])
+          return true;
+        const beforeVals = extraFields.get(k) || [];
+        const afterVals = newExtraFields.get(k) || [];
+        return beforeVals.length !== afterVals.length || beforeVals.some((v, j) => v !== afterVals[j]);
+      });
 
-    if (hasOrderChanged) {
+    if (hasChanged) {
       await ztoolkit.ExtraField.replaceExtraFields(item, newExtraFields, { save: false });
     }
   },
@@ -86,5 +93,22 @@ export function sortExtraFieldMap(
     return collator.compare(keyA, keyB);
   });
 
-  return new Map(entries);
+  const deduped = new Map<string, string[]>();
+  for (const [key, values] of entries) {
+    const isDoiKey = key.toLowerCase() === "doi";
+    const seen = new Set<string>();
+    const kept: string[] = [];
+    for (const rawVal of values) {
+      const trimmed = typeof rawVal === "string" ? rawVal.trim() : String(rawVal ?? "").trim();
+      const norm = isDoiKey ? trimmed.toLowerCase() : trimmed;
+      if (norm && seen.has(norm))
+        continue;
+      if (norm)
+        seen.add(norm);
+      kept.push(rawVal);
+    }
+    deduped.set(key, kept);
+  }
+
+  return deduped;
 }

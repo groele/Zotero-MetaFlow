@@ -38,11 +38,17 @@ function applyLocalDiagnosticInspection({ item, report }: Parameters<typeof Tool
       message: defect.message,
       action: defect.fixAction
         ? {
-            label: defect.fixAction === "update" ? getString("rule-tool-update-metadata-menu-item") : getString("menuitem-stdFormatFlow"),
+            label: defect.fixAction === "preprint"
+              ? getString("rule-tool-review-preprint-menu-item")
+              : defect.fixAction === "update"
+                ? getString("rule-tool-update-metadata-menu-item")
+                : getString("menuitem-stdFormatFlow"),
             callback: async () => {
               const current = Zotero.Items.get(item.id);
               if (current && !current.deleted) {
-                if (defect.fixAction === "update")
+                if (defect.fixAction === "preprint")
+                  await addon.hooks.onLintInBatch("tool-review-preprint", [current], { review: true });
+                else if (defect.fixAction === "update")
                   await addon.hooks.onLintInBatch("tool-update-metadata", [current], { review: true });
                 else
                   await addon.hooks.onLintInBatch("standard", [current], { core: true });

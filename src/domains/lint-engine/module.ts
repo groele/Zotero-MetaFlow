@@ -10,7 +10,7 @@ import { logger } from "../../utils/logger";
 import { getPref } from "../../utils/prefs";
 import { onLintInBatch } from "./batch-dispatch";
 import { stopCoreWorkflows } from "./core-workflow";
-import { inspectItemDefects } from "./item-diagnostics";
+import { inspectItemDefects, summarizeItemHealth } from "./item-diagnostics";
 import { Rules } from "./rules";
 
 function isAddonAlive(): boolean {
@@ -65,6 +65,7 @@ export class LintEngineDomainModule implements DomainModule {
       drainAddedItems: () => this.automaticItems.drain(),
       isSavingPhase: () => resolveAddonHost()?.runner?.stats?.phase === "saving",
       inspectDefects: item => inspectItemDefects(item),
+      summarizeHealth: item => summarizeItemHealth(item),
     });
   }
 
@@ -138,6 +139,7 @@ export class LintEngineDomainModule implements DomainModule {
         metadata: async () => (
           getPref("metadata.autoUpdateOnAdded")
             ? await reviewPort?.runReview("tool-review-metadata", items, false, {
+              automatic: true,
               scanPDF: false,
               searchTitle: getPref("workflow.searchTitle") === true,
               repairCreators: getPref("metadata.repairCreators", true) === true,

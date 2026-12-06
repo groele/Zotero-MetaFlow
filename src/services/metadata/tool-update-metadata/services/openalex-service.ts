@@ -12,6 +12,7 @@ export interface OpenAlexWork {
   publication_year?: number;
   publication_date?: string;
   type?: string;
+  is_retracted?: boolean;
   abstract_inverted_index?: Record<string, number[]> | null;
   biblio?: {
     volume?: string | number | null;
@@ -20,6 +21,7 @@ export interface OpenAlexWork {
     last_page?: string | number | null;
   };
   primary_location?: {
+    landing_page_url?: string | null;
     source?: {
       display_name?: string | null;
       issn_l?: string | null;
@@ -27,6 +29,14 @@ export interface OpenAlexWork {
       type?: string | null;
     } | null;
   } | null;
+  locations?: {
+    landing_page_url?: string | null;
+    source?: {
+      display_name?: string | null;
+      issn_l?: string | null;
+      type?: string | null;
+    } | null;
+  }[];
   authorships?: {
     author?: {
       display_name?: string | null;
@@ -140,8 +150,31 @@ export function transformOpenAlexWork(work: OpenAlexWork): TransformedData {
   if (abstractText)
     result.abstractNote = abstractText;
 
+  if (work.is_retracted === true) {
+    result.crossrefEditorial = {
+      incoming: [{ kind: "retracted" }],
+      outgoing: [],
+    };
+  }
+
   result.libraryCatalog = "OpenAlex";
   return result;
+}
+
+export function buildOpenAlexWorkURL(identifiers: { DOI?: string; PMID?: string; PMCID?: string; arXiv?: string }): string | undefined {
+  const doi = normalizeDOI(identifiers.DOI);
+  if (doi)
+    return `https://api.openalex.org/works/https://doi.org/${encodeURIComponent(doi)}`;
+  const pmid = String(identifiers.PMID || "").trim();
+  if (/^\d+$/.test(pmid))
+    return `https://api.openalex.org/works/pmid:${pmid}`;
+  const pmcid = String(identifiers.PMCID || "").trim().toUpperCase();
+  if (/^PMC\d+$/.test(pmcid))
+    return `https://api.openalex.org/works/pmcid:${pmcid}`;
+  const arxiv = String(identifiers.arXiv || "").trim().replace(/^arxiv:/i, "").replace(/v\d+$/i, "");
+  if (/^(?:\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})$/i.test(arxiv))
+    return `https://api.openalex.org/works/https://doi.org/${encodeURIComponent(`10.48550/arxiv.${arxiv.toLowerCase()}`)}`;
+  return undefined;
 }
 
 export const OpenAlexService = defineService<OpenAlexWork>({
@@ -149,16 +182,15 @@ export const OpenAlexService = defineService<OpenAlexWork>({
   lookup: "identifier",
   name: "OpenAlex Service",
   cooldown: 50,
-  shouldApply: ({ identifiers }) => Boolean(identifiers.DOI && normalizeDOI(identifiers.DOI)),
+  shouldApply: ({ identifiers }) => Boolean(buildOpenAlexWorkURL(identifiers)),
 
   async fetch({ identifiers, signal, debug }) {
-    const doi = normalizeDOI(identifiers.DOI);
-    if (!doi)
+    const url = buildOpenAlexWorkURL(identifiers);
+    if (!url)
       return undefined;
 
     const customEmail = String(getPref("metadata.politeEmail" as any, "") || "").trim();
     const mailto = /^[^\s@]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(customEmail) ? customEmail : "gro_ele@163.com";
-    const url = `https://api.openalex.org/works/https://doi.org/${encodeURIComponent(doi)}`;
     debug(`Querying OpenAlex API: ${url}`);
     try {
       const res = await requestServiceGET("openalex", url, {

@@ -29,6 +29,17 @@ const TRACKING_EXACT_KEYS = new Set([
   "ref_url",
   "trkinfo",
   "scid",
+  "dgcid",
+  "wt_mc",
+  "cmpid",
+  "elqtrackid",
+  "s_cid",
+  "hss_channel",
+  "mkt_tok",
+  "oly_anon_id",
+  "oly_enc_id",
+  "vero_id",
+  "wickedid",
 ]);
 
 function isTrackingParam(key: string): boolean {

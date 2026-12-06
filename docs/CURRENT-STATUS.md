@@ -1,6 +1,6 @@
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated: 2026-12-05 · Version **17.5.5**
+Updated: 2026-12-06 · Version **17.6.0**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -21,7 +21,7 @@ This document records the authoritative runtime status, compatibility boundaries
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
 | **L2 Architecture Guard** | `pnpm run guard` | **29** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **148** test files / **923** Vitest cases, including Crossref notice direction, multiple notices, and legacy false-alert cleanup | Real Zotero GUI, live external API quotas |
+| **L3 Unit Tests** | `pnpm run test:unit` | **153** test files / **942** Vitest cases, including multi-tier preprint fallback, DataCite/Europe PMC/OpenAlex multi-ID & retraction, 14+ offline diagnostics, $O(1)$ health column, PMID/ISBN/cross-year duplicate matching, and docked pre-apply review panel | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
 | **Journal pane E2E** | Isolated Zotero test runner | The editorial-notice regression verified that the review workflow saves both notices and the pane renders each DOI link. The broader pane suite reported four passes and six EasyScholar-related failures with its existing HTTP fixtures. | Full GUI E2E and live external service behavior |
 
@@ -46,5 +46,5 @@ This document records the authoritative runtime status, compatibility boundaries
 ## 4. Known P3 Unimplemented Contracts & Backlog
 
 - **`scope: "tag" | "attachment"`**: Declared in `src/services/lint/rule-base.ts` (`@todo unimplemented`) and explicitly skipped in `src/services/lint/runner/execution.ts`.
-- **Pre-save field-by-field diff dialog**: Intentionally not implemented; real-time sidebar defect diagnostics (`actions-pane.ts`) and post-run report views serve as the current inspection UX.
+- **Docked pre-save field-by-field review panel**: Implemented as an opt-in workflow (`workflow.interactiveReview`, off by default for fast unattended batches; up to 15 items per manual review).
 - **Planned rules**: Additional roadmap rules such as `correct-creators-full` remain future work.

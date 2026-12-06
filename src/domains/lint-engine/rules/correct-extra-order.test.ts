@@ -92,4 +92,16 @@ describe("sortMapByZoteroRules", () => {
       "中文字段", // 4️⃣ others
     ]);
   });
+
+  it("deduplicates repeated values per key while preserving first occurrence and distinct values", () => {
+    const map = new Map<string, string[]>([
+      ["DOI", ["10.1000/ABC", "10.1000/abc", "10.1000/def"]],
+      ["PMID", ["12345678", "12345678"]],
+      ["remark", ["Note A", "Note B", "Note A"]],
+    ]);
+    const sorted = sortExtraFieldMap(map, zoteroFields);
+    expect(sorted.get("DOI")).toEqual(["10.1000/ABC", "10.1000/def"]);
+    expect(sorted.get("PMID")).toEqual(["12345678"]);
+    expect(sorted.get("remark")).toEqual(["Note A", "Note B"]);
+  });
 });

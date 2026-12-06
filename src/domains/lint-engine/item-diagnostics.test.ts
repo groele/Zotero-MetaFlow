@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { inspectItemDefects } from "./item-diagnostics";
+import { inspectItemDefects, summarizeItemHealth } from "./item-diagnostics";
 
 vi.mock("../../utils/locale", () => ({
   getString: (id: string, options?: { args?: Record<string, string | number> }) => {
@@ -141,5 +141,75 @@ describe("inspectItemDefects", () => {
     for (const defect of defects) {
       expect(defect.message).not.toMatch(/[\u4E00-\u9FFF]/);
     }
+  });
+
+  it("detects retracted notice, unconverted preprint, invalid ISSN, tracking URL, all-caps title, and ranks health sort keys", () => {
+    const retractedItem = {
+      isRegularItem: () => true,
+      deleted: false,
+      itemType: "journalArticle",
+      getField: (f: string) => ({
+        title: "DEEP LEARNING FOR QUANTUM MATERIALS",
+        DOI: "10.1000/retracted",
+        publicationTitle: "Journal of Tests",
+        ISSN: "1234-5670",
+        url: "https://example.org/paper?utm_source=x&dgcid=y",
+        date: "2024",
+        volume: "1",
+        pages: "1-5",
+        abstractNote: "Abstract",
+        extra: "Editorial Notice: Retracted (10.1000/retraction)",
+      }[f] || ""),
+      getCreators: () => [{ lastName: "Lin", firstName: "Wei", creatorType: "author" }],
+    } as unknown as Zotero.Item;
+
+    const defects = inspectItemDefects(retractedItem);
+    const codes = defects.map(d => d.code);
+    expect(codes).toContain("editorial-retracted");
+    expect(codes).toContain("all-caps-title");
+    expect(codes).toContain("invalid-issn");
+    expect(codes).toContain("tracking-url");
+
+    const preprintItem = {
+      isRegularItem: () => true,
+      deleted: false,
+      itemType: "preprint",
+      getField: (f: string) => ({
+        title: "Preprint Study",
+        DOI: "10.48550/arXiv.2501.12345",
+        url: "https://arxiv.org/abs/2501.12345",
+        date: "2025",
+        abstractNote: "Summary",
+      }[f] || ""),
+      getCreators: () => [{ lastName: "Lin", firstName: "Wei", creatorType: "author" }],
+    } as unknown as Zotero.Item;
+    const preprintDefect = inspectItemDefects(preprintItem).find(d => d.code === "unconverted-preprint");
+    expect(preprintDefect?.fixAction).toBe("preprint");
+
+    const cleanItem = {
+      isRegularItem: () => true,
+      deleted: false,
+      itemType: "journalArticle",
+      getField: (f: string) => ({
+        title: "Clean Paper Title",
+        DOI: "10.1038/s41586-024-00001-1",
+        publicationTitle: "Nature",
+        ISSN: "0028-0836",
+        date: "2024",
+        volume: "1",
+        pages: "1-10",
+        abstractNote: "Abstract",
+      }[f] || ""),
+      getCreators: () => [{ lastName: "Lin", firstName: "Wei", creatorType: "author" }],
+    } as unknown as Zotero.Item;
+
+    const sRetracted = summarizeItemHealth(retractedItem);
+    const sPreprint = summarizeItemHealth(preprintItem);
+    const sClean = summarizeItemHealth(cleanItem);
+    expect(sRetracted.status).toBe("retracted");
+    expect(sPreprint.status).toBe("warning");
+    expect(sClean.status).toBe("healthy");
+    expect(sRetracted.sortKey < sPreprint.sortKey).toBe(true);
+    expect(sPreprint.sortKey < sClean.sortKey).toBe(true);
   });
 });

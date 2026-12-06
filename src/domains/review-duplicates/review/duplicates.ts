@@ -42,7 +42,16 @@ export async function findDuplicates(items: Zotero.Item[], signal?: AbortSignal,
               isPrep = isPreprint(item, extractIdentifiers(item));
             return isPrep;
           },
-          data: { itemType: item.itemType, DOI: String(item.getField("DOI") || ""), title: String(item.getField("title") || ""), date: String(item.getField("date") || ""), url: String(item.getField("url") || ""), creators: creator ? [{ creatorType: "author", ...creator.fieldMode === 1 ? { name: creator.lastName } : { lastName: creator.lastName, firstName: creator.firstName } }] : [] },
+          data: {
+            itemType: item.itemType,
+            DOI: String(item.getField("DOI") || ""),
+            title: String(item.getField("title") || ""),
+            date: String(item.getField("date") || ""),
+            url: String(item.getField("url") || ""),
+            extra: String(item.getField("extra") || ""),
+            ...(item.itemType === "book" || item.itemType === "bookSection" ? { ISBN: String(item.getField("ISBN") || "") } : {}),
+            creators: creator ? [{ creatorType: "author", ...creator.fieldMode === 1 ? { name: creator.lastName } : { lastName: creator.lastName, firstName: creator.firstName } }] : [],
+          },
         });
       }
       if (index % 250 === 0) {

@@ -3,7 +3,7 @@ import { useDialog } from "../../utils/dialog";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { reportPage } from "../../utils/report-view";
-import { createReportActionButtons, createVisualDiffDetails } from "./report-diff";
+import { createReportActionButtons, createReportSummaryBar, createVisualDiffDetails } from "./report-diff";
 import { Rules } from "./rule-registry";
 
 export interface FieldChange {
@@ -61,28 +61,32 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
       fontFamily: "Segoe UI, sans-serif",
       fontSize: "14px",
     },
-    children: [...(summary ? [{ tag: "p", properties: { textContent: summary } } satisfies TagElementProps] : []), ...createReportActionButtons(infos, changes, summary), {
-      tag: "button",
-      properties: {
-        id: "metaref-report-export",
-        textContent: getString("report-export"),
-        onclick: async (event: Event) => {
-          const button = event.currentTarget as HTMLButtonElement;
-          button.disabled = true;
-          try {
-            const path = await new ztoolkit.FilePicker(getString("report-export"), "save", [["JSON", "*.json"]], "metaflow-report.json").open();
-            if (path)
-              await Zotero.File.putContentsAsync(path, JSON.stringify({ reports: infos.map(({ action, ...info }) => info), changes }, null, 2));
-          }
-          catch (error) {
-            button.textContent = getString("report-export-failed");
-            createLogger("reporter").error("Report export failed:", error);
-          }
-          finally {
-            button.disabled = false;
-          }
+    children: [...(summary ? [{ tag: "p", properties: { textContent: summary } } satisfies TagElementProps] : []), createReportSummaryBar(infos, changes), {
+      tag: "div",
+      styles: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" },
+      children: [...createReportActionButtons(infos, changes, summary), {
+        tag: "button",
+        properties: {
+          id: "metaref-report-export",
+          textContent: getString("report-export"),
+          onclick: async (event: Event) => {
+            const button = event.currentTarget as HTMLButtonElement;
+            button.disabled = true;
+            try {
+              const path = await new ztoolkit.FilePicker(getString("report-export"), "save", [["JSON", "*.json"]], "metaflow-report.json").open();
+              if (path)
+                await Zotero.File.putContentsAsync(path, JSON.stringify({ reports: infos.map(({ action, ...info }) => info), changes }, null, 2));
+            }
+            catch (error) {
+              button.textContent = getString("report-export-failed");
+              createLogger("reporter").error("Report export failed:", error);
+            }
+            finally {
+              button.disabled = false;
+            }
+          },
         },
-      },
+      }],
     }, {
       tag: "div",
       styles: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" },

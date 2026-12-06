@@ -308,6 +308,7 @@ declare namespace _ZoteroTypes {
       "workflow.searchTitle": boolean;
       "workflow.reviewDuplicatesOnCheck": boolean;
       "workflow.reviewDuplicatesOnUpdate": boolean;
+      "workflow.interactiveReview": boolean;
       "duplicates.defaultAction": string;
       "duplicates.masterStrategy": string;
       "duplicates.concurrency": number;

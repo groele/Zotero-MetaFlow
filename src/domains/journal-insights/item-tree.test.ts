@@ -35,13 +35,13 @@ it("makes all 61 ranking fields available without enabling writes or making API 
   for (const field of EASYSCHOLAR_FIELD_DEFINITIONS)
     mocks.preferences.set(`easyscholar.fields.${field.key}`, true);
   registerExtraColumns();
-  expect(columns.size).toBe(68);
+  expect(columns.size).toBe(69);
   for (const field of EASYSCHOLAR_FIELD_DEFINITIONS)
     expect(columns.has(field.key === "esi" ? "esiDiscipline" : `easyScholar-${field.key}`), field.key).toBe(true);
   expect(columns.get("easyScholar-impactFactor").columnPickerSubMenu).toBe(true);
   mocks.preferences.set("easyscholar.columns.impactFactor", true);
   registerEasyScholarColumns();
-  expect(columns.size).toBe(68);
+  expect(columns.size).toBe(69);
   expect(columns.get("easyScholar-impactFactor").columnPickerSubMenu).toBe(false);
   mocks.preferences.set("easyscholar.columns.impactFactor", false);
   registerEasyScholarColumns();
@@ -120,4 +120,38 @@ it("registers tldr (撷论) column and provides extracted TL;DR takeaway", () =>
     getField: (key: string) => key === "extra" ? "remark: 用户的个人简记\nTLDR: 真正的文献核心论点" : "",
   } as unknown as Zotero.Item;
   expect(tldrCol.dataProvider(itemWithBoth)).toBe("真正的文献核心论点");
+});
+
+it("registers O(1) metaHealth column with severity sort keys and WeakMap caching", () => {
+  const summarizeHealth = vi.fn((item: any) => item.__health);
+  vi.stubGlobal("addon", {
+    data: { alive: true, config: { addonID: "test" } },
+    kernel: { ports: { get: (id: string) => id === "lint-engine" ? { summarizeHealth } : undefined } },
+  });
+  registerExtraColumns();
+  expect(columns.has("metaHealth")).toBe(true);
+  const col = columns.get("metaHealth");
+  expect(col.columnPickerSubMenu).toBe(true);
+
+  const retracted = {
+    version: 10,
+    isRegularItem: () => true,
+    deleted: false,
+    __health: { status: "retracted", errorCount: 1, warningCount: 0, suggestionCount: 0, total: 1, sortKey: "0|998|998" },
+  } as unknown as Zotero.Item;
+  const healthy = {
+    version: 11,
+    isRegularItem: () => true,
+    deleted: false,
+    __health: { status: "healthy", errorCount: 0, warningCount: 0, suggestionCount: 0, total: 0, sortKey: "9|999|999" },
+  } as unknown as Zotero.Item;
+
+  const v1 = col.dataProvider(retracted);
+  const v2 = col.dataProvider(retracted);
+  const vHealthy = col.dataProvider(healthy);
+  expect(v1).toBe(v2);
+  expect(summarizeHealth).toHaveBeenCalledTimes(2);
+  expect(v1.localeCompare(vHealthy)).toBeLessThan(0);
+  expect(v1).toContain("⛔");
+  expect(vHealthy).toContain("✓");
 });

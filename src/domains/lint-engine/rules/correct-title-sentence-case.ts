@@ -6,6 +6,7 @@ import { getPref } from "../../../utils/prefs";
 import { escapeRegex, functionWords, normalizeBcp47Locale, normalizeLanguageTag } from "../../../utils/str";
 import { applyTitleTerms, compileTitleTerms, loadTitleTerms } from "../../../utils/title-terms";
 import { formatPart } from "./correct-title-chemical-formula";
+import { SCIENTIFIC_TITLE_TERMS } from "./correct-title-sentence-case-terms";
 
 /** =============================  Special Words Begin  ============================= */
 
@@ -103,9 +104,7 @@ const standaloneNames = [...new Set([...geographyWords, ...contriesAndCities, "A
 const standaloneNameMap = new Map(standaloneNames.map(word => [word.toLowerCase(), word]));
 const standaloneNamePattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${standaloneNames.sort((a, b) => b.length - a.length).map(escapeRegex).join("|")})(?![\\p{L}\\p{N}_])`, "giu");
 const scientificTerms = new Map(
-  "COVID CRISPR Cas9 Cas12 Cas12a Cas13 LLM LLMs DNA cDNA mRNA rRNA tRNA siRNA miRNA lncRNA RNA MRI fMRI EEG ECG EMG CT PET VASP DFT TDDFT AIMD XRD XPS TEM HRTEM STEM SEM AFM STM FTIR NMR EPR ESR BET TGA ICP HPLC HER OER ORR NRR MOF MOFs COF COFs ZIF GPU GPUs CPU TPU FPGA CNN CNNs RNN LSTM GNN GNNs GCN GAN VAE NLP RAG BERT GPT PCR qPCR ELISA ATP ADP NADH NADPH ROS HIV SARS MERS WHO IEEE ACM ACS NASA II III IV VI VII VIII IX XI XII"
-    .split(" ")
-    .map(word => [word.toLowerCase(), word]),
+  SCIENTIFIC_TITLE_TERMS.map(word => [word.toLowerCase(), word]),
 );
 let cachedCustomTermsPath = "";
 let cachedCustomTerms: CompiledTitleTerm[] | undefined;

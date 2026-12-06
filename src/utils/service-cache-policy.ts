@@ -31,7 +31,11 @@ export function serviceCacheBytes(): number {
 }
 
 export function serviceCacheTTL(namespace: string): number {
-  return namespace === "easyscholar" || namespace === "crossref"
+  return namespace === "easyscholar"
+    || namespace === "crossref"
+    || namespace === "openalex"
+    || namespace === "datacite"
+    || namespace === "europepmc"
     ? easyScholarCacheHours() * 60 * 60_000
     : namespace === "semantic-scholar"
       ? semanticScholarCacheHours() * 60 * 60_000

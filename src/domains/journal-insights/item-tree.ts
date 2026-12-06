@@ -1,3 +1,4 @@
+import { resolveAddonHost } from "../../kernel/host-globals";
 import { extractTLDRFromItem } from "../../services/metadata/tool-update-metadata/tldr";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { EASYSCHOLAR_FIELD_DEFINITIONS, getEasyScholarFieldMessageID, isEasyScholarFieldEnabled } from "../../utils/easyscholar";
@@ -22,7 +23,42 @@ let rankingCache = new WeakMap<Zotero.Item, {
   values: ReturnType<typeof readJournalRankingValues>;
   merged: ReturnType<typeof journalRankingIndex.readJournalRankingIndex>;
 }>();
+let healthCache = new WeakMap<Zotero.Item, {
+  version: number;
+  fingerprint: string;
+  encoded: string;
+}>();
 const numericFields = new Set(["impactFactor", "impactFactor5Year", "jci", "compoundIF", "comprehensiveIF"]);
+
+function resolveHealthEncoded(item: Zotero.Item): string {
+  if (!addon?.data?.alive || !item || typeof item.isRegularItem !== "function" || !item.isRegularItem() || item.deleted)
+    return "";
+  const summarize = resolveAddonHost()?.kernel?.ports?.get?.("lint-engine")?.summarizeHealth;
+  if (typeof summarize !== "function")
+    return "";
+  const version = typeof (item as any).version === "number" && (item as any).version > 0 ? (item as any).version : 0;
+  const cached = healthCache.get(item);
+  if (version > 0 && cached && cached.version === version)
+    return cached.encoded;
+  const fingerprint = version > 0
+    ? ""
+    : `${item.itemType}|${item.getField?.("title") || ""}|${item.getField?.("DOI") || ""}|${item.getField?.("extra") || ""}|${item.getField?.("date") || ""}|${item.getField?.("url") || ""}`;
+  if (!version && cached && cached.fingerprint === fingerprint)
+    return cached.encoded;
+  const summary = summarize(item);
+  const badge = summary.status === "retracted"
+    ? `⛔ ${getString("health-col-retracted")}`
+    : summary.status === "error"
+      ? `✗ ${summary.errorCount}`
+      : summary.status === "warning"
+        ? `⚠ ${summary.warningCount}`
+        : summary.status === "suggestion"
+          ? `· ${summary.suggestionCount}`
+          : "✓";
+  const encoded = `${summary.sortKey}::${summary.status}::${badge}`;
+  healthCache.set(item, { version, fingerprint, encoded });
+  return encoded;
+}
 
 function mergedRankings(item: Zotero.Item) {
   const extra = String(item.getField("extra") || "");
@@ -85,6 +121,33 @@ export function registerExtraColumns() {
   });
   if (tldrColumn)
     registeredColumns.push(tldrColumn);
+  const healthColumn = Zotero.ItemTreeManager.registerColumn({
+    dataKey: "metaHealth",
+    label: getString("field-meta-health"),
+    columnPickerSubMenu: true,
+    dataProvider: (item, _dataKey) => resolveHealthEncoded(item),
+    renderCell: (_index: number, value: string, column: { className: string }, _first: boolean, doc: Document) => {
+      const cell = doc.createElementNS("http://www.w3.org/1999/xhtml", "span") as HTMLSpanElement;
+      cell.className = `cell ${column.className}`;
+      if (!value)
+        return cell;
+      const parts = value.split("::");
+      const status = parts[1] || "";
+      const display = parts[2] || value;
+      cell.textContent = display;
+      if (status === "retracted" || status === "error")
+        cell.style.color = "var(--accent-red, #dc2626)";
+      else if (status === "warning")
+        cell.style.color = "var(--accent-orange, #d97706)";
+      else if (status === "healthy")
+        cell.style.color = "var(--accent-green, #16a34a)";
+      return cell;
+    },
+    pluginID: addon.data.config.addonID,
+    zoteroPersist: ["width", "hidden", "sortDirection"],
+  });
+  if (healthColumn)
+    registeredColumns.push(healthColumn);
 }
 
 function registerIndexColumns() {
@@ -171,6 +234,7 @@ export function unregisterExtraColumns() {
   indexColumns.clear();
   easyScholarColumns.clear();
   rankingCache = new WeakMap();
+  healthCache = new WeakMap();
   cleanupResourcesSync(easyScholarIDs.map(id => () => Zotero.ItemTreeManager.unregisterColumn(id)), error => logger.error("EasyScholar column cleanup failed:", error));
   cleanupResourcesSync(registeredColumns.splice(0).map(id => () => Zotero.ItemTreeManager.unregisterColumn(id)), error => logger.error("Column cleanup failed:", error));
 }

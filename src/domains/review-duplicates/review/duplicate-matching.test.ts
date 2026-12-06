@@ -86,3 +86,60 @@ it("pre-filters non-selected title candidates by normalized title and year befor
   expect(spy).toHaveBeenCalledTimes(2);
   spy.mockRestore();
 });
+
+it("matches duplicates by PMID, PMCID, and ISBN across books and biomedical items", () => {
+  const records: DuplicateRecord[] = [
+    { id: 1, libraryID: 1, preprint: false, data: { itemType: "journalArticle", extra: "PMID: 38123456" } },
+    { id: 2, libraryID: 1, preprint: false, data: { itemType: "journalArticle", extra: "PMID: 38123456" } },
+    { id: 3, libraryID: 1, preprint: false, data: { itemType: "journalArticle", extra: "PMCID: PMC10987654" } },
+    { id: 4, libraryID: 1, preprint: false, data: { itemType: "journalArticle", extra: "PMCID: pmc10987654" } },
+    { id: 5, libraryID: 1, preprint: false, data: { itemType: "book", ISBN: "978-0-306-40615-7" } },
+    { id: 6, libraryID: 1, preprint: false, data: { itemType: "book", ISBN: "9780306406157" } },
+  ];
+  const pairs = duplicatePairs(new Set([1, 3, 5]), records);
+  expect(pairs).toHaveLength(3);
+  expect(pairs.map(p => p.reason).sort()).toEqual(["isbn", "pmcid", "pmid"]);
+  expect(pairs.every(p => p.mergeable)).toBe(true);
+});
+
+it("detects cross-year preprint and formally published pairs without marking them auto-mergeable", () => {
+  const records: DuplicateRecord[] = [
+    {
+      id: 10,
+      libraryID: 1,
+      preprint: true,
+      data: {
+        itemType: "preprint",
+        title: "Scalable Graph Neural Networks for Materials Discovery",
+        date: "2024",
+        creators: [{ creatorType: "author", lastName: "Chen", firstName: "Lin" }],
+      },
+    },
+    {
+      id: 11,
+      libraryID: 1,
+      preprint: false,
+      data: {
+        itemType: "journalArticle",
+        title: "Scalable Graph Neural Networks for Materials Discovery",
+        date: "2025",
+        DOI: "10.1038/s41524-025-00001-1",
+        creators: [{ creatorType: "author", lastName: "Chen", firstName: "Lin" }],
+      },
+    },
+    {
+      id: 12,
+      libraryID: 1,
+      preprint: false,
+      data: {
+        itemType: "journalArticle",
+        title: "Scalable Graph Neural Networks for Materials Discovery",
+        date: "2028",
+        creators: [{ creatorType: "author", lastName: "Chen", firstName: "Lin" }],
+      },
+    },
+  ];
+  const pairs = duplicatePairs(new Set([10]), records);
+  expect(pairs).toHaveLength(1);
+  expect(pairs[0]).toMatchObject({ left: { id: 10 }, right: { id: 11 }, reason: "preprint-published", mergeable: false });
+});

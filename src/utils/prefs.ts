@@ -25,6 +25,7 @@ export const DEFAULT_PREFS: Partial<PluginPrefsMap> = {
   "workflow.searchTitle": false,
   "workflow.reviewDuplicatesOnCheck": false,
   "workflow.reviewDuplicatesOnUpdate": false,
+  "workflow.interactiveReview": false,
   "duplicates.defaultAction": "cancel",
   "duplicates.masterStrategy": "oldest",
   "duplicates.concurrency": 3,

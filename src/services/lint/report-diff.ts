@@ -2,32 +2,11 @@ import type { TagElementProps } from "zotero-plugin-toolkit";
 import type { FieldChange, ReportInfo } from "./reporter";
 import { ClipboardHelper } from "zotero-plugin-toolkit";
 import { getString } from "../../utils/locale";
+import { createLogger } from "../../utils/logger";
 import { canUndoLastBatch, revertSingleFieldChange, undoLastBatch } from "./batch-undo";
+import { createReportSummaryBar, formatDiffValue, formatReportCSV, formatReportMarkdown } from "./report-export";
 
-export function formatDiffValue(value: unknown): string {
-  if (value === null || value === undefined || value === "")
-    return "(empty)";
-  if (Array.isArray(value)) {
-    if (value.length === 0)
-      return "(empty)";
-    const formatted = value.map((entry) => {
-      if (entry && typeof entry === "object") {
-        const rec = entry as Record<string, unknown>;
-        if (typeof rec.tag === "string")
-          return rec.tag;
-        if (typeof rec.name === "string" && rec.name)
-          return rec.name;
-        if (typeof rec.lastName === "string" || typeof rec.firstName === "string")
-          return [rec.lastName, rec.firstName].filter(Boolean).join(", ");
-      }
-      return typeof entry === "string" ? entry : JSON.stringify(entry);
-    });
-    return formatted.join("; ");
-  }
-  if (typeof value === "string")
-    return value;
-  return JSON.stringify(value, null, 2);
-}
+export { createReportSummaryBar, formatDiffValue, formatReportCSV, formatReportMarkdown };
 
 export function localizeFieldLabel(field: string): string {
   if (!field || field === "itemType" || field === "creators" || field === "tags" || field === "relations")
@@ -134,50 +113,6 @@ export function createVisualDiffDetails(change: FieldChange, onReverted?: () => 
   };
 }
 
-export function formatReportMarkdown(infos: ReportInfo[], changes: FieldChange[], summary?: string): string {
-  const lines: string[] = ["# Zotero MetaFlow Report"];
-  if (summary)
-    lines.push("", `> ${summary}`);
-  lines.push("", `- Records: ${infos.length}`, `- Field changes: ${changes.length}`);
-
-  const itemTitles = new Map<number, string>();
-  for (const info of infos) {
-    if (info.itemID && info.title && !itemTitles.has(info.itemID))
-      itemTitles.set(info.itemID, info.title);
-  }
-
-  if (changes.length > 0) {
-    lines.push("", "## Field Changes");
-    const byItem = new Map<number, FieldChange[]>();
-    for (const c of changes) {
-      const list = byItem.get(c.itemID) ?? [];
-      list.push(c);
-      byItem.set(c.itemID, list);
-    }
-    for (const [itemID, itemChanges] of byItem) {
-      const title = itemTitles.get(itemID) ?? `Item #${itemID}`;
-      lines.push("", `### ${title} (ID: ${itemID})`);
-      for (const c of itemChanges) {
-        const src = c.source ? ` (${c.source})` : "";
-        const state = c.saved ? "saved" : "dry-run";
-        lines.push(`- **${c.field}**${src} [${state}]: \`${formatDiffValue(c.before)}\` -> \`${formatDiffValue(c.after)}\``);
-      }
-    }
-  }
-
-  if (infos.length > 0) {
-    lines.push("", "## Diagnostics & Notes");
-    for (const info of infos) {
-      const level = (info.level || "info").toUpperCase();
-      const title = info.title || (info.itemID ? `Item #${info.itemID}` : "Library");
-      const rule = info.ruleID ? ` [${info.ruleID}]` : "";
-      lines.push(`- **[${level}]** ${title}${rule}: ${info.message || ""}`);
-    }
-  }
-
-  return lines.join("\n");
-}
-
 async function copyMarkdownText(targetEl: HTMLElement | null, text: string): Promise<boolean> {
   const clipboard = targetEl?.ownerDocument?.defaultView?.navigator?.clipboard;
   if (clipboard?.writeText) {
@@ -210,6 +145,56 @@ export function createReportActionButtons(infos: ReportInfo[], changes: FieldCha
         const ok = await copyMarkdownText(btn, formatReportMarkdown(infos, changes, summary));
         if (btn && ok)
           btn.textContent = `${getString("report-export-md")} ✓`;
+      },
+    },
+  }, {
+    tag: "button",
+    properties: {
+      id: "metaref-report-save-md",
+      type: "button",
+      textContent: getString("report-save-md"),
+      onclick: async (event: Event) => {
+        const btn = event.currentTarget as HTMLButtonElement | null;
+        if (!btn || btn.disabled)
+          return;
+        btn.disabled = true;
+        try {
+          const path = await new ztoolkit.FilePicker(getString("report-save-md"), "save", [["Markdown", "*.md"]], "metaflow-report.md").open();
+          if (path)
+            await Zotero.File.putContentsAsync(path, formatReportMarkdown(infos, changes, summary));
+        }
+        catch (error) {
+          btn.textContent = getString("report-export-failed");
+          createLogger("report-diff").error("Markdown export failed:", error);
+        }
+        finally {
+          btn.disabled = false;
+        }
+      },
+    },
+  }, {
+    tag: "button",
+    properties: {
+      id: "metaref-report-export-csv",
+      type: "button",
+      textContent: getString("report-export-csv"),
+      onclick: async (event: Event) => {
+        const btn = event.currentTarget as HTMLButtonElement | null;
+        if (!btn || btn.disabled)
+          return;
+        btn.disabled = true;
+        try {
+          const path = await new ztoolkit.FilePicker(getString("report-export-csv"), "save", [["CSV", "*.csv"]], "metaflow-report.csv").open();
+          if (path)
+            await Zotero.File.putContentsAsync(path, formatReportCSV(infos, changes));
+        }
+        catch (error) {
+          btn.textContent = getString("report-export-failed");
+          createLogger("report-diff").error("CSV export failed:", error);
+        }
+        finally {
+          btn.disabled = false;
+        }
       },
     },
   }];

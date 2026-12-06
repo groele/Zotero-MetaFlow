@@ -332,6 +332,7 @@ pref("workflow.scanPDF", false);
 pref("workflow.searchTitle", false);
 pref("workflow.reviewDuplicatesOnCheck", false);
 pref("workflow.reviewDuplicatesOnUpdate", false);
+pref("workflow.interactiveReview", false);
 pref("duplicates.defaultAction", "cancel");
 pref("duplicates.masterStrategy", "oldest");
 pref("duplicates.concurrency", 3);

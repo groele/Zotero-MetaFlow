@@ -8,14 +8,16 @@ _Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.5.5-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-17.6.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-923%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests Passing](https://img.shields.io/badge/tests-942%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 Installation](#installation) · [✨ Key Highlights](#highlights) · [🛠️ Feature Matrix](#features) · [🚀 Quick Start](#quick-start) · [⚙️ Settings Guide](#settings) · [🛡️ Architecture & Safety](#architecture) · [🌐 Compatibility](#compatibility) · [❓ Troubleshooting & FAQ](#troubleshooting) · [🔗 Flow Series](#series) · [📄 Credits & License](#license)
 
 > [!TIP]
+> **What's New in v17.6.0**: Adds multi-tier verified preprint-to-published fallback (Semantic Scholar + OpenAlex when arXiv XML or Crossref lacks a published DOI), keyless DataCite and Europe PMC providers, OpenAlex multi-identifier (PMID/PMCID/arXiv) & retraction support, 14+ offline item diagnostics with an O(1) sortable Metadata Health column, Extra deduplication, expanded scientific title terms, publisher URL cleaning, PMID/PMCID/ISBN & cross-year preprint-published duplicate matching, an opt-in docked field-by-field pre-apply review panel, and CSV/Markdown report file export.
+>
 > **What's New in v17.5.5**: Distinguishes Crossref notices affecting a work from notices pointing to other works. Journal Insights displays each notice and its DOI, and an online refresh removes legacy false alerts when Crossref confirms the outgoing relation.
 >
 > **What's New in v17.5.4**: Decouples local creator name-style normalization into its own rule (`correct-creators-name-style`), adds user toggles for full-name overwrite protection and authorless initials fallback in Creators settings, and extends name-style formatting to preprint upgrade inspection (`inspectPreprint`).

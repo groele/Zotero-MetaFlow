@@ -1,9 +1,16 @@
+import type { ItemHealthSummary } from "./item-health";
+import { readEditorialNotices } from "../../services/metadata/editorial-notices";
+import { isUnconvertedArxivPreprint, isUnconvertedBiorxivPreprint, isUnrevivedSnapshot } from "../../services/metadata/preprint-status";
 import { isPlaceholderCreator } from "../../services/metadata/review-policy";
 import { extractDOIFromUrl } from "../../services/metadata/tool-update-metadata/identifiers";
 import { sanitizeWebTitle } from "../../services/metadata/tool-update-metadata/policy";
 import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
+import { buildItemHealthSummary, inspectFormatAndIdentifierDefects, isAllCapsEnglishTitle } from "./item-health";
 import { removeTrailingDot } from "./rules/no-title-trailing-dot";
+
+export type { ItemHealthSummary };
+export type DefectFixAction = "update" | "format" | "preprint";
 
 export interface ItemDefect {
   code: string;
@@ -11,7 +18,7 @@ export interface ItemDefect {
   field?: string;
   message: string;
   fixable: boolean;
-  fixAction?: "update" | "format";
+  fixAction?: DefectFixAction;
 }
 
 export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
@@ -35,9 +42,11 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
 
   const title = safeGet("title");
   const primaryDOI = safeGet("DOI");
+  const extraRaw = safeGet("extra");
   const extraDOI = String((typeof ztoolkit !== "undefined" && ztoolkit.ExtraField ? ztoolkit.ExtraField.getExtraField(item, "DOI") : "") || "").trim();
   const rawDOI = primaryDOI || extraDOI;
-  const urlDOI = extractDOIFromUrl(safeGet("url")) || "";
+  const url = safeGet("url");
+  const urlDOI = extractDOIFromUrl(url) || "";
   const creators = item.getCreators?.() || [];
   const publication = safeGet("publicationTitle");
   const date = safeGet("date");
@@ -45,6 +54,61 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
   const issue = safeGet("issue");
   const pages = safeGet("pages");
   const abstractNote = safeGet("abstractNote");
+
+  // 0. Editorial integrity notices (Retraction / Expression of Concern / Correction)
+  if (extraRaw) {
+    for (const notice of readEditorialNotices(extraRaw, rawDOI)) {
+      if (notice.kind === "retracted") {
+        defects.push({
+          code: "editorial-retracted",
+          level: "error",
+          field: "extra",
+          message: getString("diag-editorial-retracted"),
+          fixable: false,
+        });
+      }
+      else if (notice.kind === "concern") {
+        defects.push({
+          code: "editorial-concern",
+          level: "warning",
+          field: "extra",
+          message: getString("diag-editorial-concern"),
+          fixable: false,
+        });
+      }
+      else {
+        defects.push({
+          code: "editorial-correction",
+          level: "suggestion",
+          field: "extra",
+          message: getString("diag-editorial-correction"),
+          fixable: false,
+        });
+      }
+    }
+  }
+
+  // 0b. Unconverted preprint / Unrevived web snapshot
+  if (isUnconvertedArxivPreprint(item) || isUnconvertedBiorxivPreprint(item)) {
+    defects.push({
+      code: "unconverted-preprint",
+      level: "warning",
+      field: "itemType",
+      message: getString("diag-unconverted-preprint"),
+      fixable: true,
+      fixAction: "preprint",
+    });
+  }
+  else if (isUnrevivedSnapshot(item)) {
+    defects.push({
+      code: "unrevived-snapshot",
+      level: "warning",
+      field: "itemType",
+      message: getString("diag-unrevived-snapshot"),
+      fixable: true,
+      fixAction: "update",
+    });
+  }
 
   // 1. Missing DOI on scholarly items
   if (["journalArticle", "preprint"].includes(itemType) && !rawDOI) {
@@ -147,9 +211,19 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
         fixAction: "format",
       });
     }
+    if (isAllCapsEnglishTitle(title)) {
+      defects.push({
+        code: "all-caps-title",
+        level: "suggestion",
+        field: "title",
+        message: getString("diag-all-caps-title"),
+        fixable: true,
+        fixAction: "format",
+      });
+    }
   }
 
-  // 5. Missing publication for journal articles
+  // 5. Missing venue/container fields by item type
   if (itemType === "journalArticle" && !publication) {
     defects.push({
       code: "missing-publication",
@@ -158,6 +232,35 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
       message: getString("diag-missing-publication"),
       fixable: true,
       fixAction: "update",
+    });
+  }
+  else if (itemType === "conferencePaper" && !safeGet("proceedingsTitle") && !safeGet("conferenceName")) {
+    defects.push({
+      code: "missing-conference",
+      level: "warning",
+      field: "proceedingsTitle",
+      message: getString("diag-missing-conference"),
+      fixable: true,
+      fixAction: "update",
+    });
+  }
+  else if (itemType === "bookSection" && !safeGet("bookTitle")) {
+    defects.push({
+      code: "missing-book-title",
+      level: "warning",
+      field: "bookTitle",
+      message: getString("diag-missing-book-title"),
+      fixable: true,
+      fixAction: "update",
+    });
+  }
+  else if (itemType === "thesis" && !safeGet("university")) {
+    defects.push({
+      code: "missing-university",
+      level: "warning",
+      field: "university",
+      message: getString("diag-missing-university"),
+      fixable: false,
     });
   }
 
@@ -204,5 +307,12 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
     });
   }
 
+  // 9. Present ISSN / ISBN checksum & format checks + URL tracking clutter
+  defects.push(...inspectFormatAndIdentifierDefects(safeGet("ISSN"), safeGet("ISBN"), url));
+
   return defects;
+}
+
+export function summarizeItemHealth(item: Zotero.Item): ItemHealthSummary {
+  return buildItemHealthSummary(inspectItemDefects(item));
 }

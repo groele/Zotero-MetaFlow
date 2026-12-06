@@ -3,6 +3,15 @@ import type { Disposable } from "./types";
 export const REVIEW_COMMANDS = ["tool-review-metadata", "tool-review-preprint", "tool-review-duplicates"] as const;
 export type ReviewCommand = typeof REVIEW_COMMANDS[number];
 
+export interface ItemHealthPortSummary {
+  status: "retracted" | "error" | "warning" | "suggestion" | "healthy";
+  errorCount: number;
+  warningCount: number;
+  suggestionCount: number;
+  total: number;
+  sortKey: string;
+}
+
 export interface LintEnginePort {
   runBatch: (
     ruleIDs: string | readonly string[],
@@ -15,10 +24,14 @@ export interface LintEnginePort {
   drainAddedItems: () => Promise<void>;
   isSavingPhase: () => boolean;
   inspectDefects?: (item: Zotero.Item) => ReadonlyArray<{
+    code?: string;
     level: "error" | "warning" | "suggestion";
+    field?: string;
     message: string;
-    fixAction?: "update" | "format";
+    fixable?: boolean;
+    fixAction?: "update" | "format" | "preprint";
   }>;
+  summarizeHealth?: (item: Zotero.Item) => ItemHealthPortSummary;
 }
 
 export interface JournalInsightsPort {

@@ -176,4 +176,10 @@ describe("audit regressions", () => {
     expect(keepOriginalTitle("chi", "zh")).toBe(true);
     expect(keepOriginalTitle("zh_CN", "zh")).toBe(true);
   });
+  it("preserves expanded AI, omics, and eponymous mathematical terms", () => {
+    expect(toSentenceCase("BAYESIAN TRANSFORMER WITH LORA FOR SCRNA-SEQ AND ALPHAFOLD"))
+      .toBe("Bayesian Transformer with LoRA for scRNA-seq and AlphaFold");
+    expect(toSentenceCase("GAUSSIAN MARKOV RANDOM FIELDS AND FOURIER ANALYSIS"))
+      .toBe("Gaussian Markov random fields and Fourier analysis");
+  });
 });

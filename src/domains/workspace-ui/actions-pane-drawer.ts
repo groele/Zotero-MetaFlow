@@ -4,7 +4,7 @@ import { canUndoLastBatch, resolveUndoTargetResult, undoLastBatch } from "../../
 import { isWritableItem } from "../../utils/item-write-policy";
 import { getString } from "../../utils/locale";
 
-export type DrawerActionKind = "check" | "update";
+export type DrawerActionKind = "check" | "update" | "preprint";
 
 export interface DrawerDefect {
   code?: string;
@@ -12,7 +12,7 @@ export interface DrawerDefect {
   field?: string;
   message: string;
   fixable?: boolean;
-  fixAction?: "update" | "format";
+  fixAction?: "update" | "format" | "preprint";
 }
 
 const expandedItemIds = new Set<number>();
@@ -70,12 +70,19 @@ export function resolvePostActionStatus(
   const hasBlockingDefect = defects.some(d => d.level === "error" || d.level === "warning");
   if (outcome.level === "success" && defects.length > 0 && hasBlockingDefect) {
     setDefectsExpanded(item.id, true);
+    const hasRetracted = defects.some(d => d.code === "editorial-retracted");
     return {
-      level: "warning",
-      message: outcome.summaryKey === "saved"
-        ? getString("actions-pane-done-partial", { args: { count: defects.length } })
-        : getString("actions-pane-status-defects", { args: { count: defects.length } }),
-      recommendedAction: defects.some(d => d.fixAction === "update") ? "update" : "check",
+      level: hasRetracted ? "error" : "warning",
+      message: hasRetracted
+        ? getString("diag-editorial-retracted")
+        : outcome.summaryKey === "saved"
+          ? getString("actions-pane-done-partial", { args: { count: defects.length } })
+          : getString("actions-pane-status-defects", { args: { count: defects.length } }),
+      recommendedAction: defects.some(d => d.fixAction === "preprint")
+        ? "preprint"
+        : defects.some(d => d.fixAction === "update")
+          ? "update"
+          : "check",
       defects,
     };
   }
@@ -149,12 +156,22 @@ export function createActionsDrawerElements(doc: Document, options: ActionsDrawe
         row.append(dot, msg);
 
         if (defect.fixable !== false) {
-          const actionKind: DrawerActionKind = defect.fixAction === "update" ? "update" : "check";
+          const actionKind: DrawerActionKind = defect.fixAction === "preprint"
+            ? "preprint"
+            : defect.fixAction === "update"
+              ? "update"
+              : "check";
           const btn = makeEl("button");
           btn.type = "button";
           btn.className = "metaref-defect-fix-btn";
           btn.disabled = disabled;
-          btn.textContent = getString(actionKind === "update" ? "actions-pane-update-short" : "actions-pane-check-short");
+          btn.textContent = getString(
+            actionKind === "preprint"
+              ? "actions-pane-preprint-short"
+              : actionKind === "update"
+                ? "actions-pane-update-short"
+                : "actions-pane-check-short",
+          );
           btn.addEventListener("click", (event) => {
             event.stopPropagation();
             if (!disabled)
