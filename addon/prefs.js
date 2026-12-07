@@ -219,6 +219,7 @@ pref("rule.correct-extra-order", true);
 pref("rule.correct-place-name", true);
 pref("rule.correct-publisher-name", true);
 pref("rule.correct-url-clean", true);
+pref("rule.require-url-last-modified", true);
 pref("rule.correct-abstract-format", true);
 
 // --------------------
@@ -261,6 +262,9 @@ pref("menu.correct-extra-order", true);
 pref("menu.correct-place-name", true);
 pref("menu.correct-publisher-name", true);
 pref("menu.tool-normalize-entities", true);
+pref("menu.tool-convert-item-type", true);
+pref("menu.tool-check-reproducibility", true);
+pref("menu.require-url-last-modified", true);
 
 // --------------------
 // Tool rules settings
@@ -272,6 +276,9 @@ pref("rule.tool-csl-helper", true);
 pref("rule.tool-creators-ext", true);
 pref("rule.tool-get-short-doi", true);
 pref("rule.tool-normalize-entities", true);
+pref("rule.tool-convert-item-type", true);
+pref("rule.tool-check-reproducibility", true);
+pref("rule.tool-check-reproducibility.tag", false);
 pref("rule.tool-query-nature-index", true);
 
 // --------------------

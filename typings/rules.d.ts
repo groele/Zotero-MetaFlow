@@ -27,6 +27,7 @@ type ID =
   | "correct-place-name"
   | "correct-publisher-name"
   | "correct-url-clean"
+  | "require-url-last-modified"
   | "require-doi"
   | "no-doi-prefix"
   | "correct-doi-long"
@@ -69,3 +70,5 @@ type ID =
   | "tool-publication-replace"
   | "tool-clear-all-extra"
   | "tool-normalize-entities"
+  | "tool-convert-item-type"
+  | "tool-check-reproducibility"

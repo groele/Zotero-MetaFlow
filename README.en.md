@@ -4,11 +4,11 @@
 
 _Connect each step of research._
 
-`68 governance rules` · `29 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
+`71 governance rules` · `29 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.7.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-17.8.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-942%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
@@ -16,7 +16,7 @@ _Connect each step of research._
 [📦 Installation](#installation) · [✨ Key Highlights](#highlights) · [🛠️ Feature Matrix](#features) · [🚀 Quick Start](#quick-start) · [⚙️ Settings Guide](#settings) · [🛡️ Architecture & Safety](#architecture) · [🌐 Compatibility](#compatibility) · [❓ Troubleshooting & FAQ](#troubleshooting) · [🔗 Flow Series](#series) · [📄 Credits & License](#license)
 
 > [!TIP]
-> **What's New in v17.7.0**: Integrates core Zotero Name Normalizer capabilities with offline publisher normalization (`correct-publisher-name`), place/US-state folding (`correct-place-name`), enhanced creator initial/spacing normalization, and an interactive library-wide variant clustering & review tool (`tool-normalize-entities`) supporting diacritics, initials, Levenshtein similarity thresholds, and editable canonical targets across authors, journals, publishers, places, and general text fields.
+> **What's New in v17.8.0**: Adds lossless bulk item type conversion (`tool-convert-item-type`) with semantic field mapping and optional Extra preservation, an online-only `HTTP Last-Modified` webpage date enrichment rule (`require-url-last-modified`), and a cached, throttled FORRT FLoRA replication/reproducibility check (`tool-check-reproducibility`).
 >
 > **What's New in v17.5.5**: Distinguishes Crossref notices affecting a work from notices pointing to other works. Journal Insights displays each notice and its DOI, and an online refresh removes legacy false alerts when Crossref confirms the outgoing relation.
 >
@@ -36,7 +36,7 @@ _Connect each step of research._
 
 In academic research, item metadata imported from web databases (e.g., Web of Science, IEEE Xplore, PubMed, arXiv, Google Scholar) or captured through web translators and DOI lookups is often flawed: all-caps or all-lowercase titles, destroyed chemical formulas and sub/superscripts, reversed author names, absent ISO 4 journal abbreviations, missing Impact Factor / quartile rankings, and clutter from duplicate entries.
 
-**Zotero MetaFlow** (part of the Zotero Flow Series productivity suite) is engineered for scholars who demand rigorous reference quality. Grounded in the **modern Zotero 10 ~ 12 architecture**, it unifies **68 automated metadata governance rules** (49 formatting & validation rules + 19 on-demand tools), an **offline ISO 4 LTWA journal abbreviation engine**, **EasyScholar academic ranking indicators**, an exclusive **one-click native bulk deduplication workflow**, **Manuscript vs. Supplementary Information (SI) attachment role decoupling (ZotAssets engine)**, and a **zero-residual-margin collapsible Journal Insights and Actions sidebar** to maintain an immaculate, insight-rich research library.
+**Zotero MetaFlow** (part of the Zotero Flow Series productivity suite) is engineered for scholars who demand rigorous reference quality. Grounded in the **modern Zotero 10 ~ 12 architecture**, it unifies **71 automated metadata governance rules** (50 formatting & validation rules + 21 on-demand tools), an **offline ISO 4 LTWA journal abbreviation engine**, **EasyScholar academic ranking indicators**, an exclusive **one-click native bulk deduplication workflow**, **Manuscript vs. Supplementary Information (SI) attachment role decoupling (ZotAssets engine)**, and a **zero-residual-margin collapsible Journal Insights and Actions sidebar** to maintain an immaculate, insight-rich research library.
 
 > [!NOTE]
 > Zotero MetaFlow is fully standalone and can be used on its own or seamlessly combined with other tools in the Zotero Flow Series (such as RefFlow, MindFlow, ViewFlow, etc.).
@@ -60,7 +60,7 @@ In academic research, item metadata imported from web databases (e.g., Web of Sc
 
 <table>
   <tr>
-    <td align="center" width="50%"><br>🧹<br><br><b>68 Governance Rules</b><br><sub>Casing · formulas · authors · URL · ISSN/ISBN</sub><br><br></td>
+    <td align="center" width="50%"><br>🧹<br><br><b>71 Governance Rules</b><br><sub>Casing · formulas · authors · URL · ISSN/ISBN</sub><br><br></td>
     <td align="center" width="50%"><br>📚<br><br><b>ISO 4 Abbreviations</b><br><sub>JabRef dataset + offline LTWA stemmer</sub><br><br></td>
   </tr>
   <tr>

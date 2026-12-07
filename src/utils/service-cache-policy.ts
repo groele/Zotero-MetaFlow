@@ -36,6 +36,7 @@ export function serviceCacheTTL(namespace: string): number {
     || namespace === "openalex"
     || namespace === "datacite"
     || namespace === "europepmc"
+    || namespace === "flora"
     ? easyScholarCacheHours() * 60 * 60_000
     : namespace === "semantic-scholar"
       ? semanticScholarCacheHours() * 60 * 60_000

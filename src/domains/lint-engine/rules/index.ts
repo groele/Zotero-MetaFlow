@@ -41,7 +41,10 @@ import { RequireLanguage } from "./require-language";
 import { RequireShortTitle } from "./require-short-title";
 import { RequireTitle } from "./require-title";
 import { RequireUniversityPlace } from "./require-university-place";
+import { RequireUrlLastModifiedDate } from "./require-url-last-modified";
+import { ToolCheckReproducibility } from "./tool-check-reproducibility";
 import { ToolCleanExtra } from "./tool-clean-extra";
+import { ToolConvertItemType } from "./tool-convert-item-type";
 import { ToolCreatorsExt } from "./tool-creators-ext";
 import { ToolCSLHelper } from "./tool-csl-extra-helper";
 import { ToolGetShortDOI } from "./tool-get-short-doi";
@@ -88,6 +91,7 @@ const register: Rule<any>[] = [
   CorrectPlaceName,
   CorrectPublisherName,
   CorrectUrlClean,
+  RequireUrlLastModifiedDate,
 
   // Identifiers
   RequireDOI,
@@ -144,6 +148,8 @@ const register: Rule<any>[] = [
   ToolPublicationReplace,
   ToolClearAllExtra,
   ToolNormalizeEntities,
+  ToolConvertItemType,
+  ToolCheckReproducibility,
 ];
 
 registerRuleCatalog(register);

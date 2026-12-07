@@ -660,3 +660,30 @@ normalize-no-variants = 所选条目中未发现可规范化的字段变体。
 normalize-review-summary = 为「{ $field }」检测到 { $count } 组变体。请核对或修改规范目标后应用：
 normalize-review-apply = 应用所选修改
 normalize-review-cancel = 取消
+
+## tool-convert-item-type
+rule-tool-convert-item-type = 批量转换条目类型…
+rule-tool-convert-item-type-menu-item =
+    .label = 批量转换条目类型…
+convert-type-option-target = 目标条目类型：
+convert-type-option-preserve-extra = 将未映射字段保留至 Extra
+
+## require-url-last-modified
+rule-require-url-last-modified =
+    .label = 在线获取网页 HTTP Last-Modified 日期以补全缺失日期
+rule-require-url-last-modified-menu-item =
+    .label = 获取网页 Last-Modified 日期
+rule-require-url-last-modified-menu-field =
+    .label = 获取 Last-Modified 日期（Zotero MetaFlow）
+
+## tool-check-reproducibility
+rule-tool-check-reproducibility = 核验可复现性/重复研究状态 (FORRT FLoRA)
+rule-tool-check-reproducibility-menu-item =
+    .label = 核验可复现性状态 (FORRT FLoRA)
+rule-tool-check-reproducibility-report = FORRT FLoRA：{ $status }（共 { $count } 条重复研究记录）
+reproducibility-status-replicated = 已成功复现
+reproducibility-status-failed-to-replicate = 未能复现
+reproducibility-status-mixed = 复现结果混合
+reproducibility-status-original-study = 原始研究
+reproducibility-status-unknown = 已收录记录
+reproducibility-view-flora = 查看 FLoRA 详情

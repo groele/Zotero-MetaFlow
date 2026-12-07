@@ -215,6 +215,7 @@ declare namespace _ZoteroTypes {
       "rule.correct-place-name": boolean;
       "rule.correct-publisher-name": boolean;
       "rule.correct-url-clean": boolean;
+      "rule.require-url-last-modified": boolean;
       "rule.correct-abstract-format": boolean;
       "rule.tool-update-metadata.option.slient": boolean;
       "rule.tool-update-metadata.option.mode": string;
@@ -249,6 +250,9 @@ declare namespace _ZoteroTypes {
       "menu.correct-place-name": boolean;
       "menu.correct-publisher-name": boolean;
       "menu.tool-normalize-entities": boolean;
+      "menu.tool-convert-item-type": boolean;
+      "menu.tool-check-reproducibility": boolean;
+      "menu.require-url-last-modified": boolean;
       "rule.tool-set-language": boolean;
       "rule.tool-title-guillemet": boolean;
       "rule.tool-clean-extra": boolean;
@@ -256,6 +260,9 @@ declare namespace _ZoteroTypes {
       "rule.tool-creators-ext": boolean;
       "rule.tool-get-short-doi": boolean;
       "rule.tool-normalize-entities": boolean;
+      "rule.tool-convert-item-type": boolean;
+      "rule.tool-check-reproducibility": boolean;
+      "rule.tool-check-reproducibility.tag": boolean;
       "rule.tool-query-nature-index": boolean;
       "cleanExtra": boolean;
       "metadata.autoUpdateOnAdded": boolean;

@@ -253,7 +253,11 @@ export async function requestGET(url: string, options: RequestOptions = {}, sign
   return requestHTTP("GET", url, options, signal);
 }
 
-export async function requestHTTP(method: "GET" | "POST", url: string, options: RequestOptions = {}, signal?: AbortSignal) {
+export async function requestHEAD(url: string, options: RequestOptions = {}, signal?: AbortSignal) {
+  return requestHTTP("HEAD", url, options, signal);
+}
+
+export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, options: RequestOptions = {}, signal?: AbortSignal) {
   let hostname = "";
   try {
     hostname = new URL(url).hostname.toLowerCase();

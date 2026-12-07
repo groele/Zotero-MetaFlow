@@ -659,3 +659,30 @@ normalize-no-variants = No normalizable variants were found in the selected item
 normalize-review-summary = Detected { $count } variant groups for "{ $field }". Review and edit canonical targets before applying:
 normalize-review-apply = Apply Selected
 normalize-review-cancel = Cancel
+
+## tool-convert-item-type
+rule-tool-convert-item-type = Convert Item Type…
+rule-tool-convert-item-type-menu-item =
+    .label = Convert Item Type…
+convert-type-option-target = Target item type:
+convert-type-option-preserve-extra = Preserve unmapped fields in Extra
+
+## require-url-last-modified
+rule-require-url-last-modified =
+    .label = Fill missing webpage dates from HTTP Last-Modified header (online)
+rule-require-url-last-modified-menu-item =
+    .label = Fetch Webpage Last-Modified Date
+rule-require-url-last-modified-menu-field =
+    .label = Fetch Last-Modified Date (Zotero MetaFlow)
+
+## tool-check-reproducibility
+rule-tool-check-reproducibility = Check Replication Status (FORRT FLoRA)
+rule-tool-check-reproducibility-menu-item =
+    .label = Check Replication Status (FORRT FLoRA)
+rule-tool-check-reproducibility-report = FORRT FLoRA: { $status } ({ $count } replication records)
+reproducibility-status-replicated = Replicated
+reproducibility-status-failed-to-replicate = Failed to replicate
+reproducibility-status-mixed = Mixed outcomes
+reproducibility-status-original-study = Original study
+reproducibility-status-unknown = Recorded
+reproducibility-view-flora = View on FLoRA
