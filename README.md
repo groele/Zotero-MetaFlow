@@ -4,11 +4,11 @@
 
 _让研究的每一步衔接起来。 / Connect each step of research._
 
-`65 项治理规则` · `29 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
+`68 项治理规则` · `29 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.6.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-17.7.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-942%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
@@ -16,7 +16,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 [📦 下载安装](#installation) · [✨ 核心亮点](#highlights) · [🛠️ 功能矩阵](#features) · [🚀 快速开始](#quick-start) · [⚙️ 设置详解](#settings) · [🛡️ 架构与安全](#architecture) · [🌐 运行环境](#compatibility) · [❓ 常见问题](#troubleshooting) · [🔗 系列插件](#series) · [📄 致谢与许可](#license)
 
 > [!TIP]
-> **v17.6.0 多源补全、全类型体检与交互审阅全面升级**：新增三阶预印本转正探测（arXiv/Crossref 缺失正式 DOI 时自动经 Semantic Scholar 与 OpenAlex 严校验反查），补齐免密 DataCite（Zenodo/Figshare/数据集与软件）与 Europe PMC（PMID/PMCID）及 OpenAlex 多标识符/撤稿预警；扩展 14+ 维度全类型离线体检与主列表 O(1)「元数据健康」排序列；强化 Extra 同键去重、现代跨学科专有词库、出版商追踪参数清理及 PMID/PMCID/ISBN/跨年预印本-正式版去重识别；新增可选停靠式更新前逐字段审阅面板与报告 CSV/Markdown 文件导出。
+> **v17.7.0 实体与人名变体治理全面增强**：深度整合 Zotero Name Normalizer 核心能力，新增离线「出版商名称规范化」与「出版地与美国州名缩写折叠」规则、强化创作者缩写/间距/变音符号标准化，并新增跨条目「批量规范化字段变体」交互式聚类工具（支持作者、期刊、出版商、出版地及通用文本字段的模糊相似度匹配与人工审阅确认）。
 >
 > **v17.5.5 编辑公告识别修复**：区分原文收到的编辑公告与公告指向的原文。侧栏可列出同一篇文章的多条撤稿、关注声明和更正。再次联网更新时，若 Crossref 证实了旧误报的反向关系，会清理对应记录。
 >
@@ -36,7 +36,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 日常科研中，从各大文献数据库（如 Web of Science、IEEE Xplore、PubMed、arXiv、知网）、浏览器网页剪藏或通过 DOI 批量导入的条目元数据往往良莠不齐：标题全大写或全小写、化学式上下标丢失、作者名颠倒错乱、缺少标准期刊缩写、缺少权威影响因子与分区评级，甚至充斥大量冗余重复项与混乱命名的多 PDF 附件。
 
-**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **65 项自动化元数据治理规则**（47 项格式与校验规则 + 18 项按需工具）、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）与快捷操作面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
+**Zotero MetaFlow**（隶属于 Zotero Flow Series 生产力套件）专为追求高标准文献管理的研究者设计。插件深度立足于 **Zotero 10 ~ 12 现代架构**，融合了 **68 项自动化元数据治理规则**（49 项格式与校验规则 + 19 项按需工具）、**权威 ISO 4 离线期刊缩写引擎**、**EasyScholar 学术指标**、**全库一键无损去重**、**正文与补充材料 (SI) 附件角色智能解耦 (ZotAssets 引擎)** 以及全新的**无残余空白、自适应折叠的侧边栏期刊索引（Journal Insights）与快捷操作面板**，帮助您轻松构建专业、规整、充满学术洞察力的私有文献知识库。
 
 > [!NOTE]
 > 本插件为独立开源项目，不依赖特定环境，可单兵作战，亦可按需与 Zotero Flow 系列其他插件（如 RefFlow、MindFlow、ViewFlow 等）协同使用。
@@ -401,7 +401,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.6.0/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.7.0/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -422,7 +422,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 | **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
 | **验证矩阵**       | **942 项单元测试 + 29 项架构守卫 + 7 项宿主契约检查**（100% 通过）              | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
 | **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
-| **源码版本**       | **v17.6.0**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
+| **源码版本**       | **v17.7.0**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 

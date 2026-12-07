@@ -1,5 +1,6 @@
 import { convert as quote } from "quote-quote";
 import { defineRule } from "../../../services/lint/rule-base";
+import { normalizeCreatorLastName, normalizeCreatorSpacingAndInitials } from "../../../utils/entity-normalizer";
 import { getPref } from "../../../utils/prefs";
 import { getActualField } from "../../../utils/zotero";
 
@@ -96,6 +97,8 @@ export const CorrectCreatorsPunctuation = defineRule({
       if (creator.firstName) {
         let nf = normalizeHyphens(creator.firstName);
         nf = normalizeInterpuncts(nf);
+        if (creator.fieldMode === 0)
+          nf = normalizeCreatorSpacingAndInitials(nf);
         if (nf !== creator.firstName) {
           creator.firstName = nf;
           changed = true;
@@ -104,6 +107,7 @@ export const CorrectCreatorsPunctuation = defineRule({
       if (creator.lastName) {
         let nl = normalizeHyphens(creator.lastName);
         nl = normalizeInterpuncts(nl);
+        nl = normalizeCreatorLastName(nl);
         if (nl !== creator.lastName) {
           creator.lastName = nl;
           changed = true;

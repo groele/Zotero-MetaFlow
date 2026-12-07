@@ -216,6 +216,8 @@ pref("rule.correct-volume-numeral", true);
 pref("rule.correct-bookTitle-sentence-case", true);
 pref("rule.correct-proceedingsTitle-sentence-case", false);
 pref("rule.correct-extra-order", true);
+pref("rule.correct-place-name", true);
+pref("rule.correct-publisher-name", true);
 pref("rule.correct-url-clean", true);
 pref("rule.correct-abstract-format", true);
 
@@ -256,6 +258,9 @@ pref("menu.tool-query-nature-index", true);
 pref("menu.tool-update-easyscholar", true);
 pref("menu.correct-title-punctuation", true);
 pref("menu.correct-extra-order", true);
+pref("menu.correct-place-name", true);
+pref("menu.correct-publisher-name", true);
+pref("menu.tool-normalize-entities", true);
 
 // --------------------
 // Tool rules settings
@@ -266,6 +271,7 @@ pref("rule.tool-clean-extra", true);
 pref("rule.tool-csl-helper", true);
 pref("rule.tool-creators-ext", true);
 pref("rule.tool-get-short-doi", true);
+pref("rule.tool-normalize-entities", true);
 pref("rule.tool-query-nature-index", true);
 
 // --------------------

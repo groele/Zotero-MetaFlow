@@ -629,3 +629,33 @@ rule-correct-identifier-format =
 rule-correct-identifier-format-description = Normalizes ISSN (XXXX-XXXX) and ISBN prefixes, fullwidth characters, and uppercase check digits, and warns when a checksum is invalid.
 rule-correct-identifier-format-invalid-issn = Invalid ISSN check digit ({ $value }); please verify.
 rule-correct-identifier-format-invalid-isbn = Invalid ISBN check digit ({ $value }); please verify.
+
+## correct-publisher-name
+rule-correct-publisher-name =
+    .label = Normalize publisher names and corporate suffixes
+rule-correct-publisher-name-menu-item =
+    .label = Normalize publisher names
+rule-correct-publisher-name-menu-field =
+    .label = Normalize publisher (Zotero MetaFlow)
+
+## correct-place-name
+rule-correct-place-name =
+    .label = Normalize place names and US state abbreviations
+rule-correct-place-name-menu-item =
+    .label = Normalize place names
+rule-correct-place-name-menu-field =
+    .label = Normalize place (Zotero MetaFlow)
+
+## tool-normalize-entities
+rule-tool-normalize-entities = Normalize Field Variants…
+rule-tool-normalize-entities-menu-item =
+    .label = Normalize Field Variants (Authors, Publishers, Places, Journals)…
+normalize-field-creators = Creators (Authors / Editors)
+normalize-option-field = Target field:
+normalize-option-threshold = Similarity threshold (0.50–1.00):
+normalize-option-diacritics = Group diacritic variants (e.g. Martínez / Martinez)
+normalize-option-initials = Group author initial variants (e.g. Smith, J. / Smith, John)
+normalize-no-variants = No normalizable variants were found in the selected items.
+normalize-review-summary = Detected { $count } variant groups for "{ $field }". Review and edit canonical targets before applying:
+normalize-review-apply = Apply Selected
+normalize-review-cancel = Cancel

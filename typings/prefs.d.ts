@@ -212,6 +212,8 @@ declare namespace _ZoteroTypes {
       "rule.correct-bookTitle-sentence-case": boolean;
       "rule.correct-proceedingsTitle-sentence-case": boolean;
       "rule.correct-extra-order": boolean;
+      "rule.correct-place-name": boolean;
+      "rule.correct-publisher-name": boolean;
       "rule.correct-url-clean": boolean;
       "rule.correct-abstract-format": boolean;
       "rule.tool-update-metadata.option.slient": boolean;
@@ -244,12 +246,16 @@ declare namespace _ZoteroTypes {
       "menu.tool-update-easyscholar": boolean;
       "menu.correct-title-punctuation": boolean;
       "menu.correct-extra-order": boolean;
+      "menu.correct-place-name": boolean;
+      "menu.correct-publisher-name": boolean;
+      "menu.tool-normalize-entities": boolean;
       "rule.tool-set-language": boolean;
       "rule.tool-title-guillemet": boolean;
       "rule.tool-clean-extra": boolean;
       "rule.tool-csl-helper": boolean;
       "rule.tool-creators-ext": boolean;
       "rule.tool-get-short-doi": boolean;
+      "rule.tool-normalize-entities": boolean;
       "rule.tool-query-nature-index": boolean;
       "cleanExtra": boolean;
       "metadata.autoUpdateOnAdded": boolean;

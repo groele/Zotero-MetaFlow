@@ -16,8 +16,10 @@ import { CorrectExtraOrder } from "./correct-extra-order";
 import { CorrectIdentifierFormat } from "./correct-identifier-format";
 import { CorrectPagesConnector } from "./correct-pages-connector";
 import { CorrectPagesRange } from "./correct-pages-range";
+import { CorrectPlaceName } from "./correct-place-name";
 import { CorrectPublicationTitleAlias } from "./correct-publication-title-alias";
 import { CorrectPublicationTitleCase } from "./correct-publication-title-case";
+import { CorrectPublisherName } from "./correct-publisher-name";
 import { CorrectCreatorsPunctuation, CorrectTitlePunctuation } from "./correct-punctuation";
 import { CorrectThesisType } from "./correct-thesis-type";
 import { CorrectTitleChemicalFormula } from "./correct-title-chemical-formula";
@@ -44,6 +46,7 @@ import { ToolCreatorsExt } from "./tool-creators-ext";
 import { ToolCSLHelper } from "./tool-csl-extra-helper";
 import { ToolGetShortDOI } from "./tool-get-short-doi";
 import { ToolClearAllExtra, ToolCreatorsStyle, ToolCreatorsSwap, ToolPublicationReplace, ToolTitleReplace } from "./tool-library-maintenance";
+import { ToolNormalizeEntities } from "./tool-normalize-entities";
 import { ToolQueryESI } from "./tool-query-esi";
 import { ToolQueryNatureIndex } from "./tool-query-nature-index";
 import { ToolSetLanguage } from "./tool-set-language";
@@ -82,6 +85,8 @@ const register: Rule<any>[] = [
   CorrectAbstractFormat,
   CorrectDateFormat,
   CorrectExtraOrder,
+  CorrectPlaceName,
+  CorrectPublisherName,
   CorrectUrlClean,
 
   // Identifiers
@@ -138,6 +143,7 @@ const register: Rule<any>[] = [
   ToolTitleReplace,
   ToolPublicationReplace,
   ToolClearAllExtra,
+  ToolNormalizeEntities,
 ];
 
 registerRuleCatalog(register);

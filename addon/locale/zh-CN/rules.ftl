@@ -630,3 +630,33 @@ rule-correct-identifier-format =
 rule-correct-identifier-format-description = 统一 ISSN（XXXX-XXXX）与 ISBN 的连字符、全角数字和末位大写 X，并在发现无效校验位时在报告中告警。
 rule-correct-identifier-format-invalid-issn = ISSN 校验位无效（{ $value }），请核对期刊号。
 rule-correct-identifier-format-invalid-isbn = ISBN 校验位无效（{ $value }），请核对书号。
+
+## correct-publisher-name
+rule-correct-publisher-name =
+    .label = 规范化出版商名称与机构后缀
+rule-correct-publisher-name-menu-item =
+    .label = 规范化出版商名称
+rule-correct-publisher-name-menu-field =
+    .label = 规范化出版商（Zotero MetaFlow）
+
+## correct-place-name
+rule-correct-place-name =
+    .label = 规范化出版地名称与美国州名缩写
+rule-correct-place-name-menu-item =
+    .label = 规范化出版地名称
+rule-correct-place-name-menu-field =
+    .label = 规范化出版地（Zotero MetaFlow）
+
+## tool-normalize-entities
+rule-tool-normalize-entities = 批量规范化字段变体…
+rule-tool-normalize-entities-menu-item =
+    .label = 批量规范化字段变体（作者 / 出版商 / 出版地 / 期刊）…
+normalize-field-creators = 创作者（作者 / 编者）
+normalize-option-field = 目标字段：
+normalize-option-threshold = 相似度阈值（0.50–1.00）：
+normalize-option-diacritics = 归并变音符号差异（如 Martínez / Martinez）
+normalize-option-initials = 归并作者缩写与全名变体（如 Smith, J. / Smith, John）
+normalize-no-variants = 所选条目中未发现可规范化的字段变体。
+normalize-review-summary = 为「{ $field }」检测到 { $count } 组变体。请核对或修改规范目标后应用：
+normalize-review-apply = 应用所选修改
+normalize-review-cancel = 取消

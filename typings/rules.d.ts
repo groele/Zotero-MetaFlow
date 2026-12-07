@@ -24,6 +24,8 @@ type ID =
   | "correct-abstract-format"
   | "correct-date-format"
   | "correct-extra-order"
+  | "correct-place-name"
+  | "correct-publisher-name"
   | "correct-url-clean"
   | "require-doi"
   | "no-doi-prefix"
@@ -66,3 +68,4 @@ type ID =
   | "tool-title-replace"
   | "tool-publication-replace"
   | "tool-clear-all-extra"
+  | "tool-normalize-entities"
