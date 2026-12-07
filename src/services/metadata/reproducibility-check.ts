@@ -1,4 +1,5 @@
-import { parseResponseJSON, requestServiceGET } from "../../utils/http";
+import { parseResponseJSON, requestHTTP } from "../../utils/http";
+import { md5Hex } from "../../utils/md5";
 import { withThrottle } from "../../utils/throttle";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
@@ -11,100 +12,190 @@ export interface ReproducibilityResult {
   summaryUrl?: string;
 }
 
+interface FloraOutcomeEntry {
+  doi?: string;
+  outcome?: string;
+  url?: string;
+}
+
+interface FloraArticle {
+  doi?: string;
+  title?: string;
+  url?: string;
+  record?: {
+    stats?: { n_replications?: number; n_originals?: number; n_reproductions?: number };
+    replications?: FloraOutcomeEntry[];
+    originals?: FloraOutcomeEntry[];
+    reproductions?: FloraOutcomeEntry[];
+  };
+}
+
+interface PrefixLookupResponse {
+  results?: Record<string, FloraArticle[]>;
+}
+
+const FLORA_PREFIX_ENDPOINT = "https://rep-api.forrt.org/v1/prefix-lookup";
+const PREFIX_BATCH_SIZE = 25;
+const MEMORY_CACHE_LIMIT = 1024;
 const memoryCache = new Map<string, ReproducibilityResult | null>();
-const MEMORY_CACHE_LIMIT = 512;
 
 export function clearReproducibilityCache() {
   memoryCache.clear();
 }
 
-function mapStatusString(raw: string): ReplicationStatus {
+export function doiMd5Prefix(doi: string): string {
+  return md5Hex(doi.toLowerCase()).slice(0, 3);
+}
+
+function setMemoryCache(doi: string, result: ReproducibilityResult | null) {
+  if (memoryCache.size >= MEMORY_CACHE_LIMIT)
+    memoryCache.delete(memoryCache.keys().next().value!);
+  memoryCache.set(doi, result);
+}
+
+function mapOutcomeString(raw: string): ReplicationStatus {
   const norm = raw.trim().toLowerCase();
   if (!norm)
     return "unknown";
-  if (norm.includes("fail") || norm.includes("not replicated") || norm.includes("null"))
+  if (norm === "failed" || norm.includes("fail") || norm.includes("not replicated") || norm.includes("refut"))
     return "failed-to-replicate";
-  if (norm.includes("mix") || norm.includes("partial"))
+  if (norm === "mixed" || norm.includes("mix") || norm.includes("partial"))
     return "mixed";
-  if (norm.includes("replicated") || norm.includes("success") || norm.includes("confirm"))
+  if (norm === "successful" || norm.includes("replicated") || norm.includes("success") || norm.includes("confirm"))
     return "replicated";
   if (norm.includes("original"))
     return "original-study";
   return "unknown";
 }
 
-export function extractFloraStatus(payload: unknown, doi: string): ReproducibilityResult | null {
-  if (!payload || typeof payload !== "object")
-    return null;
-
-  const record = payload as Record<string, unknown>;
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray(record.replications)
-      ? record.replications
-      : Array.isArray(record.outcomes)
-        ? record.outcomes
-        : null;
-
-  if (list) {
-    if (!list.length)
-      return null;
-    const statuses = list
-      .map(entry => (entry && typeof entry === "object" ? mapStatusString(String((entry as Record<string, unknown>).outcome || (entry as Record<string, unknown>).status || "")) : "unknown"))
-      .filter(s => s !== "unknown");
-    const unique = new Set(statuses);
-    const status: ReplicationStatus = unique.size > 1
-      ? "mixed"
-      : unique.size === 1
-        ? [...unique][0]
-        : "replicated";
-    const first = list[0] as Record<string, unknown>;
-    const summaryUrl = typeof record.url === "string"
-      ? record.url
-      : typeof first?.url === "string"
-        ? first.url
-        : undefined;
-    return { doi, status, replicationCount: list.length, summaryUrl };
-  }
-
-  const rawStatus = String(record.status || record.outcome || "").trim();
-  const count = Number(record.replicationCount ?? record.count ?? (rawStatus ? 1 : 0));
-  if (!rawStatus && !count)
-    return null;
-
-  return {
-    doi,
-    status: mapStatusString(rawStatus),
-    replicationCount: Number.isFinite(count) && count > 0 ? count : 1,
-    summaryUrl: typeof record.url === "string" ? record.url : undefined,
-  };
+function aggregateOutcomes(entries: FloraOutcomeEntry[]): ReplicationStatus {
+  const statuses = entries
+    .map(e => mapOutcomeString(String(e.outcome || "")))
+    .filter(s => s !== "unknown");
+  const unique = new Set(statuses);
+  if (unique.size > 1 || unique.has("mixed"))
+    return "mixed";
+  if (unique.size === 1)
+    return [...unique][0];
+  return "unknown";
 }
 
-const throttledFloraGET = withThrottle(
-  (url: string, signal?: AbortSignal) => requestServiceGET("flora", url, { responseType: "json", timeout: 8000, successCodes: false }, signal),
+export function extractFloraArticleResult(article: FloraArticle, doi: string): ReproducibilityResult | null {
+  const rec = article?.record;
+  if (!rec)
+    return null;
+
+  const replications = Array.isArray(rec.replications) ? rec.replications : [];
+  const reproductions = Array.isArray(rec.reproductions) ? rec.reproductions : [];
+  const originals = Array.isArray(rec.originals) ? rec.originals : [];
+  const stats = rec.stats;
+
+  const nRep = stats?.n_replications ?? replications.length;
+  const nRepro = stats?.n_reproductions ?? reproductions.length;
+  const nOrig = stats?.n_originals ?? originals.length;
+
+  const summaryUrl = article.url
+    || replications.find(r => r.url)?.url
+    || reproductions.find(r => r.url)?.url
+    || originals.find(o => o.url)?.url;
+
+  if (nRep > 0 || replications.length > 0) {
+    return {
+      doi,
+      status: aggregateOutcomes(replications),
+      replicationCount: nRep || replications.length,
+      summaryUrl,
+    };
+  }
+  if (nRepro > 0 || reproductions.length > 0) {
+    return {
+      doi,
+      status: aggregateOutcomes(reproductions),
+      replicationCount: nRepro || reproductions.length,
+      summaryUrl,
+    };
+  }
+  if (nOrig > 0 || originals.length > 0) {
+    return {
+      doi,
+      status: "original-study",
+      replicationCount: nOrig || originals.length,
+      summaryUrl,
+    };
+  }
+  return null;
+}
+
+const throttledFloraPOST = withThrottle(
+  (prefixes: string[], signal?: AbortSignal) => requestHTTP(
+    "POST",
+    FLORA_PREFIX_ENDPOINT,
+    {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prefixes }),
+      responseType: "json",
+      timeout: 10_000,
+      successCodes: false,
+    },
+    signal,
+  ),
   500,
-  (_url, signal) => signal,
+  (_prefixes, signal) => signal,
 );
+
+/** Batch-prefetches FORRT FLoRA replication records for all DOIs using 3-char MD5 prefixes. */
+export async function prefetchReproducibilityStatuses(rawDois: string[], signal?: AbortSignal): Promise<void> {
+  const byPrefix = new Map<string, string[]>();
+  for (const raw of rawDois) {
+    const doi = normalizeDOI(raw);
+    if (!doi || memoryCache.has(doi))
+      continue;
+    const prefix = doiMd5Prefix(doi);
+    const list = byPrefix.get(prefix) || [];
+    if (!list.includes(doi)) {
+      list.push(doi);
+      byPrefix.set(prefix, list);
+    }
+  }
+
+  const allPrefixes = [...byPrefix.keys()];
+  for (let i = 0; i < allPrefixes.length; i += PREFIX_BATCH_SIZE) {
+    signal?.throwIfAborted();
+    const chunk = allPrefixes.slice(i, i + PREFIX_BATCH_SIZE);
+    try {
+      const response = await throttledFloraPOST(chunk, signal);
+      const status = Number((response as { status?: number })?.status || 0);
+      if (status < 200 || status >= 400)
+        continue;
+      const payload = parseResponseJSON<PrefixLookupResponse>(response);
+      const results = payload?.results || {};
+      for (const prefix of chunk) {
+        const articles = Array.isArray(results[prefix]) ? results[prefix] : [];
+        const articleMap = new Map<string, FloraArticle>();
+        for (const article of articles) {
+          const articleDoi = normalizeDOI(article.doi);
+          if (articleDoi)
+            articleMap.set(articleDoi, article);
+        }
+        for (const doi of byPrefix.get(prefix) || []) {
+          const matched = articleMap.get(doi);
+          setMemoryCache(doi, matched ? extractFloraArticleResult(matched, doi) : null);
+        }
+      }
+    }
+    catch {
+      // Fail gracefully when offline or endpoint is unreachable.
+    }
+  }
+}
 
 export async function checkReproducibilityStatus(rawDoi: string, signal?: AbortSignal): Promise<ReproducibilityResult | null> {
   const doi = normalizeDOI(rawDoi);
   if (!doi)
     return null;
 
-  if (memoryCache.has(doi))
-    return memoryCache.get(doi)!;
+  if (!memoryCache.has(doi))
+    await prefetchReproducibilityStatuses([doi], signal);
 
-  try {
-    const url = `https://forrt.org/flora-api/v1/replications?doi=${encodeURIComponent(doi)}`;
-    const response = await throttledFloraGET(url, signal);
-    const status = Number((response as { status?: number })?.status || 0);
-    const result = status >= 200 && status < 400 ? extractFloraStatus(parseResponseJSON(response), doi) : null;
-    if (memoryCache.size >= MEMORY_CACHE_LIMIT)
-      memoryCache.delete(memoryCache.keys().next().value!);
-    memoryCache.set(doi, result);
-    return result;
-  }
-  catch {
-    return null;
-  }
+  return memoryCache.get(doi) ?? null;
 }

@@ -1,5 +1,5 @@
 import { defineRule } from "../../../services/lint/rule-base";
-import { checkReproducibilityStatus } from "../../../services/metadata/reproducibility-check";
+import { checkReproducibilityStatus, prefetchReproducibilityStatuses } from "../../../services/metadata/reproducibility-check";
 import { getString } from "../../../utils/locale";
 import { getPref } from "../../../utils/prefs";
 
@@ -7,8 +7,16 @@ export const ToolCheckReproducibility = defineRule({
   id: "tool-check-reproducibility",
   category: "tool",
   scope: "item",
-  cooldown: 500,
-  timeout: 10_000,
+  cooldown: 0,
+  timeout: 15_000,
+  async prepare({ items, signal }) {
+    const dois = items
+      .map(item => String(item.getField("DOI", false, true) || "").trim())
+      .filter(Boolean);
+    if (dois.length)
+      await prefetchReproducibilityStatuses(dois, signal);
+    return {};
+  },
   async apply({ item, report, signal }) {
     const doi = String(item.getField("DOI", false, true) || "").trim();
     if (!doi)
