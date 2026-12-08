@@ -1,5 +1,6 @@
 import type { PluginKernel } from "../kernel/plugin-kernel";
 import type { BridgeModule, Disposable } from "../kernel/types";
+import { redrawItemValues } from "../utils/item-value-refresh";
 
 function isAddonAlive(): boolean {
   return typeof addon === "undefined" || !addon?.data || Boolean(addon.data.alive);
@@ -38,6 +39,11 @@ export class ItemSyncBridge implements BridgeModule {
           return;
         return this.kernel.ports.get("journal-insights")?.refreshPane([...itemIDs]);
       }),
+      this.kernel.bus.on("runner:batch-finished", () => {
+        if (!this.active)
+          return;
+        return this.flushPendingModifies();
+      }),
     );
   }
 
@@ -55,6 +61,7 @@ export class ItemSyncBridge implements BridgeModule {
       }
       const batchIDs = [...this.pendingModifyIDs];
       this.pendingModifyIDs.clear();
+      await redrawItemValues(batchIDs);
       await this.kernel.ports.get("journal-insights")?.refreshPane(batchIDs);
       if (this.active && isAddonAlive()) {
         const uiPort = this.kernel.ports.get("workspace-ui");

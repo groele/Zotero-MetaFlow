@@ -1,15 +1,16 @@
+import type { ServiceNamespace, ServiceNamespaceStats } from "./service-cache-policy";
 import { resolveZoteroHost } from "../kernel/host-globals";
 import { recordCacheAuditEvent } from "./cache-audit";
 import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
 import { cacheMutation } from "./cache-mutation";
 import { API_CACHE_FILE, ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "./cache-paths";
 import { createLogger } from "./logger";
-import { SERVICE_CACHE_ENTRY_BYTES, SERVICE_CACHE_TTL, serviceCacheBytes, serviceCacheLimit, serviceCacheTTL } from "./service-cache-policy";
+import { createEmptyNamespaceStats, SERVICE_CACHE_ENTRY_BYTES, SERVICE_CACHE_KEY_RE, SERVICE_CACHE_TTL, serviceCacheBytes, serviceCacheLimit, serviceCacheTTL } from "./service-cache-policy";
+
+export type { ServiceNamespace, ServiceNamespaceStats };
 
 interface StoredResponse { status: number; response: string; responseText?: string }
 interface Entry { expires: number; value?: StoredResponse; alias?: string }
-export type ServiceNamespace = "easyscholar" | "semantic-scholar" | "crossref";
-export interface ServiceNamespaceStats { entries: number; bytes: number }
 const logger = createLogger("service-cache");
 const textEncoder = new TextEncoder();
 const entries = new Map<string, Entry>();
@@ -27,7 +28,7 @@ let queuedRevision = -1;
 let readOnly = false;
 let writeBlocked = false;
 let writeFailed = false;
-const validKey = /^(?:easyscholar|semantic-scholar|crossref):[a-f0-9]{32}$/;
+const validKey = SERVICE_CACHE_KEY_RE;
 function path() {
   const host = resolveZoteroHost();
   return typeof IOUtils !== "undefined" && host?.Profile?.dir ? PathUtils.join(metaflowCacheDirectory(), API_CACHE_FILE) : undefined;
@@ -338,11 +339,7 @@ export function resetServiceCacheSession() {
 
 export async function getServiceCacheStatus() {
   await load();
-  const namespaces: Record<ServiceNamespace, ServiceNamespaceStats> = {
-    "easyscholar": { entries: 0, bytes: 0 },
-    "semantic-scholar": { entries: 0, bytes: 0 },
-    "crossref": { entries: 0, bytes: 0 },
-  };
+  const namespaces = createEmptyNamespaceStats();
   for (const key of entries.keys()) {
     const ns = key.slice(0, key.indexOf(":")) as ServiceNamespace;
     if (ns in namespaces) {

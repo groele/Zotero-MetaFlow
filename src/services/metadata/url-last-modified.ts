@@ -62,6 +62,7 @@ export async function fetchUrlLastModifiedDate(rawUrl: string, signal?: AbortSig
     return formatted;
   }
   catch {
+    signal?.throwIfAborted();
     return "";
   }
 }

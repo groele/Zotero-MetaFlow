@@ -1,10 +1,12 @@
 import type { TransformedData } from "../../../services/metadata/tool-update-metadata/services/base-service";
 import type { DuplicatePair, DuplicateRecord } from "./duplicate-matching";
 import type { MasterStrategy } from "./duplicate-policy";
+import { resolveAddonHost } from "../../../kernel/host-globals";
 import { isNonDuplicate, markNonDuplicate, transferNonDuplicates } from "../../../services/duplicates/non-duplicates";
 import { assertReviewFresh } from "../../../services/metadata/review-apply";
 import { REVIEW_FIELDS } from "../../../services/metadata/review-policy";
 import { extractIdentifiers, isPreprint } from "../../../services/metadata/tool-update-metadata/identifiers";
+import { redrawItemValues } from "../../../utils/item-value-refresh";
 import { getString } from "../../../utils/locale";
 import { getPref } from "../../../utils/prefs";
 import { isFieldValidForItemType } from "../../../utils/zotero";
@@ -249,6 +251,8 @@ export async function applyDuplicateDecision(decision: DuplicateDecision, signal
       // The native merge opens its own transaction; wrapping it queues a transaction against itself.
       await Zotero.Items.merge(master, [other]);
       transferNonDuplicates(master, other);
+      await redrawItemValues([master.id]);
+      await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([master.id]);
     }
   }
   catch (error) {

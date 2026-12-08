@@ -13,6 +13,7 @@ import { clearStoredServiceCache } from "../../utils/service-cache-storage";
 import { clearSupplementalJournalCache } from "../../utils/supplemental-journals";
 import { refreshCacheUsage, setupCacheSettings } from "./cache-settings";
 import { setupCustomDataFiles } from "./custom-data-settings";
+import { setupDiagnosticActions } from "./diagnostic-ui";
 import { setupJournalDatabases, setupJournalShareSettings } from "./journal-database-settings";
 import { setupAbbreviationSettings, setupIntegrationStatus } from "./settings-abbrev";
 import { organizeSettingsModules, setupFunctionCards } from "./settings-cards";
@@ -112,6 +113,7 @@ export function registerPrefsScripts(_window: Window) {
   setupShortcutInputs(pane);
   setupSettingsPanel(pane);
   setupBatchFeedback(pane);
+  setupDiagnosticActions(pane);
   setupCacheSettings(pane);
 
   // 2. API 缓存清理动作

@@ -1,7 +1,7 @@
 import type { BatchResult } from "../../services/lint/runner";
 import type { CoreCommand, CoreStage } from "../../utils/core-workflow";
 import { resolveAddonHost } from "../../kernel/host-globals";
-import { showCoreCompletionToast, updateBatchFeedback } from "../../services/lint/batch-feedback";
+import { showCoreCompletionToast, updateBatchFeedback, updateCoreStageProgress } from "../../services/lint/batch-feedback";
 import { ToolUpdateEasyScholar } from "../../services/metadata/easyscholar-rule";
 import { runMetadataReview } from "../../services/metadata/review-rules";
 import { coreWorkflowPlan } from "../../utils/core-workflow";
@@ -111,7 +111,7 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
   const stages: { stage: CoreStage; result: BatchResult }[] = [];
   const plan = coreWorkflowPlan(command, options);
   const controller = createAbortController();
-  const state = { command, stage: undefined as CoreStage | undefined, index: 0, total: plan.length, cancelled: false, cancel: () => {
+  const state = { command, stage: undefined as CoreStage | undefined, index: 0, total: plan.length, itemCurrent: undefined as number | undefined, itemTotal: undefined as number | undefined, cancelled: false, cancel: () => {
     state.cancelled = true;
     controller.abort(new Error("Core workflow cancelled"));
   } };
@@ -138,11 +138,13 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
       return;
     const reviewPort = resolveAddonHost()?.kernel?.ports?.get?.("review-duplicates");
     const journalPort = resolveAddonHost()?.kernel?.ports?.get?.("journal-insights");
+    const onProgress = (current: number, total: number) => updateCoreStageProgress(current, total);
     if (stage === "metadata" || stage === "authors") {
       const stageOpts = {
         ...reviewOptions,
         creatorsOnly: stage === "authors",
         repairCreators: stage === "authors" || reviewOptions.repairCreators,
+        onProgress,
       };
       if (reviewPort?.runReview)
         return reviewPort.runReview("tool-review-metadata", current, stage === "metadata" && updateVersions, stageOpts) as Promise<BatchResult | undefined>;
@@ -150,7 +152,7 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
     }
     if (stage === "format") {
       if (localRules.length)
-        return addon.runner.add({ items: current, rules: localRules, silent: true, history: false, signal: controller.signal });
+        return addon.runner.add({ items: current, rules: localRules, silent: true, history: false, signal: controller.signal, onProgress });
     }
     if (stage === "journal" && hasEnabledJournalMetrics()) {
       const journals = current.filter(item => ["journalArticle", "conferencePaper"].includes(item.itemType));
@@ -158,25 +160,54 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
         return;
       const hasEasyScholarKey = Boolean(String(getPref("easyscholar.secretKey") || "").trim());
       if (!hasEasyScholarKey) {
+        const stageStarted = Date.now();
+        const records: BatchResult["records"] = [];
+        const processedIDs = new Set<number>();
         try {
           const unique = [...new Map(journals.filter(item => !item.deleted && item.itemType === "journalArticle").map(item => [JSON.stringify(["publicationTitle", "ISSN", "journalAbbreviation"].map(field => item.getField(field as any))), item])).values()];
+          let done = 0;
+          updateCoreStageProgress(0, unique.length);
           for (const item of unique) {
             if (!addon.data.alive || state.cancelled)
               break;
             await getJournalInsights(item, { queryAPI: false, signal: controller.signal });
+            processedIDs.add(item.id);
+            updateCoreStageProgress(++done, unique.length);
           }
           if (addon.data.alive && !state.cancelled) {
+            for (const item of journals)
+              processedIDs.add(item.id);
             await redrawItemValues(journals.map(item => item.id));
             await journalPort?.refreshPane(journals.map(item => item.id));
           }
         }
         catch (error) {
           createLogger("core-workflow").error("Cannot refresh local journal insights", error);
+          records.push({ itemID: 0, title: "", ruleID: "tool-update-easyscholar", code: "journal-refresh-failed", level: "warning", message: String(error) });
         }
-        return;
+        const itemOutcomes = journals.map(item => ({ itemID: item.id, processed: processedIDs.has(item.id), saved: false, failed: false, changed: false, applicable: item.itemType === "journalArticle" }));
+        const processed = itemOutcomes.filter(outcome => outcome.processed).length;
+        return {
+          itemOutcomes,
+          durationMs: Date.now() - stageStarted,
+          total: journals.length,
+          processed,
+          passed: processed,
+          failed: 0,
+          saved: 0,
+          cancelled: state.cancelled,
+          skipped: journals.length - processed,
+          preparationFailed: 0,
+          records,
+          changes: [],
+          changed: 0,
+          unchanged: processed,
+          notApplicable: itemOutcomes.filter(outcome => outcome.processed && !outcome.applicable).length,
+          warnings: records.filter(record => record.level === "warning").length,
+        };
       }
       const mode = overwrite ? "all" : "blank";
-      const result = await addon.runner.add({ items: journals, rules: [{ ...ToolUpdateEasyScholar, prepare: () => ({ mode }) }], silent: true, history: false, signal: controller.signal });
+      const result = await addon.runner.add({ items: journals, rules: [{ ...ToolUpdateEasyScholar, prepare: () => ({ mode }) }], silent: true, history: false, signal: controller.signal, onProgress });
       try {
         if (addon.data.alive && !state.cancelled && !result?.cancelled) {
           const unique = [...new Map(journals.filter(item => !item.deleted && item.itemType === "journalArticle").map(item => [JSON.stringify(["publicationTitle", "ISSN", "journalAbbreviation"].map(field => item.getField(field as any))), item])).values()];
@@ -220,6 +251,8 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
         break;
       state.stage = stage;
       state.index = index + 1;
+      state.itemCurrent = undefined;
+      state.itemTotal = undefined;
       updateBatchFeedback();
       if (operationID)
         await beginRuntimeStage(operationID, stage);

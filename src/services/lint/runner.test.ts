@@ -320,4 +320,29 @@ describe("rule-level rollback", () => {
     expect(item.getField("title")).toBe("Manual edit");
     expect(runner.lastResult?.changes).toEqual([]);
   });
+
+  it("forwards preparation and execution progress to onProgress", async () => {
+    const runner = new LintRunner();
+    const events: Array<{ current: number; total: number; phase: string }> = [];
+    await runner.add({
+      items: [Object.assign(createItem(), { id: 1 }), Object.assign(createItem(), { id: 2 })],
+      silent: true,
+      onProgress: (current, total, phase) => events.push({ current, total, phase }),
+      rules: [{
+        id: "progress-rule",
+        scope: "item",
+        prepare({ items, onProgress }: PrepareContext) {
+          onProgress?.(0, items.length);
+          onProgress?.(items.length, items.length);
+          return {};
+        },
+        apply() {},
+      }] as any,
+    });
+    expect(events).toEqual(expect.arrayContaining([
+      { current: 0, total: 2, phase: "idle" },
+      { current: 2, total: 2, phase: "idle" },
+      { current: 2, total: 2, phase: "linting" },
+    ]));
+  });
 });

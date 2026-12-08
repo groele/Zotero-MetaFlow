@@ -1,6 +1,7 @@
 import type { TagElementProps } from "zotero-plugin-toolkit";
 import type { FieldChange, ReportInfo } from "./reporter";
 import { ClipboardHelper } from "zotero-plugin-toolkit";
+import { resolveAddonHost } from "../../kernel/host-globals";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { canUndoLastBatch, revertSingleFieldChange, undoLastBatch } from "./batch-undo";
@@ -213,6 +214,63 @@ export function createReportActionButtons(infos: ReportInfo[], changes: FieldCha
           btn.disabled = true;
           const res = await undoLastBatch();
           btn.textContent = getString("report-undo-done", { args: res });
+        },
+      },
+    });
+  }
+
+  const failedIDs = [...new Set(
+    infos
+      .filter(info => (info.level === "error" || info.level === "warning") && Number.isSafeInteger(info.itemID) && info.itemID > 0)
+      .map(info => info.itemID),
+  )];
+  if (failedIDs.length > 0) {
+    buttons.push({
+      tag: "button",
+      properties: {
+        id: "metaref-report-select-failed",
+        type: "button",
+        textContent: getString("report-select-failed-items"),
+        onclick: async (event: Event) => {
+          const btn = event.currentTarget as HTMLButtonElement | null;
+          if (!btn || btn.disabled)
+            return;
+          btn.disabled = true;
+          try {
+            await Zotero.getActiveZoteroPane()?.selectItems(failedIDs);
+          }
+          finally {
+            btn.disabled = false;
+          }
+        },
+      },
+    }, {
+      tag: "button",
+      properties: {
+        id: "metaref-report-retry-failed",
+        type: "button",
+        textContent: getString("report-retry-failed-metadata"),
+        onclick: async (event: Event) => {
+          const btn = event.currentTarget as HTMLButtonElement | null;
+          if (!btn || btn.disabled)
+            return;
+          btn.disabled = true;
+          try {
+            const failedItems = failedIDs
+              .map(id => Zotero.Items.get(id))
+              .filter((item): item is Zotero.Item => Boolean(item && !item.deleted));
+            if (!failedItems.length)
+              return;
+            const host = resolveAddonHost();
+            const lintPort = host?.kernel?.ports?.get?.("lint-engine");
+            if (lintPort?.runBatch)
+              await lintPort.runBatch("tool-update-metadata", failedItems, { review: true });
+            else
+              await host?.hooks?.onLintInBatch?.("tool-update-metadata", failedItems, { review: true });
+          }
+          finally {
+            btn.disabled = false;
+          }
         },
       },
     });

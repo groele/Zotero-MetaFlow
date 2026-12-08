@@ -74,8 +74,8 @@ export class ProgressUI {
     }
   }
 
-  public updateCoreProgress(text: string): void {
-    this.progressWindow?.changeLine({ text, idx: 0 });
+  public updateCoreProgress(text: string, progress?: number): void {
+    this.progressWindow?.changeLine({ text, ...(progress !== undefined ? { progress } : {}), idx: 0 });
   }
 
   public showCoreFinished(text: string, failed: boolean, openReport: () => Promise<void>): boolean {
@@ -111,7 +111,7 @@ export class ProgressUI {
       const label = phase === "idle"
         ? getString("info-batch-init")
         : getString("info-batch-running");
-      const text = phase === "idle" ? label : `[${current}/${total}] ${label}`;
+      const text = phase === "idle" && current === 0 ? label : `[${current}/${total}] ${label}`;
       this.progressWindow.changeLine({ text, progress, idx: 0 });
     }
   }
@@ -141,7 +141,7 @@ export class ProgressUI {
         : getString(preparationFailed ? "info-batch-has-error" : "info-batch-no-selected");
 
     this.progressWindow
-      .changeLine({ text, progress: 100, idx: 0 })
+      .changeLine({ type: errorCount || preparationFailed ? "fail" : "default", text, progress: 100, idx: 0 })
       .changeLine({ text: details ? getString("info-batch-details", { args: details }) : "", progress: 100, idx: 1 })
       .changeLine({ text: getString("info-batch-duration", { args: { seconds: duration.toFixed(1) } }), idx: 2 });
     // The stop line becomes a report entry after completion.

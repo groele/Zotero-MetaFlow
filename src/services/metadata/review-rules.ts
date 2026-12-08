@@ -1,6 +1,7 @@
 import type { BatchResult } from "../lint/runner";
 import type { MetadataDecision, ReviewProposal } from "./review-policy";
 import type { TransformedData } from "./tool-update-metadata/services/base-service";
+import { resolveAddonHost } from "../../kernel/host-globals";
 import { mapBatch } from "../../utils/batch-map";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
@@ -37,6 +38,7 @@ export interface ReviewFeatures {
   overwrite?: boolean;
   reviveSnapshots?: boolean;
   preprintMode?: "related" | "in-place";
+  onProgress?: (current: number, total: number, phase?: string) => void;
   selectProposals?: (
     proposals: ReviewProposal[],
     defaults: MetadataDecision[],
@@ -57,7 +59,7 @@ export function reviewRule(
     targetItemTypes: version
       ? ["preprint", "journalArticle", "conferencePaper"]
       : ["journalArticle", "preprint", "conferencePaper", "webpage", "blogPost", "book", "bookSection"],
-    async prepare({ items, signal }) {
+    async prepare({ items, signal, onProgress }) {
       const repairCreators = features.repairCreators ?? (getPref("metadata.repairCreators", true) === true);
       const overwrite = features.overwrite ?? (getPref("rule.tool-update-metadata.option.mode") === "all");
       const reviveSnapshots = features.reviveSnapshots ?? (getPref("workflow.reviveSnapshots" as any, true) === true);
@@ -67,8 +69,17 @@ export function reviewRule(
       const supported = version
         ? ["preprint", "journalArticle", "conferencePaper"]
         : ["journalArticle", "preprint", "conferencePaper", "webpage", "blogPost", "book", "bookSection"];
+      const targets = items.filter(item => supported.includes(item.itemType));
+      let completed = 0;
+      const reportProgress = (current: number, total: number) => {
+        onProgress?.(current, total);
+        if (features.onProgress && features.onProgress !== onProgress)
+          features.onProgress(current, total, "idle");
+      };
+      if (targets.length)
+        reportProgress(0, targets.length);
       const inspected = await mapBatch(
-        items.filter(item => supported.includes(item.itemType)),
+        targets,
         Math.min(4, normalizedConcurrency(getPref("lint.numConcurrent"))),
         async (item): Promise<ReviewProposal | undefined> => {
           signal?.throwIfAborted();
@@ -114,6 +125,11 @@ export function reviewRule(
             failures.set(item.id, `${item.getDisplayTitle()} · ${String(error)}`);
             failureCodes.set(item.id, "metadata-lookup-failed");
           }
+          finally {
+            completed++;
+            if (!signal?.aborted)
+              reportProgress(completed, targets.length);
+          }
         },
         signal,
       );
@@ -150,7 +166,25 @@ export function reviewRule(
     },
     async apply({ item, options, report, signal }) {
       if (options.failures.has(item.id)) {
-        report({ level: "warning", code: options.failureCodes.get(item.id), message: options.failures.get(item.id)! });
+        report({
+          level: "warning",
+          code: options.failureCodes.get(item.id),
+          message: options.failures.get(item.id)!,
+          action: {
+            label: getString("report-retry-item-metadata"),
+            callback: async () => {
+              const current = Zotero.Items.get(item.id);
+              if (!current || current.deleted)
+                return;
+              const host = resolveAddonHost();
+              const command = version ? "tool-review-preprint" : "tool-update-metadata";
+              if (host?.hooks?.onLintInBatch)
+                await host.hooks.onLintInBatch(command, [current], { review: true });
+              else
+                await runMetadataReview(version ? "tool-review-preprint" : "tool-review-metadata", [current], integrated, { ...features, history: true });
+            },
+          },
+        });
         return;
       }
       const selection = options.selectionsByItem.get(item.id);
@@ -229,6 +263,7 @@ export async function runMetadataReview(
     silent: true,
     history: features.history,
     signal: features.signal,
+    onProgress: features.onProgress,
   });
   if (result && !result.cancelled && !features.signal?.aborted && approved && addon.data.alive) {
     const related = approved.selections.filter(selection => selection.action === "related" && !selectionIssue(selection));

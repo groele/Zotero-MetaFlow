@@ -1,5 +1,6 @@
 import type { FieldChange } from "../reporter";
 import type { BatchResult, RunnerStats } from "./types";
+import { resolveAddonHost } from "../../../kernel/host-globals";
 import { createWorkCheckpoint } from "../../../utils/cooperative-scheduler";
 import { DataLoader } from "../../../utils/data-loader";
 import { createLogger } from "../../../utils/logger";
@@ -26,6 +27,7 @@ export class RunnerState {
   protected processedIDs = new Set<number>();
   protected lastProgressTime = 0;
   protected lastProgressPhase?: RunnerStats["phase"];
+  protected progressCallback?: (current: number, total: number, phase: RunnerStats["phase"]) => void;
   protected checkpoint = createWorkCheckpoint();
   public lastResult?: BatchResult;
   public lastUndoableResult?: BatchResult;
@@ -45,6 +47,21 @@ export class RunnerState {
     this.updateProgress(this.stats.current, this.stats.total);
   }
 
+  protected updatePrepareProgress(current: number, total: number) {
+    const now = Date.now();
+    if (this.lastProgressPhase === this.stats.phase && current > 0 && current < total && now - this.lastProgressTime < 100)
+      return;
+    this.lastProgressTime = now;
+    this.lastProgressPhase = this.stats.phase;
+    try {
+      this.ui.updateProgress(current, total, this.stats.phase);
+      this.progressCallback?.(current, total, this.stats.phase);
+    }
+    catch (error) {
+      logger.error("Failed to update batch preparation progress:", error);
+    }
+  }
+
   protected updateProgress(current: number, total: number) {
     const now = Date.now();
     if (this.lastProgressPhase === this.stats.phase && current > 0 && current < total && now - this.lastProgressTime < 100)
@@ -53,6 +70,7 @@ export class RunnerState {
     this.lastProgressPhase = this.stats.phase;
     try {
       this.ui.updateProgress(current, total, this.stats.phase);
+      this.progressCallback?.(current, total, this.stats.phase);
     }
     catch (error) {
       logger.error("Failed to update batch progress:", error);
@@ -115,6 +133,9 @@ export class RunnerState {
     this.changes = [];
     DataLoader.clearBatchCache();
     this.stats = this.emptyStats();
+    resolveAddonHost()?.kernel?.bus?.emit("runner:batch-finished", {
+      itemIDs: items.map(item => item.id).filter(id => Number.isFinite(id) && id > 0),
+    });
     logger.debug(`Batch tasks completed in ${duration}s`);
     if (addon.data.alive) {
       try {

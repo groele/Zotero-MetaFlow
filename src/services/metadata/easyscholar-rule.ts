@@ -9,6 +9,7 @@ import { getString } from "../../utils/locale";
 import { getPref } from "../../utils/prefs";
 import { fetchSupplementalJournalRank } from "../../utils/supplemental-journals";
 import { defineRule } from "../lint/rule-base";
+import { fetchEasyScholarWithFallback } from "./easyscholar-fallback";
 
 const EXTRA_FIELDS = EASYSCHOLAR_FIELD_DEFINITIONS.map(({ key, extraKey }) => [key, extraKey] as const);
 const MEMBERSHIP_FIELDS = new Set<EasyScholarField>([
@@ -152,14 +153,27 @@ export const ToolUpdateEasyScholar = defineRule<{ mode?: "blank" | "all" }>({
       return;
     }
     const expectedISSNs = extractValidISSNs(item.getField("ISSN"));
+    const journalAbbreviation = String(item.getField("journalAbbreviation") || "").trim();
+    const doi = String(item.getField("DOI") || "").trim();
     const needsEasyScholar = EASYSCHOLAR_FIELD_DEFINITIONS.some(field => field.source !== "supplemental" && enabledFields.has(field.key));
-    const [result, supplemental] = await Promise.all([
+    const [easyScholarOutcome, supplemental] = await Promise.all([
       needsEasyScholar
-        ? runJournalSource(sourceSignal => fetchEasyScholarRank(title, sourceSignal, expectedISSNs), signal)
-            .catch(() => ({ status: "error" as const, message: getString("rule-tool-update-easyscholar-source-deadline") }))
-        : Promise.resolve({ status: "skipped" as const }),
+        ? runJournalSource(sourceSignal => fetchEasyScholarWithFallback({
+            primaryTitle: title,
+            journalAbbreviation,
+            expectedISSNs,
+            doi,
+            signal: sourceSignal,
+            debug,
+            fetchRank: fetchEasyScholarRank,
+          }), signal)
+            .catch(() => ({ result: { status: "error" as const, message: getString("rule-tool-update-easyscholar-source-deadline") }, matchedTitle: undefined, resolvedISSNs: expectedISSNs }))
+        : Promise.resolve({ result: { status: "skipped" as const }, matchedTitle: undefined, resolvedISSNs: expectedISSNs }),
       fetchSupplementalJournalRank(title, enabledFields, signal, expectedISSNs),
     ]);
+    const result = easyScholarOutcome.result;
+    if (result.status === "success" && easyScholarOutcome.matchedTitle && easyScholarOutcome.matchedTitle !== title)
+      debug(`EasyScholar matched via fallback title "${easyScholarOutcome.matchedTitle}" for "${title}".`);
     signal?.throwIfAborted();
     if (!unchanged())
       return;

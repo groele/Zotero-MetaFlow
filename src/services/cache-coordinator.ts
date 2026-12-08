@@ -15,7 +15,9 @@ import { clearLintFingerprintCache } from "../utils/lint-fingerprint-cache";
 import { clearRuntimeData, flushRuntimeData } from "../utils/runtime-data-storage";
 import { clearStoredServiceCache, flushServiceCache, getServiceCacheStatus } from "../utils/service-cache-storage";
 import { clearSupplementalJournalCache } from "../utils/supplemental-journals";
+import { clearReproducibilityCache } from "./metadata/reproducibility-check";
 import { clearSemanticScholarCache } from "./metadata/tool-update-metadata/services/semantic-scholar-service";
+import { clearLastModifiedCache } from "./metadata/url-last-modified";
 
 export type CacheClearTarget = "memory" | "api" | "journal-rankings" | "history" | "audit" | "persistent" | "all";
 
@@ -53,6 +55,8 @@ export class CacheCoordinatorService {
     clearEasyScholarCache();
     clearSemanticScholarCache();
     clearSupplementalJournalCache();
+    clearLastModifiedCache();
+    clearReproducibilityCache();
     clearLintFingerprintCache();
     clearDuplicateSearchCache();
     DataLoader.clearBatchCache();
@@ -77,7 +81,15 @@ export class CacheCoordinatorService {
         ? "clear-semanticscholar-cache"
         : namespace === "crossref"
           ? "clear-crossref-cache"
-          : "clear-api-cache";
+          : namespace === "openalex"
+            ? "clear-openalex-cache"
+            : namespace === "datacite"
+              ? "clear-datacite-cache"
+              : namespace === "europepmc"
+                ? "clear-europepmc-cache"
+                : namespace === "flora"
+                  ? "clear-flora-cache"
+                  : "clear-api-cache";
 
     try {
       if (namespace) {
@@ -89,6 +101,9 @@ export class CacheCoordinatorService {
         else if (namespace === "semantic-scholar") {
           clearSemanticScholarCache();
         }
+        else if (namespace === "flora") {
+          clearReproducibilityCache();
+        }
         await clearStoredServiceCache(namespace, true);
       }
       else {
@@ -96,6 +111,8 @@ export class CacheCoordinatorService {
         clearEasyScholarCache();
         clearSemanticScholarCache();
         clearSupplementalJournalCache();
+        clearLastModifiedCache();
+        clearReproducibilityCache();
         this.runMemoryCleaners();
         await clearStoredServiceCache(undefined, true);
         await this.runPersistentCleaners();

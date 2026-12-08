@@ -30,6 +30,27 @@ export function serviceCacheBytes(): number {
   return serviceCacheMaxMiB() * 1024 * 1024;
 }
 
+export const SERVICE_NAMESPACES = [
+  "easyscholar",
+  "semantic-scholar",
+  "crossref",
+  "openalex",
+  "datacite",
+  "europepmc",
+  "flora",
+] as const;
+
+export type ServiceNamespace = (typeof SERVICE_NAMESPACES)[number];
+export interface ServiceNamespaceStats { entries: number; bytes: number }
+export const SERVICE_CACHE_KEY_RE = /^(?:easyscholar|semantic-scholar|crossref|openalex|datacite|europepmc|flora):[a-f0-9]{32}$/;
+
+export function createEmptyNamespaceStats(): Record<ServiceNamespace, ServiceNamespaceStats> {
+  const stats = {} as Record<ServiceNamespace, ServiceNamespaceStats>;
+  for (const ns of SERVICE_NAMESPACES)
+    stats[ns] = { entries: 0, bytes: 0 };
+  return stats;
+}
+
 export function serviceCacheTTL(namespace: string): number {
   return namespace === "easyscholar"
     || namespace === "crossref"

@@ -19,6 +19,7 @@ export interface MetaFlowEventMap {
   "prefs:changed": { readonly key: string; readonly value: unknown };
   "notifier:event": NotifierEventPayload;
   "tldr:updated": { readonly itemIDs: readonly number[] };
+  "runner:batch-finished": { readonly itemIDs: readonly number[] };
   "journal:refresh-requested": { readonly itemIDs?: readonly number[]; readonly reloadInsights?: boolean };
   "cache:audit-recorded": { readonly action: string; readonly target: string; readonly outcome: "ok" | "warning" | "blocked" | "failed" };
 }

@@ -33,12 +33,20 @@
   border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   border-radius: 9px;
   background-color: color-mix(in srgb, currentColor 2%, transparent);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.metaref-pref-collapsible:hover {
+  border-color: color-mix(in srgb, currentColor 28%, transparent);
 }
 
 .metaref-pref-collapsible > summary {
   padding: 12px 16px;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
 }
 
 .metaref-pref-collapsible > summary:hover {
@@ -1433,22 +1441,68 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 #metaref #metaref-data-settings .metaref-audit-outcome {
+  padding: 1px 7px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 #metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="ok"] {
-  color: var(--metaref-p-accent);
+  color: light-dark(#15803d, #4ade80);
 }
 
 #metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="warning"],
 #metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="blocked"] {
-  color: #b45309;
+  color: light-dark(#b45309, #fbbf24);
 }
 
 #metaref #metaref-data-settings .metaref-audit-outcome[data-outcome="failed"] {
-  color: #dc2626;
+  color: light-dark(#dc2626, #f87171);
+}
+
+#metaref .metaref-diagnostic-status:empty {
+  display: none;
+}
+
+#metaref .metaref-diagnostic-status[data-status="ok"] {
+  color: light-dark(#15803d, #4ade80);
+}
+
+#metaref .metaref-diagnostic-status[data-status="error"] {
+  color: light-dark(#dc2626, #f87171);
+}
+
+#metaref #metaref-last-batch-status {
+  padding-inline-start: 10px;
+  border-inline-start: 3px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+#metaref #metaref-last-batch-status[data-status="ok"] {
+  border-inline-start-color: light-dark(#15803d, #4ade80);
+}
+
+#metaref #metaref-last-batch-status[data-status="warning"] {
+  border-inline-start-color: light-dark(#b45309, #fbbf24);
+}
+
+#metaref #metaref-last-batch-status[data-status="error"] {
+  border-inline-start-color: light-dark(#dc2626, #f87171);
+}
+
+#metaref #metaref-last-batch-status[data-status="running"] {
+  border-inline-start-color: var(--metaref-p-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metaref-pref-collapsible,
+  .metaref-pref-collapsible > summary,
+  #metaref .metaref-collapsible-card,
+  #metaref .metaref-collapsible-card > .metaref-card-heading,
+  #metaref .metaref-collapsible-card > .metaref-card-heading::after {
+    transition: none !important;
+  }
 }
 
 #metaref #metaref-data-settings .metaref-audit-empty {

@@ -114,11 +114,16 @@ function renderAuditList(pane: Element, events: readonly CacheAuditEvent[]): voi
 export function renderCacheCategoryInventory(pane: Element, inventory: CacheCategoryInventory): void {
   const apiMetrics = pane.querySelector("#metaref-cache-cat-api-metrics");
   if (apiMetrics) {
+    const ns = inventory.api.namespaces;
     apiMetrics.textContent = getString("cache-cat-api-metrics", {
       args: {
-        es: inventory.api.namespaces.easyscholar.entries,
-        s2: inventory.api.namespaces["semantic-scholar"].entries,
-        cr: inventory.api.namespaces.crossref.entries,
+        es: ns.easyscholar?.entries || 0,
+        s2: ns["semantic-scholar"]?.entries || 0,
+        cr: ns.crossref?.entries || 0,
+        oa: ns.openalex?.entries || 0,
+        dc: ns.datacite?.entries || 0,
+        epmc: ns.europepmc?.entries || 0,
+        flora: ns.flora?.entries || 0,
         size: formatMiB(inventory.api.diskBytes || inventory.api.bytes),
       },
     });
@@ -220,7 +225,15 @@ export function setupCacheCategoriesAndAudit(pane: Element, refresh: () => Promi
   };
   const coordinator = () => resolveAddonHost()?.services?.cache;
 
-  for (const [id, namespace] of [["easyscholar", "easyscholar"], ["s2", "semantic-scholar"], ["crossref", "crossref"]] as const) {
+  for (const [id, namespace] of [
+    ["easyscholar", "easyscholar"],
+    ["s2", "semantic-scholar"],
+    ["crossref", "crossref"],
+    ["openalex", "openalex"],
+    ["datacite", "datacite"],
+    ["europepmc", "europepmc"],
+    ["flora", "flora"],
+  ] as const) {
     bindButton(pane, `#metaref-clear-${id}-api-cache`, async () => {
       const service = coordinator();
       if (!service)

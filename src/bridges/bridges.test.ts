@@ -140,6 +140,61 @@ describe("itemSyncBridge & AutomaticIngestBridge", () => {
     bridge.stop();
   });
 
+  it("flushes deferred modifies and redraws item values on runner:batch-finished", async () => {
+    const invalidateRowCache = vi.fn();
+    const trigger = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("Zotero", {
+      getMainWindows: () => [{ closed: false, ZoteroPane: { itemsView: { invalidateRowCache } } }],
+      Notifier: { trigger },
+    });
+
+    const kernel = new PluginKernel({ prefAdapter: createPrefsAdapter() });
+    const refreshPane = vi.fn().mockResolvedValue(undefined);
+    const refreshTldrRow = vi.fn();
+    const refreshActionsPane = vi.fn().mockResolvedValue(undefined);
+    let saving = true;
+
+    kernel.ports.register("journal-insights", {
+      refreshPane,
+      refreshInsights: vi.fn(),
+      refreshItemJournal: vi.fn(),
+      setUpdateResult: vi.fn(),
+      syncExtraColumns: vi.fn(),
+    });
+    kernel.ports.register("workspace-ui", {
+      refreshTldrRow,
+      placeTldrRow: vi.fn(),
+      executeShortcut: vi.fn(),
+      refreshActionsPane,
+    });
+    kernel.ports.register("lint-engine", {
+      runBatch: vi.fn(),
+      stopAll: vi.fn(),
+      enqueueAddedItems: vi.fn(),
+      cancelAddedItems: vi.fn(),
+      drainAddedItems: vi.fn(),
+      isSavingPhase: () => saving,
+    });
+
+    const bridge = new ItemSyncBridge(kernel);
+    bridge.start();
+
+    kernel.bus.emit("notifier:event", { event: "modify", type: "item", ids: [101, 102] });
+    await Promise.resolve();
+    expect(refreshPane).not.toHaveBeenCalled();
+
+    saving = false;
+    kernel.bus.emit("runner:batch-finished", { itemIDs: [101, 102] });
+    await bridge.flushPendingModifies();
+
+    expect(invalidateRowCache).toHaveBeenCalledWith([101, 102]);
+    expect(trigger).toHaveBeenCalledWith("redraw", "item", [101, 102], {});
+    expect(refreshPane).toHaveBeenCalledWith([101, 102]);
+    expect(refreshTldrRow).toHaveBeenCalledTimes(1);
+    expect(refreshActionsPane).toHaveBeenCalledWith([101, 102], true);
+    bridge.stop();
+  });
+
   it("enqueues added items unless skipAutoSync is set or lint.onAdded is false", async () => {
     const adapter = createPrefsAdapter({ "extensions.zotero.metaref.lint.onAdded": true });
     const kernel = new PluginKernel({ prefAdapter: adapter });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { closeCoreFeedback, updateBatchFeedback } from "./batch-feedback";
+import { closeCoreFeedback, updateBatchFeedback, updateCoreStageProgress } from "./batch-feedback";
 import { ProgressUI } from "./progress-ui";
 
 const createdLines: Array<Record<string, unknown>> = [];
@@ -114,5 +114,26 @@ describe("progressUI staged-commit notice", () => {
     await Promise.resolve();
 
     expect(createdLines.find(line => line.idx === 1)?.text).toBe("");
+  });
+
+  it("updates coreProgress with item-level progress during an active stage", async () => {
+    (addon.data as any).activeCoreWorkflow = {
+      command: "update",
+      stage: "metadata",
+      index: 1,
+      total: 3,
+      cancelled: false,
+      cancel: vi.fn(),
+    };
+    updateBatchFeedback();
+    await Promise.resolve();
+    changedLines.length = 0;
+
+    updateCoreStageProgress(2, 5);
+    expect(changedLines).toContainEqual(expect.objectContaining({
+      idx: 0,
+      progress: 40,
+      text: "core-task-running (2/5)",
+    }));
   });
 });

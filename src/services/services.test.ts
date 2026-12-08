@@ -18,6 +18,8 @@ const mockSpies = vi.hoisted(() => ({
   clearServiceRequestCache: vi.fn(),
   clearEasyScholarCache: vi.fn(),
   clearSemanticScholarCache: vi.fn(),
+  clearLastModifiedCache: vi.fn(),
+  clearReproducibilityCache: vi.fn(),
   clearSupplementalJournalCache: vi.fn(),
   clearLintFingerprintCache: vi.fn(),
   invalidateItemLintFingerprint: vi.fn(),
@@ -26,7 +28,14 @@ const mockSpies = vi.hoisted(() => ({
   clearBatchCache: vi.fn(),
   clearStoredServiceCache: vi.fn().mockResolvedValue(undefined),
   flushServiceCache: vi.fn().mockResolvedValue(true),
-  getServiceCacheStatus: vi.fn().mockResolvedValue({ entries: 2, bytes: 128, readOnly: false, writeBlocked: false, writeFailed: false, namespaces: { "easyscholar": { entries: 1, bytes: 64 }, "semantic-scholar": { entries: 1, bytes: 64 }, "crossref": { entries: 0, bytes: 0 } } }),
+  getServiceCacheStatus: vi.fn().mockResolvedValue({
+    entries: 2,
+    bytes: 128,
+    readOnly: false,
+    writeBlocked: false,
+    writeFailed: false,
+    namespaces: { "easyscholar": { entries: 1, bytes: 64 }, "semantic-scholar": { entries: 1, bytes: 64 }, "crossref": { entries: 0, bytes: 0 }, "openalex": { entries: 0, bytes: 0 }, "datacite": { entries: 0, bytes: 0 }, "europepmc": { entries: 0, bytes: 0 }, "flora": { entries: 0, bytes: 0 } },
+  }),
   startCacheMaintenance: vi.fn(),
   stopCacheMaintenance: vi.fn().mockResolvedValue(undefined),
   flushRuntimeData: vi.fn().mockResolvedValue(undefined),
@@ -48,6 +57,12 @@ vi.mock("../utils/http", () => ({
 vi.mock("../utils/easyscholar", () => ({ clearEasyScholarCache: mockSpies.clearEasyScholarCache }));
 vi.mock("./metadata/tool-update-metadata/services/semantic-scholar-service", () => ({
   clearSemanticScholarCache: mockSpies.clearSemanticScholarCache,
+}));
+vi.mock("./metadata/url-last-modified", () => ({
+  clearLastModifiedCache: mockSpies.clearLastModifiedCache,
+}));
+vi.mock("./metadata/reproducibility-check", () => ({
+  clearReproducibilityCache: mockSpies.clearReproducibilityCache,
 }));
 vi.mock("../utils/supplemental-journals", () => ({ clearSupplementalJournalCache: mockSpies.clearSupplementalJournalCache }));
 vi.mock("../utils/data-loader", () => ({ DataLoader: { clearBatchCache: mockSpies.clearBatchCache } }));
@@ -237,6 +252,8 @@ describe("host services and containers", () => {
       coordinator.clearMemoryCaches();
       expect(mockSpies.clearRequestCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.clearSemanticScholarCache).toHaveBeenCalledTimes(1);
+      expect(mockSpies.clearLastModifiedCache).toHaveBeenCalledTimes(1);
+      expect(mockSpies.clearReproducibilityCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.clearBatchCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.clearLintFingerprintCache).toHaveBeenCalledTimes(1);
       expect(mockSpies.clearDuplicateSearchCache).toHaveBeenCalledTimes(1);
@@ -250,6 +267,13 @@ describe("host services and containers", () => {
       await coordinator.clearApiCaches("easyscholar");
       expect(mockSpies.clearServiceRequestCache).toHaveBeenCalledWith("easyscholar");
       expect(mockSpies.clearStoredServiceCache).toHaveBeenCalledWith("easyscholar", true);
+
+      await coordinator.clearApiCaches("flora");
+      expect(mockSpies.clearReproducibilityCache).toHaveBeenCalledTimes(3);
+      expect(mockSpies.recordCacheAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "clear-flora-cache", outcome: "ok" }));
+
+      await coordinator.clearApiCaches("openalex");
+      expect(mockSpies.recordCacheAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "clear-openalex-cache", outcome: "ok" }));
 
       await coordinator.clearByTarget("journal-rankings");
       expect(mockSpies.clearJournalRankingIndex).toHaveBeenCalledTimes(1);

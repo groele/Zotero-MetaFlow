@@ -3,77 +3,107 @@ import { PluginKernel } from "../../kernel/plugin-kernel";
 import { ServiceContainer } from "../../services/service-container";
 import { LintEngineDomainModule } from "./module";
 
-vi.mock("./batch-dispatch", () => ({ onLintInBatch: vi.fn(async () => undefined) }));
-vi.mock("./core-workflow", () => ({ stopCoreWorkflows: vi.fn(async () => undefined) }));
-vi.mock("./rules", () => ({ Rules: { getByID: vi.fn() } }));
+const mockGetJournalInsights = vi.fn().mockResolvedValue({});
+const mockRedrawItemValues = vi.fn().mockResolvedValue(undefined);
+const mockDispatchLintInBatch = vi.fn().mockResolvedValue({
+  itemOutcomes: [{ itemID: 10, processed: true, saved: true, failed: false, changed: true, applicable: true }],
+  durationMs: 5,
+  total: 1,
+  processed: 1,
+  passed: 1,
+  failed: 0,
+  saved: 1,
+  cancelled: false,
+  skipped: 0,
+  preparationFailed: 0,
+  records: [],
+  changes: [{ itemID: 10, ruleID: "correct-title", field: "title", before: "a", after: "A", saved: true }],
+  changed: 1,
+  unchanged: 0,
+  notApplicable: 0,
+  warnings: 0,
+});
 
-const PREF_PREFIX = "extensions.zotero.metaref";
+vi.mock("./batch-dispatch", () => ({
+  onLintInBatch: (...args: unknown[]) => mockDispatchLintInBatch(...args),
+}));
+vi.mock("../../utils/journal-insights", () => ({
+  getJournalInsights: (...args: unknown[]) => mockGetJournalInsights(...args),
+}));
+vi.mock("../../utils/journal-permissions", () => ({
+  hasEnabledJournalMetrics: () => true,
+}));
+vi.mock("../../utils/item-value-refresh", () => ({
+  redrawItemValues: (...args: unknown[]) => mockRedrawItemValues(...args),
+}));
+vi.mock("../../utils/logger", () => ({
+  logger: { debug() {}, warn() {}, error() {} },
+  createLogger: () => ({ debug() {}, warn() {}, error() {} }),
+}));
 
-function addedItem(id: number) {
-  return {
-    id,
-    deleted: false,
-    isFeedItem: false,
-    itemType: "journalArticle",
-    libraryID: 1,
-    isRegularItem: () => true,
-    isEditable: () => true,
-    getField: (field: string) => (field === "title" ? "Sample Paper" : ""),
-  };
-}
-
-describe("automatic ingest searchTitle preference", () => {
+describe("lintEngineDomainModule processAddedItems", () => {
   afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.clearAllMocks();
   });
 
-  it.each([false, true])("passes getPref workflow.searchTitle=%s into runReview", async (searchTitle) => {
-    const prefs = new Map<string, unknown>([
-      [`${PREF_PREFIX}.lint.onAdded`, true],
-      [`${PREF_PREFIX}.lint.delayOnAdded`, 500],
-      [`${PREF_PREFIX}.metadata.autoUpdateOnAdded`, true],
-      [`${PREF_PREFIX}.workflow.searchTitle`, searchTitle],
-    ]);
-    const runReview = vi.fn(async () => undefined);
-    const kernel = new PluginKernel();
-    kernel.ports.register("review-duplicates", {
-      runReview,
-      processImportedDuplicates: async () => {},
-      invalidateStats: () => {},
-      refreshStats: async () => {},
+  it("prewarms local journal insights when autoUpdateOnAdded is off and combines stage results into lastResult", async () => {
+    const prefs: Record<string, unknown> = {
+      "extensions.zotero.metaref.lint.onAdded": true,
+      "extensions.zotero.metaref.metadata.autoUpdateOnAdded": false,
+      "extensions.zotero.metaref.easyscholar.autoUpdateOnAdded": false,
+    };
+    const kernel = new PluginKernel({
+      prefAdapter: {
+        get: key => prefs[key],
+        set: vi.fn(),
+        clear: vi.fn(),
+        registerObserver: () => Symbol("obs"),
+        unregisterObserver: vi.fn(),
+      },
     });
-    const lint = new LintEngineDomainModule(kernel, new ServiceContainer(kernel));
+    const refreshPane = vi.fn().mockResolvedValue(undefined);
+    kernel.ports.register("journal-insights", {
+      refreshPane,
+      refreshInsights: vi.fn(),
+      refreshItemJournal: vi.fn(),
+      setUpdateResult: vi.fn(),
+      syncExtraColumns: vi.fn(),
+    });
+    const runner = { lastResult: undefined as any, lastUndoableResult: undefined as any };
+    const item = {
+      id: 10,
+      itemType: "journalArticle",
+      libraryID: 1,
+      deleted: false,
+      isFeedItem: false,
+      isRegularItem: () => true,
+      isEditable: () => true,
+      getField: (field: string) => (field === "title" ? "Sample" : field === "publicationTitle" ? "Nature" : ""),
+    } as unknown as Zotero.Item;
+
+    vi.stubGlobal("addon", { data: { alive: true }, runner, kernel });
     vi.stubGlobal("Zotero", {
-      debug: vi.fn(),
-      Prefs: { get: (key: string) => prefs.get(key) },
-      Items: { get: (ids: number[]) => ids.map(addedItem) },
+      Items: { get: () => [item] },
       Libraries: { get: () => ({ libraryType: "user" }) },
-    });
-    vi.stubGlobal("addon", {
-      data: { alive: true, config: { prefsPrefix: PREF_PREFIX } },
-      kernel,
-      hooks: {},
-      runner: { stop: vi.fn() },
+      Prefs: { get: (key: string) => prefs[key] },
     });
 
-    vi.useFakeTimers();
-    try {
-      lint.start();
-      const pending = kernel.ports.get("lint-engine")!.enqueueAddedItems([7]);
-      await vi.advanceTimersByTimeAsync(600);
-      await pending;
-      expect(runReview).toHaveBeenCalledTimes(1);
-      expect(runReview).toHaveBeenCalledWith(
-        "tool-review-metadata",
-        expect.any(Array),
-        false,
-        expect.objectContaining({ searchTitle, scanPDF: false }),
-      );
-    }
-    finally {
-      vi.useRealTimers();
-      await lint.stop();
-    }
+    const mod = new LintEngineDomainModule(kernel, new ServiceContainer(kernel));
+    mod.start();
+    await (mod as any).processAddedItems([10]);
+
+    expect(mockGetJournalInsights).toHaveBeenCalledWith(item, { queryAPI: false });
+    expect(mockRedrawItemValues).toHaveBeenCalledWith([10]);
+    expect(refreshPane).toHaveBeenCalledWith([10]);
+    expect(runner.lastResult).toMatchObject({
+      total: 1,
+      processed: 1,
+      saved: 1,
+      changed: 1,
+    });
+    expect(runner.lastUndoableResult).toBe(runner.lastResult);
+
+    await mod.stop();
   });
 });

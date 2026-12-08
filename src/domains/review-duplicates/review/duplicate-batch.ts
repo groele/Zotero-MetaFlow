@@ -1,7 +1,9 @@
 import type { DuplicatePair } from "./duplicate-matching";
 import type { DefaultDuplicateAction, MasterStrategy } from "./duplicate-policy";
+import { resolveAddonHost } from "../../../kernel/host-globals";
 import { isNonDuplicate } from "../../../services/duplicates/non-duplicates";
 import { assertReviewFresh } from "../../../services/metadata/review-apply";
+import { redrawItemValues } from "../../../utils/item-value-refresh";
 import { isWritableItem } from "../../../utils/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { getPref } from "../../../utils/prefs";
@@ -118,6 +120,11 @@ export async function bulkMergeDuplicates(pairs: DuplicatePair[], signal?: Abort
   try {
     notify();
     await Promise.all(Array.from({ length: Math.min(groups.length, duplicateConcurrency(getPref("duplicates.concurrency" as any, 3))) }, worker));
+    if (state.merged > 0) {
+      const mergedIDs = [...new Set(state.savedIDs)];
+      await redrawItemValues(mergedIDs);
+      await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.(mergedIDs);
+    }
     return state;
   }
   finally {

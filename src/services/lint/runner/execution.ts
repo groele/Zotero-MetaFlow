@@ -92,6 +92,7 @@ export class RuleExecution extends RunnerState {
           items,
           debug: (...a) => logger.debug(`[prepare] [${rule.id}]`, ...a),
           signal: controller.signal,
+          onProgress: (current, total) => this.updatePrepareProgress(current, total),
         };
         const options = await waitForOperation(() => rule.prepare?.(ctx), controller.signal, rule.prepareTimeout ?? (rule.category === "tool" ? 0 : 60_000)) ?? {};
         optionsMap.set(rule.id, options);

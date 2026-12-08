@@ -6,8 +6,12 @@ import { resolveAddonHost } from "../../kernel/host-globals";
 import { clearSemanticScholarCache } from "../../services/metadata/tool-update-metadata/services/semantic-scholar-service";
 import { AutomaticItems } from "../../utils/automatic-items";
 import { createAutomaticWorkflow, runAutomaticWorkflow } from "../../utils/automatic-workflow";
+import { redrawItemValues } from "../../utils/item-value-refresh";
+import { getJournalInsights } from "../../utils/journal-insights";
+import { hasEnabledJournalMetrics } from "../../utils/journal-permissions";
 import { logger } from "../../utils/logger";
 import { getPref } from "../../utils/prefs";
+import { combineWorkflowResults } from "../../utils/workflow-result";
 import { onLintInBatch } from "./batch-dispatch";
 import { stopCoreWorkflows } from "./core-workflow";
 import { inspectItemDefects, summarizeItemHealth } from "./item-diagnostics";
@@ -135,8 +139,16 @@ export class LintEngineDomainModule implements DomainModule {
         hostAddon.data.lastAutomaticWorkflow = workflow;
       const reviewPort = this.kernel.ports.get("review-duplicates");
       const journalPort = this.kernel.ports.get("journal-insights");
+      const stageResults: BatchResult[] = [];
+      const captureStage = async (run: () => Promise<BatchResult | undefined>): Promise<BatchResult | undefined> => {
+        const result = await run();
+        if (result)
+          stageResults.push(result);
+        return result;
+      };
+      const canContinue = () => (this.active || Boolean(this.portDisposer)) && isAddonAlive() && Boolean(getPref("lint.onAdded"));
       await runAutomaticWorkflow(workflow, {
-        metadata: async () => (
+        metadata: () => captureStage(async () => (
           getPref("metadata.autoUpdateOnAdded")
             ? await reviewPort?.runReview("tool-review-metadata", items, false, {
               automatic: true,
@@ -146,22 +158,88 @@ export class LintEngineDomainModule implements DomainModule {
               overwrite: false,
             }) as BatchResult | undefined
             : undefined
-        ),
-        format: async () => await dispatchLintInBatch("standard", items, { automatic: true }) as BatchResult | undefined,
-        journal: async () => {
+        )),
+        format: () => captureStage(async () => await dispatchLintInBatch("standard", items, { automatic: true }) as BatchResult | undefined),
+        journal: () => captureStage(async () => {
+          if (!hasEnabledJournalMetrics())
+            return;
           const journalItems = items.filter(item => ["journalArticle", "conferencePaper"].includes(item.itemType));
-          if (!getPref("easyscholar.autoUpdateOnAdded", false) || !journalItems.length)
+          if (!journalItems.length)
             return;
-          const rule = Rules.getByID("tool-update-easyscholar");
-          if (!rule || !hostAddon?.runner?.add)
-            return;
-          const result = await hostAddon.runner.add({ items: journalItems, rules: [rule], silent: true });
           const journalIDs = journalItems.map(item => item.id);
-          journalPort?.setUpdateResult(journalIDs, result);
-          await journalPort?.refreshPane(journalIDs);
+          const canQueryOnline = Boolean(getPref("easyscholar.autoUpdateOnAdded", false))
+            && Boolean(String(getPref("easyscholar.secretKey") || "").trim());
+          const rule = Rules.getByID("tool-update-easyscholar");
+          if (!canQueryOnline || !rule || !hostAddon?.runner?.add) {
+            const stageStarted = Date.now();
+            const processedIDs = new Set<number>();
+            const unique = [...new Map(
+              journalItems
+                .filter(item => !item.deleted && item.itemType === "journalArticle")
+                .map(item => [JSON.stringify(["publicationTitle", "ISSN", "journalAbbreviation"].map(field => item.getField(field as any))), item]),
+            ).values()];
+            for (const item of unique) {
+              if (!canContinue())
+                break;
+              await getJournalInsights(item, { queryAPI: false });
+              processedIDs.add(item.id);
+            }
+            if (isAddonAlive()) {
+              for (const item of journalItems)
+                processedIDs.add(item.id);
+              await redrawItemValues(journalIDs);
+              await journalPort?.refreshPane(journalIDs);
+            }
+            const itemOutcomes = journalItems.map(item => ({
+              itemID: item.id,
+              processed: processedIDs.has(item.id),
+              saved: false,
+              failed: false,
+              changed: false,
+              applicable: item.itemType === "journalArticle",
+            }));
+            const processed = itemOutcomes.filter(outcome => outcome.processed).length;
+            return {
+              itemOutcomes,
+              durationMs: Date.now() - stageStarted,
+              total: journalItems.length,
+              processed,
+              passed: processed,
+              failed: 0,
+              saved: 0,
+              cancelled: false,
+              skipped: journalItems.length - processed,
+              preparationFailed: 0,
+              records: [],
+              changes: [],
+              changed: 0,
+              unchanged: processed,
+              notApplicable: itemOutcomes.filter(outcome => outcome.processed && !outcome.applicable).length,
+              warnings: 0,
+            };
+          }
+          const result = await hostAddon.runner.add({ items: journalItems, rules: [rule], silent: true });
+          if (isAddonAlive() && !result?.cancelled) {
+            await redrawItemValues(journalIDs);
+            journalPort?.setUpdateResult(journalIDs, result);
+            await journalPort?.refreshPane(journalIDs);
+          }
           return result;
-        },
-      }, () => (this.active || Boolean(this.portDisposer)) && isAddonAlive() && Boolean(getPref("lint.onAdded")));
+        }),
+      }, canContinue);
+
+      if (stageResults.length > 0 && hostAddon?.runner) {
+        const cancelled = workflow.stages.some(stage => stage.status === "cancelled");
+        const combined = combineWorkflowResults(
+          items.map(item => item.id),
+          stageResults,
+          Date.now() - workflow.startedAt,
+          cancelled,
+        );
+        hostAddon.runner.lastResult = combined;
+        if (combined.changes.some(change => Boolean(change?.saved) && change.field !== "relations" && change.itemID > 0))
+          hostAddon.runner.lastUndoableResult = combined;
+      }
 
       if (
         (this.active || Boolean(this.portDisposer))

@@ -49,6 +49,16 @@ function renderBatchFeedback(result?: BatchResult) {
         ? coreResultText(result)
         : result ? getString("batch-feedback-summary", { args: { total: result.total, saved: result.saved, failed: result.failed, warnings: result.warnings } }) : getString("batch-feedback-empty");
     status.textContent = active ? baseText : appendAttachmentRenameNote(baseText, result);
+    const statusKind = active
+      ? "running"
+      : !result
+          ? "empty"
+          : result.failed || result.preparationFailed
+            ? "error"
+            : result.warnings || result.cancelled
+              ? "warning"
+              : "ok";
+    status.setAttribute("data-status", statusKind);
   }
   if (button) {
     const details = result && reportDetails(result);
@@ -62,7 +72,23 @@ function renderBatchFeedback(result?: BatchResult) {
 
 function coreProgressText() {
   const state = addon.data.activeCoreWorkflow!;
-  return getString(state.cancelled ? "core-task-stopping" : "core-task-running", { args: { command: getString(`core-task-${state.command}`), stage: getString(`core-task-${state.stage || "preparing"}`), index: state.index, total: state.total } });
+  const base = getString(state.cancelled ? "core-task-stopping" : "core-task-running", { args: { command: getString(`core-task-${state.command}`), stage: getString(`core-task-${state.stage || "preparing"}`), index: state.index, total: state.total } });
+  if (!state.cancelled && state.itemTotal && state.itemTotal > 0)
+    return `${base} (${state.itemCurrent ?? 0}/${state.itemTotal})`;
+  return base;
+}
+
+export function updateCoreStageProgress(current: number, total: number) {
+  const state = addon.data.activeCoreWorkflow;
+  if (!state || state.cancelled)
+    return;
+  state.itemCurrent = current;
+  state.itemTotal = total;
+  const progress = total > 0 ? Math.min(100, Math.max(0, (current / total) * 100)) : undefined;
+  coreProgress?.updateCoreProgress(coreProgressText(), progress);
+  const status = addon.data.prefs?.window.document?.getElementById("metaref-last-batch-status");
+  if (status)
+    status.textContent = coreProgressText();
 }
 
 function coreProgressSubtext() {

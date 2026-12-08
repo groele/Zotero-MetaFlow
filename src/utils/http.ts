@@ -167,6 +167,24 @@ function extractResponseText(result: { response?: unknown; responseText?: unknow
   return typeof result.response === "string" ? result.response : "";
 }
 
+function isValidServiceResponse(key: string, data: Record<string, any>): boolean {
+  if (key.startsWith("easyscholar:"))
+    return data.code === 200;
+  if (key.startsWith("crossref:"))
+    return data.status === "ok" && typeof data.message === "object" && data.message !== null;
+  if (key.startsWith("semantic-scholar:"))
+    return typeof data.paperId === "string";
+  if (key.startsWith("openalex:"))
+    return Boolean(data.id || data.title || data.display_name || (typeof data.biblio === "object" && data.biblio !== null));
+  if (key.startsWith("datacite:"))
+    return Boolean(typeof data.data === "object" && data.data !== null && typeof data.data.attributes === "object" && data.data.attributes !== null && Array.isArray(data.data.attributes.titles));
+  if (key.startsWith("europepmc:"))
+    return Boolean(typeof data.resultList === "object" && data.resultList !== null && Array.isArray(data.resultList.result));
+  if (key.startsWith("flora:"))
+    return typeof data.results === "object" && data.results !== null && !Array.isArray(data.results);
+  return true;
+}
+
 async function cachedGET(url: string, options: RequestOptions, signal: AbortSignal | undefined, store: Map<string, CachedRequest>, key: string, ttl: number) {
   signal?.throwIfAborted();
   let entry = store.get(key);
@@ -187,15 +205,7 @@ async function cachedGET(url: string, options: RequestOptions, signal: AbortSign
           const data = typeof result.response === "object" && result.response !== null
             ? result.response as Record<string, any>
             : JSON.parse(serialized);
-          valid = result.status === 200 && (
-            key.startsWith("easyscholar:")
-              ? data.code === 200
-              : key.startsWith("crossref:")
-                ? (data.status === "ok" && typeof data.message === "object")
-                : key.startsWith("semantic-scholar:")
-                  ? typeof data.paperId === "string"
-                  : true
-          );
+          valid = result.status === 200 && Boolean(data && typeof data === "object") && isValidServiceResponse(key, data);
           if (key.startsWith("easyscholar:") && valid) {
             const all = data.data?.officialRank?.all;
             const custom = data.data?.customRank;

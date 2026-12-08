@@ -22,6 +22,7 @@ export interface PrepareContext {
   items: Zotero.Item[];
   debug: Debug;
   signal?: AbortSignal;
+  onProgress?: (current: number, total: number) => void;
 }
 
 interface RuleBase<Option = object> {

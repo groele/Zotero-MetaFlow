@@ -46,4 +46,14 @@ describe("fetchUrlLastModifiedDate", () => {
     vi.stubGlobal("Zotero", { getMainWindow: () => ({ AbortController }), HTTP: { request: vi.fn().mockRejectedValue(new Error("offline")) } });
     expect(await fetchUrlLastModifiedDate("https://example.com/down")).toBe("");
   });
+
+  it("propagates abort errors immediately when signal is aborted", async () => {
+    const controller = new AbortController();
+    const request = vi.fn().mockImplementation(async () => {
+      controller.abort(new DOMException("Aborted", "AbortError"));
+      throw new Error("Request aborted");
+    });
+    vi.stubGlobal("Zotero", { getMainWindow: () => ({ AbortController }), HTTP: { request } });
+    await expect(fetchUrlLastModifiedDate("https://example.com/aborted", controller.signal)).rejects.toThrow();
+  });
 });

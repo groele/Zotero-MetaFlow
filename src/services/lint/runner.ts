@@ -1,6 +1,6 @@
 import type { Arrayable } from "../../utils/types";
 import type { Rule } from "./rule-base";
-import type { BatchResult } from "./runner/types";
+import type { BatchResult, RunnerStats } from "./runner/types";
 import { toArray } from "../../utils/general";
 import { isWritableItem } from "../../utils/item-write-policy";
 import { computeBatchRuleSignature, isEligibleForLintFingerprint } from "../../utils/lint-fingerprint-cache";
@@ -38,6 +38,7 @@ export class LintRunner extends BatchPersistence {
     silent?: boolean;
     history?: boolean;
     signal?: AbortSignal;
+    onProgress?: (current: number, total: number, phase: RunnerStats["phase"]) => void;
   }): Promise<BatchResult | undefined> {
     const batch = { ...params, items: [...toArray(params.items)], rules: [...toArray(params.rules)] };
     let result: BatchResult | undefined;
@@ -84,11 +85,13 @@ export class LintRunner extends BatchPersistence {
     silent?: boolean;
     history?: boolean;
     signal?: AbortSignal;
+    onProgress?: (current: number, total: number, phase: RunnerStats["phase"]) => void;
   }): Promise<void> {
     const { items: _items, rules: _rules, silent = false } = params;
     const items = [...new Map(toArray(_items).filter(item => item?.isRegularItem() && isWritableItem(item)).map(item => [item.id || item, item])).values()];
 
     this.initStats();
+    this.progressCallback = params.onProgress;
     this.execution = createAbortController();
     const abort = () => this.cancel();
     params.signal?.addEventListener("abort", abort, { once: true });
@@ -153,6 +156,7 @@ export class LintRunner extends BatchPersistence {
     finally {
       params.signal?.removeEventListener("abort", abort);
       this.execution = undefined;
+      this.progressCallback = undefined;
       this.finish(silent, items, params.history !== false);
     }
   }

@@ -25,6 +25,7 @@ export class ReviewDuplicatesDomainModule implements DomainModule {
 
   private active = false;
   private portDisposer?: Disposable;
+  private statsRefreshTimer?: ReturnType<typeof setTimeout>;
   private readonly disposers: Disposable[] = [];
 
   constructor(private readonly kernel: PluginKernel) {}
@@ -61,9 +62,26 @@ export class ReviewDuplicatesDomainModule implements DomainModule {
         if (type === "item" && DUPLICATE_INVALIDATING_EVENTS.has(event)) {
           clearDuplicateSearchCache();
           invalidateDuplicateStats();
+          this.scheduleStatsRefresh();
         }
       }),
     );
+  }
+
+  private scheduleStatsRefresh(): void {
+    if (this.statsRefreshTimer !== undefined)
+      clearTimeout(this.statsRefreshTimer);
+    this.statsRefreshTimer = setTimeout(() => {
+      this.statsRefreshTimer = undefined;
+      if (!this.active)
+        return;
+      void refreshDuplicateStats()
+        .catch(error => logger.error("Debounced duplicate stats refresh failed:", error))
+        .finally(() => {
+          if (this.active && typeof Zotero !== "undefined")
+            void Zotero.Notifier?.trigger?.("redraw", "collection", []);
+        });
+    }, 800);
   }
 
   public onMainWindowLoad(win: Window): void {
@@ -76,6 +94,10 @@ export class ReviewDuplicatesDomainModule implements DomainModule {
 
   public stop(): void {
     this.active = false;
+    if (this.statsRefreshTimer !== undefined) {
+      clearTimeout(this.statsRefreshTimer);
+      this.statsRefreshTimer = undefined;
+    }
     this.portDisposer?.();
     this.portDisposer = undefined;
     while (this.disposers.length > 0)
