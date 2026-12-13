@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { undoLastBatch } from "./batch-undo";
 import { createReportActionButtons } from "./report-diff";
 
 vi.mock("../../utils/locale", () => ({ getString: (id: string) => id }));
 vi.mock("../../utils/logger", () => ({ createLogger: () => ({ debug() {}, warn() {}, error() {} }) }));
 vi.mock("./batch-undo", () => ({
-  canUndoLastBatch: () => false,
+  canUndoLastBatch: () => true,
   revertSingleFieldChange: vi.fn(),
   undoLastBatch: vi.fn(),
 }));
@@ -19,6 +20,17 @@ describe("createReportActionButtons", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("binds undo to the displayed batch and omits it for unbound reports", async () => {
+    const batch = { changes: [] } as unknown as import("./runner").BatchResult;
+    const refresh = vi.fn();
+    expect(createReportActionButtons([], []).some(b => b.properties?.id === "metaref-report-undo")).toBe(false);
+    const button = createReportActionButtons([], [], undefined, batch, refresh).find(b => b.properties?.id === "metaref-report-undo");
+    vi.mocked(undoLastBatch).mockResolvedValueOnce({ restored: 1, skipped: 0, conflicts: 0, partial: 0 });
+    await (button!.properties!.onclick as (event: unknown) => Promise<void>)({ currentTarget: {} });
+    expect(undoLastBatch).toHaveBeenCalledWith(batch);
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("omits failed-item action buttons when infos only contain info-level records", () => {

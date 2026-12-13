@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCreatorNameStyle, creatorsUseInitials, formatGivenNameInitials, hasMissingJournalBiblio, isDateRefinement, isFullerCreatorList, isInitialsCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
+import { applyCreatorNameStyle, creatorsHaveAbbreviatedNames, creatorsUseInitials, hasMissingJournalBiblio, isCreatorDowngrade, isDateRefinement, isFullerCreatorList, isInitialsCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
 import { getOrderedMetadataServices, hasConfiguredSemanticScholarAPI, transformOpenAlexWork } from "./services";
 
 describe("creator name style detection", () => {
@@ -36,20 +36,37 @@ describe("creator name style detection", () => {
     expect(mergeMetadata({ creators: initials }, { creators: full }, true).creators).toEqual(full);
     expect(mergeMetadata({ creators: full }, { creators: initials }, true).creators).toEqual(full);
   });
-  it("formats Latin given names to initials while preserving CJK and institutional names", () => {
-    expect(formatGivenNameInitials("Xavier")).toBe("X.");
-    expect(formatGivenNameInitials("Michael H.")).toBe("M. H.");
-    expect(formatGivenNameInitials("Jean-Paul")).toBe("J.-P.");
-    expect(formatGivenNameInitials("小明")).toBe("小明");
-    expect(applyCreatorNameStyle([
+  it("upgrades middle-initial creators to completely spelled-out names and rejects downgrades or truncation", () => {
+    const middleInitial = [
+      { creatorType: "author" as const, firstName: "Jack N.", lastName: "Engdahl" },
+      { creatorType: "author" as const, firstName: "Harley D.", lastName: "Scammell" },
+    ];
+    const fullySpelled = [
+      { creatorType: "author" as const, firstName: "Jack Nicholas", lastName: "Engdahl" },
+      { creatorType: "author" as const, firstName: "Harley David", lastName: "Scammell" },
+    ];
+    const truncated = [
+      { creatorType: "author" as const, firstName: "Jack Nicholas", lastName: "Engdahl" },
+    ];
+    expect(creatorsHaveAbbreviatedNames(middleInitial)).toBe(true);
+    expect(creatorsHaveAbbreviatedNames(fullySpelled)).toBe(false);
+    expect(isFullerCreatorList(fullySpelled, middleInitial)).toBe(true);
+    expect(isFullerCreatorList(middleInitial, fullySpelled)).toBe(false);
+    expect(isFullerCreatorList(truncated, middleInitial)).toBe(false);
+    expect(isCreatorDowngrade(fullySpelled, middleInitial)).toBe(true);
+    expect(isCreatorDowngrade(fullySpelled, truncated)).toBe(true);
+    expect(isCreatorDowngrade(middleInitial, fullySpelled)).toBe(false);
+    expect(mergeMetadata({ creators: middleInitial }, { creators: fullySpelled }, true).creators).toEqual(fullySpelled);
+    expect(mergeMetadata({ creators: fullySpelled }, { creators: middleInitial }, true).creators).toEqual(fullySpelled);
+  });
+  it("never abbreviates or rewrites complete author names", () => {
+    const authors = [
       { creatorType: "author" as const, firstName: "Xavier", lastName: "Subirats" },
-      { creatorType: "author" as const, firstName: "Michael H.", lastName: "Abraham" },
+      { creatorType: "author" as const, firstName: "Michael Henry", lastName: "Abraham" },
       { creatorType: "author" as const, name: "NASA" },
-    ], "initials")).toEqual([
-      { creatorType: "author", firstName: "X.", lastName: "Subirats" },
-      { creatorType: "author", firstName: "M. H.", lastName: "Abraham" },
-      { creatorType: "author", name: "NASA" },
-    ]);
+    ];
+    expect(applyCreatorNameStyle(authors, "initials")).toEqual(authors);
+    expect(applyCreatorNameStyle(authors, "full")).toEqual(authors);
   });
 });
 

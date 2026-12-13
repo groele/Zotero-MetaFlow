@@ -197,7 +197,7 @@ pref("rule.correct-creators-punctuation", true);
 pref("rule.correct-creators-name-style", true);
 pref("metadata.creators.nameStyle", "full");
 pref("metadata.creators.protectFullNames", true);
-pref("metadata.creators.allowInitialsFallback", true);
+pref("metadata.creators.allowInitialsFallback", false);
 pref("rule.correct-date-format", true);
 pref("rule.correct-filing-date-format", true);
 pref("rule.correct-issue-date-format", true);
@@ -219,7 +219,7 @@ pref("rule.correct-extra-order", true);
 pref("rule.correct-place-name", true);
 pref("rule.correct-publisher-name", true);
 pref("rule.correct-url-clean", true);
-pref("rule.require-url-last-modified", true);
+pref("rule.require-url-last-modified", false);
 pref("rule.correct-abstract-format", true);
 
 // --------------------

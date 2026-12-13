@@ -90,7 +90,7 @@ diag-unparsed-pdf-title = Title appears to be an unparsed PDF filename
 diag-doi-in-extra = DOI is stored only in Extra (can move to DOI field: { $doi })
 preprint-card-inplace-button = Upgrade in Place (Keep Notes & Annotations)
 preprint-card-related-button = Create Linked Published Item
-actions-pane-undo-last = Undo Last Change
+actions-pane-undo-last = Undo this item only
 actions-pane-view-defects = View { $count } detected issues
 actions-pane-done-partial = Completed with { $count } remaining issues
 report-export-md = Export Markdown Report
@@ -98,7 +98,7 @@ report-select-failed-items = Select Failed Items in Library
 report-retry-failed-metadata = Retry Metadata Update for Failed Items
 report-retry-item-metadata = Retry
 report-undo-batch = Undo All Changes
-report-undo-done = Reverted { $restored } items ({ $skipped } skipped).
+report-undo-done = Restored { $restored } items fully and { $partial } partially. Skipped { $skipped } items. Conflicting fields: { $conflicts }.
 report-revert-field = Revert Field
 report-revert-field-done = Reverted
 report-revert-field-failed = Changed externally, cannot revert
@@ -133,3 +133,13 @@ review-panel-heading = Review Metadata Changes
 review-panel-summary = Found { $changes } proposed field changes across { $items } items. Select fields to apply:
 review-panel-apply = Apply Selected Changes
 review-panel-confirm-conflict = Confirm overwriting differing fields: { $fields }
+
+report-diff-status-failed = Save failed
+
+report-diff-status-conflict = Conflict
+
+report-diff-status-intermediate = Intermediate value
+
+report-diff-status-reverted = Reverted
+
+report-diff-status-unsaved = Not saved

@@ -581,7 +581,8 @@ describe("data processing resilience in Zotero", function () {
     assert.equal(entries.length, 1, "the main menu is registered only once");
     assert.equal((Zotero.PreferencePanes as any).pluginPanes.filter((pane: any) => pane.pluginID === config.addonID).length, 1, "the settings sidebar contains only one MetaFlow entry");
     const columns = (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID });
-    assert.equal(columns.length, 30);
+    assert.equal(columns.length, 31);
+    assert.equal(columns.filter((column: any) => column.dataKey.endsWith("metaHealth")).length, 1);
     const countESI = (menus: any[]): number => menus.reduce((count, menu) => count + (menu.l10nID === "metaref-rule-tool-query-esi-menu-item" ? 1 : 0) + countESI(menu.menus || []), 0);
     assert.equal(countESI(entries.flatMap((entry: any) => entry.menus)), 2, "one registered view per supported placement");
     const views = entries.flatMap((entry: any) => [...entry.menus, ...entry.menus.flatMap((menu: any) => menu.menus || [])]).filter((menu: any) => menu.l10nID === "metaref-rule-tool-query-esi-menu-item");
@@ -592,7 +593,7 @@ describe("data processing resilience in Zotero", function () {
     const metarefMenu = entries.flatMap((entry: any) => entry.menus).find((menu: any) => menu.l10nID === "metaref-menuitem-label");
     assert.isDefined(metarefMenu, "the MetaRef root item is registered");
     assert.equal(metarefMenu.menus.filter((menu: any) => menu.menuType === "submenu").length, 0, "all commands are directly accessible without nested submenus");
-    assert.equal(metarefMenu.menus.filter((menu: any) => menu.menuType === "menuitem").length, 33);
+    assert.equal(metarefMenu.menus.filter((menu: any) => menu.menuType === "menuitem").length, 39);
     assert.equal(metarefMenu.menus.filter((menu: any) => menu.l10nID === "metaref-tool-query-nature-index-menu-item").length, 1);
     const item = await create("inline title formatting");
     await win.ZoteroPane.selectItem(item.id);

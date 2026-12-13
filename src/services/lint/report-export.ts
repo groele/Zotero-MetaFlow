@@ -52,7 +52,7 @@ export function formatReportMarkdown(infos: ReportInfo[], changes: FieldChange[]
       lines.push("", `### ${title} (ID: ${itemID})`);
       for (const c of itemChanges) {
         const src = c.source ? ` (${c.source})` : "";
-        const state = c.saved ? "saved" : "dry-run";
+        const state = c.status ?? (c.saved ? "saved" : "unsaved");
         lines.push(`- **${c.field}**${src} [${state}]: \`${formatDiffValue(c.before)}\` -> \`${formatDiffValue(c.after)}\``);
       }
     }
@@ -94,7 +94,7 @@ export function formatReportCSV(infos: ReportInfo[], changes: FieldChange[]): st
       "info",
       change.field,
       change.source || "",
-      change.saved ? "saved" : "dry-run",
+      change.status ?? (change.saved ? "saved" : "unsaved"),
       formatDiffValue(change.before),
       formatDiffValue(change.after),
       "",

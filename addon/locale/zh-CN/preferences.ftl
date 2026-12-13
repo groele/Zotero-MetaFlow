@@ -652,8 +652,8 @@ cache-history-limit = 操作记录保留上限（批次）
 cache-max-mib = API 缓存容量上限（MiB）
 cache-max-entries = API 缓存索引上限（条）
 batch-feedback-undo =
-    .label = 撤销最近修改
-batch-feedback-undone = 已还原 { $restored } 个条目的批量修改（跳过 { $skipped } 个条目）。
+    .label = 撤销最近可恢复的整批修改
+batch-feedback-undone = 完整恢复 { $restored } 条，部分恢复 { $partial } 条，跳过 { $skipped } 条，冲突 { $conflicts } 个字段。
 batch-feedback-attachment-rename-note = 注意：附件文件重命名不可随批次撤销。
 
 ## 横向标签页导航与品牌页眉

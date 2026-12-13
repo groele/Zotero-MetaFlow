@@ -34,6 +34,10 @@ export function canUndoLastBatch(explicitResult?: BatchResult): boolean {
   return hasUndoableSavedChanges(resolveUndoTargetResult(explicitResult));
 }
 
+export function fieldWasReverted(result: BatchResult, change: FieldChange): boolean {
+  return Boolean(undoneSingleFields.get(result)?.has(`${change.itemID}:${change.field}`));
+}
+
 function readItemFieldValue(item: Zotero.Item, field: string): unknown {
   if (field === "itemType")
     return item.itemType;
@@ -121,6 +125,8 @@ export async function revertSingleFieldChange(
     if (!mutated)
       return false;
     await item.saveTx();
+    for (const change of itemChanges)
+      change.status = "reverted";
     revertedSet.add(key);
     undoneSingleFields.set(result, revertedSet);
     if (!hasUndoableSavedChanges(result))
@@ -137,16 +143,17 @@ export async function revertSingleFieldChange(
     : runSingle();
 }
 
-export async function undoLastBatch(explicitResult?: BatchResult): Promise<{ restored: number; skipped: number }> {
+export async function undoLastBatch(explicitResult?: BatchResult, onlyItemID?: number): Promise<{ restored: number; skipped: number; partial: number; conflicts: number }> {
   const result = resolveUndoTargetResult(explicitResult);
   if (!result || !hasUndoableSavedChanges(result))
-    return { restored: 0, skipped: 0 };
+    return { restored: 0, skipped: 0, partial: 0, conflicts: 0 };
   const runUndo = async () => {
-    const revertedSingle = undoneSingleFields.get(result);
+    const revertedSingle = undoneSingleFields.get(result) ?? new Set<string>();
+    undoneSingleFields.set(result, revertedSingle);
     const savedKeys = new Set<string>();
     for (const change of result.changes) {
       const key = `${change.itemID}:${change.field}`;
-      if (change.saved && change.field !== "relations" && change.itemID && !revertedSingle?.has(key))
+      if ((onlyItemID === undefined || change.itemID === onlyItemID) && change.saved && change.field !== "relations" && change.itemID && !revertedSingle?.has(key))
         savedKeys.add(key);
     }
     const byItem = new Map<number, FieldChange[]>();
@@ -160,6 +167,8 @@ export async function undoLastBatch(explicitResult?: BatchResult): Promise<{ res
     }
     let restored = 0;
     let skipped = 0;
+    let partial = 0;
+    let conflicts = 0;
     const touchedIDs: number[] = [];
     for (const [itemID, changes] of byItem) {
       const item = Zotero.Items.get(itemID);
@@ -177,6 +186,11 @@ export async function undoLastBatch(explicitResult?: BatchResult): Promise<{ res
           verifiedFields.add(change.field);
         else
           conflictFields.add(change.field);
+      }
+      conflicts += conflictFields.size;
+      if (conflictFields.size && changes.some(c => c.field === "itemType")) {
+        skipped++;
+        continue;
       }
       let mutated = false;
       const itemTypeChanges = reversed.filter(c => c.field === "itemType" && verifiedFields.has("itemType"));
@@ -215,21 +229,31 @@ export async function undoLastBatch(explicitResult?: BatchResult): Promise<{ res
       }
       if (mutated) {
         await item.saveTx();
-        restored++;
+        if (conflictFields.size)
+          partial++;
+        else
+          restored++;
+        for (const field of verifiedFields)
+          revertedSingle.add(`${itemID}:${field}`);
+        for (const change of changes) {
+          if (verifiedFields.has(change.field))
+            change.status = "reverted";
+        }
         touchedIDs.push(item.id);
       }
       else {
         skipped++;
       }
     }
-    undoneResults.add(result);
+    if (!hasUndoableSavedChanges(result))
+      undoneResults.add(result);
     if (touchedIDs.length && addon?.data?.alive) {
       await redrawItemValues(touchedIDs);
       await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane(touchedIDs);
     }
-    return { restored, skipped };
+    return { restored, skipped, partial, conflicts };
   };
   return addon?.runner?.exclusive
-    ? (await addon.runner.exclusive(() => runUndo())) || { restored: 0, skipped: 0 }
+    ? (await addon.runner.exclusive(() => runUndo())) || { restored: 0, skipped: 0, partial: 0, conflicts: 0 }
     : runUndo();
 }

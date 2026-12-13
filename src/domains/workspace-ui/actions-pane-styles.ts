@@ -248,9 +248,33 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
     .metaref-defect-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
     .metaref-defect-fix-btn { appearance: none; -moz-appearance: none; flex: 0 0 auto; border: 1px solid color-mix(in srgb, #2563eb 36%, transparent); border-radius: 6px; background: color-mix(in srgb, #2563eb 10%, transparent); color: var(--fill-primary); font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
     .metaref-defect-fix-btn:hover:not(:disabled) { background: color-mix(in srgb, #2563eb 18%, transparent); }
-    .metaref-undo-bar { display: flex; justify-content: flex-end; }
-    .metaref-undo-pill { appearance: none; -moz-appearance: none; border: 1px solid color-mix(in srgb, #d97706 42%, transparent); border-radius: 999px; background: color-mix(in srgb, #d97706 10%, transparent); color: var(--fill-primary); font: inherit; font-size: 11px; font-weight: 500; padding: 3px 10px; cursor: pointer; }
-    .metaref-undo-pill:hover:not(:disabled) { background: color-mix(in srgb, #d97706 18%, transparent); }
+    .metaref-undo-bar { display: flex; width: 100%; min-width: 0; }
+    .metaref-actions-pane-wrap .metaref-undo-pill {
+      appearance: none; -moz-appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; min-width: 0; height: auto !important; min-height: 0 !important; max-height: none !important;
+      margin: 0 !important; padding: 6px 10px !important; border-radius: 8px !important;
+      border: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 12%, transparent) !important;
+      background: color-mix(in srgb, var(--material-background, #ffffff) 96%, var(--fill-primary, #000000) 4%) !important;
+      background-image: none !important; box-shadow: none !important;
+      color: var(--fill-secondary) !important; font: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
+      cursor: pointer; white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+    .metaref-actions-pane-wrap .metaref-undo-pill::before {
+      content: ""; width: 13px; height: 13px; flex: 0 0 13px; opacity: 0.72;
+      background-color: currentColor;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.5H10a3.5 3.5 0 1 1 0 7H7.5'/%3E%3Cpath d='M6 4L3.5 6.5L6 9'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.5H10a3.5 3.5 0 1 1 0 7H7.5'/%3E%3Cpath d='M6 4L3.5 6.5L6 9'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .metaref-actions-pane-wrap .metaref-undo-pill:hover:not(:disabled) {
+      background: var(--material-background, #ffffff) !important;
+      border-color: color-mix(in srgb, var(--fill-primary, currentColor) 24%, transparent) !important;
+      color: var(--fill-primary) !important;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+    }
+    .metaref-actions-pane-wrap .metaref-undo-pill:active:not(:disabled) { transform: translateY(0.5px); }
+    .metaref-actions-pane-wrap .metaref-undo-pill:focus-visible { outline: 2px solid var(--accent-blue, #245ac7); outline-offset: 2px; }
+    .metaref-actions-pane-wrap .metaref-undo-pill:disabled { opacity: 0.55; cursor: default; }
   `;
   (doc.head || doc.documentElement)?.append(style);
 }

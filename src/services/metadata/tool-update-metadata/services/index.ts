@@ -61,13 +61,13 @@ export function getOrderedMetadataServices(allServices: MetadataService<any>[] =
   const orderedIds = hasConfiguredSemanticScholarAPI()
     ? [
         ArxivService.id,
-        SemanticScholarService.id,
         CrossrefService.id,
         IdentifiersTranslateService.id,
         ItemTranslateService.id,
         OpenAlexService.id,
         EuropePMCService.id,
         DataCiteService.id,
+        SemanticScholarService.id,
         URLTranslateService.id,
       ]
     : [

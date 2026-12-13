@@ -1,6 +1,9 @@
 import type { Identifiers } from "./identifiers";
 import type { TransformedData } from "./services/base-service";
 import { extractDOIFromUrl } from "./identifiers";
+import { sanitizeWebTitle, titlesAgree } from "./title-match";
+
+export { sanitizeWebTitle, titlesAgree };
 
 export function normalizeDOI(value?: string): string {
   const raw = String(value || "").trim().replace(/^doi:\s*/i, "");
@@ -11,105 +14,6 @@ export function normalizeDOI(value?: string): string {
   while (doi.endsWith(")") && (doi.match(/\)/g)?.length || 0) > (doi.match(/\(/g)?.length || 0))
     doi = doi.slice(0, -1);
   return doi.toLowerCase();
-}
-
-export function sanitizeWebTitle(title?: string): string {
-  if (!title || typeof title !== "string")
-    return "";
-  let clean = title.trim();
-  // 1. Wiley compound pattern: ' - author - 2024 - Journal Title - Wiley Online Library'
-  clean = clean.replace(/\s*-[^-]+-\s*(?:19|20)\d{2}\s*-[^-]+-\s*wiley\s+online\s+library\s*$/i, "");
-  // 2. Known academic publisher / aggregator suffixes
-  const publisherSuffixes = [
-    /\s*[-|:]\s*wiley\s+online\s+library\s*$/i,
-    /\s*[-|:]\s*sciencedirect\s*$/i,
-    /\s*[-|:]\s*springerlink\s*$/i,
-    /\s*[-|:]\s*ieee\s+xplore\s*$/i,
-    /\s*[-|:]\s*acs\s+publications\s*$/i,
-    /\s*[-|:]\s*oxford\s+academic\s*$/i,
-    /\s*[-|:]\s*iopscience\s*$/i,
-    /\s*[-|:]\s*frontiers\s*$/i,
-    /\s*[-|:]\s*mdpi\s*$/i,
-    /\s*[-|:]\s*nature(?:\s+\w+)*\s*$/i,
-    /\s*[-|:]\s*pubmed\s*$/i,
-    /\s*[-|:]\s*rsc\s+publishing\s*$/i,
-    /\s*[-|:]\s*aip\s+publishing\s*$/i,
-    /\s*[-|:]\s*taylor\s*&\s*francis(?:\s+online)?\s*$/i,
-    /\s*[-|:]\s*plos\s*$/i,
-    /\s*[-|:]\s*pnas\s*$/i,
-    /\s*[-|:]\s*biorxiv\s*$/i,
-    /\s*[-|:]\s*arxiv\s*$/i,
-  ];
-  for (const pattern of publisherSuffixes)
-    clean = clean.replace(pattern, "");
-  return clean.trim();
-}
-
-function normalizedTitle(value?: string): string {
-  return (value || "").normalize("NFKC").replace(/<(?:[\w-]+:)?math\b[^>]*>[\s\S]*?<\/(?:[\w-]+:)?math\s*>/gi, math => math.replace(/<[^>]*>/g, "").replace(/\s+/g, "")).replace(/(\s*)<(sub|sup)\b[^>]*>([\s\S]*?)<\/\2>/gi, (_match, leading: string, _tag, content: string) => {
-    const index = content.replace(/<[^>]*>/g, "").trim();
-    return /^[\p{N}+.−-]+$/u.test(index) ? index : leading + index;
-  }).replace(/<[^>]*>/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
-
-function extractMainTitle(str: string): string {
-  const match = str.match(/^([^:—–?]+)[:—–?]/);
-  return match ? match[1].trim() : str.trim();
-}
-
-export function titlesAgree(original: string, candidate: string): boolean {
-  const a = normalizedTitle(original);
-  const b = normalizedTitle(candidate);
-  if (!a || !b)
-    return false;
-  if (a === b)
-    return true;
-  const sa = normalizedTitle(sanitizeWebTitle(original));
-  const sb = normalizedTitle(sanitizeWebTitle(candidate));
-  if ((sa && sa === b) || (sb && a === sb) || (sa && sb && sa === sb))
-    return true;
-
-  // Subtitle agreement before colon/dash (e.g. "Main Title: Subtitle" vs "Main Title")
-  const mainA = normalizedTitle(extractMainTitle(original));
-  const mainB = normalizedTitle(extractMainTitle(candidate));
-  if (mainA && mainB && mainA.length >= 10 && mainB.length >= 10) {
-    if (mainA === b || mainB === a)
-      return true;
-  }
-
-  // CJK character sequence and subtitle prefix matching
-  const cjkA = a.replace(/[^\u4E00-\u9FA5]/gu, "");
-  const cjkB = b.replace(/[^\u4E00-\u9FA5]/gu, "");
-  if (cjkA.length >= 6 && cjkB.length >= 6) {
-    if (cjkA === cjkB)
-      return true;
-    if ((cjkA.startsWith(cjkB) || cjkB.startsWith(cjkA)) && (Math.min(cjkA.length, cjkB.length) >= 10 || Math.min(cjkA.length, cjkB.length) / Math.max(cjkA.length, cjkB.length) >= 0.6))
-      return true;
-  }
-
-  const left = new Set(a.split(" "));
-  const right = new Set(b.split(" "));
-  if (Math.min(left.size, right.size) >= 5) {
-    const common = [...left].filter(word => right.has(word)).length;
-    if (common / Math.max(left.size, right.size) >= 0.9)
-      return true;
-  }
-
-  const sleft = new Set((sa || a).split(" "));
-  const sright = new Set((sb || b).split(" "));
-  if (Math.min(sleft.size, sright.size) >= 5) {
-    const scommon = [...sleft].filter(word => sright.has(word)).length;
-    if (scommon / Math.max(sleft.size, sright.size) >= 0.85)
-      return true;
-  }
-
-  // Prefix matching for subtitle differences (e.g. "Main Title: Subtitle" vs "Main Title")
-  if (Math.min(left.size, right.size) >= 4) {
-    if ((a.startsWith(`${b} `) || b.startsWith(`${a} `)) && Math.min(a.length, b.length) / Math.max(a.length, b.length) >= 0.6)
-      return true;
-  }
-
-  return false;
 }
 
 export function metadataIdentity(
@@ -172,8 +76,26 @@ export function isInitialsCreator(creator: NonNullable<TransformedData["creators
   return tokens.length > 0 && tokens.every(token => INITIAL_GIVEN_TOKEN.test(token));
 }
 
+export function creatorHasAbbreviatedToken(creator: NonNullable<TransformedData["creators"]>[number] | undefined): boolean {
+  if (!creator || isPlaceholderCreator(creator))
+    return false;
+  if ("fieldMode" in creator && creator.fieldMode === 1)
+    return false;
+  if (!("lastName" in creator) || !String(creator.lastName || "").trim())
+    return false;
+  const first = "firstName" in creator ? String(creator.firstName || "").trim() : "";
+  if (!first)
+    return true;
+  const tokens = first.split(/[\s-]+/).filter(Boolean);
+  return tokens.length === 0 || tokens.some(token => INITIAL_GIVEN_TOKEN.test(token));
+}
+
 export function creatorsUseInitials(creators: TransformedData["creators"]): boolean {
   return Boolean(creators?.some(creator => isInitialsCreator(creator)));
+}
+
+export function creatorsHaveAbbreviatedNames(creators: TransformedData["creators"]): boolean {
+  return Boolean(creators?.some(creator => creatorHasAbbreviatedToken(creator)));
 }
 
 export function countFullNameCreators(creators: TransformedData["creators"]): number {
@@ -187,15 +109,85 @@ export function countFullNameCreators(creators: TransformedData["creators"]): nu
   }).length;
 }
 
-export function isFullerCreatorList(incoming: TransformedData["creators"], current: TransformedData["creators"]): boolean {
-  const validIncoming = incoming?.some(c => !isPlaceholderCreator(c));
-  if (!validIncoming)
+export function countUnabbreviatedCreators(creators: TransformedData["creators"]): number {
+  if (!creators?.length)
+    return 0;
+  return creators.filter((creator) => {
+    if (!creator || isPlaceholderCreator(creator))
+      return false;
+    const first = typeof creator === "object" && "firstName" in creator ? String(creator.firstName || "").trim() : "";
+    return Boolean(first) && !creatorHasAbbreviatedToken(creator);
+  }).length;
+}
+
+function spelledOutGivenLength(creators: TransformedData["creators"]): number {
+  if (!creators?.length)
+    return 0;
+  return creators.reduce((sum, creator) => {
+    if (!creator || isPlaceholderCreator(creator) || !("firstName" in creator))
+      return sum;
+    const tokens = String(creator.firstName || "").trim().split(/[\s-]+/).filter(Boolean);
+    return sum + tokens.filter(token => !INITIAL_GIVEN_TOKEN.test(token)).join("").length;
+  }, 0);
+}
+
+function sameLastNameSequence(a: NonNullable<TransformedData["creators"]>, b: NonNullable<TransformedData["creators"]>): boolean {
+  if (a.length !== b.length)
     return false;
-  if (!current?.length || current.every(isPlaceholderCreator))
+  return a.every((creator, index) => {
+    const left = ("lastName" in creator ? creator.lastName : "name" in creator ? creator.name : "") || "";
+    const other = b[index];
+    const right = ("lastName" in other ? other.lastName : "name" in other ? other.name : "") || "";
+    return left.trim().toLowerCase() === right.trim().toLowerCase();
+  });
+}
+
+export function isFullerCreatorList(incoming: TransformedData["creators"], current: TransformedData["creators"]): boolean {
+  const validIncoming = incoming?.filter(c => !isPlaceholderCreator(c)) || [];
+  if (!validIncoming.length)
+    return false;
+  const validCurrent = current?.filter(c => !isPlaceholderCreator(c)) || [];
+  if (!validCurrent.length)
     return true;
-  if (creatorsUseInitials(current) && !creatorsUseInitials(incoming))
+  if (validIncoming.length < validCurrent.length)
+    return false;
+  if (creatorsUseInitials(validCurrent) && !creatorsUseInitials(validIncoming))
     return true;
-  return countFullNameCreators(incoming) > countFullNameCreators(current) && (incoming?.length || 0) >= current.length;
+  if (!creatorsUseInitials(validCurrent) && creatorsUseInitials(validIncoming))
+    return false;
+  const incomingFull = countFullNameCreators(validIncoming);
+  const currentFull = countFullNameCreators(validCurrent);
+  if (incomingFull !== currentFull)
+    return incomingFull > currentFull;
+  const incomingUnabbr = countUnabbreviatedCreators(validIncoming);
+  const currentUnabbr = countUnabbreviatedCreators(validCurrent);
+  if (incomingUnabbr !== currentUnabbr)
+    return incomingUnabbr > currentUnabbr;
+  if (sameLastNameSequence(validIncoming, validCurrent))
+    return spelledOutGivenLength(validIncoming) > spelledOutGivenLength(validCurrent);
+  return validIncoming.length > validCurrent.length;
+}
+
+export function isCreatorDowngrade(original: TransformedData["creators"], incoming: TransformedData["creators"]): boolean {
+  const validOriginal = original?.filter(c => !isPlaceholderCreator(c)) || [];
+  if (!validOriginal.length)
+    return false;
+  const validIncoming = incoming?.filter(c => !isPlaceholderCreator(c)) || [];
+  if (!validIncoming.length)
+    return true;
+  if (validIncoming.length < validOriginal.length)
+    return true;
+  if (!creatorsUseInitials(validOriginal) && creatorsUseInitials(validIncoming))
+    return true;
+  if (countFullNameCreators(validIncoming) < countFullNameCreators(validOriginal))
+    return true;
+  if (countUnabbreviatedCreators(validIncoming) < countUnabbreviatedCreators(validOriginal))
+    return true;
+  if (sameLastNameSequence(validIncoming, validOriginal)
+    && spelledOutGivenLength(validIncoming) < spelledOutGivenLength(validOriginal)) {
+    return true;
+  }
+  return false;
 }
 
 export function isDateRefinement(before?: unknown, after?: unknown): boolean {
@@ -208,41 +200,12 @@ export function isDateRefinement(before?: unknown, after?: unknown): boolean {
   return a.startsWith(`${b}-`) && /^\d{4}-\d{2}(?:-\d{2})?$/.test(a);
 }
 
-export function formatGivenNameInitials(firstName: string): string {
-  const trimmed = firstName.trim();
-  if (!trimmed || /[\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/.test(trimmed))
-    return firstName;
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  const formatted = words.map((word) => {
-    if (word.includes("-")) {
-      return word.split("-").filter(Boolean).map((part) => {
-        const match = part.match(/^(\p{Script=Latin})/u);
-        return match ? `${match[1].toUpperCase()}.` : part;
-      }).join("-");
-    }
-    if (/^(?:\p{Script=Latin}\.)+\p{Script=Latin}?$/u.test(word)) {
-      return [...word.replace(/\./g, "")].map(ch => `${ch.toUpperCase()}.`).join(" ");
-    }
-    const match = word.match(/^(\p{Script=Latin})/u);
-    return match ? `${match[1].toUpperCase()}.` : word;
-  });
-  return formatted.join(" ");
-}
-
+/** Preserves complete author names without abbreviating or rewriting given names. */
 export function applyCreatorNameStyle(
   creators: TransformedData["creators"],
-  style: "full" | "initials",
+  _style: "full" | "initials" = "full",
 ): TransformedData["creators"] {
-  if (!creators?.length || style !== "initials")
-    return creators;
-  return creators.map((creator) => {
-    if (!creator || isPlaceholderCreator(creator) || !("firstName" in creator) || !creator.firstName)
-      return creator;
-    if ("fieldMode" in creator && creator.fieldMode === 1)
-      return creator;
-    const nextFirst = formatGivenNameInitials(creator.firstName);
-    return nextFirst === creator.firstName ? creator : { ...creator, firstName: nextFirst };
-  });
+  return creators;
 }
 
 export function mergeMetadata(current: TransformedData, incoming: TransformedData, preferFullCreators = false): TransformedData {

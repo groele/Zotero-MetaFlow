@@ -669,7 +669,7 @@ convert-type-option-preserve-extra = Preserve unmapped fields in Extra
 
 ## require-url-last-modified
 rule-require-url-last-modified =
-    .label = Fill missing webpage dates from HTTP Last-Modified header (online)
+    .label = Fill missing dates from HTTP Last-Modified (may differ from publication date)
 rule-require-url-last-modified-menu-item =
     .label = Fetch Webpage Last-Modified Date
 rule-require-url-last-modified-menu-field =

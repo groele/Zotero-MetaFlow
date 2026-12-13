@@ -652,8 +652,8 @@ cache-history-limit = Operation history limit (runs)
 cache-max-mib = API cache size limit (MiB)
 cache-max-entries = API cache index limit (entries)
 batch-feedback-undo =
-    .label = Undo Last Changes
-batch-feedback-undone = Restored batch changes on { $restored } items ({ $skipped } skipped).
+    .label = Undo last restorable batch
+batch-feedback-undone = Restored { $restored } items fully and { $partial } partially. Skipped { $skipped } items. Conflicting fields: { $conflicts }.
 batch-feedback-attachment-rename-note = Note: Attachment file renames cannot be undone with batch rollback.
 
 ## Horizontal Tabbed Navigation and Brand Header

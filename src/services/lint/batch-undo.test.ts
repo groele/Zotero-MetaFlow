@@ -69,12 +69,12 @@ describe("batch-undo", () => {
 
     expect(canUndoLastBatch(result)).toBe(true);
     const outcome = await undoLastBatch(result);
-    expect(outcome).toEqual({ restored: 1, skipped: 0 });
+    expect(outcome).toEqual({ restored: 0, skipped: 0, partial: 1, conflicts: 1 });
     expect(fields.get("title")).toBe("ORIGINAL RAW TITLE");
     expect(fields.get("publicationTitle")).toBe("Manually Edited By User After Batch");
     expect(creators).toEqual([{ firstName: "JANE", lastName: "DOE", creatorType: "author" }]);
     expect(saveTx).toHaveBeenCalledTimes(1);
-    expect(canUndoLastBatch(result)).toBe(false);
+    expect(canUndoLastBatch(result)).toBe(true);
   });
 
   it("reverts newly added fields (before: null) to empty string and chains multi-rule edits back to original value", async () => {
@@ -115,7 +115,7 @@ describe("batch-undo", () => {
     };
 
     const outcome = await undoLastBatch(result);
-    expect(outcome).toEqual({ restored: 1, skipped: 0 });
+    expect(outcome).toEqual({ restored: 1, skipped: 0, partial: 0, conflicts: 0 });
     expect(fields.get("DOI")).toBe("");
     expect(fields.get("title")).toBe("Original Title");
     expect(saveTx).toHaveBeenCalledTimes(1);
@@ -181,11 +181,30 @@ describe("batch-undo", () => {
 
     expect(canUndoLastBatch()).toBe(true);
     const outcome = await undoLastBatch();
-    expect(outcome).toEqual({ restored: 1, skipped: 0 });
+    expect(outcome).toEqual({ restored: 1, skipped: 0, partial: 0, conflicts: 0 });
     expect(currentType).toBe("journalArticle");
     expect(fields.get("publicationTitle")).toBe("J. Mach. Learn. Res.");
     expect(fields.get("proceedingsTitle")).toBe("");
     expect(tags).toEqual([{ tag: "original-tag" }]);
     expect(canUndoLastBatch()).toBe(false);
+  });
+
+  it("limits sidebar undo to its captured batch and item, then restores the remainder", async () => {
+    const values = new Map<number, string>([1, 2, 3, 4, 5].map(id => [id, "B"] as const));
+    vi.stubGlobal("addon", { data: { alive: false } });
+    vi.stubGlobal("Zotero", { ItemTypes: { getID: () => 1 }, ItemFields: { getID: () => 1, isValidForType: () => true }, Items: { get: (id: number) => ({
+      id,
+      itemType: "journalArticle",
+      isRegularItem: () => true,
+      isEditable: () => true,
+      getField: () => values.get(id),
+      setField: (_: string, value: string) => values.set(id, value),
+      saveTx: async () => {},
+    }) } });
+    const batch: any = { changes: [...values.keys()].map(itemID => ({ itemID, field: "title", before: "A", after: "B", saved: true })) };
+    expect((await undoLastBatch(batch, 2)).restored).toBe(1);
+    expect([...values.values()]).toEqual(["B", "A", "B", "B", "B"]);
+    expect((await undoLastBatch(batch)).restored).toBe(4);
+    expect(canUndoLastBatch(batch)).toBe(false);
   });
 });

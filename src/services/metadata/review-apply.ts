@@ -7,7 +7,7 @@ import { isFieldValidForItemType } from "../../utils/zotero";
 import { REVIEW_FIELDS } from "./review-policy";
 import { revivalExtra } from "./snapshot-reviver";
 import { applyCrossrefEditorial } from "./tool-update-metadata/applier";
-import { normalizeDOI } from "./tool-update-metadata/policy";
+import { isCreatorDowngrade, normalizeDOI } from "./tool-update-metadata/policy";
 
 export function selectionIssue(selection: MetadataDecision): string | undefined {
   const { proposal, action, fields, acknowledged } = selection;
@@ -107,6 +107,8 @@ export function applyReviewedMetadata(item: Zotero.Item, selection: MetadataDeci
       const mergedCreators = (!candidateHasNonAuthors && existingNonAuthors.length > 0)
         ? [...proposal.candidate.creators!, ...existingNonAuthors]
         : proposal.candidate.creators!;
+      if (isCreatorDowngrade(proposal.original.creators, mergedCreators))
+        continue;
       item.setCreators(mergedCreators);
     }
     else if (isFieldValidForItemType(change.field, item.itemType)) {

@@ -219,7 +219,8 @@ describe("green Frog integration in Zotero", function () {
       const workflow = plugin().api.getLastAutomaticWorkflow();
       assert.equal(workflow.undoScope, "stage");
       assert.deepEqual(workflow.stages.map((stage: any) => stage.phase), ["metadata", "format", "journal"]);
-      assert.deepEqual(workflow.stages.map((stage: any) => stage.status), ["complete", "complete", "skipped"], JSON.stringify(plugin().runner.lastResult.records.map((row: any) => ({ rule: row.ruleID, code: row.code, message: row.message }))));
+      assert.deepEqual(workflow.stages.map((stage: any) => stage.status), ["complete", "complete", "complete"], JSON.stringify(plugin().runner.lastResult.records.map((row: any) => ({ rule: row.ruleID, code: row.code, message: row.message }))));
+      assert.equal(workflow.stages[2].saved, 0, "offline journal insight stage completes without writing item metadata");
     }
     finally {
       (Zotero.Translate as any).Search = OriginalSearch;

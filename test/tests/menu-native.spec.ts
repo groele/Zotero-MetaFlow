@@ -139,7 +139,7 @@ describe("native flat menu commands", function () {
       root.open = true;
     }, "MetaFlow submenu");
     assert.equal(sub.querySelectorAll(":scope > menu").length, 0, "no nested menu arrows");
-    assert.equal(sub.querySelectorAll(":scope > menuitem").length, 33);
+    assert.equal(sub.querySelectorAll(":scope > menuitem").length, 39);
     for (const entry of [root, ...sub.querySelectorAll("menuitem"), ...popup.querySelectorAll(":scope > menuitem[data-l10n-id^='metaref-']")]) {
       assert.include(entry.style.getPropertyValue("--custom-menu-icon-light"), "metaref-16.svg", "all MetaFlow menu entries have the selected icon");
       assert.include(entry.style.getPropertyValue("--custom-menu-icon-dark"), "metaref-16.svg");

@@ -90,7 +90,7 @@ diag-unparsed-pdf-title = 题名疑似未解析的 PDF 文件名
 diag-doi-in-extra = DOI 仅存于附加字段（可迁移至正式字段：{ $doi }）
 preprint-card-inplace-button = 原位升级为正式版（保留批注与笔记）
 preprint-card-related-button = 新建关联正式版
-actions-pane-undo-last = 撤销上次修改
+actions-pane-undo-last = 仅撤销此条目
 actions-pane-view-defects = 展开查看 { $count } 项待完善明细
 actions-pane-done-partial = 已完成处理，但仍有 { $count } 项待完善
 report-export-md = 导出 Markdown 报告
@@ -98,7 +98,7 @@ report-select-failed-items = 在主列表选中异常条目
 report-retry-failed-metadata = 重跑异常条目元数据更新
 report-retry-item-metadata = 重试
 report-undo-batch = 撤销本次全部修改
-report-undo-done = 已撤销 { $restored } 项修改（跳过 { $skipped } 项）。
+report-undo-done = 完整恢复 { $restored } 条，部分恢复 { $partial } 条，跳过 { $skipped } 条，冲突 { $conflicts } 个字段。
 report-revert-field = 撤销此字段
 report-revert-field-done = 已撤销
 report-revert-field-failed = 条目已变动，无法撤销
@@ -133,3 +133,13 @@ review-panel-heading = 审阅元数据变更
 review-panel-summary = 共发现 { $items } 篇文献、{ $changes } 项建议变更。请勾选要采纳的字段后应用：
 review-panel-apply = 应用所选变更
 review-panel-confirm-conflict = 确认覆写存在差异的字段：{ $fields }
+
+report-diff-status-failed = 保存失败
+
+report-diff-status-conflict = 冲突未写入
+
+report-diff-status-intermediate = 中间值
+
+report-diff-status-reverted = 已撤销
+
+report-diff-status-unsaved = 未写入

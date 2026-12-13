@@ -65,7 +65,7 @@ function stubNameStyle(
   const prefs: Record<string, unknown> = {
     "extensions.zotero.metaref.metadata.creators.nameStyle": style,
     "extensions.zotero.metaref.metadata.creators.protectFullNames": true,
-    "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": true,
+    "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": false,
     ...overrides,
   };
   vi.stubGlobal("Zotero", {
@@ -90,24 +90,16 @@ describe("creator name style preference", () => {
     expect(item.getCreators()).toEqual(fullAuthors);
   });
 
-  it("keeps initials when the user accepts them and formats full names to initials", async () => {
+  it("never abbreviates full names even if a legacy preference is set to initials", async () => {
     stubNameStyle("initials");
-    const item = createItem();
-    services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors }));
-    await run(item);
-    expect(item.getCreators()).toEqual(initialsAuthors);
-
     const itemFromFull = createItem();
     services.splice(0, services.length, response("crossref", { DOI: "10.1234/original", creators: fullAuthors }));
     await run(itemFromFull);
-    expect(itemFromFull.getCreators()).toEqual([
-      { creatorType: "author", firstName: "X.", lastName: "Subirats" },
-      { creatorType: "author", firstName: "M. H.", lastName: "Abraham" },
-    ]);
+    expect(itemFromFull.getCreators()).toEqual(fullAuthors);
   });
 
-  it("preserves other fields from an initials source and falls back to initials when item had no authors", async () => {
-    stubNameStyle("full");
+  it("preserves other fields from an initials source and falls back to initials only when explicitly enabled", async () => {
+    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": true });
     const item = createItem();
     services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors, abstractNote: "Only from S2" }));
     await run(item);
@@ -164,12 +156,58 @@ describe("creator name style preference", () => {
     expect(item.getField("abstractNote")).toBe("Only from S2");
   });
 
-  it("allows initials overwrite when protectFullNames is disabled", async () => {
+  it("continues querying later authoritative sources when an earlier source still has middle initials", async () => {
+    stubNameStyle("full");
+    const middleInitialAuthors = [
+      { creatorType: "author", firstName: "Jack N.", lastName: "Engdahl" },
+      { creatorType: "author", firstName: "Harley D.", lastName: "Scammell" },
+    ];
+    const completelySpelledAuthors = [
+      { creatorType: "author", firstName: "Jack Nicholas", lastName: "Engdahl" },
+      { creatorType: "author", firstName: "Harley David", lastName: "Scammell" },
+    ];
+    const item = createItem();
+    services.push(
+      response("crossref", {
+        DOI: "10.1234/original",
+        title: "Original title",
+        date: "2025-01-15",
+        publicationTitle: "Physical Review B",
+        volume: "111",
+        issue: "1",
+        pages: "1-10",
+        ISSN: "2469-9950",
+        creators: middleInitialAuthors,
+      }),
+      response("openalex", { DOI: "10.1234/original", creators: completelySpelledAuthors }),
+    );
+    await run(item);
+    expect(item.getCreators()).toEqual(completelySpelledAuthors);
+  });
+
+  it("never downgrades existing completely spelled-out authors to middle-initial or abbreviated forms", async () => {
+    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.protectFullNames": false });
+    const completelySpelledAuthors = [
+      { creatorType: "author", firstName: "Jack Nicholas", lastName: "Engdahl" },
+      { creatorType: "author", firstName: "Harley David", lastName: "Scammell" },
+    ];
+    const middleInitialAuthors = [
+      { creatorType: "author", firstName: "Jack N.", lastName: "Engdahl" },
+      { creatorType: "author", firstName: "Harley D.", lastName: "Scammell" },
+    ];
+    const item = createItem();
+    item.setCreators(completelySpelledAuthors);
+    services.push(response("crossref", { DOI: "10.1234/original", creators: middleInitialAuthors }));
+    await run(item);
+    expect(item.getCreators()).toEqual(completelySpelledAuthors);
+  });
+
+  it("always protects full-name creators from initials overwrite even if legacy protectFullNames is disabled", async () => {
     stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.protectFullNames": false });
     const item = createItem();
     item.setCreators(fullAuthors);
     services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors }));
     await run(item);
-    expect(item.getCreators()).toEqual(initialsAuthors);
+    expect(item.getCreators()).toEqual(fullAuthors);
   });
 });

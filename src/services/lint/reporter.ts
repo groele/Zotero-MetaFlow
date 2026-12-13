@@ -1,8 +1,10 @@
 import type { TagElementProps } from "zotero-plugin-toolkit";
+import type { BatchResult } from "./runner";
 import { useDialog } from "../../utils/dialog";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { reportPage } from "../../utils/report-view";
+import { canUndoLastBatch } from "./batch-undo";
 import { createReportActionButtons, createReportSummaryBar, createVisualDiffDetails } from "./report-diff";
 import { Rules } from "./rule-registry";
 
@@ -14,6 +16,7 @@ export interface FieldChange {
   after: unknown;
   source?: string;
   saved: boolean;
+  status?: "saved" | "intermediate" | "failed" | "conflict" | "unsaved" | "reverted";
 }
 
 export interface ReportInfo {
@@ -32,7 +35,7 @@ export interface ReportInfo {
   source?: string;
 }
 
-export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [], summary?: string) {
+export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [], summary?: string, batch?: BatchResult) {
   const entries = new Map<number, { itemID: number; title: string; infos: ReportInfo[]; changes: FieldChange[] }>();
   const entryFor = (itemID: number, title?: string) => {
     if (!entries.has(itemID)) {
@@ -64,7 +67,7 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
     children: [...(summary ? [{ tag: "p", properties: { textContent: summary } } satisfies TagElementProps] : []), createReportSummaryBar(infos, changes), {
       tag: "div",
       styles: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" },
-      children: [...createReportActionButtons(infos, changes, summary), {
+      children: [...createReportActionButtons(infos, changes, summary, batch, refresh), {
         tag: "button",
         properties: {
           id: "metaref-report-export",
@@ -133,6 +136,9 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
 
   function refresh(reset = false) {
     const doc = dialog.window.document;
+    const undo = doc.getElementById("metaref-report-undo") as HTMLButtonElement | null;
+    if (undo && batch)
+      undo.disabled = !canUndoLastBatch(batch);
     const query = (doc.getElementById("metaref-report-search") as HTMLInputElement).value;
     const filter = (doc.getElementById("metaref-report-filter") as HTMLSelectElement).value;
     const result = reportPage(indexed, query, filter, reset ? 0 : page);
@@ -187,7 +193,7 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
           ],
         },
         ...entry.infos.map(createRuleResultRows),
-        ...entry.changes.map(change => createVisualDiffDetails(change)),
+        ...entry.changes.map(change => createVisualDiffDetails(change, refresh, batch)),
       ],
     };
   }

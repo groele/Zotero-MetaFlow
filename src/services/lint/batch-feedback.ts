@@ -66,7 +66,7 @@ function renderBatchFeedback(result?: BatchResult) {
   }
   const undoButton = doc?.getElementById("metaref-last-batch-undo") as HTMLButtonElement | null;
   if (undoButton)
-    undoButton.disabled = Boolean(active) || !canUndoLastBatch(result);
+    undoButton.disabled = Boolean(active) || !canUndoLastBatch();
   updateCoreFeedback();
 }
 
@@ -123,7 +123,7 @@ export function showCoreCompletionToast(result: BatchResult) {
           : getString("core-task-finished");
   const summary = getString("batch-feedback-summary", { args: { total: result.total, saved: result.saved, failed: result.failed, warnings: result.warnings } });
   try {
-    const openReport = () => createReporter(result.records, result.changes, `${outcome} · ${summary}`);
+    const openReport = () => createReporter(result.records, result.changes, `${outcome} · ${summary}`, result);
     if (coreProgress?.showCoreFinished(`${outcome} · ${summary}`, Boolean(result.failed || result.preparationFailed), openReport)) {
       coreProgress = undefined;
       progressState = undefined;
@@ -212,7 +212,7 @@ export function setupBatchFeedback(pane: Element) {
       const result = addon.runner.lastResult;
       const details = result && reportDetails(result);
       if (details && (details.records.length || details.changes.length))
-        void createReporter(details.records, details.changes).catch(error => logger.error(error));
+        void createReporter(details.records, details.changes, undefined, result).catch(error => logger.error(error));
     });
   }
   const undoButton = pane.querySelector<HTMLButtonElement>("#metaref-last-batch-undo");
@@ -222,7 +222,7 @@ export function setupBatchFeedback(pane: Element) {
         return;
       undoButton.disabled = true;
       try {
-        const outcome = await undoLastBatch(addon.runner.lastResult);
+        const outcome = await undoLastBatch();
         const status = pane.querySelector("#metaref-last-batch-status");
         if (status && pane.isConnected)
           status.textContent = appendAttachmentRenameNote(getString("batch-feedback-undone", { args: outcome }), addon.runner.lastResult);
@@ -232,7 +232,7 @@ export function setupBatchFeedback(pane: Element) {
       }
       finally {
         if (pane.isConnected)
-          undoButton.disabled = Boolean(addon.data.activeCoreWorkflow) || !canUndoLastBatch(addon.runner.lastResult);
+          undoButton.disabled = Boolean(addon.data.activeCoreWorkflow) || !canUndoLastBatch();
       }
     });
   }

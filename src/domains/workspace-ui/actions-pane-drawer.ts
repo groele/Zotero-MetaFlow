@@ -1,6 +1,6 @@
 import type { InterpretedActionStatus } from "./actions-pane-status";
 import { resolveAddonHost } from "../../kernel/host-globals";
-import { canUndoLastBatch, resolveUndoTargetResult, undoLastBatch } from "../../services/lint/batch-undo";
+import { canUndoLastBatch, fieldWasReverted, resolveUndoTargetResult, undoLastBatch } from "../../services/lint/batch-undo";
 import { isWritableItem } from "../../utils/item-write-policy";
 import { getString } from "../../utils/locale";
 
@@ -190,9 +190,9 @@ export function createActionsDrawerElements(doc: Document, options: ActionsDrawe
   if (canUndoLastBatch()) {
     const undoTarget = resolveUndoTargetResult();
     const itemSavedChanges = undoTarget?.changes.filter(
-      change => change.itemID === item.id && change.saved && change.field !== "relations",
+      change => change.itemID === item.id && !fieldWasReverted(undoTarget, change) && change.saved && change.field !== "relations",
     ) ?? [];
-    if (itemSavedChanges.length > 0) {
+    if (undoTarget && itemSavedChanges.length > 0) {
       const bar = makeEl("div");
       bar.className = "metaref-undo-bar";
 
@@ -200,14 +200,14 @@ export function createActionsDrawerElements(doc: Document, options: ActionsDrawe
       undoBtn.type = "button";
       undoBtn.className = "metaref-undo-pill";
       undoBtn.disabled = disabled;
-      undoBtn.textContent = `${getString("actions-pane-undo-last")} (${itemSavedChanges.length})`;
+      undoBtn.textContent = `${getString("actions-pane-undo-last")} (${new Set(itemSavedChanges.map(c => c.field)).size})`;
       undoBtn.addEventListener("click", (event) => {
         event.stopPropagation();
         if (disabled)
           return;
         undoBtn.disabled = true;
         void (async () => {
-          await undoLastBatch();
+          await undoLastBatch(undoTarget, item.id);
           await onUndoDone();
         })();
       });

@@ -14,7 +14,7 @@ import { isSnapshotItem, reviveProposal } from "./snapshot-reviver";
 import { normalizeMetadata } from "./tool-update-metadata";
 import { extractIdentifiers } from "./tool-update-metadata/identifiers";
 import { markISSNResolutionAttempted, resolveMissingISSN } from "./tool-update-metadata/issn-resolver";
-import { applyCreatorNameStyle, creatorsUseInitials, isPlaceholderCreator, mergeMetadata, metadataIdentity, normalizeDOI, titlesAgree } from "./tool-update-metadata/policy";
+import { creatorsHaveAbbreviatedNames, creatorsUseInitials, isCreatorDowngrade, isPlaceholderCreator, mergeMetadata, metadataIdentity, normalizeDOI, titlesAgree } from "./tool-update-metadata/policy";
 import * as serviceRegistry from "./tool-update-metadata/services";
 import { parseArxiv } from "./tool-update-metadata/services/arxiv-service";
 import { CrossrefService, transformCrossrefWork } from "./tool-update-metadata/services/crossref-service";
@@ -70,28 +70,22 @@ async function searchCrossrefByTitle(original: TransformedData, signal?: AbortSi
 }
 
 function finalizeCreatorStyle(original: TransformedData, candidate: TransformedData): void {
-  const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
-  if (!preferFullCreators) {
-    if (candidate.creators)
-      candidate.creators = applyCreatorNameStyle(candidate.creators, "initials");
+  if (!candidate.creators?.length)
+    return;
+  if (isCreatorDowngrade(original.creators, candidate.creators)) {
+    delete candidate.creators;
     return;
   }
   if (!creatorsUseInitials(candidate.creators))
     return;
-  const protectFullNames = getPref("metadata.creators.protectFullNames", true) !== false;
-  const allowInitialsFallback = getPref("metadata.creators.allowInitialsFallback", true) !== false;
+  const allowInitialsFallback = getPref("metadata.creators.allowInitialsFallback", false) === true;
   const hasOriginalCreators = Boolean(original.creators?.some(c => !isPlaceholderCreator(c)));
-  if (hasOriginalCreators) {
-    if (protectFullNames && !creatorsUseInitials(original.creators))
-      delete candidate.creators;
-  }
-  else if (!allowInitialsFallback) {
+  if (!hasOriginalCreators && !allowInitialsFallback)
     delete candidate.creators;
-  }
 }
 
 export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, reviveSnapshots = true, checkEditorial = true): Promise<ReviewProposal> {
-  const preferFullCreators = getPref("metadata.creators.nameStyle", "full") === "full";
+  const preferFullCreators = true;
   let candidate: TransformedData;
   let source: string;
   let blocked = false;
@@ -114,7 +108,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         if (result?.title && metadataIdentity(original, {}, result)) {
           matched = matched ? mergeMetadata(matched, result, preferFullCreators) : result;
           matchedSource ||= service.name;
-          if (!lacksJournalKeyFields(matched, original) && !(preferFullCreators && creatorsUseInitials(matched.creators)))
+          if (!lacksJournalKeyFields(matched, original) && !(preferFullCreators && creatorsHaveAbbreviatedNames(matched.creators)))
             break;
         }
       }
@@ -122,7 +116,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         signal?.throwIfAborted();
       }
     }
-    if (!matched || lacksJournalKeyFields(matched, original) || (preferFullCreators && creatorsUseInitials(matched.creators))) {
+    if (!matched || lacksJournalKeyFields(matched, original) || (preferFullCreators && creatorsHaveAbbreviatedNames(matched.creators))) {
       try {
         const crMatch = await searchCrossrefByTitle(original, ctx.signal);
         if (crMatch) {
@@ -191,10 +185,10 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       return fetchService(CrossrefService, "Crossref");
     };
     const pipeline = hasApi
-      ? [() => fetchService(s2Service, "Semantic Scholar"), runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(dataCiteService, "DataCite"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
+      ? [runCrossref, runTranslator, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(dataCiteService, "DataCite"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
       : [runTranslator, runCrossref, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(dataCiteService, "DataCite"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()];
     for (const step of pipeline) {
-      if (matched?.title && normalizeDOI(matched.DOI) === value.toLowerCase() && !(preferFullCreators && creatorsUseInitials(matched.creators)))
+      if (matched?.title && normalizeDOI(matched.DOI) === value.toLowerCase() && !(preferFullCreators && creatorsHaveAbbreviatedNames(matched.creators)))
         break;
       try {
         await step();

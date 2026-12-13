@@ -670,7 +670,7 @@ convert-type-option-preserve-extra = 将未映射字段保留至 Extra
 
 ## require-url-last-modified
 rule-require-url-last-modified =
-    .label = 在线获取网页 HTTP Last-Modified 日期以补全缺失日期
+    .label = 使用网页最后修改日补全空日期（可能与发表日期不同）
 rule-require-url-last-modified-menu-item =
     .label = 获取网页 Last-Modified 日期
 rule-require-url-last-modified-menu-field =

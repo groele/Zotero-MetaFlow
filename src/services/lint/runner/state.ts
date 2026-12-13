@@ -103,6 +103,8 @@ export class RunnerState {
     const changedIDs = new Set(this.changes.map(change => change.itemID));
     const changed = changedIDs.size;
     const normalizeSavedValue = (value: unknown) => (value === undefined || value === "" ? null : value);
+    const conflicts = new Set(this.stats.records.filter(r => r.code === "item-save-conflict").map(r => r.itemID));
+    const failures = new Set(items.filter(i => this.failedItems.has(i.id || i)).map(i => i.id));
     this.lastResult = {
       itemOutcomes: items.map(item => ({ itemID: item.id, processed: this.processedIDs.has(item.id), saved: this.savedValues.has(item.id), failed: this.failedItems.has(item.id || item), changed: changedIDs.has(item.id), applicable: this.applicableIDs.has(item.id) })),
       durationMs: Math.round(duration * 1000),
@@ -115,7 +117,16 @@ export class RunnerState {
       skipped: this.stats.total - this.stats.current,
       preparationFailed: this.preparationFailed,
       records: [...this.stats.records],
-      changes: this.changes.map(change => ({ ...change, saved: this.savedValues.has(change.itemID) && JSON.stringify(normalizeSavedValue(this.savedValues.get(change.itemID)![change.field])) === JSON.stringify(normalizeSavedValue(change.after)) })),
+      changes: this.changes.map((change): FieldChange => {
+        const final = this.savedValues.get(change.itemID);
+        const saved = Boolean(final) && JSON.stringify(normalizeSavedValue(final?.[change.field])) === JSON.stringify(normalizeSavedValue(change.after));
+        const status = saved
+          ? "saved"
+          : final
+            ? "intermediate"
+            : conflicts.has(change.itemID) ? "conflict" : failures.has(change.itemID) ? "failed" : "unsaved";
+        return { ...change, saved, status };
+      }),
       changed,
       unchanged: this.stats.current - changed,
       notApplicable: this.stats.current - this.applicableIDs.size,

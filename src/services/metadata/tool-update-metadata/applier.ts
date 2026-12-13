@@ -4,7 +4,7 @@ import { isFieldValidForItemType } from "../../../utils/zotero";
 import { mergeCrossrefEditorialExtra } from "../editorial-notices";
 import { isSnapshotItem, revivalExtra } from "../snapshot-reviver";
 import { extractIdentifiers } from "./identifiers";
-import { isDateRefinement, isPlaceholderCreator, metadataValuesEqual, normalizeDOI, sanitizeWebTitle, titlesAgree } from "./policy";
+import { isCreatorDowngrade, isDateRefinement, isPlaceholderCreator, metadataValuesEqual, normalizeDOI, sanitizeWebTitle, titlesAgree } from "./policy";
 
 export interface UpdateMetadataApplyOptions {
   mode: "blank" | "all";
@@ -168,6 +168,10 @@ export function applyItemCreators(
     creators = [...authors, ...(original.creators || []).filter(creator => !isAuthor(creator) && !isPlaceholderCreator(creator))];
   }
   if (creators.length) {
+    if (isCreatorDowngrade(original.creators, creators)) {
+      debug("Preserving existing fuller creator list instead of downgrading to abbreviated or shorter names.");
+      return;
+    }
     if (metadataValuesEqual("creators", (item.toJSON() as TransformedData).creators, creators))
       return;
     item.setCreators(creators);

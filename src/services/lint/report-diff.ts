@@ -1,5 +1,6 @@
 import type { TagElementProps } from "zotero-plugin-toolkit";
 import type { FieldChange, ReportInfo } from "./reporter";
+import type { BatchResult } from "./runner";
 import { ClipboardHelper } from "zotero-plugin-toolkit";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { getString } from "../../utils/locale";
@@ -23,12 +24,12 @@ export function localizeFieldLabel(field: string): string {
   return field;
 }
 
-export function createVisualDiffDetails(change: FieldChange, onReverted?: () => void): TagElementProps {
+export function createVisualDiffDetails(change: FieldChange, onReverted?: () => void, batch?: BatchResult): TagElementProps {
   const fieldLabel = localizeFieldLabel(change.field);
-  const statusLabel = getString(change.saved ? "report-diff-status-saved" : "report-diff-status-dry");
+  const statusLabel = getString(change.status ? `report-diff-status-${change.status}` : change.saved ? "report-diff-status-saved" : "report-diff-status-dry");
   const summaryText = `${fieldLabel}${change.source ? ` · ${change.source}` : ""} · ${statusLabel}`;
 
-  const revertBtn: TagElementProps[] = change.saved && change.field !== "relations" && change.itemID > 0
+  const revertBtn: TagElementProps[] = batch && change.saved && change.status !== "reverted" && !batch.changes.some(c => c.itemID === change.itemID && c.field === "itemType" && c.saved) && change.field !== "relations" && change.itemID > 0
     ? [{
       tag: "button",
       properties: {
@@ -40,7 +41,7 @@ export function createVisualDiffDetails(change: FieldChange, onReverted?: () => 
           if (!btn || btn.disabled)
             return;
           btn.disabled = true;
-          const ok = await revertSingleFieldChange(change.itemID, change.field);
+          const ok = await revertSingleFieldChange(change.itemID, change.field, batch);
           if (ok) {
             btn.textContent = getString("report-revert-field-done");
             onReverted?.();
@@ -134,7 +135,7 @@ async function copyMarkdownText(targetEl: HTMLElement | null, text: string): Pro
   }
 }
 
-export function createReportActionButtons(infos: ReportInfo[], changes: FieldChange[], summary?: string): TagElementProps[] {
+export function createReportActionButtons(infos: ReportInfo[], changes: FieldChange[], summary?: string, batch?: BatchResult, refresh?: () => void): TagElementProps[] {
   const buttons: TagElementProps[] = [{
     tag: "button",
     properties: {
@@ -200,7 +201,7 @@ export function createReportActionButtons(infos: ReportInfo[], changes: FieldCha
     },
   }];
 
-  if (canUndoLastBatch()) {
+  if (batch && canUndoLastBatch(batch)) {
     buttons.push({
       tag: "button",
       properties: {
@@ -212,7 +213,8 @@ export function createReportActionButtons(infos: ReportInfo[], changes: FieldCha
           if (!btn || btn.disabled)
             return;
           btn.disabled = true;
-          const res = await undoLastBatch();
+          const res = await undoLastBatch(batch);
+          refresh?.();
           btn.textContent = getString("report-undo-done", { args: res });
         },
       },
