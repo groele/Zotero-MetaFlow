@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-**17.9.2** · Detects partially missing author given names, glued English title words, and suggestion-level missing fields so incomplete items are never masked as clean; supports glued-title matching and blank-mode repair for incomplete creators and glued titles.
+**17.9.3** · Refined the sidebar defect drawer and undo bar into a cohesive collapsible card with compact inline action controls.
 
 > **Clean, trustworthy, searchable metadata — for every item in your library.**
 
@@ -10,7 +10,7 @@ _Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.9.2-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-17.9.3-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)

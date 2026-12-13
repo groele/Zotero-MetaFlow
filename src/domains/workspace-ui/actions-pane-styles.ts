@@ -238,25 +238,77 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
     .metaref-action-chevron { width: 13px; height: 13px; flex: 0 0 13px; display: block; color: var(--fill-secondary); opacity: 0.5; transition: transform 0.15s ease, opacity 0.15s ease; }
     .metaref-actions-status-card[data-level="readonly"] .metaref-action-chevron { display: none; }
     .metaref-actions-pane-wrap .metaref-actions-status-card:hover:not(:disabled) .metaref-action-chevron { opacity: 0.95; transform: translateX(2px); }
-    .metaref-defects-toggle { appearance: none; -moz-appearance: none; align-self: flex-start; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius: 999px; background: color-mix(in srgb, currentColor 4%, transparent); color: var(--fill-secondary); font: inherit; font-size: 11px; line-height: 1.4; padding: 3px 10px; cursor: pointer; }
-    .metaref-defects-toggle:hover:not(:disabled) { border-color: color-mix(in srgb, #2563eb 42%, transparent); color: var(--fill-primary); }
-    .metaref-defects-drawer { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 9px; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); background: color-mix(in srgb, currentColor 3%, transparent); }
-    .metaref-defect-row { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 1.4; color: var(--fill-primary); }
+    .metaref-actions-pane-wrap .metaref-defects-toggle {
+      appearance: none; -moz-appearance: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; min-width: 0; height: auto !important; min-height: 0 !important; max-height: none !important;
+      margin: 0 !important; padding: 6px 10px !important; border-radius: 8px !important;
+      border: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 12%, transparent) !important;
+      background: var(--material-background, #ffffff) !important; background-image: none !important;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+      color: var(--fill-secondary) !important; font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1.35;
+      text-align: left; cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .metaref-actions-pane-wrap .metaref-defects-toggle::after {
+      content: ""; width: 12px; height: 12px; flex: 0 0 12px; opacity: 0.55;
+      background-color: currentColor; transition: transform 0.15s ease, opacity 0.15s ease;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4L10 8L6 12'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4L10 8L6 12'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .metaref-actions-pane-wrap .metaref-defects-toggle[data-expanded="true"] {
+      border-radius: 8px 8px 0 0 !important;
+      border-bottom-color: color-mix(in srgb, var(--fill-primary, currentColor) 8%, transparent) !important;
+      box-shadow: none !important; color: var(--fill-primary) !important;
+    }
+    .metaref-actions-pane-wrap .metaref-defects-toggle[data-expanded="true"]::after { transform: rotate(90deg); opacity: 0.85; }
+    .metaref-actions-pane-wrap .metaref-defects-toggle:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--material-background, #ffffff) 96%, var(--fill-primary, #000000) 4%) !important;
+      border-color: color-mix(in srgb, var(--fill-primary, currentColor) 22%, transparent) !important;
+      color: var(--fill-primary) !important;
+    }
+    .metaref-actions-pane-wrap .metaref-defects-toggle:focus-visible,
+    .metaref-actions-pane-wrap .metaref-defect-fix-btn:focus-visible { outline: 2px solid var(--accent-blue, #245ac7); outline-offset: 2px; }
+    .metaref-defects-drawer {
+      display: flex; flex-direction: column; gap: 7px; margin-top: -7px; padding: 8px 10px;
+      border-radius: 0 0 8px 8px;
+      border: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 12%, transparent);
+      border-top: none;
+      background: color-mix(in srgb, var(--material-background, #ffffff) 97%, var(--fill-primary, #000000) 3%);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .metaref-defect-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; line-height: 1.45; color: var(--fill-primary); }
+    .metaref-defect-row + .metaref-defect-row { padding-top: 7px; border-top: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 8%, transparent); }
     .metaref-defect-dot { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 6px; background: #2563eb; }
     .metaref-defect-row[data-level="warning"] .metaref-defect-dot { background: #d97706; }
     .metaref-defect-row[data-level="error"] .metaref-defect-dot { background: #dc2626; }
-    .metaref-defect-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-    .metaref-defect-fix-btn { appearance: none; -moz-appearance: none; flex: 0 0 auto; border: 1px solid color-mix(in srgb, #2563eb 36%, transparent); border-radius: 6px; background: color-mix(in srgb, #2563eb 10%, transparent); color: var(--fill-primary); font: inherit; font-size: 11px; font-weight: 600; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
-    .metaref-defect-fix-btn:hover:not(:disabled) { background: color-mix(in srgb, #2563eb 18%, transparent); }
+    .metaref-defect-msg { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--fill-secondary); }
+    .metaref-actions-pane-wrap .metaref-defect-fix-btn {
+      appearance: none; -moz-appearance: none; flex: 0 0 auto;
+      height: auto !important; min-height: 0 !important; max-height: none !important;
+      margin: 0 !important; padding: 3px 9px !important; border-radius: 6px !important;
+      border: 1px solid color-mix(in srgb, #2563eb 28%, transparent) !important;
+      background: color-mix(in srgb, #2563eb 8%, var(--material-background, #ffffff)) !important;
+      background-image: none !important; box-shadow: none !important;
+      color: var(--accent-blue, #2563eb) !important; font: inherit; font-size: 11px; font-weight: 600; line-height: 1.4;
+      cursor: pointer; white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .metaref-actions-pane-wrap .metaref-defect-fix-btn:hover:not(:disabled) {
+      background: color-mix(in srgb, #2563eb 15%, var(--material-background, #ffffff)) !important;
+      border-color: color-mix(in srgb, #2563eb 45%, transparent) !important;
+    }
+    .metaref-actions-pane-wrap .metaref-defect-fix-btn:active:not(:disabled) { transform: translateY(0.5px); }
+    .metaref-actions-pane-wrap .metaref-defect-fix-btn:disabled,
+    .metaref-actions-pane-wrap .metaref-defects-toggle:disabled { opacity: 0.55; cursor: default; }
     .metaref-undo-bar { display: flex; width: 100%; min-width: 0; }
     .metaref-actions-pane-wrap .metaref-undo-pill {
       appearance: none; -moz-appearance: none; display: flex; align-items: center; justify-content: center; gap: 6px;
       width: 100%; min-width: 0; height: auto !important; min-height: 0 !important; max-height: none !important;
-      margin: 0 !important; padding: 6px 10px !important; border-radius: 8px !important;
+      margin: 0 !important; padding: 5px 10px !important; border-radius: 8px !important;
       border: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 12%, transparent) !important;
       background: color-mix(in srgb, var(--material-background, #ffffff) 96%, var(--fill-primary, #000000) 4%) !important;
       background-image: none !important; box-shadow: none !important;
-      color: var(--fill-secondary) !important; font: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
+      color: var(--fill-secondary) !important; font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1.35;
       cursor: pointer; white-space: nowrap;
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
     }
