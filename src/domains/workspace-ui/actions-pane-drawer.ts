@@ -68,8 +68,9 @@ export function resolvePostActionStatus(
 } {
   const defects = isWritableItem(item) ? readLintDefects(item) : [];
   const hasBlockingDefect = defects.some(d => d.level === "error" || d.level === "warning");
-  if (outcome.level === "success" && defects.length > 0 && hasBlockingDefect) {
-    setDefectsExpanded(item.id, true);
+  if (outcome.level === "success" && defects.length > 0) {
+    if (hasBlockingDefect)
+      setDefectsExpanded(item.id, true);
     const hasRetracted = defects.some(d => d.code === "editorial-retracted");
     return {
       level: hasRetracted ? "error" : "warning",

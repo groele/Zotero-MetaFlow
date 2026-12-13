@@ -4,7 +4,7 @@ import { isFieldValidForItemType } from "../../../utils/zotero";
 import { mergeCrossrefEditorialExtra } from "../editorial-notices";
 import { isSnapshotItem, revivalExtra } from "../snapshot-reviver";
 import { extractIdentifiers } from "./identifiers";
-import { isCreatorDowngrade, isDateRefinement, isPlaceholderCreator, metadataValuesEqual, normalizeDOI, sanitizeWebTitle, titlesAgree } from "./policy";
+import { creatorsHaveAbbreviatedNames, isCreatorDowngrade, isDateRefinement, isFullerCreatorList, isPlaceholderCreator, metadataValuesEqual, normalizeDOI, sanitizeWebTitle, titlesAgree } from "./policy";
 
 export interface UpdateMetadataApplyOptions {
   mode: "blank" | "all";
@@ -148,7 +148,8 @@ export function applyItemCreators(
     return;
 
   const hasRealCreators = item.getCreators().some(c => !isPlaceholderCreator(c));
-  if (hasRealCreators && options.mode !== "all" && !options.repairCreators) {
+  const needsCreatorCompletion = creatorsHaveAbbreviatedNames(original.creators) && isFullerCreatorList(data.creators, original.creators);
+  if (hasRealCreators && options.mode !== "all" && !options.repairCreators && !needsCreatorCompletion) {
     debug("Original item has creators, blank mode, skip to update creators.");
     return;
   }
@@ -196,7 +197,7 @@ export function applyItemFields(
     const oldFieldValue = item.getField(field);
 
     if (options.mode !== "all" && !!String(oldFieldValue || "").trim()
-      && !(field === "title" && sanitizeWebTitle(oldFieldValue) !== oldFieldValue && titlesAgree(oldFieldValue, String(value || "")))
+      && !(field === "title" && ((sanitizeWebTitle(oldFieldValue) !== oldFieldValue) || /[a-z]{2,}[A-Z][a-z]{2,}/.test(String(oldFieldValue))) && titlesAgree(oldFieldValue, String(value || "")))
       && !(field === "date" && isDateRefinement(oldFieldValue, value))) {
       continue;
     }

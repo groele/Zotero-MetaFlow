@@ -80,4 +80,13 @@ describe("title matching conflict guards", () => {
     ).toBe(true);
     expect(sanitizeWebTitle("Graphene Oxide Membranes - ScienceDirect")).toBe("Graphene Oxide Membranes");
   });
+
+  it("matches glued PDF-extracted titles against properly spaced titles", () => {
+    expect(
+      titlesAgree(
+        "Domain-wall-MediatedUltralow-barrier sliding andPinning in ferroelectric moiré superlattices revealed by MachineLearning",
+        "Domain-wall-mediated ultralow-barrier sliding and pinning in ferroelectric moiré superlattices revealed by machine learning",
+      ),
+    ).toBe(true);
+  });
 });

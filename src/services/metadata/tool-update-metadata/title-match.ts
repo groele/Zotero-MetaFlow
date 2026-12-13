@@ -143,6 +143,12 @@ export function titlesAgree(original: string, candidate: string): boolean {
   if ((sa && sa === b) || (sb && a === sb) || (sa && sb && sa === sb))
     return true;
 
+  // Glued PDF-extracted titles that differ only by missing spaces between words.
+  const compactA = (sa || a).replace(/\s+/g, "");
+  const compactB = (sb || b).replace(/\s+/g, "");
+  if (compactA.length >= 15 && compactA === compactB)
+    return true;
+
   // Subtitle agreement before colon/dash (e.g. "Main Title: Subtitle" vs "Main Title")
   const mainA = normalizedTitle(extractMainTitle(cleanA || original));
   const mainB = normalizedTitle(extractMainTitle(cleanB || candidate));

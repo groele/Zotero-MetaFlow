@@ -6,7 +6,7 @@ import { extractDOIFromUrl } from "../../services/metadata/tool-update-metadata/
 import { sanitizeWebTitle } from "../../services/metadata/tool-update-metadata/policy";
 import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
-import { buildItemHealthSummary, inspectFormatAndIdentifierDefects, isAllCapsEnglishTitle } from "./item-health";
+import { buildItemHealthSummary, hasGluedTitleWords, inspectFormatAndIdentifierDefects, isAllCapsEnglishTitle, isIncompleteTwoFieldCreator } from "./item-health";
 import { removeTrailingDot } from "./rules/no-title-trailing-dot";
 
 export type { ItemHealthSummary };
@@ -167,6 +167,16 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
       fixAction: "update",
     });
   }
+  else if (creators.some(c => isPlaceholderCreator(c) || isIncompleteTwoFieldCreator(c))) {
+    defects.push({
+      code: "incomplete-creators",
+      level: "warning",
+      field: "creators",
+      message: getString("diag-incomplete-creators"),
+      fixable: true,
+      fixAction: "update",
+    });
+  }
 
   // 4. Title anomalies
   if (!title) {
@@ -219,6 +229,16 @@ export function inspectItemDefects(item: Zotero.Item): ItemDefect[] {
         message: getString("diag-all-caps-title"),
         fixable: true,
         fixAction: "format",
+      });
+    }
+    if (hasGluedTitleWords(title)) {
+      defects.push({
+        code: "glued-title",
+        level: "warning",
+        field: "title",
+        message: getString("diag-glued-title"),
+        fixable: true,
+        fixAction: "update",
       });
     }
   }

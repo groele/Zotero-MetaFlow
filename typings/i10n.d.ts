@@ -254,6 +254,8 @@ export type FluentMessageId =
   | 'diag-field-issue'
   | 'diag-field-pages'
   | 'diag-field-volume'
+  | 'diag-glued-title'
+  | 'diag-incomplete-creators'
   | 'diag-invalid-isbn'
   | 'diag-invalid-issn'
   | 'diag-missing-abstract'

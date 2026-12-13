@@ -85,6 +85,35 @@ describe("actions-pane-drawer", () => {
     expect(isDefectsExpanded(42)).toBe(true);
   });
 
+  it("does not mask suggestion-level missing fields as clean after check", () => {
+    vi.stubGlobal("Zotero", {});
+    vi.stubGlobal("addon", {
+      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" } },
+      kernel: {
+        ports: {
+          get: (id: string) => id === "lint-engine"
+            ? {
+                inspectDefects: () => [
+                  { code: "missing-pagination", level: "suggestion", message: "Missing pagination", fixable: true, fixAction: "update" },
+                ],
+              }
+            : undefined,
+        },
+      },
+    });
+    const item = { id: 43, isRegularItem: () => true, isEditable: () => true, deleted: false } as unknown as Zotero.Item;
+    const post = resolvePostActionStatus(
+      "check",
+      { level: "success", summaryKey: "clean" },
+      item,
+      "No changes needed",
+    );
+    expect(post.level).toBe("warning");
+    expect(post.recommendedAction).toBe("update");
+    expect(post.defects).toHaveLength(1);
+    expect(isDefectsExpanded(43)).toBe(false);
+  });
+
   it("renders defect drawer rows with one-click fix buttons and inline undo pill", async () => {
     const item = { id: 77 } as unknown as Zotero.Item;
     vi.stubGlobal("addon", {

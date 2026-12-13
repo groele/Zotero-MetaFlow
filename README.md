@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-**17.9.1** · 标题匹配区分材料、层数与型号，作者姓名优先权威源全拼并禁止缩写降级；侧栏仅撤销当前条目并优化按钮样式，报告绑定原批次；网页修改日补全默认关闭，仍可手动调用。
+**17.9.2** · 补齐部分作者缺名、标题单词粘连与建议级缺失字段诊断，不再将存在缺失的条目误判为“无需修改”；支持缺失空格标题匹配与空白模式下的不完整作者/标题自动补全。
 
 > **让每一条文献元数据干净、可信、可检索。**
 
@@ -10,10 +10,10 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-17.9.1-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-17.9.2-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-999%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [📦 下载安装](#installation) · [✨ 核心亮点](#highlights) · [🛠️ 功能矩阵](#features) · [🚀 快速开始](#quick-start) · [⚙️ 设置详解](#settings) · [🛡️ 架构与安全](#architecture) · [🌐 运行环境](#compatibility) · [❓ 常见问题](#troubleshooting) · [🔗 系列插件](#series) · [📄 致谢与许可](#license)
 
@@ -403,7 +403,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.9.1/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.9.2/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -422,9 +422,9 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 | ------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Zotero 版本**    | **声明 10.0 ～ 12.*** · **本机实测 Zotero 10.0.10**                             | 基于 Zotero 10 开发打磨，前瞻兼容 11/12（详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md)） |
 | **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
-| **验证矩阵**       | **999 项单元测试 + 29 项架构守卫 + 7 项宿主契约检查**（100% 通过）              | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
+| **验证矩阵**       | **1002 项单元测试 + 29 项架构守卫 + 7 项宿主契约检查**（100% 通过）             | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
 | **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
-| **源码版本**       | **v17.9.1**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
+| **源码版本**       | **v17.9.2**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 

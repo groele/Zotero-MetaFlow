@@ -212,4 +212,48 @@ describe("inspectItemDefects", () => {
     expect(sRetracted.sortKey < sPreprint.sortKey).toBe(true);
     expect(sPreprint.sortKey < sClean.sortKey).toBe(true);
   });
+
+  it("flags partially incomplete creators and glued English title words while sparing chemical formulas", () => {
+    const defectiveItem = {
+      isRegularItem: () => true,
+      deleted: false,
+      itemType: "journalArticle",
+      getField: (f: string) => ({
+        title: "Domain-wall-MediatedUltralow-barrier sliding andPinning in ferroelectric moiré superlattices revealed by MachineLearning",
+        DOI: "10.1021/jacs.6c00001",
+        publicationTitle: "Journal of the American Chemical Society",
+        date: "2026-10-14",
+        volume: "148",
+        pages: "100-110",
+        abstractNote: "Abstract",
+      }[f] || ""),
+      getCreators: () => [
+        { lastName: "Li", firstName: "Jia-Wen", creatorType: "author", fieldMode: 0 },
+        { lastName: "Zhang", firstName: "", creatorType: "author", fieldMode: 0 },
+      ],
+    } as unknown as Zotero.Item;
+
+    const codes = inspectItemDefects(defectiveItem).map(d => d.code);
+    expect(codes).toContain("incomplete-creators");
+    expect(codes).toContain("glued-title");
+
+    const chemicalTitleItem = {
+      isRegularItem: () => true,
+      deleted: false,
+      itemType: "journalArticle",
+      getField: (f: string) => ({
+        title: "Ultrafast Peierls dynamics in 1T'-ReS2 and MoS2/WSe2 using PyTorch on arXiv",
+        DOI: "10.1103/PhysRevLett.136.090001",
+        publicationTitle: "Physical Review Letters",
+        date: "2026-03-02",
+        volume: "136",
+        pages: "090001",
+        abstractNote: "Abstract",
+      }[f] || ""),
+      getCreators: () => [{ lastName: "Liu", firstName: "Jingchao", creatorType: "author", fieldMode: 0 }],
+    } as unknown as Zotero.Item;
+
+    expect(inspectItemDefects(chemicalTitleItem).map(d => d.code)).not.toContain("glued-title");
+    expect(inspectItemDefects(chemicalTitleItem).map(d => d.code)).not.toContain("incomplete-creators");
+  });
 });

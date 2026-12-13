@@ -12,6 +12,81 @@ export interface ItemHealthSummary {
   sortKey: string;
 }
 
+const KNOWN_CAMEL_TERMS = new Set([
+  "arxiv",
+  "biorxiv",
+  "medrxiv",
+  "chemrxiv",
+  "github",
+  "gitlab",
+  "javascript",
+  "typescript",
+  "pytorch",
+  "tensorflow",
+  "deepmind",
+  "openai",
+  "chatgpt",
+  "macos",
+  "iphone",
+  "ipad",
+  "latex",
+  "bibtex",
+  "scihub",
+  "pubmed",
+  "openalex",
+  "crossref",
+  "easyscholar",
+  "zoteropane",
+  "onenote",
+  "powerpoint",
+  "youtube",
+  "linkedin",
+  "wordpress",
+  "postgresql",
+  "mongodb",
+  "graphql",
+  "webgl",
+  "webgpu",
+  "autodock",
+  "alphafold",
+  "alphagenome",
+  "foldseek",
+  "chemdraw",
+  "mathml",
+  "mcgraw",
+  "macarthur",
+  "debroglie",
+]);
+
+export function hasGluedTitleWords(title: string): boolean {
+  if (!title || title.length < 12)
+    return false;
+  const plain = title.replace(/<[^>]+>/g, " ").replace(/https?:\/\/\S+/gi, " ");
+  const tokens = plain.split(/[\s/,:;()[\]{}"'“”‘’—–-]+/).filter(Boolean);
+  for (const token of tokens) {
+    if (!/[a-z]{2,}[A-Z][a-z]{2,}/.test(token))
+      continue;
+    if (KNOWN_CAMEL_TERMS.has(token.toLowerCase()))
+      continue;
+    if (/^(?:Mc|Mac|De|La|Van|Von)[A-Z][a-z]+$/.test(token))
+      continue;
+    return true;
+  }
+  return false;
+}
+
+export function isIncompleteTwoFieldCreator(creator: any): boolean {
+  if (!creator || typeof creator !== "object")
+    return false;
+  if ("fieldMode" in creator && creator.fieldMode === 1)
+    return false;
+  if ("name" in creator && String(creator.name || "").trim() && !("lastName" in creator && String(creator.lastName || "").trim()))
+    return false;
+  const last = String(creator.lastName || "").trim();
+  const first = String(creator.firstName || "").trim();
+  return Boolean(last) && !first;
+}
+
 export function isAllCapsEnglishTitle(title: string): boolean {
   if (title.length < 16)
     return false;

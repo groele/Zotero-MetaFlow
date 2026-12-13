@@ -135,7 +135,8 @@ async function runSidebarAction(kind: ActionKind, item: Zotero.Item): Promise<vo
     if (resolveAddonHost()?.data?.alive === false)
       return;
     const outcome = interpretSidebarActionResult(result);
-    setStatusMessage(item.id, resolvePostActionStatus(kind, outcome, item, formatDoneStatus(kind, outcome.summaryKey)));
+    const refreshedItem = hostZotero?.Items?.get?.(item.id) || target;
+    setStatusMessage(item.id, resolvePostActionStatus(kind, outcome, refreshedItem, formatDoneStatus(kind, outcome.summaryKey)));
   }
   catch (error) {
     logger.error(`Sidebar action (${kind}) failed:`, error);
