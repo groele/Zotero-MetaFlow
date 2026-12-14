@@ -10,6 +10,7 @@ describe("manual author repair in both MetaFlow actions", function () {
   const items: Zotero.Item[] = [];
   const authors: _ZoteroTypes.Item.CreatorJSON[] = [{ creatorType: "author", firstName: "Ada", lastName: "RepairFixtureLovelace" }, { creatorType: "author", firstName: "Grace", lastName: "RepairFixtureHopper" }];
   let Search: typeof Zotero.Translate.Search;
+  let request: typeof Zotero.HTTP.request;
   let translations = 0;
   const pref = (key: string, value: boolean | string) => {
     const full = `${config.prefsPrefix}.${key}`;
@@ -28,6 +29,13 @@ describe("manual author repair in both MetaFlow actions", function () {
     for (const rule of Rules.getStandard())
       pref(`rule.${rule.id}`, rule.id === "require-creators");
     Search = Zotero.Translate.Search;
+    request = Zotero.HTTP.request;
+    Zotero.HTTP.request = (async (method: string, url: string, options: any) => {
+      const target = new URL(url);
+      if (target.hostname === "localhost" || target.hostname === "127.0.0.1")
+        return request.call(Zotero.HTTP, method, url, options);
+      return { status: 404, responseText: "{}" };
+    }) as any;
     Zotero.Translate.Search = class {
       setSearch() {}
       setIdentifier() {}
@@ -43,6 +51,7 @@ describe("manual author repair in both MetaFlow actions", function () {
 
   after(async function () {
     Zotero.Translate.Search = Search;
+    Zotero.HTTP.request = request;
     for (const item of items)
       await item.eraseTx();
     for (const [key, value] of savedPrefs) {
