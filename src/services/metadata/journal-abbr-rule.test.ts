@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataLoader } from "../../utils/data-loader";
-import { buildJournalMaps, lookupJournalAbbreviation } from "../../utils/journal-abbreviation";
-import { inferJournalAbbreviation } from "../../utils/journal-abbreviation-iso";
+import { buildJournalMaps, lookupJournalAbbreviation } from "../journals/journal-abbreviation";
+import { inferJournalAbbreviation } from "../journals/journal-abbreviation-iso";
 import { CorrectConferenceAbbr, formatJournalAbbreviation, loadCustomAbbreviations, RequireJournalAbbr } from "./journal-abbr-rule";
 
 vi.mock("../../utils/locale", () => ({ getString: (key: string) => key }));
 vi.mock("../../utils/logger", () => ({ createLogger: () => ({ debug: vi.fn() }) }));
-vi.mock("../../utils/journal-abbreviation-iso", () => ({ inferJournalAbbreviation: vi.fn(async () => "Inferred J.") }));
+vi.mock("../journals/journal-abbreviation-iso", () => ({ inferJournalAbbreviation: vi.fn(async () => "Inferred J.") }));
 
 describe("journal abbreviation format", () => {
   it("keeps periods by default and can remove them when configured", () => {

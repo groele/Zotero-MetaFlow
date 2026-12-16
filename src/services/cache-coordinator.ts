@@ -1,23 +1,23 @@
 import type { Disposable } from "../kernel/types";
-import type { MemoryReporterSnapshot } from "../utils/cache-inventory";
-import type { ServiceNamespace } from "../utils/service-cache-storage";
+import type { MemoryReporterSnapshot } from "./storage/cache-inventory";
+import type { ServiceNamespace } from "./storage/service-cache-storage";
 import { resolveZoteroHost } from "../kernel/host-globals";
-import { clearCacheAuditEvents, flushCacheAudit, recordCacheAuditEvent } from "../utils/cache-audit";
-import { getDetailedCacheInventory } from "../utils/cache-inventory";
-import { startCacheMaintenance, stopCacheMaintenance } from "../utils/cache-maintenance";
 import { DataLoader } from "../utils/data-loader";
 import { clearDuplicateSearchCache } from "../utils/duplicate-search-cache";
-import { clearEasyScholarCache } from "../utils/easyscholar";
-import { clearRequestCache, clearServiceRequestCache } from "../utils/http";
-import { clearJournalInsights } from "../utils/journal-insights";
-import { clearJournalRankingIndex, flushJournalRankingIndex, resetJournalRankingIndex } from "../utils/journal-ranking-index";
 import { clearLintFingerprintCache } from "../utils/lint-fingerprint-cache";
-import { clearRuntimeData, flushRuntimeData } from "../utils/runtime-data-storage";
-import { clearStoredServiceCache, flushServiceCache, getServiceCacheStatus } from "../utils/service-cache-storage";
-import { clearSupplementalJournalCache } from "../utils/supplemental-journals";
+import { clearEasyScholarCache } from "./journals/easyscholar";
+import { clearJournalInsights } from "./journals/journal-insights";
+import { clearJournalRankingIndex, flushJournalRankingIndex, resetJournalRankingIndex } from "./journals/journal-ranking-index";
+import { clearSupplementalJournalCache } from "./journals/supplemental-journals";
 import { clearReproducibilityCache } from "./metadata/reproducibility-check";
 import { clearSemanticScholarCache } from "./metadata/tool-update-metadata/services/semantic-scholar-service";
 import { clearLastModifiedCache } from "./metadata/url-last-modified";
+import { clearRequestCache, clearServiceRequestCache } from "./network/http";
+import { clearCacheAuditEvents, flushCacheAudit, recordCacheAuditEvent } from "./storage/cache-audit";
+import { getDetailedCacheInventory } from "./storage/cache-inventory";
+import { startCacheMaintenance, stopCacheMaintenance } from "./storage/cache-maintenance";
+import { clearRuntimeData, flushRuntimeData } from "./storage/runtime-data-storage";
+import { clearStoredServiceCache, flushServiceCache, getServiceCacheStatus } from "./storage/service-cache-storage";
 
 export type CacheClearTarget = "memory" | "api" | "journal-rankings" | "history" | "audit" | "persistent" | "all";
 

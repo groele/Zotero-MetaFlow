@@ -1,6 +1,6 @@
 import { testSemanticScholarConnection } from "../../services/metadata/tool-update-metadata/services/semantic-scholar-service";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
-import { getPref, setPref } from "../../utils/prefs";
 
 export interface ProviderSettingsHandle {
   sync: () => void;

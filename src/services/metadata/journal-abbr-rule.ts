@@ -1,13 +1,13 @@
 import type { JournalLookupMaps } from "../../utils/data-loader";
 import { isBuiltinAbbreviationPath } from "../../utils/builtin-abbreviation-file";
 import { DataLoader } from "../../utils/data-loader";
-import { watchItemFields } from "../../utils/field-conflicts";
-import { buildJournalMaps, lookupJournalAbbreviation, styleJournalAbbreviation } from "../../utils/journal-abbreviation";
-import { inferJournalAbbreviation } from "../../utils/journal-abbreviation-iso";
 import { getString } from "../../utils/locale";
-import { getPref } from "../../utils/prefs";
 import { getTextLanguage, normalizeKey } from "../../utils/str";
+import { buildJournalMaps, lookupJournalAbbreviation, styleJournalAbbreviation } from "../journals/journal-abbreviation";
+import { inferJournalAbbreviation } from "../journals/journal-abbreviation-iso";
 import { defineRule } from "../lint/rule-base";
+import { getPref } from "../preferences/prefs";
+import { watchItemFields } from "../transactions/field-conflicts";
 
 interface Options {
   customDataPath: string;

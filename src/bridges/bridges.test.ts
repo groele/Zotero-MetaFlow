@@ -196,7 +196,7 @@ describe("itemSyncBridge & AutomaticIngestBridge", () => {
   });
 
   it("enqueues added items unless skipAutoSync is set or lint.onAdded is false", async () => {
-    const adapter = createPrefsAdapter({ "extensions.zotero.metaref.lint.onAdded": true });
+    const adapter = createPrefsAdapter({ "extensions.zotero.metaflow.lint.onAdded": true });
     const kernel = new PluginKernel({ prefAdapter: adapter });
     const enqueueAddedItems = vi.fn().mockResolvedValue(undefined);
     kernel.ports.register("lint-engine", {
@@ -227,10 +227,10 @@ describe("itemSyncBridge & AutomaticIngestBridge", () => {
 
   it("stops bridges automatically when a required domain is disabled", async () => {
     const adapter = createPrefsAdapter({
-      "extensions.zotero.metaref.domain.journal": true,
-      "extensions.zotero.metaref.domain.workspace": true,
-      "extensions.zotero.metaref.domain.lint": true,
-      "extensions.zotero.metaref.lint.onAdded": true,
+      "extensions.zotero.metaflow.domain.journal": true,
+      "extensions.zotero.metaflow.domain.workspace": true,
+      "extensions.zotero.metaflow.domain.lint": true,
+      "extensions.zotero.metaflow.lint.onAdded": true,
     });
     vi.stubGlobal("Zotero", {
       Prefs: adapter,

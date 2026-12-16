@@ -5,11 +5,11 @@ import {
   getEasyScholarFieldMessageID,
   isEasyScholarFieldEnabled,
   testEasyScholarConnection,
-} from "../../utils/easyscholar";
+} from "../../services/journals/easyscholar";
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
-import { preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
 
 const logger = createLogger("settings-easyscholar");
 
@@ -49,7 +49,7 @@ export function setupEasyScholarSettings(pane: Element) {
       if (pref.startsWith("easyscholar.columns.") || pref.startsWith("easyscholar.fields.") || pref === "insights.natureEnabled") {
         resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.syncExtraColumns();
         for (const field of EASYSCHOLAR_FIELD_DEFINITIONS) {
-          const column = columnsHost!.querySelector<HTMLInputElement>(`input[preference$='.easyscholar.columns.${field.key}']`);
+          const column = pane.querySelector<HTMLInputElement>(`input[preference$='.easyscholar.columns.${field.key}']`);
           if (column)
             column.disabled = !isEasyScholarFieldEnabled(field.key);
         }
@@ -87,11 +87,33 @@ export function setupEasyScholarSettings(pane: Element) {
       supplementalHost?.appendChild(makeControl(field, "fields"));
     const columnControl = makeControl(field, "columns");
     columnControl.querySelector("input")!.disabled = !isEasyScholarFieldEnabled(field.key);
-    columnsHost.appendChild(columnControl);
+    const source = pane.querySelector<HTMLInputElement>(`input[preference$='.easyscholar.fields.${field.key}']`)!;
+    const label = source.closest("label")!;
+    const row = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLDivElement;
+    row.className = "metaref-metric-row metaref-choice-grid";
+    row.dataset.metric = field.key;
+    label.before(row);
+    const caption = columnControl.querySelector("span")!;
+    doc.l10n!.setAttributes(caption, "metaref-metric-primary");
+    columnControl.querySelector("input")!.setAttribute("aria-labelledby", `${source.getAttribute("aria-labelledby")} ${caption.id}`);
+    row.append(label, columnControl);
   }
+  const groups = pane.querySelector(".metaref-field-groups")!;
+  const filter = doc.createElementNS("http://www.w3.org/1999/xhtml", "input") as HTMLInputElement;
+  filter.type = "search";
+  filter.id = "metaref-metric-search";
+  doc.l10n!.setAttributes(filter, "metaref-metric-search");
+  groups.before(filter);
+  const rows = [...pane.querySelectorAll<HTMLElement>(".metaref-metric-row")];
+  listen(filter, "input", () => {
+    const query = filter.value.trim().toLowerCase();
+    for (const row of rows)
+      row.hidden = !(`${row.dataset.metric} ${row.firstElementChild?.textContent}`).toLowerCase().includes(query);
+  });
+  columnsHost.parentElement!.remove();
   const syncColumnAvailability = () => {
     for (const field of EASYSCHOLAR_FIELD_DEFINITIONS) {
-      const column = columnsHost!.querySelector<HTMLInputElement>(`input[preference$='.easyscholar.columns.${field.key}']`);
+      const column = pane.querySelector<HTMLInputElement>(`input[preference$='.easyscholar.columns.${field.key}']`);
       if (column)
         column.disabled = !isEasyScholarFieldEnabled(field.key);
     }
@@ -110,7 +132,7 @@ export function setupEasyScholarSettings(pane: Element) {
     count.className = "metaref-card-hint";
     const updateCount = () => {
       const choices = [...group.querySelectorAll("input[type='checkbox']")] as HTMLInputElement[];
-      doc.l10n!.setAttributes(count, "metaref-settings-group-count", { selected: choices.filter(choice => choice.checked).length, total: choices.length });
+      doc.l10n!.setAttributes(count, "metaref-settings-group-count", { selected: choices.filter(choice => choice.checked && !choice.getAttribute("preference")?.includes(".columns.")).length, total: choices.filter(choice => !choice.getAttribute("preference")?.includes(".columns.")).length });
     };
     group.before(card);
     summary.append(heading);

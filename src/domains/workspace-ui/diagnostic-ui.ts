@@ -1,9 +1,9 @@
 import { ClipboardHelper } from "zotero-plugin-toolkit";
 import { resolveAddonHost, resolveZoteroHost } from "../../kernel/host-globals";
 import { buildDiagnosticReportData, formatDiagnosticReportMarkdown } from "../../services/host/diagnostic-report";
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
-import { preferenceListeners } from "../../utils/preference-listeners";
 
 const logger = createLogger("diagnostic-ui");
 

@@ -1,7 +1,7 @@
 // autocorrect-disable
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { Rules } from "../../src/modules/rules";
+import { Rules } from "../../src/rule-catalog";
 
 describe("manual author repair in both MetaFlow actions", function () {
   this.timeout(30_000);

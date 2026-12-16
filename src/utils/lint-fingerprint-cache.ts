@@ -1,5 +1,5 @@
 import type { Rule } from "../services/lint/rule-base";
-import { getPref } from "./prefs";
+import { getPref } from "../services/preferences/prefs";
 
 const MAX_FINGERPRINTS = 20_000;
 const cleanFingerprints = new Map<string, number>();

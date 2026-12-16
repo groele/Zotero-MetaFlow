@@ -33,7 +33,6 @@ interface MockNode {
   querySelectorAll: (selector: string) => MockNode[];
   firstElementChild: MockNode | null;
 }
-
 function matchAtom(node: MockNode, atom: string): boolean {
   const s = atom.trim();
   const attrMatches = [...s.matchAll(/\[([^=\]$]+)(?:(\$=|=)['"]?([^'"\]]*)['"]?)?\]/g)];
@@ -60,7 +59,6 @@ function matchAtom(node: MockNode, atom: string): boolean {
     return false;
   return cls.every(c => classes.includes(c));
 }
-
 function matchesSelector(node: MockNode, sel: string, scopeNode: MockNode): boolean {
   const trimmed = sel.trim();
   if (trimmed.startsWith(":scope >")) {
@@ -93,7 +91,6 @@ function matchesSelector(node: MockNode, sel: string, scopeNode: MockNode): bool
   }
   return matchAtom(node, trimmed);
 }
-
 function createMockDoc() {
   const doc = {
     defaultView: { AbortController },
@@ -106,7 +103,6 @@ function createMockDoc() {
   };
   return doc;
 }
-
 function createMockElement(tag: string, doc: unknown): MockNode {
   const attributes = new Map<string, string>();
   const listeners = new Map<string, Set<(event: any) => void>>();
@@ -238,6 +234,8 @@ function buildMockPane() {
   for (const [index, headingId] of cardHeadings.entries()) {
     const card = doc.createElement("details");
     card.setAttribute("class", "metaref-setting-card metaref-section-card");
+    const tasks = ["overview", "overview", "duplicates", "journals", "journals", "journals", "rules", "maintenance", "tools", "tools", "tools", "maintenance"];
+    card.setAttribute("data-task", tasks[index]);
     card.open = index === 0;
     const summary = doc.createElement("summary");
     const label = doc.createElement("h2");
@@ -260,7 +258,7 @@ describe("settings-tabs horizontal navigation controller", () => {
     vi.stubGlobal("addon", {
       data: {
         alive: true,
-        config: { addonID: "metaflow@zotero.org", addonRef: "metaref", prefsPrefix: "extensions.zotero.metaref" },
+        config: { addonID: "metaflow@zotero.org", addonRef: "metaref", prefsPrefix: "extensions.zotero.metaflow" },
         locale: { current: {} },
       },
     });
@@ -270,7 +268,7 @@ describe("settings-tabs horizontal navigation controller", () => {
     vi.unstubAllGlobals();
   });
 
-  it("mounts brand header, 6 horizontal tabs, and overview banner while preserving direct child cards", () => {
+  it("mounts brand header, 7 horizontal tabs without a second navigation while preserving direct child cards", () => {
     const { pane, rawPane } = buildMockPane();
     setupHorizontalTabs(pane);
 
@@ -306,7 +304,7 @@ describe("settings-tabs horizontal navigation controller", () => {
 
     expect(rawPane.getAttribute("data-active-tab")).toBe("journals");
     expect(journalsTab.getAttribute("aria-selected")).toBe("true");
-    expect(rawPane.querySelector("#metaref-overview-banner")?.getAttribute("data-tab-hidden")).toBe("true");
+    expect(rawPane.querySelector("#metaref-overview-banner")).toBeNull();
 
     const cards = rawPane.querySelectorAll(":scope > .metaref-section-card");
     const journalCards = cards.filter(c => c.getAttribute("data-metaref-tab-panel") === "journals");
@@ -334,26 +332,26 @@ describe("settings-tabs horizontal navigation controller", () => {
     expect(rawPane.getAttribute("data-active-tab")).toBe("overview");
   });
 
-  it("jumps to target tab via overview quick-step pills and updates autosave status on change", () => {
+  it("uses one navigation and does not claim unconfirmed changes are saved", () => {
     const { pane, rawPane } = buildMockPane();
     setupHorizontalTabs(pane);
-
-    const dupStep = rawPane.querySelector("[data-metaref-jump='duplicates']")!;
-    dupStep.click();
-    expect(rawPane.getAttribute("data-active-tab")).toBe("duplicates");
-
-    selectSettingsTab(pane, "overview");
-    expect(rawPane.getAttribute("data-active-tab")).toBe("overview");
-
-    const pill = rawPane.querySelector("#metaref-prefs-status")!;
-    const actionBtn = rawPane.ownerDocument && (rawPane.ownerDocument as any).createElement("button");
-    if (actionBtn) {
-      rawPane.append(actionBtn);
-      actionBtn.dispatchEvent({ type: "command", bubbles: true, target: actionBtn } as any);
-      expect(pill.getAttribute("data-l10n-id")).toBe("metaref-settings-status-autosave");
-    }
-
+    expect(rawPane.querySelectorAll("[data-metaref-tab]")).toHaveLength(7);
+    expect(rawPane.querySelector("[data-metaref-jump]")).toBeNull();
+    selectSettingsTab(pane, "online");
+    expect(rawPane.getAttribute("data-active-tab")).toBe("online");
     rawPane.dispatchEvent({ type: "change", bubbles: true });
-    expect(pill.getAttribute("data-l10n-id")).toBe("metaref-settings-status-saved");
+    expect(rawPane.querySelector("#metaref-prefs-status")?.getAttribute("data-l10n-id")).toBe("metaref-settings-status-autosave");
+  });
+
+  it("retains a deliberately collapsed page across tab changes", () => {
+    const { pane, rawPane } = buildMockPane();
+    setupHorizontalTabs(pane);
+    const choose = (task: string) => selectSettingsTab(pane, task, { userInitiated: true });
+    choose("journals");
+    const cards = rawPane.querySelectorAll(":scope > .metaref-section-card");
+    cards.forEach(card => card.open = false);
+    choose("tools");
+    choose("journals");
+    expect(cards.filter(c => c.getAttribute("data-metaref-tab-panel") === "journals").every(c => !c.open)).toBe(true);
   });
 });

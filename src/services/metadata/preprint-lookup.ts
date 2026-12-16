@@ -1,6 +1,6 @@
 import type { TransformedData } from "./tool-update-metadata/services/base-service";
-import { requestCachedGET } from "../../utils/http";
 import { getString } from "../../utils/locale";
+import { requestCachedGET } from "../network/http";
 import { isSupportedPreprintDOI } from "./preprint-status";
 import { firstCreator } from "./review-policy";
 import { normalizeMetadata } from "./tool-update-metadata";

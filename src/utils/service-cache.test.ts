@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearRequestCache, clearServiceRequestCache, invalidateServiceRequest, requestServiceGET } from "./http";
-import { clearStoredServiceCache, flushServiceCache, resetServiceCacheSession } from "./service-cache-storage";
+import { clearRequestCache, clearServiceRequestCache, invalidateServiceRequest, requestServiceGET } from "../services/network/http";
+import { clearStoredServiceCache, flushServiceCache, resetServiceCacheSession } from "../services/storage/service-cache-storage";
 
 vi.mock("./logger", () => ({ createLogger: () => ({ debug: vi.fn() }) }));
 vi.mock("./throttle", () => ({ withThrottle: (fn: unknown) => fn }));
@@ -127,7 +127,7 @@ describe("authenticated service response cache", () => {
   it("starts a fresh cache in the new folder and does not read the retired profile-root file", async () => {
     await fetch();
     await flushServiceCache();
-    const cachePath = "/isolated-profile/zotero-metaflow-cache/api-cache.json";
+    const cachePath = "/isolated-profile/metaflow-data/api-cache.json";
     const legacyPath = "/isolated-profile/metaflow-api-cache-v1.json";
     files.set(legacyPath, structuredClone(files.get(cachePath)));
     files.delete(cachePath);
@@ -168,7 +168,7 @@ describe("authenticated service response cache", () => {
   });
 
   it("shares durable paper aliases without duplicating response bodies", async () => {
-    const { rememberServiceAliases } = await import("./http");
+    const { rememberServiceAliases } = await import("../services/network/http");
     const value = await fetch();
     await rememberServiceAliases("semantic-scholar", "https://example.test/paper/1", ["https://example.test/paper/DOI:1"], { headers: { "x-api-key": "test-secret" } }, value);
     await flushServiceCache();
@@ -185,7 +185,7 @@ describe("authenticated service response cache", () => {
   });
 
   it("does not rewrite durable storage when cached paper aliases are unchanged", async () => {
-    const { rememberServiceAliases } = await import("./http");
+    const { rememberServiceAliases } = await import("../services/network/http");
     const value = await fetch();
     const options = { headers: { "x-api-key": "test-secret" } };
     const url = "https://example.test/paper/1";
@@ -279,16 +279,16 @@ describe("authenticated service response cache", () => {
 
   it("respects custom cache directory and custom TTL/capacity preferences", async () => {
     const prefs = new Map<string, unknown>([
-      ["extensions.zotero.metaref.cache.customDirectory", "/custom-cache-dir"],
-      ["extensions.zotero.metaref.cache.semanticScholarHours", 2],
-      ["extensions.zotero.metaref.cache.easyScholarHours", 6],
-      ["extensions.zotero.metaref.cache.maxEntries", 64],
-      ["extensions.zotero.metaref.cache.maxMiB", 1],
+      ["extensions.zotero.metaflow.cache.customDirectory", "/custom-cache-dir"],
+      ["extensions.zotero.metaflow.cache.semanticScholarHours", 2],
+      ["extensions.zotero.metaflow.cache.easyScholarHours", 6],
+      ["extensions.zotero.metaflow.cache.maxEntries", 64],
+      ["extensions.zotero.metaflow.cache.maxMiB", 1],
     ]);
     (Zotero as any).Prefs = {
       get: (key: string) => prefs.get(key),
     };
-    vi.stubGlobal("addon", { data: { config: { prefsPrefix: "extensions.zotero.metaref" } } });
+    vi.stubGlobal("addon", { data: { config: { prefsPrefix: "extensions.zotero.metaflow" } } });
     resetServiceCacheSession();
     await fetch();
     await flushServiceCache();

@@ -1,12 +1,12 @@
+import type { ESIJournalEntry, ESILookupMaps } from "../services/journals/esi";
+import type { NatureIndexLookupMaps } from "../services/journals/nature-index";
 import type { CSVParseOptions } from "./csv";
-import type { ESIJournalEntry, ESILookupMaps } from "./esi";
-import type { NatureIndexLookupMaps } from "./nature-index";
+import { buildESILookupMaps } from "../services/journals/esi";
+import { buildJournalMaps, journalTitleKey } from "../services/journals/journal-abbreviation";
+import { parseESIDataset, parseNatureDataset } from "../services/journals/journal-datasets";
+import { buildNatureIndexLookupMaps } from "../services/journals/nature-index";
 import { parseCSVString } from "./csv";
-import { buildESILookupMaps } from "./esi";
-import { buildJournalMaps, journalTitleKey } from "./journal-abbreviation";
-import { parseESIDataset, parseNatureDataset } from "./journal-datasets";
 import { createLogger } from "./logger";
-import { buildNatureIndexLookupMaps } from "./nature-index";
 import { normalizeKey } from "./str";
 
 const logger = createLogger("data-loader");

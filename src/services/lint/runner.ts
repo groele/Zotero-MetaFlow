@@ -2,12 +2,12 @@ import type { Arrayable } from "../../utils/types";
 import type { Rule } from "./rule-base";
 import type { BatchResult, RunnerStats } from "./runner/types";
 import { toArray } from "../../utils/general";
-import { isWritableItem } from "../../utils/item-write-policy";
 import { computeBatchRuleSignature, isEligibleForLintFingerprint } from "../../utils/lint-fingerprint-cache";
 import { createLogger } from "../../utils/logger";
-import { getPref } from "../../utils/prefs";
 import { normalizedConcurrency } from "../../utils/rule-execution";
-import { ruleSupportsItems } from "../../utils/workflow-policy";
+import { ruleSupportsItems } from "../../workflows/planning/workflow-policy";
+import { getPref } from "../preferences/prefs";
+import { isWritableItem } from "../transactions/item-write-policy";
 
 import { createAbortController } from "./runner/execution";
 import { BatchPersistence } from "./runner/persistence";

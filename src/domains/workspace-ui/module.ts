@@ -1,10 +1,10 @@
 import type { PluginKernel } from "../../kernel/plugin-kernel";
 import type { Disposable, DomainModule } from "../../kernel/types";
+import { closeJournalShareDialogs } from "../../services/journals/journal-card-share";
 import { closeCoreFeedback } from "../../services/lint/batch-feedback";
 import { closeCompletionNotices } from "../../services/lint/completion-notice";
 import { cleanupResources } from "../../utils/cleanup";
 import { closeAllDialogs } from "../../utils/dialog";
-import { closeJournalShareDialogs } from "../../utils/journal-card-share";
 import { initLocale, registerMainWindowLocale, unloadLocale, unregisterMainWindowLocale } from "../../utils/locale";
 import { logger } from "../../utils/logger";
 import { refreshActionsPane, registerActionsPane, unregisterActionsPane } from "./actions-pane";

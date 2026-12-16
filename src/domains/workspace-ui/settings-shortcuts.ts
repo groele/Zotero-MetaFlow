@@ -1,5 +1,5 @@
-import { preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { normalizeShortcut, recordShortcut, SHORTCUT_DEFAULTS, shortcutPreview } from "../../utils/shortcuts";
 
 export function setupShortcutInputs(pane: Element) {

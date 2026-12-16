@@ -1,6 +1,6 @@
 import { detect } from "tinyld";
+import { getPref } from "../services/preferences/prefs";
 import { logger } from "./logger";
-import { getPref } from "./prefs";
 
 // prettier-ignore
 export const functionWords = ["but", "or", "yet", "so", "for", "and", "nor", "a", "an", "the", "at", "by", "from", "in", "into", "of", "on", "to", "with", "up", "down", "as"];

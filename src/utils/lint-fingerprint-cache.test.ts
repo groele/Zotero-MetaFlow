@@ -49,7 +49,7 @@ describe("lint fingerprint cache (Incremental Dirty-Checking)", () => {
     (globalThis as any).addon = {
       data: {
         alive: true,
-        config: { prefsPrefix: "extensions.zotero.metaref" },
+        config: { prefsPrefix: "extensions.zotero.metaflow" },
       },
     };
     (globalThis as any).Zotero = {

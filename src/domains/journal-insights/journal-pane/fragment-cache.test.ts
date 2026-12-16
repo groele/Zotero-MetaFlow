@@ -149,7 +149,7 @@ describe("journal pane fragment cache & refresh button feedback", () => {
 
     let reRenderedBtn: HTMLButtonElement | undefined;
     (globalThis as any).addon = {
-      data: { alive: true, config: { prefsPrefix: "extensions.zotero.metaref" } },
+      data: { alive: true, config: { prefsPrefix: "extensions.zotero.metaflow" } },
       hooks: {
         onRefreshJournal: vi.fn(async () => {
           // Simulate refreshJournalPane replacing hostBody's children with a brand-new button

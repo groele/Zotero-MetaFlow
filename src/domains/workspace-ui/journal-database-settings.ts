@@ -1,16 +1,16 @@
-import type { JournalDatasetKind } from "../../utils/journal-datasets";
+import type { JournalDatasetKind } from "../../services/journals/journal-datasets";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { observeHostPrefs } from "../../kernel/pref-service";
-import { journalDatabaseErrorMessage } from "../../utils/journal-database-error";
+import { journalDatabaseErrorMessage } from "../../services/journals/journal-database-error";
 import {
   builtinJournalDatabasePath,
   exportJournalDatabase,
   validateJournalDatabase,
   writeBuiltinJournalDatabaseFile,
-} from "../../utils/journal-database-file";
+} from "../../services/journals/journal-database-file";
+import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
-import { preferenceLifetime, preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
 
 async function triggerJournalInsightsRefresh() {
   const kernel = resolveAddonHost()?.kernel;

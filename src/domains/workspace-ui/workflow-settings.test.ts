@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { setupWorkflowSettings, workflowGroup } from "./workflow-settings";
-import "../lint-engine/rules";
+import "../../rule-catalog";
 
 describe("workflow-settings module", () => {
   it("assigns each formatter to a single workflow module", () => {
@@ -23,18 +23,18 @@ describe("workflow-settings module", () => {
     vi.stubGlobal("addon", {
       data: {
         alive: true,
-        config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" },
+        config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaflow" },
       },
     });
 
     vi.stubGlobal("Zotero", {
       Prefs: {
         get: (key: string) => {
-          const stripped = key.replace("extensions.zotero.metaref.", "");
+          const stripped = key.replace("extensions.zotero.metaflow.", "");
           return preferences.get(stripped);
         },
         set: (key: string, val: unknown) => {
-          const stripped = key.replace("extensions.zotero.metaref.", "");
+          const stripped = key.replace("extensions.zotero.metaflow.", "");
           preferences.set(stripped, val);
         },
       },
@@ -172,18 +172,18 @@ describe("workflow-settings module", () => {
     vi.stubGlobal("addon", {
       data: {
         alive: true,
-        config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" },
+        config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaflow" },
       },
     });
 
     vi.stubGlobal("Zotero", {
       Prefs: {
         get: (key: string) => {
-          const stripped = key.replace("extensions.zotero.metaref.", "");
+          const stripped = key.replace("extensions.zotero.metaflow.", "");
           return preferences.get(stripped);
         },
         set: (key: string, val: unknown) => {
-          const stripped = key.replace("extensions.zotero.metaref.", "");
+          const stripped = key.replace("extensions.zotero.metaflow.", "");
           preferences.set(stripped, val);
         },
       },
@@ -294,7 +294,7 @@ describe("workflow-settings module", () => {
       // 1. Verify reviewDuplicatesOnCheck checkbox exists and updates preference
       const checkDupInput = createdElements.find(el => el.id === "metaref-workflow-check-duplicates");
       expect(checkDupInput).toBeDefined();
-      expect(checkDupInput.attributes.get("preference")).toBe("extensions.zotero.metaref.workflow.reviewDuplicatesOnCheck");
+      expect(checkDupInput.attributes.get("preference")).toBe("extensions.zotero.metaflow.workflow.reviewDuplicatesOnCheck");
       const checkDupChange = checkDupInput.addEventListener.mock.calls.find((call: any[]) => call[0] === "change");
       expect(checkDupChange).toBeDefined();
       checkDupInput.checked = true;

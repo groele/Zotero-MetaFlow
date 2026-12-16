@@ -1,8 +1,8 @@
-import type { EasyScholarResult } from "../../utils/easyscholar";
-import { fetchEasyScholarRank } from "../../utils/easyscholar";
-import { parseResponseJSON, requestCachedGET, requestServiceGET } from "../../utils/http";
-import { extractValidISSNs } from "../../utils/journal-identity";
-import { publicationCacheName } from "../../utils/service-cache-policy";
+import type { EasyScholarResult } from "../journals/easyscholar";
+import { fetchEasyScholarRank } from "../journals/easyscholar";
+import { extractValidISSNs } from "../journals/journal-identity";
+import { parseResponseJSON, requestCachedGET, requestServiceGET } from "../network/http";
+import { publicationCacheName } from "../storage/service-cache-policy";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
 const CROSSREF_HEADERS = {

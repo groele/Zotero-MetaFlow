@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/utils/easyscholar";
+import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/services/journals/easyscholar";
 
 describe("core command execution and optional costs", function () {
   this.timeout(60_000);

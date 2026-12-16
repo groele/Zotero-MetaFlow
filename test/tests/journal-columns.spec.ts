@@ -1,8 +1,8 @@
 // autocorrect-disable
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/utils/easyscholar";
-import { journalNumericDisplayValue } from "../../src/utils/journal-column-sort";
+import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/services/journals/easyscholar";
+import { journalNumericDisplayValue } from "../../src/services/journals/journal-column-sort";
 import { waitForItemTree } from "../helpers/item-tree";
 
 describe("complete journal metric columns", function () {

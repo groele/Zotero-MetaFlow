@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { closeJournalShareDialogs, renderCardCanvas, saveJournalCardImage, shareJournalCard } from "../../src/utils/journal-card-share";
+import { closeJournalShareDialogs, renderCardCanvas, saveJournalCardImage, shareJournalCard } from "../../src/services/journals/journal-card-share";
 
 describe("detailed card sharing and settings audit", function () {
   this.timeout(60000);
@@ -75,9 +75,9 @@ describe("detailed card sharing and settings audit", function () {
     const win = Zotero.Utilities.Internal.openPreferences(entry.id)! as Window & typeof globalThis;
     const themeKey = "browser.theme.toolbar-theme";
     const oldTheme = Services.prefs.prefHasUserValue(themeKey) ? Services.prefs.getIntPref(themeKey) : undefined;
-    const key = "extensions.zotero.metaref.insights.shareMode";
+    const key = "extensions.zotero.metaflow.insights.shareMode";
     const old = Zotero.Prefs.get(key, true);
-    const formatKey = "extensions.zotero.metaref.insights.shareSilentFormat";
+    const formatKey = "extensions.zotero.metaflow.insights.shareSilentFormat";
     const oldFormat = Zotero.Prefs.get(formatKey, true);
     try {
       for (let i = 0; i < 100 && !win.document.getElementById("metaref-concurrency-status"); i++)

@@ -1,11 +1,11 @@
 import type { BatchResult } from "./runner";
-import { ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "../../utils/cache-paths";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
-import { preferenceListeners } from "../../utils/preference-listeners";
-import { getPref } from "../../utils/prefs";
-import { RUNTIME_HISTORY_BYTES, runtimeHistoryDays, runtimeHistoryLimit } from "../../utils/runtime-data-policy";
-import { flushRuntimeData, readRuntimeData, runtimeDataPath } from "../../utils/runtime-data-storage";
+import { preferenceListeners } from "../preferences/preference-listeners";
+import { getPref } from "../preferences/prefs";
+import { ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "../storage/cache-paths";
+import { RUNTIME_HISTORY_BYTES, runtimeHistoryDays, runtimeHistoryLimit } from "../storage/runtime-data-policy";
+import { flushRuntimeData, readRuntimeData, runtimeDataPath } from "../storage/runtime-data-storage";
 import { canUndoLastBatch, undoLastBatch } from "./batch-undo";
 import { configureCompletionNotice } from "./completion-notice";
 import { createReporter, ProgressUI } from "./reporter";

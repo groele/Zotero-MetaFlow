@@ -22,11 +22,13 @@ describe("runner module boundaries", () => {
     }
   });
 
-  it("declares only the first template card open before scripts initialize", () => {
+  it("assigns every template section to one task without nested disclosure controls", () => {
     const template = readFileSync("addon/content/preferences.xhtml", "utf8");
-    const cards = [...template.matchAll(/<html:details\b[^>]*>/g)].map(match => match[0]);
-    expect(cards).toHaveLength(11);
-    expect(cards[0]).toContain("open=\"open\"");
-    expect(cards.slice(1).every(card => !/\bopen\s*=/.test(card))).toBe(true);
+    const groups = template.match(/^ {2}<groupbox\b[^>]*>/gm)!;
+    expect(groups.filter(group => group.includes("data-task=\"rules\""))).toHaveLength(12);
+    expect(groups[0]).toContain("data-task=\"overview\"");
+    for (const group of groups)
+      expect(group).toMatch(/data-task="(?:overview|rules|online|journals|maintenance|duplicates|tools)"/);
+    expect(template).not.toContain("<html:details");
   });
 });

@@ -1,16 +1,16 @@
 import type { RuleForRegularScopeField } from "../../services/lint/rule-base";
 import { resolveAddonHost } from "../../kernel/host-globals";
+import { getJournalInsights } from "../../services/journals/journal-insights";
+import { canRunJournalRule } from "../../services/journals/journal-permissions";
 import { Rules } from "../../services/lint/rule-registry";
+import { getPref } from "../../services/preferences/prefs";
+import { isTrashedItem, isWritableItem } from "../../services/transactions/item-write-policy";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { showZoteroDirectory } from "../../utils/directories";
 import { redrawItemValues } from "../../utils/item-value-refresh";
-import { isTrashedItem, isWritableItem } from "../../utils/item-write-policy";
-import { getJournalInsights } from "../../utils/journal-insights";
-import { canRunJournalRule } from "../../utils/journal-permissions";
 import { getLocaleID } from "../../utils/locale";
 import { logger } from "../../utils/logger";
-import { getPref } from "../../utils/prefs";
-import { commandPrimary, commandVisible } from "../../utils/workflow-policy";
+import { commandPrimary, commandVisible } from "../../workflows/planning/workflow-policy";
 
 type FieldMenu = _ZoteroTypes.MenuManager.MenuData<_ZoteroTypes.MenuManager.ItemPaneMenuContext>;
 type ItemMenu = _ZoteroTypes.MenuManager.MenuData<_ZoteroTypes.MenuManager.LibraryMenuContext>;

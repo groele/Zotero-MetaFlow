@@ -1,4 +1,4 @@
-import { getPref, setPref } from "../../utils/prefs";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { ACTIONS_PANE_ID } from "./actions-pane-styles";
 
 const DEFAULT_SIDENAV_PANES = ["info", "abstract", "attachments", "notes", "libraries-collections", "tags", "related"] as const;

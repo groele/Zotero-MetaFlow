@@ -1,20 +1,20 @@
 import type { BatchResult } from "./services/lint/runner";
-import type { AutomaticWorkflow } from "./utils/automatic-workflow";
-import type { CoreCommand, CoreStage } from "./utils/core-workflow";
+import type { AutomaticWorkflow } from "./workflows/automatic/automatic-workflow";
+import type { CoreCommand, CoreStage } from "./workflows/planning/core-workflow";
 import { config } from "../package.json";
 import api from "./api";
 import { AutomaticIngestBridge } from "./bridges/automatic-ingest-bridge";
 import { ItemSyncBridge } from "./bridges/item-sync-bridge";
+import { ReviewDuplicatesDomainModule } from "./domains/duplicate-management/module";
 import { JournalInsightsDomainModule } from "./domains/journal-insights/module";
-import { LintEngineDomainModule } from "./domains/lint-engine/module";
-import { ReviewDuplicatesDomainModule } from "./domains/review-duplicates/module";
 import { WorkspaceUiDomainModule } from "./domains/workspace-ui/module";
 import hooks from "./hooks";
 import { PluginKernel } from "./kernel/plugin-kernel";
 import { LintRunner } from "./services/lint/runner";
+import { DEFAULT_PREFS } from "./services/preferences/prefs";
 import { ServiceContainer } from "./services/service-container";
-import { DEFAULT_PREFS } from "./utils/prefs";
 import { createZToolkit } from "./utils/ztoolkit";
+import { LintEngineDomainModule } from "./workflows/execution/module";
 
 export interface AddonRuntimeModules {
   workspaceUi: WorkspaceUiDomainModule;

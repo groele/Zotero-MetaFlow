@@ -1,6 +1,6 @@
 import type { TransformedData } from "./base-service";
-import { hasWarmPublicGET, requestCachedGET } from "../../../../utils/http";
 import { getString } from "../../../../utils/locale";
+import { hasWarmPublicGET, requestCachedGET } from "../../../network/http";
 import { normalizeArxiv } from "../../review-policy";
 import { normalizeDOI } from "../policy";
 import { defineService } from "./base-service";

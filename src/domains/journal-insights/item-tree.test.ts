@@ -1,15 +1,15 @@
 // autocorrect-disable
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../utils/easyscholar";
-import { journalNumericDisplayValue } from "../../utils/journal-column-sort";
-import { resetJournalRankingIndex, saveJournalRankingIndex } from "../../utils/journal-ranking-index";
+import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../services/journals/easyscholar";
+import { journalNumericDisplayValue } from "../../services/journals/journal-column-sort";
+import { resetJournalRankingIndex, saveJournalRankingIndex } from "../../services/journals/journal-ranking-index";
 import { registerEasyScholarColumns, registerExtraColumns, unregisterExtraColumns } from "./item-tree";
 
 const mocks = vi.hoisted(() => ({ preferences: new Map<string, unknown>(), insights: vi.fn() }));
-vi.mock("../../utils/prefs", () => ({ getPref: (key: string, fallback: unknown) => mocks.preferences.get(key) ?? fallback }));
+vi.mock("../../services/preferences/prefs", () => ({ getPref: (key: string, fallback: unknown) => mocks.preferences.get(key) ?? fallback }));
 vi.mock("../../utils/locale", () => ({ getString: (key: string) => key }));
 vi.mock("../../utils/logger", () => ({ logger: { error: vi.fn() }, createLogger: () => ({ error: vi.fn(), warn: vi.fn(), debug: vi.fn() }) }));
-vi.mock("../../utils/journal-insights", () => ({ cachedJournalInsights: mocks.insights }));
+vi.mock("../../services/journals/journal-insights", () => ({ cachedJournalInsights: mocks.insights }));
 const columns = new Map<string, any>();
 beforeEach(() => {
   columns.clear();

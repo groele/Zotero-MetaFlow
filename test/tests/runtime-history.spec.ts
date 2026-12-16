@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
+import { RuntimeDataStore } from "../../src/services/storage/runtime-data-storage";
 import { registerPersistenceShutdown } from "../../src/utils/persistence-shutdown";
-import { RuntimeDataStore } from "../../src/utils/runtime-data-storage";
 
 // The test store uses an isolated temporary directory, separate from the user's runtime history.
 describe("local runtime data persistence", function () {
@@ -230,7 +230,7 @@ describe("local runtime data persistence", function () {
       await plugin().api.runtimeData.flush();
       const path = plugin().api.runtimeData.path();
       assert.equal(PathUtils.filename(path), "operation-history.json");
-      assert.equal(PathUtils.parent(path), PathUtils.join((Zotero as any).Profile.dir, "zotero-metaflow-cache"));
+      assert.equal(PathUtils.parent(path), PathUtils.join((Zotero as any).Profile.dir, "metaflow-data"));
       const text = await IOUtils.readUTF8(path);
       assert.notInclude(text, "private-runtime-key");
       assert.notInclude(text, "Private runtime fixture title");

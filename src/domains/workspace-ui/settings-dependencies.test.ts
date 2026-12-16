@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { releasePreferenceListeners } from "../../utils/preference-listeners";
+import { releasePreferenceListeners } from "../../services/preferences/preference-listeners";
 import { setupDependencies } from "./settings-dependencies";
 
 afterEach(() => {

@@ -1,8 +1,8 @@
 import type { ProgressWindowHelper } from "zotero-plugin-toolkit";
 import type { FieldChange, ReportInfo } from "./reporter";
 import { getString } from "../../utils/locale";
-import { getPref } from "../../utils/prefs";
 import { waitUtilAsync } from "../../utils/wait";
+import { getPref } from "../preferences/prefs";
 import { configureCompletionNotice } from "./completion-notice";
 
 import { createReporter } from "./reporter";

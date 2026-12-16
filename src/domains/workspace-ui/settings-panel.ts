@@ -1,6 +1,6 @@
-import { preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
-import { validConcurrency } from "../../utils/settings";
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref, setPref } from "../../services/preferences/prefs";
+import { validConcurrency } from "../../services/preferences/settings";
 
 export function setupSettingsPanel(pane: Element) {
   setupInputLabels(pane);

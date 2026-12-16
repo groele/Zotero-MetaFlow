@@ -59,7 +59,7 @@ describe("actions-pane-drawer", () => {
   it("prevents partial saves with unresolved warnings/errors from showing green saved status and auto-expands drawer", () => {
     vi.stubGlobal("Zotero", {});
     vi.stubGlobal("addon", {
-      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" } },
+      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaflow" } },
       kernel: {
         ports: {
           get: (id: string) => id === "lint-engine"
@@ -88,7 +88,7 @@ describe("actions-pane-drawer", () => {
   it("does not mask suggestion-level missing fields as clean after check", () => {
     vi.stubGlobal("Zotero", {});
     vi.stubGlobal("addon", {
-      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" } },
+      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaflow" } },
       kernel: {
         ports: {
           get: (id: string) => id === "lint-engine"

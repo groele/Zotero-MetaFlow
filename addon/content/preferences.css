@@ -260,8 +260,7 @@
   font-size: 13px;
 }
 
-#metaref input:focus-visible,
-.metaref-settings-jump:focus-visible {
+#metaref input:focus-visible {
   outline: 2px solid var(--metaref-p-accent);
   outline-offset: 2px;
 }
@@ -325,11 +324,9 @@ groupbox:has(#metaref) > label:first-child {
 #metaref {
   --flow-pref-accent: light-dark(#245ac7, #7aa7ff);
   --metaref-p-text: var(--fill-primary, light-dark(#1f2328, #eeeeee));
-  --metaref-p-muted: light-dark(#57606a, #b5bcc4);
-  --metaref-p-accent: light-dark(#245ac7, #7aa7ff);
-  --metaref-p-banner-bg: light-dark(#eff6ff, color-mix(in srgb, #2563eb 15%, transparent));
-  --metaref-p-banner-border: light-dark(#bfdbfe, color-mix(in srgb, #60a5fa 32%, transparent));
-  --metaref-p-border: color-mix(in srgb, currentColor 17%, transparent);
+  --metaref-p-muted: var(--fill-secondary, light-dark(#58616c, #bcc1cb));
+  --metaref-p-accent: var(--accent-blue, light-dark(#245eb7, #85baff));
+  --metaref-p-border: color-mix(in srgb, currentColor 13%, transparent);
   --metaref-p-divider: color-mix(in srgb, currentColor 11%, transparent);
   --metaref-p-card-bg: color-mix(in srgb, currentColor 2.2%, transparent);
   --metaref-p-hover: color-mix(in srgb, currentColor 4%, transparent);
@@ -338,7 +335,7 @@ groupbox:has(#metaref) > label:first-child {
   max-width: 780px;
   min-width: 0;
   margin-inline: auto;
-  padding: 6px 12px 24px;
+  padding: 10px 14px 22px;
   box-sizing: border-box;
   color: var(--metaref-p-text);
   font-family: system-ui, "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
@@ -422,20 +419,14 @@ groupbox:has(#metaref) > label:first-child {
 
 #metaref .metaref-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(max-content, 1fr));
+  overflow-x: auto;
   gap: 2px;
   width: 100%;
   box-sizing: border-box;
   margin: 0 0 12px;
   border-bottom: 1px solid var(--metaref-p-divider);
   padding-bottom: 0;
-}
-
-@container metaref-settings (max-width: 30em) {
-  #metaref .metaref-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 2px;
-  }
 }
 
 #metaref .metaref-tab-btn {
@@ -478,63 +469,6 @@ groupbox:has(#metaref) > label:first-child {
 #metaref .metaref-tab-btn:focus-visible {
   outline: 2px solid var(--metaref-p-accent);
   outline-offset: -2px;
-}
-
-#metaref .metaref-banner {
-  padding: 11px 14px;
-  margin-bottom: 12px;
-  border-radius: 9px;
-  background: var(--metaref-p-banner-bg);
-  border: 1px solid var(--metaref-p-banner-border);
-}
-
-#metaref .metaref-banner-title {
-  font-weight: 600;
-  font-size: 14px;
-  color: var(--metaref-p-text);
-  margin-bottom: 3px;
-}
-
-#metaref .metaref-banner-desc {
-  margin: 0;
-  font-size: 13px;
-  color: var(--metaref-p-muted);
-  line-height: 1.55;
-}
-
-#metaref .metaref-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-#metaref .metaref-step {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  background: color-mix(in srgb, var(--metaref-p-accent) 13%, transparent);
-  border: 1px solid transparent;
-  color: var(--metaref-p-accent);
-  cursor: pointer;
-  transition:
-    background-color 0.14s ease,
-    border-color 0.14s ease;
-}
-
-#metaref .metaref-step:hover {
-  background: color-mix(in srgb, var(--metaref-p-accent) 20%, transparent);
-  border-color: color-mix(in srgb, var(--metaref-p-accent) 36%, transparent);
-}
-
-#metaref .metaref-step-num {
-  font-weight: 600;
 }
 
 #metaref label,
@@ -722,23 +656,18 @@ groupbox:has(#metaref) > label:first-child {
   overflow-wrap: anywhere;
 }
 
-.metaref-setting-card > groupbox {
-  margin: 0 !important;
-  padding: 10px 16px 14px;
-  border-top: 1px solid var(--metaref-p-divider);
-}
-
 .metaref-setting-card > summary:focus-visible {
   outline: 2px solid var(--metaref-p-accent);
   outline-offset: -2px;
   border-radius: 8px;
 }
 
-#metaref .metaref-card-body {
-  margin: 0;
+#metaref .metaref-setting-card > groupbox,
+#metaref .metaref-setting-card > .metaref-card-body {
+  margin: 0 !important;
   box-sizing: border-box;
   min-width: 0;
-  padding: 10px 16px 14px;
+  padding: 10px 16px 14px !important;
   border-top: 1px solid var(--metaref-p-divider);
 }
 
@@ -1509,4 +1438,26 @@ groupbox:has(#metaref) > label:first-child {
   font-size: 13px;
   line-height: 1.6;
   color: var(--metaref-p-muted);
+}
+
+#metaref #metaref-metric-search {
+  width: 100%;
+  margin-block: 8px;
+  font-size: 14px;
+}
+#metaref .metaref-choice-grid:has(> .metaref-metric-row) {
+  grid-template-columns: minmax(0, 1fr);
+}
+#metaref .metaref-metric-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(112px, 32%);
+  gap: 8px;
+  align-items: start;
+}
+#metaref .metaref-metric-row[hidden] {
+  display: none;
+}
+
+#metaref groupbox[data-task="rules"] > .metaref-choice-grid {
+  grid-template-columns: minmax(0, 1fr);
 }

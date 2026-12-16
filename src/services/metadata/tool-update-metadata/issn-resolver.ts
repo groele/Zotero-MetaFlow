@@ -1,5 +1,5 @@
-import { parseResponseJSON, requestCachedGET, requestServiceGET } from "../../../utils/http";
-import { publicationCacheName } from "../../../utils/service-cache-policy";
+import { parseResponseJSON, requestCachedGET, requestServiceGET } from "../../network/http";
+import { publicationCacheName } from "../../storage/service-cache-policy";
 import { normalizeDOI } from "./policy";
 
 const CROSSREF_WORK_OPTIONS = {

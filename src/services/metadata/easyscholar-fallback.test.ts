@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => ({
   requestCachedGET: vi.fn(),
 }));
 
-vi.mock("../../utils/http", async (original) => {
-  const actual = await original<typeof import("../../utils/http")>();
+vi.mock("../network/http", async (original) => {
+  const actual = await original<typeof import("../network/http")>();
   return {
     ...actual,
     requestServiceGET: mocks.requestServiceGET,

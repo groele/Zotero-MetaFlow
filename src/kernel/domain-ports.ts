@@ -63,6 +63,7 @@ export interface WorkspaceUiPort {
 }
 
 export interface DomainPortMap {
+  "data-maintenance": { setupSettingsPane: (pane: Element) => void };
   "lint-engine": LintEnginePort;
   "journal-insights": JournalInsightsPort;
   "review-duplicates": ReviewDuplicatesPort;

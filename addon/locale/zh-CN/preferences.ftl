@@ -20,7 +20,7 @@ easyscholar-columns-description = 仅对上方已启用的指标生效，用于�
 journal-nature-enabled = 启用 Nature Index
 easyscholar-auto-update-on-added = 新增期刊或会议论文时自动查询 EasyScholar
     .label = 新增期刊或会议论文时自动查询 EasyScholar
-easyscholar-auto-update-on-added-description = 仅在“新增条目时自动检查”开启时生效（默认关闭，会发送刊名/会议名查询）。
+easyscholar-auto-update-on-added-description = 仅在“启用新增条目自动处理”开启时生效（默认关闭，会发送刊名/会议名查询）。
 shortcut-easy-scholar = EasyScholar 查询期刊信息
 easyscholar-field-jcr = JCR 分区
     .label = JCR 分区
@@ -140,7 +140,7 @@ easyscholar-extra-description = 仅替换本插件管理且已选中的字段，
 easyscholar-write-to-extra = 同时将查询结果写入 Zotero 条目的 Extra 字段
     .label = 同时写入 Extra（关闭时仅保存到 MetaFlow 本地期刊评级索引）
 lint-on-item-added =
-    .label = Zotero MetaFlow：新增条目时自动检查并整理
+    .label = 启用新增条目自动处理
 lint-on-item-added-description = 默认开启。自动在后台规范或补全常规条目字段并保存（跳过附件、订阅、空白及只读条目）。
 lint-on-groupItem-added =
     .label = 群组文库中的新增条目也自动执行
@@ -308,7 +308,7 @@ easyscholar-clear-extra-before-update = 覆盖更新时先移除所选评级旧�
 
 easyscholar-clear-extra-description = 默认关闭。仅在覆盖模式成功响应后清理当前启用的评级，保留手写备注及其他字段。
 
-integration-status-button = 查看迁移与自动处理状态
+integration-status-button = 查看自动处理状态
     .label = 查看迁移与自动处理状态
 integration-undo-description = 自动补全、格式整理与期刊查询分别保存与撤销；取消仅中止后续阶段，不回退已保存结果。
 integration-migration-result = 旧设置已迁移 { $migrated } 项，跳过 { $skipped } 项（类型无效、快捷键无效或冲突）。
@@ -442,7 +442,7 @@ metadata-update-journal-info =
     .label = 同步更新期刊分区与影响因子 (EasyScholar)
 
 menu-group-review = 文献核验、版本与去重
-workflow-execution-overview = 自动导入：按独立开关后台处理，默认本地校验、保留全部条目。手动命令的显示、执行步骤及耗时选项统一在“右键菜单与核心功能”中配置。
+workflow-execution-overview = 导入时默认执行本地检查。联网补全和在线期刊查询需分别开启。
 workflow-compact-menu = Zotero MetaFlow：仅显示“检查并修复元数据”和“更新元数据”
     .label = 右键仅显示“检查并修复元数据”和“更新元数据”
 workflow-compact-description = 默认开启，仅保留上方两条核心命令；关闭后可在下方自定义更多菜单及其位置。
@@ -567,7 +567,7 @@ review-auto-evidence = 仅有标题或 PDF 线索，缺少年份或作者的交�
 runtime-data-open = 打开本地运行记录
 
 data-settings-heading = 数据、缓存与运行反馈
-data-settings-description = 联网响应与运行记录保存在配置目录 zotero-metaflow-cache 中，清理缓存不会删除文献或已有评级。
+data-settings-description = 联网响应与运行记录保存在配置目录 metaflow-data 中，清理缓存不会删除文献或已有评级。
 runtime-data-policy = 运行记录保留 { $days } 天（最多 { $count } 批、{ $size } MiB），仅记录流程阶段与字段状态码，不保存题名、正文或错误原文。
 core-feedback-errors = 本次组合流程遇到错误，已保留前序保存和各阶段结果；请查看详情。
 core-feedback-empty = 本次命令未执行任何阶段，请在核心功能设置中启用所需步骤。
@@ -588,10 +588,10 @@ core-task-attention = 有待处理问题
 core-task-stopped = 已停止（已完成阶段已保留）
 core-task-no-stages = 未启用执行步骤
 
-metadata-source-priority = 元数据来源优先级
+metadata-source-priority = 已有字段处理方式
 metadata-source-local = 优先本地数据（保留已有字段，补齐空白）
 metadata-source-cloud = 优先云端数据（核验通过后更新差异字段）
-metaref-metadata-source-priority = 元数据来源优先级
+metaref-metadata-source-priority = 已有字段处理方式
 metaref-metadata-source-local = 优先本地数据（保留已有字段，补齐空白）
 metaref-metadata-source-cloud = 优先云端数据（核验通过后更新差异字段）
 review-cloud-priority = DOI 已核验一致，按照云端优先设置采用来源字段；差异字段：{ $fields }。
@@ -639,7 +639,7 @@ cache-maintenance-failed = 缓存维护未完成，请检查缓存文件夹的�
 cache-format-protected = 缓存由较新格式创建，当前版本已保护该文件，无法改写或清理。
 cache-directory-label = 缓存与记录目录
 cache-directory-input =
-    .placeholder = 默认使用配置目录下的 zotero-metaflow-cache 文件夹
+    .placeholder = 默认使用配置目录下的 metaflow-data 文件夹
 cache-directory-choose =
     .label = 选择文件夹…
 cache-directory-choose-title = 选择 MetaFlow 缓存与操作记录文件夹
@@ -661,19 +661,12 @@ settings-header-title = Zotero MetaFlow
 settings-header-subtitle = 学术文献元数据体检、在线核验补全、期刊分区评级与智能查重治理工作台
 settings-status-autosave = ✓ 设置自动保存并即时生效
 settings-status-saved = ✓ 设置已保存并实时生效
-settings-tab-overview = 总览工作流
-settings-tab-rules = 格式化规则
-settings-tab-journals = 期刊与缩写
-settings-tab-duplicates = 查重与合并
-settings-tab-tools = 工具快捷键
-settings-tab-maintenance = 缓存与维护
-settings-banner-title = 四十余维元数据体检与全链路学术文献治理
-settings-banner-desc = 集成本地零网络瞬时清洗、无密钥/API 双模权威核验、EasyScholar / ESI / Nature Index 期刊评级、ISO 4 刊名缩写及智能查重合并。点击下方标签直达专项配置：
-settings-step-rules = 格式化规则
-settings-step-journals = 期刊与缩写
-settings-step-duplicates = 查重与合并
-settings-step-tools = 工具快捷键
-settings-step-maintenance = 缓存与维护
+settings-tab-overview = 工作流
+settings-tab-rules = 本地修复
+settings-tab-journals = 期刊评价
+settings-tab-duplicates = 查重治理
+settings-tab-tools = 工具交互
+settings-tab-maintenance = 数据维护
 
 ## 分类缓存治理与事件留痕
 cache-dir-error-data-root = 为保护 Zotero 核心数据库安全，禁止将缓存目录设为 Zotero 数据根目录。原目录保持不变。
@@ -804,3 +797,26 @@ diagnostic-report-export-title = 导出脱敏诊断报告
 diagnostic-report-copied = 脱敏诊断报告已复制到剪贴板。
 diagnostic-report-exported = 脱敏诊断报告已导出。
 diagnostic-report-failed = 生成或保存诊断报告失败。
+
+settings-tab-online = 在线更新
+
+format-on-added =
+    .label = 自动检查并修复元数据
+query-on-navigation =
+    .label = 浏览条目时联网补全期刊评价
+
+metric-primary = 列主菜单
+metric-search =
+    .placeholder = 搜索评价指标
+    .aria-label = 搜索评价指标
+
+section-attachments = 附件与文件命名
+section-online-identifiers = 在线标识符与网页日期
+
+subsystems-heading = 启用子系统
+subsystems-description = 总开关控制对应功能的执行。关闭时保留各项配置，重新启用后恢复。
+subsystem-normalization = 本地元数据修复
+subsystem-enrichment = 在线元数据更新
+subsystem-journals = 期刊评价与指标
+subsystem-duplicates = 重复条目治理
+subsystem-tools = 批量编辑工具

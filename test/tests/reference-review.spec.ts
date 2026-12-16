@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { Rules } from "../../src/modules/rules";
+import { Rules } from "../../src/rule-catalog";
 
 describe("reference verification, versions and duplicate decisions", function () {
   this.timeout(60_000);

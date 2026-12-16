@@ -1,3 +1,8 @@
+pref("subsystem.normalization", true);
+pref("subsystem.enrichment", true);
+pref("subsystem.journals", true);
+pref("subsystem.duplicates", true);
+pref("subsystem.tools", true);
 // --------------------
 // Lint global settings
 // --------------------
@@ -309,7 +314,6 @@ pref("easyscholar.columns.njauQuality", false);
 
 pref("easyscholar.updateAbbreviation", true);
 pref("easyscholar.clearExtraBeforeUpdate", false);
-pref("integration.greenfrogMigrated", false);
 
 pref("insights.esiSourcePriority", "local-only");
 pref("insights.natureSourcePriority", "local-only");
@@ -359,3 +363,6 @@ pref("cache.historyDays", 30);
 pref("cache.historyLimit", 200);
 pref("cache.maxMiB", 8);
 pref("cache.maxEntries", 1024);
+
+pref("workflow.formatOnAdded", true);
+pref("insights.queryOnNavigation", false);

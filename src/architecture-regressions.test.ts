@@ -2,12 +2,12 @@ import type { DomainModule } from "./kernel/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AutomaticIngestBridge } from "./bridges/automatic-ingest-bridge";
 import { ItemSyncBridge } from "./bridges/item-sync-bridge";
-import { LintEngineDomainModule } from "./domains/lint-engine/module";
 import hooks from "./hooks";
 import { PluginKernel } from "./kernel/plugin-kernel";
 import { UnifiedPrefService } from "./kernel/pref-service";
 import { registerNotifier } from "./services/notifier";
 import { ServiceContainer } from "./services/service-container";
+import { LintEngineDomainModule } from "./workflows/execution/module";
 
 const regMocks = vi.hoisted(() => ({
   registerCols: vi.fn(),
@@ -15,8 +15,8 @@ const regMocks = vi.hoisted(() => ({
   batchLint: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("./domains/lint-engine/batch-dispatch", () => ({ onLintInBatch: regMocks.batchLint }));
-vi.mock("./domains/lint-engine/core-workflow", () => ({ stopCoreWorkflows: vi.fn().mockResolvedValue(undefined), localDOICheck: vi.fn(), runCoreWorkflow: vi.fn() }));
+vi.mock("./workflows/execution/batch-dispatch", () => ({ onLintInBatch: regMocks.batchLint }));
+vi.mock("./workflows/execution/core-workflow", () => ({ stopCoreWorkflows: vi.fn().mockResolvedValue(undefined), localDOICheck: vi.fn(), runCoreWorkflow: vi.fn() }));
 vi.mock("./domains/journal-insights/item-tree", () => ({ registerExtraColumns: regMocks.registerCols, unregisterExtraColumns: vi.fn() }));
 vi.mock("./domains/journal-insights/journal-pane", () => ({ registerJournalPane: regMocks.registerPane, unregisterJournalPane: vi.fn(), refreshJournalPane: vi.fn().mockResolvedValue(undefined), refreshJournalInsights: vi.fn().mockResolvedValue(undefined), setJournalUpdateResult: vi.fn() }));
 vi.mock("./domains/workspace-ui/item-info-row", () => ({ registerInfoRows: vi.fn(), unregisterInfoRows: vi.fn(), refreshTLDRInfoRow: vi.fn(), placeTLDRBeforeExtra: vi.fn() }));
@@ -29,16 +29,15 @@ vi.mock("./domains/workspace-ui/rich-text", () => ({
   },
 }));
 vi.mock("./domains/workspace-ui/shortcuts", () => ({ registerShortcuts: vi.fn(() => vi.fn()) }));
-vi.mock("./domains/review-duplicates/duplicate-stats", () => ({ registerDuplicateStats: vi.fn(), unregisterDuplicateStats: vi.fn(), invalidateDuplicateStats: vi.fn(), refreshDuplicateStats: vi.fn() }));
-vi.mock("./domains/review-duplicates/native-duplicate-pane", () => ({ registerNativeDuplicatePane: vi.fn(), unregisterNativeDuplicatePane: vi.fn() }));
-vi.mock("./domains/review-duplicates/review", () => ({ runReviewCommand: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("./domains/review-duplicates/review/duplicate-batch", () => ({ processImportedDuplicates: vi.fn().mockResolvedValue(undefined) }));
-vi.mock("./domains/review-duplicates/review/panel", () => ({ closeReviewPanels: vi.fn() }));
-vi.mock("./domains/lint-engine/rules", () => ({ Rules: { getByID: vi.fn() } }));
+vi.mock("./domains/duplicate-management/duplicate-stats", () => ({ registerDuplicateStats: vi.fn(), unregisterDuplicateStats: vi.fn(), invalidateDuplicateStats: vi.fn(), refreshDuplicateStats: vi.fn() }));
+vi.mock("./domains/duplicate-management/native-duplicate-pane", () => ({ registerNativeDuplicatePane: vi.fn(), unregisterNativeDuplicatePane: vi.fn() }));
+vi.mock("./domains/duplicate-management/review", () => ({ runReviewCommand: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("./domains/duplicate-management/review/duplicate-batch", () => ({ processImportedDuplicates: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("./domains/duplicate-management/review/panel", () => ({ closeReviewPanels: vi.fn() }));
+vi.mock("./rule-catalog", () => ({ Rules: { getByID: vi.fn() } }));
 vi.mock("./utils/persistence-shutdown", () => ({ registerPersistenceShutdown: vi.fn(() => vi.fn()) }));
-vi.mock("./utils/greenfrog-migration", () => ({ migrateGreenFrogPreferences: vi.fn() }));
-vi.mock("./utils/journal-insights", () => ({ loadJournalInsights: vi.fn().mockResolvedValue(undefined), clearJournalInsights: vi.fn(), getJournalInsights: vi.fn() }));
-vi.mock("./utils/journal-ranking-index", () => ({ loadJournalRankingIndex: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("./services/journals/journal-insights", () => ({ loadJournalInsights: vi.fn().mockResolvedValue(undefined), clearJournalInsights: vi.fn(), getJournalInsights: vi.fn() }));
+vi.mock("./services/journals/journal-ranking-index", () => ({ loadJournalRankingIndex: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("./utils/locale", () => ({ initLocale: vi.fn(), registerMainWindowLocale: vi.fn(), unloadLocale: vi.fn(), unregisterMainWindowLocale: vi.fn() }));
 
 describe("architecture deep-audit regression guards", () => {
@@ -50,7 +49,7 @@ describe("architecture deep-audit regression guards", () => {
     const store = new Map<string, unknown>();
     let hostTrigger: (() => void) | undefined;
     const prefs = new UnifiedPrefService({
-      prefix: "extensions.zotero.metaref",
+      prefix: "extensions.zotero.metaflow",
       defaults: { "from.default": 7 },
       adapter: {
         get: key => store.get(key),
@@ -118,7 +117,7 @@ describe("architecture deep-audit regression guards", () => {
       debug: vi.fn(),
       Prefs: {
         get: (k: string) => {
-          if (k.endsWith("lint.onAdded"))
+          if (k.endsWith("lint.onAdded") || k.endsWith("workflow.formatOnAdded"))
             return true;
           if (k.endsWith("lint.delayOnAdded"))
             return 500;
@@ -139,7 +138,7 @@ describe("architecture deep-audit regression guards", () => {
       Libraries: { get: () => ({ libraryType: "user" }) },
     });
     vi.stubGlobal("addon", {
-      data: { alive: true, env: "production", config: { prefsPrefix: "extensions.zotero.metaref" } },
+      data: { alive: true, env: "production", config: { prefsPrefix: "extensions.zotero.metaflow" } },
       kernel,
       hooks: { onLintInBatch: customHook },
       runner: { stop: vi.fn() },

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as http from "../../../utils/http";
+import * as http from "../../network/http";
 import { CompleteMissingISSN } from "./complete-issn";
 import { clearISSNResolutionAttempts, fetchISSNFromCrossref, fetchISSNFromOpenAlex, markISSNResolutionAttempted, normalizeISSN, resolveMissingISSN, wasISSNResolutionAttempted } from "./issn-resolver";
 

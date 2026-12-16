@@ -1,5 +1,5 @@
 import { cleanseTLDRFromExtra, extractTLDRFromNote, findExistingTLDRNote, saveTLDRToNote } from "../../services/metadata/tool-update-metadata/tldr";
-import { isWritableItem } from "../../utils/item-write-policy";
+import { isWritableItem } from "../../services/transactions/item-write-policy";
 
 /** Remove legacy Extra text only after its note is durable and the source is unchanged. */
 export async function migrateLegacyTLDR(item: Zotero.Item, text: string, originalExtra: string, isAlive = () => addon.data.alive): Promise<boolean> {

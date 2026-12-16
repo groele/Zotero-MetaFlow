@@ -1,6 +1,6 @@
-import type { DuplicateRecord } from "../../domains/review-duplicates/review/duplicate-matching";
+import type { DuplicateRecord } from "../../domains/duplicate-management/review/duplicate-matching";
 import { describe, expect, it } from "vitest";
-import { duplicatePairs } from "../../domains/review-duplicates/review/duplicate-matching";
+import { duplicatePairs } from "../../domains/duplicate-management/review/duplicate-matching";
 import { creatorsAgree, firstCreator, identifiersFromText, identityConflicts, isbnEquivalent, isPlaceholderCreator, normalizeArxiv, normalizeISBN, reviewChanges } from "./review-policy";
 import { sanitizeWebTitle, titlesAgree } from "./tool-update-metadata/policy";
 

@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { Rules } from "../../src/modules/rules";
-import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/utils/easyscholar";
+import { Rules } from "../../src/rule-catalog";
+import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/services/journals/easyscholar";
 
 describe("green Frog integration in Zotero", function () {
   this.timeout(30000);
@@ -115,8 +115,8 @@ describe("green Frog integration in Zotero", function () {
       finally {
         Zotero.alert = alert;
       }
-      const controls = pane.querySelectorAll("#metaref-easyscholar-university-fields input, #metaref-easyscholar-custom-fields input, #metaref-easyscholar-supplemental-fields input, #metaref-easyscholar-columns input");
-      assert.lengthOf(controls, 95);
+      const controls = pane.querySelectorAll(".metaref-metric-row input");
+      assert.lengthOf(controls, 122);
       for (const control of controls)
         assert.isNotEmpty(control.closest("label")?.textContent?.trim() || "", control.getAttribute("preference") || "missing preference");
       const field = pane.querySelector(`[preference='${pref("easyscholar.fields.swufe")}']`) as XULElement & { checked: boolean };

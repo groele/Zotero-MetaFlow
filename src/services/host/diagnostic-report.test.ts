@@ -18,11 +18,11 @@ const mocks = vi.hoisted(() => ({
   ]),
 }));
 
-vi.mock("../../utils/prefs", () => ({
+vi.mock("../preferences/prefs", () => ({
   getPref: (key: string) => mocks.prefs.get(key),
 }));
 
-vi.mock("../../utils/service-cache-storage", () => ({
+vi.mock("../storage/service-cache-storage", () => ({
   getServiceCacheStatus: vi.fn(async () => ({
     entries: 12,
     bytes: 4096,
@@ -30,7 +30,7 @@ vi.mock("../../utils/service-cache-storage", () => ({
   })),
 }));
 
-vi.mock("../../utils/cache-inventory", () => ({
+vi.mock("../storage/cache-inventory", () => ({
   getDetailedCacheInventory: vi.fn(async () => ({
     directory: "C:\\Users\\alice\\Documents\\MetaFlowCache",
     api: { entries: 12, bytes: 4096, diskBytes: 4096, namespaces: {} },
@@ -42,7 +42,7 @@ vi.mock("../../utils/cache-inventory", () => ({
   })),
 }));
 
-vi.mock("../../utils/cache-audit", () => ({
+vi.mock("../storage/cache-audit", () => ({
   readCacheAuditEvents: vi.fn(async () => ({ version: 1, lastSweepAt: 0, events: [] })),
 }));
 

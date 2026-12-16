@@ -2,8 +2,8 @@ import type { FieldChange } from "./reporter";
 import type { BatchResult } from "./runner";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { redrawItemValues } from "../../utils/item-value-refresh";
-import { isWritableItem } from "../../utils/item-write-policy";
 import { isFieldValidForItemType } from "../../utils/zotero";
+import { isWritableItem } from "../transactions/item-write-policy";
 
 const undoneResults = new WeakSet<BatchResult>();
 const undoneSingleFields = new WeakMap<BatchResult, Set<string>>();

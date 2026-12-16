@@ -1,7 +1,7 @@
 import { clearDuplicateSearchCache } from "../../utils/duplicate-search-cache";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
-import { getPref, setPref } from "../../utils/prefs";
+import { getPref, setPref } from "../preferences/prefs";
 
 interface NonDuplicate { libraryID: number; key1: string; key2: string }
 interface PortableLibrary { libraryType: "user" | "group"; groupID: number | null; libraryName: string; pairs: { key1: string; key2: string }[] }

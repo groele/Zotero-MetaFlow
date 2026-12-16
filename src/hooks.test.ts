@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   windowLocale: vi.fn(),
   toolbarInit: vi.fn(),
 }));
-vi.mock("./domains/lint-engine/core-workflow", () => ({ stopCoreWorkflows: mocks.stopCore, localDOICheck: vi.fn(), runCoreWorkflow: vi.fn() }));
+vi.mock("./workflows/execution/core-workflow", () => ({ stopCoreWorkflows: mocks.stopCore, localDOICheck: vi.fn(), runCoreWorkflow: vi.fn() }));
 vi.mock("./utils/persistence-shutdown", () => ({ registerPersistenceShutdown: vi.fn(() => vi.fn()) }));
 vi.mock("./domains/journal-insights/item-tree", () => ({ registerExtraColumns: mocks.register, unregisterExtraColumns: mocks.unregister }));
 vi.mock("./domains/workspace-ui/item-info-row", () => ({ registerInfoRows: mocks.register, unregisterInfoRows: mocks.unregister, refreshTLDRInfoRow: vi.fn(), placeTLDRBeforeExtra: vi.fn() }));
@@ -32,13 +32,13 @@ vi.mock("./domains/workspace-ui/rich-text", () => ({
   },
   setHtmlTag: vi.fn(),
 }));
-vi.mock("./domains/lint-engine/rules", () => ({ Rules: {} }));
+vi.mock("./rule-catalog", () => ({ Rules: {} }));
 vi.mock("./domains/workspace-ui/shortcuts", () => ({ registerShortcuts: vi.fn() }));
 vi.mock("./utils/dialog", () => ({ closeAllDialogs: mocks.unregister }));
-vi.mock("./utils/journal-insights", () => ({ loadJournalInsights: mocks.load }));
+vi.mock("./services/journals/journal-insights", () => ({ loadJournalInsights: mocks.load }));
 vi.mock("./utils/locale", () => ({ initLocale: mocks.register, registerMainWindowLocale: mocks.windowLocale, unloadLocale: mocks.locale, unregisterMainWindowLocale: vi.fn() }));
 vi.mock("./utils/logger", () => ({ createLogger: () => ({ debug: vi.fn(), error: vi.fn() }), logger: { error: vi.fn(), debug: vi.fn() } }));
-vi.mock("./utils/prefs", () => ({ getPref: vi.fn() }));
+vi.mock("./services/preferences/prefs", () => ({ getPref: vi.fn() }));
 
 describe("startup cancellation and failure cleanup", () => {
   beforeEach(() => {
@@ -132,9 +132,9 @@ describe("startup cancellation and failure cleanup", () => {
 
   it("does not revive stopped bridges or ports when a domain is disabled", async () => {
     const prefs = new Map<string, unknown>([
-      ["extensions.zotero.metaref.domain.journal", true],
-      ["extensions.zotero.metaref.domain.workspace", true],
-      ["extensions.zotero.metaref.domain.lint", true],
+      ["extensions.zotero.metaflow.domain.journal", true],
+      ["extensions.zotero.metaflow.domain.workspace", true],
+      ["extensions.zotero.metaflow.domain.lint", true],
     ]);
     const observers = new Map<string | number | symbol, { key: string; handler: () => void }>();
     const prefAdapter = {
@@ -162,8 +162,8 @@ describe("startup cancellation and failure cleanup", () => {
     const { ServiceContainer } = await import("./services/service-container");
     const { WorkspaceUiDomainModule } = await import("./domains/workspace-ui/module");
     const { JournalInsightsDomainModule } = await import("./domains/journal-insights/module");
-    const { ReviewDuplicatesDomainModule } = await import("./domains/review-duplicates/module");
-    const { LintEngineDomainModule } = await import("./domains/lint-engine/module");
+    const { ReviewDuplicatesDomainModule } = await import("./domains/duplicate-management/module");
+    const { LintEngineDomainModule } = await import("./workflows/execution/module");
     const { ItemSyncBridge } = await import("./bridges/item-sync-bridge");
     const { AutomaticIngestBridge } = await import("./bridges/automatic-ingest-bridge");
 
@@ -196,7 +196,7 @@ describe("startup cancellation and failure cleanup", () => {
     expect(kernel.ports.has("journal-insights")).toBe(true);
 
     (journalInsights as unknown as { enabledPref?: string }).enabledPref = "domain.journal";
-    prefAdapter.set("extensions.zotero.metaref.domain.journal", false);
+    prefAdapter.set("extensions.zotero.metaflow.domain.journal", false);
     await kernel.syncDomainStates();
     expect(journalInsights.isActive()).toBe(false);
     expect(kernel.isBridgeActive("item-sync")).toBe(false);
@@ -220,4 +220,3 @@ describe("startup cancellation and failure cleanup", () => {
     expect(mocks.toolbarInit).toHaveBeenCalledOnce();
   });
 });
-vi.mock("./utils/greenfrog-migration", () => ({ migrateGreenFrogPreferences: vi.fn() }));

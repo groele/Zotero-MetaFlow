@@ -1,6 +1,6 @@
 import { assert } from "chai";
-import { switchCacheDirectory } from "../../src/utils/cache-directory-migration";
-import { defaultMetaFlowCacheDirectory } from "../../src/utils/cache-paths";
+import { switchCacheDirectory } from "../../src/services/storage/cache-directory-migration";
+import { defaultMetaFlowCacheDirectory } from "../../src/services/storage/cache-paths";
 
 describe("directory migration in Zotero", function () {
   this.timeout(20_000);
@@ -8,7 +8,7 @@ describe("directory migration in Zotero", function () {
   it("copies history and persists a migration event in the selected directory", async function () {
     const source = defaultMetaFlowCacheDirectory();
     const target = await IOUtils.createUniqueDirectory((Zotero as any).Profile.dir, "metaflow-migration-fixture");
-    const pref = "extensions.zotero.metaref.cache.customDirectory";
+    const pref = "extensions.zotero.metaflow.cache.customDirectory";
     const history = PathUtils.join(source, "operation-history.json");
     await IOUtils.makeDirectory(source, { ignoreExisting: true });
     await IOUtils.writeJSON(history, { version: 1, runs: [] });

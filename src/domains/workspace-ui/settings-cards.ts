@@ -1,34 +1,8 @@
 import { setupHorizontalTabs } from "./settings-tabs";
 
-/** Move functional modules before any renderer consumes their headings. */
-export function organizeSettingsModules(pane: Element) {
-  // These are independent tasks, not formatting rules.
-  for (const heading of ["section-article-esi", "section-article-abbreviation", "insights-share-heading"]) {
-    const group = [...pane.querySelectorAll("groupbox")].find(group => group.querySelector(`:scope > label [data-l10n-id$='${heading}']`));
-    if (group && group.parentElement !== pane)
-      pane.append(group);
-  }
-}
-
 /** Keep one disclosure level while retaining the controls in their functional groups. */
 export function setupFunctionCards(pane: Element) {
   const doc = pane.ownerDocument!;
-  for (const detail of pane.querySelectorAll("details.metaref-pref-collapsible")) {
-    const section = doc.createElementNS("http://www.w3.org/1999/xhtml", "section");
-    for (const { name, value } of detail.attributes) {
-      if (name !== "open")
-        section.setAttribute(name, value);
-    }
-    section.classList.add("metaref-setting-card", "metaref-static-card");
-    const summary = detail.querySelector(":scope > summary")!;
-    const header = doc.createElementNS("http://www.w3.org/1999/xhtml", "header");
-    for (const { name, value } of summary.attributes)
-      header.setAttribute(name, value);
-    header.classList.add("metaref-card-heading");
-    header.append(...summary.childNodes);
-    section.append(header, ...[...detail.children].filter(child => child !== summary));
-    detail.replaceWith(section);
-  }
   for (const group of [...pane.querySelectorAll<HTMLElement>("groupbox")].reverse()) {
     if (group.parentElement?.matches(".metaref-setting-card"))
       continue;
@@ -39,14 +13,15 @@ export function setupFunctionCards(pane: Element) {
     const card = doc.createElementNS("http://www.w3.org/1999/xhtml", top ? "details" : "section");
     card.className = `metaref-setting-card ${top ? "metaref-section-card" : "metaref-static-card"}`;
     const summary = doc.createElementNS("http://www.w3.org/1999/xhtml", top ? "summary" : "header");
+    if (top)
+      card.setAttribute("data-task", group.getAttribute("data-task") || "overview");
     if (!top)
       summary.className = "metaref-card-heading";
     summary.append(heading);
     group.before(card);
     card.append(summary, group);
   }
-  for (const detail of pane.querySelectorAll(".metaref-setting-card")) {
-    detail.classList.add("metaref-setting-card");
+  for (const detail of pane.querySelectorAll(".metaref-setting-card:not(.metaref-collapsible-card)")) {
     if (detail.querySelector(":scope > groupbox, :scope > .metaref-card-body"))
       continue;
     const body = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
@@ -72,14 +47,23 @@ export function setupFunctionCards(pane: Element) {
       grid.append(...run);
     }
   }
-  const sections = [...pane.querySelectorAll(":scope > .metaref-section-card")];
-  for (const id of ["section-general", "core-workflows-heading", "duplicates-heading", "section-article-esi", "insights-share-heading", "section-article-abbreviation", "section-rules", "data-settings-heading", "workflow-tool-center", "shortcuts-header", "section-rich-text", "section-about"]) {
-    const section = sections.find(section => section.querySelector(`:scope > summary [data-l10n-id$='${id}']`));
-    if (section)
-      pane.append(section);
-  }
   [...pane.querySelectorAll<HTMLDetailsElement>(":scope > .metaref-section-card")].forEach((card, index) => {
     card.open = index === 0;
   });
+  for (const section of pane.querySelectorAll<HTMLElement>(".metaref-collapsible-card")) {
+    const heading = section.querySelector(":scope > header")!;
+    const detail = doc.createElementNS("http://www.w3.org/1999/xhtml", "details");
+    detail.className = "metaref-setting-card metaref-section-card";
+    const summary = doc.createElementNS("http://www.w3.org/1999/xhtml", "summary");
+    const title = doc.createElementNS("http://www.w3.org/1999/xhtml", "h2");
+    doc.l10n!.setAttributes(title, heading.getAttribute("data-l10n-id")!);
+    summary.append(title);
+    heading.remove();
+    section.className = "metaref-card-body";
+    detail.setAttribute("data-task", section.id === "metaref-workflow-settings" ? "overview" : "online");
+    detail.append(summary, section);
+    const remote = pane.querySelector(":scope > details[data-task=online] > groupbox");
+    pane.insertBefore(detail, remote?.parentElement ?? null);
+  }
   setupHorizontalTabs(pane);
 }

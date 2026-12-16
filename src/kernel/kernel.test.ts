@@ -177,7 +177,7 @@ describe("kernel primitives", () => {
 describe("pref service and host observer", () => {
   beforeEach(() => vi.unstubAllGlobals());
   it("caches only observed keys, unregisters empty observers, and handles adapter swap", () => {
-    const adapter1 = createMockPrefsAdapter({ "extensions.zotero.metaref.a": 1 });
+    const adapter1 = createMockPrefsAdapter({ "extensions.zotero.metaflow.a": 1 });
     vi.stubGlobal("Zotero", { Prefs: adapter1 });
     const bus = new TypedEventBus();
     const busChanges: Array<{ key: string; value: unknown }> = [];
@@ -206,7 +206,7 @@ describe("pref service and host observer", () => {
     expect(adapter1.unregisterObserver).toHaveBeenCalledTimes(1);
     d1();
     const d3 = prefs.observeKeys(["a"], () => {});
-    const adapter2 = createMockPrefsAdapter({ "extensions.zotero.metaref.a": 9 });
+    const adapter2 = createMockPrefsAdapter({ "extensions.zotero.metaflow.a": 9 });
     vi.stubGlobal("Zotero", { Prefs: adapter2 });
     expect(prefs.get("a")).toBe(9);
     expect(adapter2.unregisterObserver).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("domain ports, commands, and PluginKernel", () => {
   });
 
   it("orchestrates domains, bridges, windows, pref toggles, and strict shutdown order", async () => {
-    const adapter = createMockPrefsAdapter({ "extensions.zotero.metaref.domA.enabled": true, "extensions.zotero.metaref.domB.enabled": false });
+    const adapter = createMockPrefsAdapter({ "extensions.zotero.metaflow.domA.enabled": true, "extensions.zotero.metaflow.domB.enabled": false });
     const fakeWin = { id: "win-1" } as unknown as Window;
     vi.stubGlobal("Zotero", { Prefs: adapter, Notifier: { registerObserver: vi.fn(() => "n-1"), unregisterObserver: vi.fn() }, getMainWindows: () => [fakeWin] });
 

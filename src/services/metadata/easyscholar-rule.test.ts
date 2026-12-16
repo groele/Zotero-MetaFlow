@@ -1,14 +1,14 @@
 // autocorrect-disable
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../utils/easyscholar";
+import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../journals/easyscholar";
 import { clearSelectedJournalExtra, mergeEasyScholarExtra, summarizeEasyScholarChanges, ToolUpdateEasyScholar } from "./easyscholar-rule";
 
 const mocks = vi.hoisted(() => ({ fields: new Set<string>(), clear: false, writeToExtra: true, sessionOnly: false, index: new Map<string, string>(), fetch: vi.fn(), supplemental: vi.fn() }));
-vi.mock("../../utils/prefs", () => ({ getPref: (key: string, fallback: unknown) => key === "easyscholar.clearExtraBeforeUpdate" ? mocks.clear : key === "easyscholar.writeToExtra" ? mocks.writeToExtra : key.startsWith("easyscholar.fields.") ? mocks.fields.has(key.slice("easyscholar.fields.".length)) : fallback }));
+vi.mock("../preferences/prefs", () => ({ getPref: (key: string, fallback: unknown) => key === "easyscholar.clearExtraBeforeUpdate" ? mocks.clear : key === "easyscholar.writeToExtra" ? mocks.writeToExtra : key.startsWith("easyscholar.fields.") ? mocks.fields.has(key.slice("easyscholar.fields.".length)) : fallback }));
 vi.mock("../../utils/locale", () => ({ getString: (key: string, options?: unknown) => `${key} ${JSON.stringify(options || {})}` }));
-vi.mock("../../utils/easyscholar", async original => ({ ...await original<object>(), fetchEasyScholarRank: mocks.fetch }));
-vi.mock("../../utils/supplemental-journals", () => ({ fetchSupplementalJournalRank: mocks.supplemental }));
-vi.mock("../../utils/journal-ranking-index", () => ({
+vi.mock("../journals/easyscholar", async original => ({ ...await original<object>(), fetchEasyScholarRank: mocks.fetch }));
+vi.mock("../journals/supplemental-journals", () => ({ fetchSupplementalJournalRank: mocks.supplemental }));
+vi.mock("../journals/journal-ranking-index", () => ({
   readJournalRankingIndex: (_item: unknown, fallback?: ReadonlyMap<string, string>) => new Map([...fallback || [], ...mocks.index]),
   saveJournalRankingIndex: async (_item: unknown, data: Record<string, string>, selected: Set<string>, mode: string) => {
     for (const key of selected) {

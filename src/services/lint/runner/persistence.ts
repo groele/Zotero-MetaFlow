@@ -1,7 +1,7 @@
-import { rebaseItemSnapshot, rollbackItemChanges } from "../../../utils/item-recovery";
-import { isWritableItem } from "../../../utils/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
+import { rebaseItemSnapshot, rollbackItemChanges } from "../../transactions/item-recovery";
+import { isWritableItem } from "../../transactions/item-write-policy";
 
 import { RuleExecution } from "./execution";
 

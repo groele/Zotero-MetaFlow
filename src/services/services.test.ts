@@ -50,11 +50,11 @@ const mockSpies = vi.hoisted(() => ({
   getDetailedCacheInventory: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock("../utils/http", () => ({
+vi.mock("./network/http", () => ({
   clearRequestCache: mockSpies.clearRequestCache,
   clearServiceRequestCache: mockSpies.clearServiceRequestCache,
 }));
-vi.mock("../utils/easyscholar", () => ({ clearEasyScholarCache: mockSpies.clearEasyScholarCache }));
+vi.mock("./journals/easyscholar", () => ({ clearEasyScholarCache: mockSpies.clearEasyScholarCache }));
 vi.mock("./metadata/tool-update-metadata/services/semantic-scholar-service", () => ({
   clearSemanticScholarCache: mockSpies.clearSemanticScholarCache,
 }));
@@ -64,7 +64,7 @@ vi.mock("./metadata/url-last-modified", () => ({
 vi.mock("./metadata/reproducibility-check", () => ({
   clearReproducibilityCache: mockSpies.clearReproducibilityCache,
 }));
-vi.mock("../utils/supplemental-journals", () => ({ clearSupplementalJournalCache: mockSpies.clearSupplementalJournalCache }));
+vi.mock("./journals/supplemental-journals", () => ({ clearSupplementalJournalCache: mockSpies.clearSupplementalJournalCache }));
 vi.mock("../utils/data-loader", () => ({ DataLoader: { clearBatchCache: mockSpies.clearBatchCache } }));
 vi.mock("../utils/lint-fingerprint-cache", () => ({
   clearLintFingerprintCache: mockSpies.clearLintFingerprintCache,
@@ -72,31 +72,31 @@ vi.mock("../utils/lint-fingerprint-cache", () => ({
   bumpLintPrefsRevision: mockSpies.bumpLintPrefsRevision,
 }));
 vi.mock("../utils/duplicate-search-cache", () => ({ clearDuplicateSearchCache: mockSpies.clearDuplicateSearchCache }));
-vi.mock("../utils/service-cache-storage", () => ({
+vi.mock("./storage/service-cache-storage", () => ({
   clearStoredServiceCache: mockSpies.clearStoredServiceCache,
   flushServiceCache: mockSpies.flushServiceCache,
   getServiceCacheStatus: mockSpies.getServiceCacheStatus,
 }));
-vi.mock("../utils/cache-maintenance", () => ({
+vi.mock("./storage/cache-maintenance", () => ({
   startCacheMaintenance: mockSpies.startCacheMaintenance,
   stopCacheMaintenance: mockSpies.stopCacheMaintenance,
 }));
-vi.mock("../utils/runtime-data-storage", () => ({
+vi.mock("./storage/runtime-data-storage", () => ({
   flushRuntimeData: mockSpies.flushRuntimeData,
   clearRuntimeData: mockSpies.clearRuntimeData,
 }));
-vi.mock("../utils/journal-ranking-index", () => ({
+vi.mock("./journals/journal-ranking-index", () => ({
   flushJournalRankingIndex: mockSpies.flushJournalRankingIndex,
   clearJournalRankingIndex: mockSpies.clearJournalRankingIndex,
   resetJournalRankingIndex: mockSpies.resetJournalRankingIndex,
 }));
-vi.mock("../utils/journal-insights", () => ({ clearJournalInsights: mockSpies.clearJournalInsights }));
-vi.mock("../utils/cache-audit", () => ({
+vi.mock("./journals/journal-insights", () => ({ clearJournalInsights: mockSpies.clearJournalInsights }));
+vi.mock("./storage/cache-audit", () => ({
   recordCacheAuditEvent: mockSpies.recordCacheAuditEvent,
   flushCacheAudit: mockSpies.flushCacheAudit,
   clearCacheAuditEvents: mockSpies.clearCacheAuditEvents,
 }));
-vi.mock("../utils/cache-inventory", () => ({
+vi.mock("./storage/cache-inventory", () => ({
   getDetailedCacheInventory: mockSpies.getDetailedCacheInventory,
 }));
 

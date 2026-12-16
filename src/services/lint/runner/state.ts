@@ -4,7 +4,7 @@ import { resolveAddonHost } from "../../../kernel/host-globals";
 import { createWorkCheckpoint } from "../../../utils/cooperative-scheduler";
 import { DataLoader } from "../../../utils/data-loader";
 import { createLogger } from "../../../utils/logger";
-import { recordRuntimeResult } from "../../../utils/runtime-data-storage";
+import { recordRuntimeResult } from "../../storage/runtime-data-storage";
 import { updateBatchFeedback } from "../batch-feedback";
 import { ProgressUI } from "../reporter";
 

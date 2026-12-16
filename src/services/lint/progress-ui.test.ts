@@ -9,7 +9,7 @@ vi.mock("../../utils/locale", () => ({
   getString: (id: string) => id,
 }));
 
-vi.mock("../../utils/prefs", () => ({
+vi.mock("../preferences/prefs", () => ({
   getPref: (key: string) => key === "lint.notify",
 }));
 

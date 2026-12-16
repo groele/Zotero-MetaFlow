@@ -14,7 +14,7 @@ const prefsMap = new Map<string, unknown>([
   ["workflow.preprintUpgradeMode", "related"],
 ]);
 
-vi.mock("../../utils/prefs", () => ({
+vi.mock("../../services/preferences/prefs", () => ({
   getPref: (key: string, fallback?: unknown) => (prefsMap.has(key) ? prefsMap.get(key) : fallback),
   setPref: (key: string, value: unknown) => {
     prefsMap.set(key, value);

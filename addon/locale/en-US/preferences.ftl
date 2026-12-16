@@ -20,7 +20,7 @@ easyscholar-columns-description = Only metrics enabled above can appear in the p
 journal-nature-enabled = Enable Nature Index
 easyscholar-auto-update-on-added = Query EasyScholar when a journal article or conference paper is added
     .label = Query EasyScholar when a journal article or conference paper is added
-easyscholar-auto-update-on-added-description = Only runs when MetaFlow's automatic check for added items is enabled. Off by default; enabling it sends the journal or conference name to EasyScholar.
+easyscholar-auto-update-on-added-description = Only runs when automatic processing of new items is enabled. Off by default; enabling it sends the journal or conference name to EasyScholar.
 shortcut-easy-scholar = Journal information
 easyscholar-field-jcr = JCR quartile
     .label = JCR quartile
@@ -140,11 +140,11 @@ easyscholar-extra-description = A lookup replaces only selected EasyScholar fiel
 easyscholar-write-to-extra = Also write lookup results to the Zotero item's Extra field
     .label = Also write to Extra (when off, save only to MetaFlow's local journal ranking index)
 lint-on-item-added =
-    .label = Zotero MetaFlow: Check and organize new items automatically
+    .label = Process newly added items
 lint-on-item-added-description = Enabled by default. Nearby additions are grouped and processed in the background; turning this off skips pending tasks. It only processes saved, titled, editable regular items; blank items, attachments, feed items, deleted items, and synced imports are skipped. Enabled standard rules may normalize or fill fields, and changes are saved automatically.
 lint-on-groupItem-added =
     .label = Also run for items added to group libraries
-lint-on-groupItem-added-description = This option only applies when automatic checks above are enabled. Turn it off to skip automatic processing in group libraries.
+lint-on-groupItem-added-description = This option only applies when automatic processing is enabled. Turn it off to skip automatic processing in group libraries.
 notify-on-lint =
     .label = Show progress notification during checks
 lint-numConcurrent = Number of concurrent:
@@ -308,7 +308,7 @@ easyscholar-clear-extra-before-update = Reset selected rankings during replaceme
 
 easyscholar-clear-extra-description = Off by default. Resets only enabled rankings after a successful response in replacement mode. Unselected fields, notes, other plugins' data and intervening edits are preserved. Fill-blank and background updates retain existing values.
 
-integration-status-button = View migration and automatic processing status
+integration-status-button = View automatic processing status
     .label = View migration and automatic processing status
 integration-undo-description = Metadata, formatting and journal lookup save and undo separately. Cancellation stops later stages without reverting earlier saves. Only the latest automatic run in this session is retained.
 integration-migration-result = Migrated { $migrated } legacy settings; skipped { $skipped } invalid or conflicting settings.
@@ -442,7 +442,7 @@ metadata-update-journal-info =
     .label = Sync journal rankings and impact factors (EasyScholar)
 
 menu-group-review = Verification, Versions and Duplicates
-workflow-execution-overview = Imports use independent background switches and default to local checking while retaining all items. Configure manual command visibility, execution steps and optional searches under Context menus and core commands.
+workflow-execution-overview = Imports use local checks by default. Enable online metadata and journal queries separately.
 workflow-compact-menu = Zotero MetaFlow: show only Check and Fix Metadata and Update Metadata
     .label = Show only Check and Fix Metadata and Update Metadata in the context menu
 workflow-compact-description = Enabled by default to show only the two core commands. Configure visibility and execution steps within each command below. Disable this option to customize additional menus and placements. Occasional tools also remain available through On-demand tools and shortcuts.
@@ -567,7 +567,7 @@ review-auto-evidence = Title or PDF evidence lacks independent year or author ag
 runtime-data-open = Open Local Runtime Records
 
 data-settings-heading = Data, Cache and Run Feedback
-data-settings-description = Reusable API responses and operation records are stored in zotero-metaflow-cache; clearing cache preserves references and saved rankings.
+data-settings-description = Reusable API responses and operation records are stored in metaflow-data; clearing cache preserves references and saved rankings.
 runtime-data-policy = Operation records are kept for { $days } days (up to { $count } runs, { $size } MiB), storing only stage outcomes and field status codes without titles or raw text.
 core-feedback-errors = The workflow encountered errors. Earlier saves and stage results are retained; open the details.
 core-feedback-empty = No stages ran. Enable the desired steps in the core command settings.
@@ -588,10 +588,10 @@ core-task-attention = Needs Attention
 core-task-stopped = Stopped (completed stages retained)
 core-task-no-stages = No Steps Enabled
 
-metadata-source-priority = Metadata source priority
+metadata-source-priority = Existing field policy
 metadata-source-local = Prioritize local (keep existing fields, fill blanks)
 metadata-source-cloud = Prioritize cloud (update differences after verification)
-metaref-metadata-source-priority = Metadata source priority
+metaref-metadata-source-priority = Existing field policy
 metaref-metadata-source-local = Prioritize local data (keep existing fields, fill blanks)
 metaref-metadata-source-cloud = Prioritize cloud data (update differences after verification)
 review-cloud-priority = Verified matching DOI; applied cloud priority to source fields. Differing fields: { $fields }.
@@ -639,7 +639,7 @@ cache-maintenance-failed = Cache maintenance could not finish. Check free space 
 cache-format-protected = A newer cache format is protected from writes and cleanup by this version.
 cache-directory-label = Cache & history folder
 cache-directory-input =
-    .placeholder = Defaults to zotero-metaflow-cache in the Zotero profile directory
+    .placeholder = Defaults to metaflow-data in the Zotero profile directory
 cache-directory-choose =
     .label = Choose Folder…
 cache-directory-choose-title = Choose MetaFlow cache and operation history folder
@@ -661,19 +661,12 @@ settings-header-title = Zotero MetaFlow
 settings-header-subtitle = Academic metadata inspection, online verification, journal ranking, and duplicate governance workbench
 settings-status-autosave = ✓ Auto-saved immediately
 settings-status-saved = ✓ Saved and applied
-settings-tab-overview = Overview
-settings-tab-rules = Rules
+settings-tab-overview = Workflow
+settings-tab-rules = Local
 settings-tab-journals = Journals
 settings-tab-duplicates = Duplicates
-settings-tab-tools = Tools & Keys
-settings-tab-maintenance = Maintenance
-settings-banner-title = 40+ Dimension Metadata Inspection & Academic Governance
-settings-banner-desc = Combines 100% offline formatting, keyless/API adaptive verification, EasyScholar / ESI / Nature Index rankings, ISO 4 abbreviations, and duplicate merging. Jump to any module below:
-settings-step-rules = Formatting Rules
-settings-step-journals = Journals & Abbr
-settings-step-duplicates = Duplicates
-settings-step-tools = Tools & Keys
-settings-step-maintenance = Maintenance
+settings-tab-tools = Tools
+settings-tab-maintenance = Data
 
 ## Categorized Cache Governance & Event Audit Trail
 cache-dir-error-data-root = To protect Zotero's core database, the Zotero data root directory cannot be used as the cache directory. Previous path retained.
@@ -804,3 +797,26 @@ diagnostic-report-export-title = Export Sanitized Diagnostic Report
 diagnostic-report-copied = Sanitized diagnostic report copied to clipboard.
 diagnostic-report-exported = Sanitized diagnostic report exported.
 diagnostic-report-failed = Could not generate or save diagnostic report.
+
+settings-tab-online = Online
+
+format-on-added =
+    .label = Check and repair metadata locally
+query-on-navigation =
+    .label = Query missing journal metrics when browsing items
+
+metric-primary = Main column menu
+metric-search =
+    .placeholder = Search journal metrics
+    .aria-label = Search journal metrics
+
+section-attachments = Attachments and file names
+section-online-identifiers = Online identifiers and web dates
+
+subsystems-heading = Enable subsystems
+subsystems-description = Master switches control execution. Individual settings are retained while a subsystem is disabled.
+subsystem-normalization = Local metadata normalization
+subsystem-enrichment = Online metadata enrichment
+subsystem-journals = Journal ratings and metrics
+subsystem-duplicates = Duplicate management
+subsystem-tools = Batch editing tools

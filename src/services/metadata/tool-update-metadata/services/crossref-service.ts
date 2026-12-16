@@ -1,7 +1,7 @@
 import type { CrossrefEditorialWork } from "../../editorial-notices";
 import type { TransformedData } from "./base-service";
-import { parseResponseJSON, requestServiceGET } from "../../../../utils/http";
-import { getPref } from "../../../../utils/prefs";
+import { parseResponseJSON, requestServiceGET } from "../../../network/http";
+import { getPref } from "../../../preferences/prefs";
 import { extractCrossrefEditorialRelations } from "../../editorial-notices";
 import { normalizeDOI } from "../policy";
 import { defineService } from "./base-service";

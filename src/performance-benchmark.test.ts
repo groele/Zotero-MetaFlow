@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { duplicatePairs } from "./domains/review-duplicates/review/duplicate-matching";
+import { duplicatePairs } from "./domains/duplicate-management/review/duplicate-matching";
+import { cachedJournalInsights, clearJournalInsights, loadJournalInsights } from "./services/journals/journal-insights";
 import { extractTLDRFromItem } from "./services/metadata/tool-update-metadata/tldr-content";
-import { ItemMutationJournal } from "./utils/item-mutation-journal";
-import { cachedJournalInsights, clearJournalInsights, loadJournalInsights } from "./utils/journal-insights";
+import { ItemMutationJournal } from "./services/transactions/item-mutation-journal";
 import { computeBatchRuleSignature, computeItemLintSignature } from "./utils/lint-fingerprint-cache";
 
 describe("systematic performance & optimization benchmarks", () => {

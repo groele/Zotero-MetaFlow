@@ -1,14 +1,14 @@
-import type { EasyScholarField, EasyScholarRank } from "../../utils/easyscholar";
-import { EASYSCHOLAR_EXTRA_ALIASES, EASYSCHOLAR_FIELD_DEFINITIONS, EASYSCHOLAR_OUTPUT_FIELDS, fetchEasyScholarRank, isEasyScholarFieldEnabled } from "../../utils/easyscholar";
-import { watchItemFields } from "../../utils/field-conflicts";
-import { extractValidISSNs } from "../../utils/journal-identity";
-import { readJournalRankingIndex, saveJournalRankingIndex } from "../../utils/journal-ranking-index";
-import { readJournalRankingValues } from "../../utils/journal-ranking-rows";
-import { runJournalSource } from "../../utils/journal-source";
+import type { EasyScholarField, EasyScholarRank } from "../journals/easyscholar";
 import { getString } from "../../utils/locale";
-import { getPref } from "../../utils/prefs";
-import { fetchSupplementalJournalRank } from "../../utils/supplemental-journals";
+import { EASYSCHOLAR_EXTRA_ALIASES, EASYSCHOLAR_FIELD_DEFINITIONS, EASYSCHOLAR_OUTPUT_FIELDS, fetchEasyScholarRank, isEasyScholarFieldEnabled } from "../journals/easyscholar";
+import { extractValidISSNs } from "../journals/journal-identity";
+import { readJournalRankingIndex, saveJournalRankingIndex } from "../journals/journal-ranking-index";
+import { readJournalRankingValues } from "../journals/journal-ranking-rows";
+import { runJournalSource } from "../journals/journal-source";
+import { fetchSupplementalJournalRank } from "../journals/supplemental-journals";
 import { defineRule } from "../lint/rule-base";
+import { getPref } from "../preferences/prefs";
+import { watchItemFields } from "../transactions/field-conflicts";
 import { fetchEasyScholarWithFallback } from "./easyscholar-fallback";
 
 const EXTRA_FIELDS = EASYSCHOLAR_FIELD_DEFINITIONS.map(({ key, extraKey }) => [key, extraKey] as const);

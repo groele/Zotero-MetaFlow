@@ -1,5 +1,5 @@
-import { hasEnabledJournalMetrics } from "../../utils/journal-permissions";
-import { getPref } from "../../utils/prefs";
+import { hasEnabledJournalMetrics } from "../journals/journal-permissions";
+import { getPref } from "../preferences/prefs";
 import { normalizeArxiv } from "./review-policy";
 import { isSnapshotItem } from "./snapshot-reviver";
 

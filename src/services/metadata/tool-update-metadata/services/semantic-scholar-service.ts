@@ -1,8 +1,8 @@
 import type { Identifiers } from "../identifiers";
-import { clearServiceRequestCache, parseResponseJSON, rememberServiceAliases, requestServiceGET } from "../../../../utils/http";
-import { requestTransport } from "../../../../utils/http-transport";
-import { getPref } from "../../../../utils/prefs";
 import { abortableDelay } from "../../../../utils/rule-execution";
+import { clearServiceRequestCache, parseResponseJSON, rememberServiceAliases, requestServiceGET } from "../../../network/http";
+import { requestTransport } from "../../../network/http-transport";
+import { getPref } from "../../../preferences/prefs";
 import { defineService } from "./base-service";
 
 const paperAliases = new Map<string, { id: string; expires: number }>();

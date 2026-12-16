@@ -1,6 +1,4 @@
 import type { ApplyContext, PrepareContext, Rule } from "../rule-base";
-import { ItemMutationJournal } from "../../../utils/item-mutation-journal";
-import { isWritableItem } from "../../../utils/item-write-policy";
 import {
   computeItemLintSignature,
   hasCleanLintFingerprint,
@@ -11,8 +9,10 @@ import {
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
 import { createAbortController, executeRule, waitForOperation } from "../../../utils/rule-execution";
-import { ruleSupportsItems } from "../../../utils/workflow-policy";
 import { isFieldValidForItemType } from "../../../utils/zotero";
+import { ruleSupportsItems } from "../../../workflows/planning/workflow-policy";
+import { ItemMutationJournal } from "../../transactions/item-mutation-journal";
+import { isWritableItem } from "../../transactions/item-write-policy";
 import { Rules } from "../rule-registry";
 
 import { RunnerState } from "./state";

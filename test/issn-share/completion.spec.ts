@@ -1,8 +1,8 @@
 import { assert } from "chai";
-import { ToolUpdateMetadata } from "../../src/modules/rules/tool-update-metadata";
-import { fetchISSNFromCrossref } from "../../src/modules/rules/tool-update-metadata/issn-resolver";
-import { services } from "../../src/modules/rules/tool-update-metadata/services";
-import { renderCardCanvas, shareJournalCard } from "../../src/utils/journal-card-share";
+import { renderCardCanvas, shareJournalCard } from "../../src/services/journals/journal-card-share";
+import { ToolUpdateMetadata } from "../../src/services/metadata/tool-update-metadata";
+import { fetchISSNFromCrossref } from "../../src/services/metadata/tool-update-metadata/issn-resolver";
+import { services } from "../../src/services/metadata/tool-update-metadata/services";
 
 describe("iSSN and card sharing in isolated Zotero", function () {
   this.timeout(90000);
@@ -32,7 +32,7 @@ describe("iSSN and card sharing in isolated Zotero", function () {
     (globalThis as any).ztoolkit = (Zotero as any).MetaRef.data.ztoolkit;
     const old = services.splice(0);
     const item = new Zotero.Item("journalArticle");
-    const pref = "extensions.zotero.metaref.lint.onAdded";
+    const pref = "extensions.zotero.metaflow.lint.onAdded";
     const previous = Zotero.Prefs.get(pref, true);
     Zotero.Prefs.set(pref, false, true);
     try {
@@ -55,7 +55,7 @@ describe("iSSN and card sharing in isolated Zotero", function () {
 
   it("copies exactly the configured image or text format", async function () {
     const itemData = { doc: Zotero.getMainWindow().document, publication: "Nature", displayedRankings: [], rows: [], matchBases: [] };
-    const pref = "extensions.zotero.metaref.insights.shareSilentFormat";
+    const pref = "extensions.zotero.metaflow.insights.shareSilentFormat";
     const previous = Zotero.Prefs.get(pref, true);
     const clipboard = (Components.classes as any)["@mozilla.org/widget/clipboard;1"].getService(Components.interfaces.nsIClipboard);
     try {
@@ -76,7 +76,7 @@ describe("iSSN and card sharing in isolated Zotero", function () {
 
   it("renders an accessible share button and completes its pending state", async function () {
     const item = new Zotero.Item("journalArticle");
-    const pref = "extensions.zotero.metaref.insights.shareSilentFormat";
+    const pref = "extensions.zotero.metaflow.insights.shareSilentFormat";
     const previous = Zotero.Prefs.get(pref, true);
     Zotero.Prefs.set(pref, "image", true);
     try {
@@ -115,7 +115,7 @@ describe("iSSN and card sharing in isolated Zotero", function () {
   });
 
   it("fills Nano Letters ISSN through the actual Update Metadata menu hook", async function () {
-    const prefix = "extensions.zotero.metaref.";
+    const prefix = "extensions.zotero.metaflow.";
     const preferences: Record<string, boolean> = { "workflow.updateBibliographic": true, "workflow.formatAfterUpdate": false, "metadata.updateJournalInfo": false, "workflow.reviewDuplicatesOnUpdate": false, "workflow.scanPDF": false, "workflow.searchTitle": false, "lint.onAdded": false };
     const previous = Object.fromEntries(Object.keys(preferences).map(key => [key, Zotero.Prefs.get(prefix + key, true)]));
     const item = new Zotero.Item("journalArticle");

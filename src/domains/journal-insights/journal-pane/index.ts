@@ -1,18 +1,18 @@
 import type { BatchResult } from "../../../services/lint/runner";
 import { observeHostPrefs } from "../../../kernel/pref-service";
+import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../../services/journals/easyscholar";
+import { isJournalFeedback } from "../../../services/journals/journal-feedback";
+import { cachedJournalInsights, clearJournalInsights, getJournalInsights, loadJournalInsights } from "../../../services/journals/journal-insights";
+import { hasEnabledJournalMetrics, isJournalIndexEnabled } from "../../../services/journals/journal-permissions";
+import { journalRankingRows } from "../../../services/journals/journal-ranking-rows";
 import { getEnabledEasyScholarFields } from "../../../services/metadata/easyscholar-rule";
 import {
   supportsRankings,
   supportsSection,
 } from "../../../services/metadata/preprint-status";
+import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { cleanupResourcesSync } from "../../../utils/cleanup";
-import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../../utils/easyscholar";
 import { redrawItemValues } from "../../../utils/item-value-refresh";
-import { isWritableItem } from "../../../utils/item-write-policy";
-import { isJournalFeedback } from "../../../utils/journal-feedback";
-import { cachedJournalInsights, clearJournalInsights, getJournalInsights, loadJournalInsights } from "../../../utils/journal-insights";
-import { hasEnabledJournalMetrics, isJournalIndexEnabled } from "../../../utils/journal-permissions";
-import { journalRankingRows } from "../../../utils/journal-ranking-rows";
 import { getLocaleID, getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
 import { NavigationQueryCache } from "../../../utils/navigation-query-cache";
@@ -182,11 +182,7 @@ async function completeFromNavigation(item: Zotero.Item) {
     return;
   if (!hasEnabledJournalMetrics() || navigationQueries.has(item.id, navigationQueryKey(item)))
     return;
-  // 双核边界与无静默联网守卫：展开侧边栏仅在显式开启 metadata.updateJournalInfo 且配置了有效 EasyScholar 密钥或 API 优先源时才执行在线补全
-  const allowAutoUpdate = typeof Zotero !== "undefined" && Zotero.Prefs?.get
-    ? Zotero.Prefs.get(`${addon.data.config.prefsPrefix}.metadata.updateJournalInfo`, true) !== false
-    : true;
-  if (!allowAutoUpdate)
+  if (Zotero.Prefs?.get?.(`${addon.data.config.prefsPrefix}.insights.queryOnNavigation`, true) !== true)
     return;
   updating.add(item.id);
   try {
@@ -232,7 +228,18 @@ function refreshData() {
     renderedRevision = settingsRevision;
     if (!addon.data.alive)
       return;
-    registerExtraColumns();
+    // Zotero emits an itemtree refresh per column. Coalesce the notifications
+    // so concurrent React rebuilds cannot restore an obsolete selection.
+    if (Zotero.DB?.executeTransaction) {
+      await Zotero.DB.executeTransaction(async () => {
+        if (addon.data.alive)
+          registerExtraColumns();
+        await Promise.resolve();
+      });
+    }
+    else {
+      registerExtraColumns();
+    }
     await loadJournalInsights();
     if (addon.data.alive) {
       await redrawItemValues();

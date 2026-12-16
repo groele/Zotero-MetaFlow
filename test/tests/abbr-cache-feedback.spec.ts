@@ -1,9 +1,9 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { SemanticScholarService } from "../../src/modules/rules/tool-update-metadata/services/semantic-scholar-service";
-import { clearRequestCache, requestServiceGET } from "../../src/utils/http";
-import { useHTTPTransport } from "../../src/utils/http-transport";
-import { clearStoredServiceCache, flushServiceCache, resetServiceCacheSession } from "../../src/utils/service-cache-storage";
+import { SemanticScholarService } from "../../src/services/metadata/tool-update-metadata/services/semantic-scholar-service";
+import { clearRequestCache, requestServiceGET } from "../../src/services/network/http";
+import { useHTTPTransport } from "../../src/services/network/http-transport";
+import { clearStoredServiceCache, flushServiceCache, resetServiceCacheSession } from "../../src/services/storage/service-cache-storage";
 
 describe("abbreviations, durable cache and quiet completion in Zotero", function () {
   this.timeout(30_000);
@@ -103,7 +103,7 @@ describe("abbreviations, durable cache and quiet completion in Zotero", function
       await Promise.all([fetch(), fetch(), fetch()]);
       assert.equal(calls, 1);
       await flushServiceCache();
-      const path = PathUtils.join((Zotero as any).Profile.dir, "zotero-metaflow-cache", "api-cache.json");
+      const path = PathUtils.join((Zotero as any).Profile.dir, "metaflow-data", "api-cache.json");
       const text = await IOUtils.readUTF8(path);
       assert.notInclude(text, "fixture-do-not-persist-key");
       assert.include(text, "durable-fixture");

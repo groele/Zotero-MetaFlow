@@ -78,7 +78,7 @@ export default defineConfig({
           },
         };
         // Generate declaration file for rule ids
-        const { Rules } = await import("./src/modules/rules/index.ts");
+        const { Rules } = await import("./src/rule-catalog.ts");
 
         const dts = `// Auto generated file. Do not modify.
         /* eslint-disable */

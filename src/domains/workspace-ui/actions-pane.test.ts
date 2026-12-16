@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   onLintInBatch: vi.fn(),
 }));
 
-vi.mock("../../utils/prefs", () => ({
+vi.mock("../../services/preferences/prefs", () => ({
   getPref: (key: string, fallback: unknown) => mocks.preferences.get(key) ?? fallback,
   setPref: (key: string, value: unknown) => {
     mocks.preferences.set(key, value);
@@ -142,7 +142,7 @@ describe("actions-pane module", () => {
     mocks.onLintInBatch.mockReset().mockResolvedValue({ saved: 1, failed: 0, preparationFailed: 0, cancelled: false });
     vi.stubGlobal("rootURI", "chrome://zoterometaflow/");
     vi.stubGlobal("addon", {
-      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" } },
+      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaflow" } },
       hooks: { onLintInBatch: mocks.onLintInBatch },
       kernel: { ports: { get: (id: string) => id === "lint-engine" ? { runBatch: mocks.runBatch } : undefined } },
     });
@@ -309,7 +309,7 @@ describe("actions-pane module", () => {
   it("shows readonly status for non-editable items and live defect diagnostics via lint-engine port", async () => {
     const inspectDefects = vi.fn(() => [{ level: "warning", message: "Missing DOI", fixAction: "update" as const }]);
     vi.stubGlobal("addon", {
-      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" } },
+      data: { alive: true, config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaflow" } },
       hooks: { onLintInBatch: mocks.onLintInBatch },
       kernel: { ports: { get: (id: string) => id === "lint-engine" ? { runBatch: mocks.runBatch, inspectDefects } : undefined } },
     });

@@ -1,10 +1,10 @@
 import type { ApplyContext } from "../../lint/rule-base";
 import type { Identifiers } from "./identifiers";
 import { redrawItemValues } from "../../../utils/item-value-refresh";
-import { isTrashedItem } from "../../../utils/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
-import { getPref } from "../../../utils/prefs";
+import { getPref } from "../../preferences/prefs";
+import { isTrashedItem } from "../../transactions/item-write-policy";
 import { fetchPaperTLDR } from "./services/semantic-scholar-service";
 
 import {

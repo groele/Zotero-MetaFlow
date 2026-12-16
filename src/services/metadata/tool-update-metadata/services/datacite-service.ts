@@ -1,5 +1,5 @@
 import type { TransformedData } from "./base-service";
-import { parseResponseJSON, requestServiceGET } from "../../../../utils/http";
+import { parseResponseJSON, requestServiceGET } from "../../../network/http";
 import { normalizeDOI } from "../policy";
 import { defineService } from "./base-service";
 

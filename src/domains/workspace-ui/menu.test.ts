@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Rules } from "../lint-engine/rules";
+import { Rules } from "../../rule-catalog";
 import { MENU_SECTIONS, registerMenu, shouldShowSeparator, unregisterMenu } from "./menu";
 
 describe("menu module", () => {
@@ -28,7 +28,7 @@ describe("menu module", () => {
     try {
       const options: any[] = [];
       const values = new Map<string, unknown>();
-      values.set("extensions.zotero.metaref.menu.compact", false);
+      values.set("extensions.zotero.metaflow.menu.compact", false);
       vi.stubGlobal("addon", { data: { config: { addonRef: "metaref", addonID: "test", prefsPrefix: "test" } } });
       vi.stubGlobal("Zotero", { Prefs: { get: (key: string) => values.get(key) }, MenuManager: { registerMenu: (option: any) => {
         options.push(option);
@@ -40,7 +40,7 @@ describe("menu module", () => {
       const nested = entries[0].menus.find((entry: any) => entry.l10nID === label);
       const primary = entries.slice(1).find((entry: any) => entry.l10nID === label);
       for (const pinned of [false, true, false]) {
-        values.set("extensions.zotero.metaref.menu.primary.tool-update-easyscholar", pinned);
+        values.set("extensions.zotero.metaflow.menu.primary.tool-update-easyscholar", pinned);
         const visible = vi.fn();
         const context = { items: [], setVisible: visible, setEnabled: vi.fn() };
         nested.onShowing(null, context);
@@ -48,7 +48,7 @@ describe("menu module", () => {
         primary.onShowing(null, context);
         expect(visible).toHaveBeenLastCalledWith(pinned);
       }
-      values.set("extensions.zotero.metaref.menu.tool-update-easyscholar", false);
+      values.set("extensions.zotero.metaflow.menu.tool-update-easyscholar", false);
       for (const entry of [nested, primary]) {
         const visible = vi.fn();
         entry.onShowing(null, { items: [], setVisible: visible, setEnabled: vi.fn() });

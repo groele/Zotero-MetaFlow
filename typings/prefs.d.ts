@@ -7,6 +7,11 @@
 declare namespace _ZoteroTypes {
   interface Prefs {
     PluginPrefsMap: {
+      "subsystem.normalization": boolean;
+      "subsystem.enrichment": boolean;
+      "subsystem.journals": boolean;
+      "subsystem.duplicates": boolean;
+      "subsystem.tools": boolean;
       "lint.onAdded": boolean;
       "metadata.repairCreators": boolean;
       "metadata.updateJournalInfo": boolean;
@@ -287,7 +292,6 @@ declare namespace _ZoteroTypes {
       "easyscholar.columns.njauQuality": boolean;
       "easyscholar.updateAbbreviation": boolean;
       "easyscholar.clearExtraBeforeUpdate": boolean;
-      "integration.greenfrogMigrated": boolean;
       "insights.esiSourcePriority": string;
       "insights.natureSourcePriority": string;
       "insights.natureDatasetUUID": string;
@@ -335,6 +339,8 @@ declare namespace _ZoteroTypes {
       "cache.historyLimit": number;
       "cache.maxMiB": number;
       "cache.maxEntries": number;
+      "workflow.formatOnAdded": boolean;
+      "insights.queryOnNavigation": boolean;
     };
   }
 }

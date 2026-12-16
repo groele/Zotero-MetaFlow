@@ -1,6 +1,6 @@
 import type { FluentMessageId } from "../../../typings/i10n";
+import { getPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
-import { getPref } from "../../utils/prefs";
 
 import { activeTitleEditors, getTitleEditor, HEADER_TITLE_SELECTOR, rememberTitleSelection, selectionCaptureAttached, TOOLBAR_CLASS } from "./title-editor";
 

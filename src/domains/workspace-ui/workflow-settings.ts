@@ -1,7 +1,7 @@
 import { Rules } from "../../services/lint/rule-registry";
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
-import { preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
 import { setupProviderAndPreprintSettings } from "./provider-settings";
 
 export function workflowGroup(id: string) {
@@ -30,30 +30,13 @@ export function setupWorkflowSettings(pane: Element) {
     const row = pane.querySelector(`[data-core-menu-command='${id}']`)!;
     target.insertBefore(row, target.children[2] || null);
   };
-  const makeCard = (id: string, heading: string, description: string, collapsed = false) => {
+  const makeCard = (id: string, heading: string, description: string) => {
     const section = doc.createElementNS("http://www.w3.org/1999/xhtml", "section");
     section.id = id;
-    section.className = `metaref-setting-card metaref-static-card metaref-collapsible-card${collapsed ? " is-collapsed" : ""}`;
+    section.className = "metaref-setting-card metaref-static-card metaref-collapsible-card";
     const title = doc.createElementNS("http://www.w3.org/1999/xhtml", "header");
     title.className = "metaref-card-heading";
-    title.setAttribute("role", "button");
-    title.setAttribute("tabindex", "0");
-    title.setAttribute("aria-expanded", String(!collapsed));
     doc.l10n!.setAttributes(title, heading);
-
-    const toggle = () => {
-      const isNowCollapsed = section.classList.toggle("is-collapsed");
-      title.setAttribute("aria-expanded", String(!isNowCollapsed));
-    };
-    listen(title, "click", toggle);
-    listen(title, "keydown", (e: Event) => {
-      const key = (e as KeyboardEvent).key;
-      if (key === "Enter" || key === " ") {
-        e.preventDefault();
-        toggle();
-      }
-    });
-
     const note = doc.createElementNS("http://www.w3.org/1999/xhtml", "p");
     doc.l10n!.setAttributes(note, description);
     section.append(title, note);
@@ -106,7 +89,7 @@ export function setupWorkflowSettings(pane: Element) {
   const card = makeCard("metaref-workflow-settings", "metaref-workflow-heading", "metaref-workflow-description");
   moveMenuControl("standard", card);
   for (const group of ["title", "creators", "identifiers", "pagination", "publication", "attachments", "other"]) {
-    const rules = Rules.getStandard().filter(rule => rule.id !== "correct-doi-long" && workflowGroup(rule.id) === group);
+    const rules = Rules.getStandard().filter(rule => rule.id !== "correct-doi-long" && rule.id !== "require-url-last-modified" && workflowGroup(rule.id) === group);
     const input = makeChoice(group, card);
     const update = () => {
       const enabled = rules.filter(rule => getPref(`rule.${rule.id}` as any) === true).length;

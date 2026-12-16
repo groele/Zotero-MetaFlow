@@ -1,10 +1,10 @@
-import type { NatureIndexEntry } from "./nature-index";
+import type { NatureIndexEntry } from "../services/journals/nature-index";
 import { describe, expect, it } from "vitest";
 import esiJournals from "../../data/esi/esi-journals.json";
 import natureIndex from "../../data/nature-index/nature-index-journals.json";
-import { ESI_CATEGORIES, normalizeTitleKey } from "./esi";
-import { parseESIDataset, parseNatureDataset } from "./journal-datasets";
-import { buildNatureIndexLookupMaps } from "./nature-index";
+import { ESI_CATEGORIES, normalizeTitleKey } from "../services/journals/esi";
+import { parseESIDataset, parseNatureDataset } from "../services/journals/journal-datasets";
+import { buildNatureIndexLookupMaps } from "../services/journals/nature-index";
 
 describe("bundled research-index datasets", () => {
   it("validates every built-in record with the same schema used for custom imports", () => {

@@ -1,3 +1,5 @@
+> Current architecture and profile reset: [MetaFlow 18.0.0](subsystems.md). The verification matrix below records an earlier release.
+
 # Zotero MetaFlow Current Status & Verification Matrix
 
 Updated: 2026-12-06 · Version **17.6.0**

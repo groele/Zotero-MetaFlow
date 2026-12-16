@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   prefsObservers: new Map<symbol, { pref: string; callback: () => void }>(),
 }));
 
-vi.mock("../../utils/prefs", () => ({
+vi.mock("../../services/preferences/prefs", () => ({
   getPref: (key: string, fallback: unknown) => mocks.preferences.get(key) ?? fallback,
 }));
 
@@ -33,7 +33,7 @@ describe("item-info-row module", () => {
     vi.stubGlobal("addon", {
       data: {
         alive: true,
-        config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaref" },
+        config: { addonID: "metaflow@groele", prefsPrefix: "extensions.zotero.metaflow" },
       },
       kernel: {
         bus: {

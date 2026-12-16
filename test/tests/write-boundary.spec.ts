@@ -1,6 +1,6 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { migrateLegacyTLDR } from "../../src/modules/tldr-migration";
+import { migrateLegacyTLDR } from "../../src/domains/workspace-ui/tldr-migration";
 
 describe("native write eligibility during asynchronous rules", function () {
   this.timeout(30_000);

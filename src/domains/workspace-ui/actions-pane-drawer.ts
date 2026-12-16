@@ -1,7 +1,7 @@
 import type { InterpretedActionStatus } from "./actions-pane-status";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { canUndoLastBatch, fieldWasReverted, resolveUndoTargetResult, undoLastBatch } from "../../services/lint/batch-undo";
-import { isWritableItem } from "../../utils/item-write-policy";
+import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { getString } from "../../utils/locale";
 
 export type DrawerActionKind = "check" | "update" | "preprint";

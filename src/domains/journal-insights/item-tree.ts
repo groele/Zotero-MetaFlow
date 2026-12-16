@@ -1,16 +1,16 @@
 import { resolveAddonHost } from "../../kernel/host-globals";
+import { EASYSCHOLAR_FIELD_DEFINITIONS, getEasyScholarFieldMessageID, isEasyScholarFieldEnabled } from "../../services/journals/easyscholar";
+import { journalNumericDisplayValue, journalNumericSortValue } from "../../services/journals/journal-column-sort";
+import { cachedJournalInsights } from "../../services/journals/journal-insights";
+import { presentJournalInsights } from "../../services/journals/journal-insights-presentation";
+import { isJournalIndexEnabled } from "../../services/journals/journal-permissions";
+import * as journalRankingIndex from "../../services/journals/journal-ranking-index";
+import { readJournalRankingValues } from "../../services/journals/journal-ranking-rows";
 import { extractTLDRFromItem } from "../../services/metadata/tool-update-metadata/tldr";
+import { getPref } from "../../services/preferences/prefs";
 import { cleanupResourcesSync } from "../../utils/cleanup";
-import { EASYSCHOLAR_FIELD_DEFINITIONS, getEasyScholarFieldMessageID, isEasyScholarFieldEnabled } from "../../utils/easyscholar";
-import { journalNumericDisplayValue, journalNumericSortValue } from "../../utils/journal-column-sort";
-import { cachedJournalInsights } from "../../utils/journal-insights";
-import { presentJournalInsights } from "../../utils/journal-insights-presentation";
-import { isJournalIndexEnabled } from "../../utils/journal-permissions";
-import * as journalRankingIndex from "../../utils/journal-ranking-index";
-import { readJournalRankingValues } from "../../utils/journal-ranking-rows";
 import { getString } from "../../utils/locale";
 import { logger } from "../../utils/logger";
-import { getPref } from "../../utils/prefs";
 
 const registeredColumns: string[] = [];
 const indexColumns = new Map<string, string>();

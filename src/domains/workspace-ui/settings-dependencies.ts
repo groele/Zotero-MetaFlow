@@ -1,60 +1,6 @@
 import { observeHostPrefs } from "../../kernel/pref-service";
-import { builtinAbbreviationPath } from "../../utils/builtin-abbreviation-file";
-import { switchCacheDirectory } from "../../utils/cache-directory-migration";
-import { metaflowCacheDirectory } from "../../utils/cache-paths";
-import { getString } from "../../utils/locale";
-import { preferenceLifetime, preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
-import { cacheDirectoryErrorMessage, refreshCacheUsage, syncCachePathDisplay } from "./cache-settings";
-
-export function setupCustomDataReset(pane: Element) {
-  const listen = preferenceListeners(pane);
-  for (const input of pane.querySelectorAll<HTMLInputElement>("input[readonly][preference]")) {
-    const button = input.ownerDocument.createXULElement("button");
-    input.ownerDocument.l10n!.setAttributes(button, "metaref-settings-custom-data-reset");
-    button.setAttribute("native", "true");
-    button.dataset.resetPath = "true";
-    if (!input.closest("[data-journal-database]")) {
-      listen(button, "command", () => {
-        if (input.parentElement!.hasAttribute("data-busy"))
-          return;
-        const status = input.parentElement!.querySelector(".metaref-custom-data-status");
-        if (status)
-          status.textContent = "";
-        const key = input.getAttribute("preference")!.replace(`${addon.data.config.prefsPrefix}.`, "");
-        if (key !== "cache.customDirectory") {
-          input.value = "";
-          const win = input.ownerDocument.defaultView as Window & typeof globalThis;
-          input.dispatchEvent(new win.Event("change", { bubbles: true }));
-        }
-        if (key === "rule.require-journal-abbr.customDataPath") {
-          input.value = builtinAbbreviationPath();
-          setPref(key as any, input.value);
-          setPref("rule.require-journal-abbr.sourceMode", "auto");
-          const source = pane.querySelector<HTMLSelectElement>("select[data-abbr-option='sourceMode']");
-          if (source)
-            source.value = "auto";
-        }
-        else if (key === "cache.customDirectory") {
-          void switchCacheDirectory("").then(async ({ auditSaved }) => {
-            syncCachePathDisplay(pane);
-            if (status)
-              status.textContent = getString("cache-directory-default-ready", { args: { path: metaflowCacheDirectory() } });
-            if (status && !auditSaved)
-              status.textContent += ` ${getString("cache-directory-audit-failed")}`;
-            await refreshCacheUsage(pane);
-          }).catch((error) => {
-            syncCachePathDisplay(pane);
-            if (status)
-              status.textContent = cacheDirectoryErrorMessage(error);
-          });
-        }
-        else { setPref(key as any, ""); }
-      });
-    }
-    input.parentElement!.appendChild(button);
-  }
-}
+import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref } from "../../services/preferences/prefs";
 
 export function setupDependencies(pane: Element) {
   const listen = preferenceListeners(pane);
@@ -69,7 +15,7 @@ export function setupDependencies(pane: Element) {
     parents: parents.filter(parent => parent.control !== control && key(control).startsWith(parent.prefix)),
   }));
   const auto = controls.find(control => key(control) === "lint.onAdded");
-  const importSteps = controls.filter(control => ["lint.onGroup", "metadata.autoUpdateOnAdded", "easyscholar.autoUpdateOnAdded"].includes(key(control)));
+  const importSteps = controls.filter(control => ["workflow.formatOnAdded", "lint.onGroup", "metadata.autoUpdateOnAdded", "easyscholar.autoUpdateOnAdded"].includes(key(control)));
   const tldrParent = controls.find(control => key(control) === "workflow.tldrEnabled");
   const tldrChild = controls.find(control => key(control) === "workflow.tldrShowInInfoPane");
   const actionsPaneParent = controls.find(control => key(control) === "workflow.showActionsPane");
@@ -114,6 +60,16 @@ export function setupDependencies(pane: Element) {
       const input = button.parentElement?.querySelector("input[preference]") as HTMLInputElement | null;
       if (input)
         button.disabled = input.disabled || (button.dataset.resetPath === "true" && !getPref(key(input) as any));
+    }
+    const tasks: Record<string, string> = { rules: "normalization", online: "enrichment", journals: "journals", duplicates: "duplicates", tools: "tools" };
+    for (const body of pane.querySelectorAll<HTMLElement>("details[data-task] > :is(groupbox, .metaref-card-body)")) {
+      const task = body.parentElement!.dataset.task!;
+      const subsystem = tasks[task];
+      if (subsystem) {
+        const off = getPref((`subsystem.${subsystem}`) as any) === false;
+        body.inert = off;
+        body.dataset.disabled = String(off);
+      }
     }
     for (const control of controls)
       control.closest(".metaref-check-option, .subordinate-row")?.classList.toggle("is-disabled", control.disabled);

@@ -2,16 +2,16 @@ import type { PluginKernel } from "../../kernel/plugin-kernel";
 import type { Disposable, DomainModule } from "../../kernel/types";
 import type { BatchResult } from "../../services/lint/runner";
 import { resolveAddonHost } from "../../kernel/host-globals";
+import { invalidateEasyScholarTitle } from "../../services/journals/easyscholar";
+import { clearJournalInsights, getJournalInsights, loadJournalInsights } from "../../services/journals/journal-insights";
+import { hasEnabledJournalMetrics } from "../../services/journals/journal-permissions";
+import { loadJournalRankingIndex } from "../../services/journals/journal-ranking-index";
+import { invalidateSupplementalJournalTitle } from "../../services/journals/supplemental-journals";
 import { ToolUpdateEasyScholar } from "../../services/metadata/easyscholar-rule";
+import { getPref } from "../../services/preferences/prefs";
 import { cleanupResourcesSync } from "../../utils/cleanup";
-import { invalidateEasyScholarTitle } from "../../utils/easyscholar";
 import { redrawItemValues } from "../../utils/item-value-refresh";
-import { clearJournalInsights, getJournalInsights, loadJournalInsights } from "../../utils/journal-insights";
-import { hasEnabledJournalMetrics } from "../../utils/journal-permissions";
-import { loadJournalRankingIndex } from "../../utils/journal-ranking-index";
 import { logger } from "../../utils/logger";
-import { getPref } from "../../utils/prefs";
-import { invalidateSupplementalJournalTitle } from "../../utils/supplemental-journals";
 import { registerExtraColumns, unregisterExtraColumns } from "./item-tree";
 import {
   clearJournalPaneFragmentCache,

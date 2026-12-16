@@ -1,6 +1,6 @@
-import { parseResponseJSON, requestHTTP } from "../../utils/http";
 import { md5Hex } from "../../utils/md5";
 import { withThrottle } from "../../utils/throttle";
+import { parseResponseJSON, requestHTTP } from "../network/http";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
 export type ReplicationStatus = "replicated" | "failed-to-replicate" | "mixed" | "original-study" | "unknown";

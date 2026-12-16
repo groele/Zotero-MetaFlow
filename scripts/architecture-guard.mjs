@@ -141,16 +141,8 @@ test("five-layer unidirectional dependency boundaries", () => {
   }
   assert.deepEqual(violations, []);
 });
-test("compatibility shim purity in src/modules", () => {
-  const moduleFiles = sources.filter(f => relSrc(f).startsWith("modules/"));
-  assert.ok(moduleFiles.length <= 7, `Unexpected file count in src/modules: ${moduleFiles.length}`);
-  const violations = [];
-  for (const file of moduleFiles) {
-    const text = read(file);
-    if (!/^(?:export\s+\*\s+from\s+"[^"]+";\r?\n)+$/.test(text))
-      violations.push(`${relSrc(file)} must be a pure 1-line re-export shim`);
-  }
-  assert.deepEqual(violations, []);
+test("no retired module shims", () => {
+  assert.ok(!sources.some(f => relSrc(f).startsWith("modules/")));
 });
 test("bridge isolation (Port and EventBus only)", () => {
   const violations = [];
@@ -231,7 +223,7 @@ test("host contract and headless launch smoke script integrity", () => {
   assert.equal(pkg.scripts?.["smoke:launch"], "node scripts/smoke-zotero.mjs --launch");
 });
 
-const NETWORK_PRIMITIVE_RE = /\b(?:requestHTTP|requestCachedGET|requestServiceGET|requestGET|requestTransport|credentialRequest|fetchEasyScholarRank|fetchSupplementalJournalRank|XMLHttpRequest|fetch)\s*\(|\bZotero\.HTTP\b|\b(?:from|import)\s+["'][^"']*(?:utils\/http(?:-transport)?|credential-request|easyscholar|supplemental-journals)["']/;
+const NETWORK_PRIMITIVE_RE = /\b(?:requestHTTP|requestCachedGET|requestServiceGET|requestGET|requestTransport|credentialRequest|fetchEasyScholarRank|fetchSupplementalJournalRank|XMLHttpRequest|fetch)\s*\(|\bZotero\.HTTP\b|\b(?:from|import)\s+["'][^"']*(?:services\/network\/http(?:-transport)?|credential-request|easyscholar|supplemental-journals)["']/;
 
 function resolveSrcFile(relNoExt) {
   for (const candidate of [`src/${relNoExt}.ts`, `src/${relNoExt}/index.ts`]) {
@@ -273,16 +265,16 @@ function extractDefineRuleIDs(text) {
 }
 
 test("local pipeline zero-network guard (standard rules)", () => {
-  const policyText = read("src/utils/workflow-policy.ts");
+  const policyText = read("src/workflows/planning/workflow-policy.ts");
   const remoteMatch = policyText.match(/export const REMOTE_STANDARD_RULES\s*=\s*new Set\(\[([\s\S]*?)\]\)/);
-  assert.ok(remoteMatch, "REMOTE_STANDARD_RULES not found in src/utils/workflow-policy.ts");
+  assert.ok(remoteMatch, "REMOTE_STANDARD_RULES not found in src/workflows/planning/workflow-policy.ts");
   const declaredRemote = [...remoteMatch[1].matchAll(/["']([^"']+)["']/g)].map(m => m[1]).sort();
   assert.ok(declaredRemote.length > 0, "REMOTE_STANDARD_RULES must list remote standard rules");
 
   const standardRuleFiles = prodTsFiles.filter((file) => {
     const rel = relSrc(file);
-    return rel.startsWith("domains/lint-engine/rules/")
-      && rel !== "domains/lint-engine/rules/index.ts"
+    return /^domains\/[^/]+\/rules\//.test(rel)
+      && !rel.endsWith("/index.ts")
       && !path.basename(file).startsWith("tool-");
   });
   const detectedRemote = [];
@@ -296,7 +288,7 @@ test("local pipeline zero-network guard (standard rules)", () => {
     }
   }
   assert.deepEqual([...new Set(detectedRemote)].sort(), declaredRemote, "Standard rules with network access must strictly equal REMOTE_STANDARD_RULES");
-  for (const pipeline of ["src/domains/lint-engine/core-workflow.ts", "src/domains/lint-engine/batch-dispatch.ts"])
+  for (const pipeline of ["src/workflows/execution/core-workflow.ts", "src/workflows/execution/batch-dispatch.ts"])
     assert.match(read(pipeline), /!REMOTE_STANDARD_RULES\.has\(/, `${pipeline} must filter REMOTE_STANDARD_RULES out of local standard pipeline`);
 });
 
@@ -330,7 +322,7 @@ function declaredBoolean(source, pattern, label) {
 
 test("workflow.searchTitle and workflow.updateVersions defaults match prefs.js", () => {
   const prefsJs = read("addon/prefs.js");
-  const defaults = read("src/utils/prefs.ts");
+  const defaults = read("src/services/preferences/preference-defaults.ts");
   for (const key of ["workflow.searchTitle", "workflow.updateVersions"]) {
     const fromPrefs = declaredBoolean(prefsJs, new RegExp(`^pref\\("${key}",\\s*(true|false)\\);$`, "gm"), `addon/prefs.js ${key}`);
     const fromDefaults = declaredBoolean(defaults, new RegExp(`^\\s*"${key}":\\s*(true|false),$`, "gm"), `DEFAULT_PREFS ${key}`);
@@ -350,13 +342,13 @@ test("README rule and guard counts stay synchronized", () => {
 });
 
 test("cache taxonomy, safe directory fence, and audit redaction guard", () => {
-  const pathsSrc = read("src/utils/cache-paths.ts");
+  const pathsSrc = read("src/services/storage/cache-paths.ts");
   for (const symbol of ["API_CACHE_FILE", "OPERATION_HISTORY_FILE", "JOURNAL_RANKINGS_FILE", "CACHE_AUDIT_FILE", "validateCustomCacheDirectory"])
     assert.ok(pathsSrc.includes(symbol), `cache-paths.ts missing ${symbol}`);
 
-  const auditPolicySrc = read("src/utils/cache-audit-policy.ts");
+  const auditPolicySrc = read("src/services/storage/cache-audit-policy.ts");
   assert.ok(auditPolicySrc.includes("export function normalizeCacheAuditEvent"), "cache-audit-policy.ts must enforce whitelist normalization");
-  const auditSrc = read("src/utils/cache-audit.ts");
+  const auditSrc = read("src/services/storage/cache-audit.ts");
   assert.ok(auditSrc.includes("\"cache:audit-recorded\""), "cache-audit.ts must emit cache:audit-recorded");
 
   const coordinatorSrc = read("src/services/cache-coordinator.ts");
@@ -366,10 +358,14 @@ test("cache taxonomy, safe directory fence, and audit redaction guard", () => {
 
 test("DEFAULT_PREFS keys are all declared in addon/prefs.js", () => {
   const prefsJs = read("addon/prefs.js");
-  const prefsTs = read("src/utils/prefs.ts");
+  const prefsTs = read("src/services/preferences/preference-defaults.ts");
   const jsKeys = new Set([...prefsJs.matchAll(/pref\("([^"]+)"/g)].map(m => m[1]));
-  const block = prefsTs.match(/export const DEFAULT_PREFS = \{([\s\S]*?)\} as const/)?.[1] || "";
+  const block = prefsTs.match(/export const DEFAULT_PREFS[^=]*= \{([\s\S]*?)\};/)?.[1] || "";
   const tsKeys = [...block.matchAll(/^\s*"([^"]+)":/gm)].map(m => m[1]);
+  assert.ok(jsKeys.size > 0);
+  assert.deepEqual(new Set(tsKeys), jsKeys);
+  const declared = Object.fromEntries([...prefsJs.matchAll(/^pref\("([^"]+)", (.*)\);/gm)].map(m => [m[1], JSON.parse(m[2])]));
+  assert.deepEqual(JSON.parse(`{${block.trim().replace(/,$/, "")}}`), declared);
   const missing = tsKeys.filter(key => !jsKeys.has(key));
   assert.deepEqual(missing, [], `DEFAULT_PREFS keys missing in addon/prefs.js: ${missing.join(", ")}`);
 });

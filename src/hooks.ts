@@ -2,10 +2,9 @@ import type { AddonRuntimeModules } from "./addon";
 import { version } from "../package.json";
 import { AutomaticIngestBridge } from "./bridges/automatic-ingest-bridge";
 import { ItemSyncBridge } from "./bridges/item-sync-bridge";
+import { setupMaintenance } from "./domains/data-maintenance/settings";
+import { ReviewDuplicatesDomainModule } from "./domains/duplicate-management/module";
 import { JournalInsightsDomainModule } from "./domains/journal-insights/module";
-import { onLintInBatch } from "./domains/lint-engine/batch-dispatch";
-import { LintEngineDomainModule } from "./domains/lint-engine/module";
-import { ReviewDuplicatesDomainModule } from "./domains/review-duplicates/module";
 import { WorkspaceUiDomainModule } from "./domains/workspace-ui/module";
 import { registerPrefsScripts, registerPrefsWindow } from "./domains/workspace-ui/preference";
 import { onShortcuts } from "./domains/workspace-ui/shortcut-actions";
@@ -13,9 +12,10 @@ import { PluginKernel } from "./kernel/plugin-kernel";
 import { registerNotifier, unregisterNotifier } from "./services/notifier";
 import { ServiceContainer } from "./services/service-container";
 import { cleanupResources } from "./utils/cleanup";
-import { migrateGreenFrogPreferences } from "./utils/greenfrog-migration";
 import { logger } from "./utils/logger";
 import { registerPersistenceShutdown } from "./utils/persistence-shutdown";
+import { onLintInBatch } from "./workflows/execution/batch-dispatch";
+import { LintEngineDomainModule } from "./workflows/execution/module";
 
 interface RuntimeBundle {
   kernel: PluginKernel;
@@ -93,12 +93,12 @@ async function onStartup(): Promise<void> {
     }
     unregisterPersistence?.();
     unregisterPersistence = registerPersistenceShutdown(() => services.cache.flushAllPersistence());
-    migrateGreenFrogPreferences();
     kernel.init({
       id: addon.data.config?.addonID ?? "metaflow@groele",
       version,
       rootURI: typeof rootURI === "string" ? rootURI : "",
     });
+    kernel.ports.register("data-maintenance", { setupSettingsPane: setupMaintenance });
     modules.workspaceUi.ensurePortRegistered();
     modules.journalInsights.ensurePortRegistered();
     modules.reviewDuplicates.ensurePortRegistered();

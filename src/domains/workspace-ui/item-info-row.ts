@@ -5,12 +5,12 @@ import {
   extractTLDRFromItem,
   saveTLDRToItem,
 } from "../../services/metadata/tool-update-metadata/tldr";
+import { getPref } from "../../services/preferences/prefs";
+import { isTrashedItem } from "../../services/transactions/item-write-policy";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { DocumentObservers } from "../../utils/document-observers";
-import { isTrashedItem } from "../../utils/item-write-policy";
 import { getLocaleID, getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
-import { getPref } from "../../utils/prefs";
 import { findExtraRow, getAllItemDocuments, getExtraFieldValue } from "./item-info-dom";
 
 import { migrateLegacyTLDR } from "./tldr-migration";

@@ -1,7 +1,7 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { mergeEasyScholarExtra } from "../../src/modules/rules/tool-update-easyscholar";
-import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/utils/easyscholar";
+import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../src/services/journals/easyscholar";
+import { mergeEasyScholarExtra } from "../../src/services/metadata/easyscholar-rule";
 import { waitForItemTree } from "../helpers/item-tree";
 
 const prefix = config.prefsPrefix;
@@ -20,6 +20,10 @@ describe("independent journal insights in Zotero", function () {
     auto = Zotero.Prefs.get(autoKey, true);
     Zotero.Prefs.set(key, true, true);
     Zotero.Prefs.set(autoKey, false, true);
+  });
+
+  afterEach(async function () {
+    await waitForItemTree(Zotero.getMainWindow());
   });
 
   after(async function () {
@@ -41,14 +45,30 @@ describe("independent journal insights in Zotero", function () {
     return item;
   };
 
+  async function withinStage<T>(name: string, promise: Promise<T>): Promise<T> {
+    const win = Zotero.getMainWindow();
+    let timer: number | undefined;
+    try {
+      return await Promise.race([promise, new Promise<never>((_, reject) => {
+        timer = win.setTimeout(() => reject(new Error(`Timed out during ${name}`)), 15000);
+      })]);
+    }
+    finally {
+      if (timer !== undefined)
+        win.clearTimeout(timer);
+    }
+  }
+
   const selectItem = async (win: _ZoteroTypes.MainWindow | (Window & typeof globalThis), item: Zotero.Item) => {
     // Preference fixtures can change 61 column definitions at once. Finish that
     // host schema refresh before simulating the next user selection.
     await waitForItemTree(win);
-    await win.ZoteroPane.selectItem(item.id);
+    await withinStage(`native selection ${item.id}`, win.ZoteroPane.selectItem(item.id));
     // selectItem resolves after row selection; itemSelected awaits the public pane update.
-    await win.ZoteroPane.itemSelected();
+    await withinStage(`native pane update ${item.id}`, win.ZoteroPane.itemSelected());
     const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-journal-insights']") as HTMLElement & { item?: Zotero.Item };
+    for (let retry = 0; retry < 40 && section.item?.id !== item.id; retry++)
+      await Zotero.Promise.delay(50);
     assert.equal(section.item?.id, item.id, "the native item pane has applied the selection");
   };
 
@@ -204,12 +224,13 @@ describe("independent journal insights in Zotero", function () {
       await Zotero.Promise.delay(50);
     await section._handleRefresh();
     const body = section.querySelector("[data-type='body']") as HTMLElement;
-    const settings = ["easyscholar.secretKey", "easyscholar.clearExtraBeforeUpdate", "easyscholar.updateAbbreviation", "easyscholar.writeToExtra", "easyscholar.fields.jcr", "easyscholar.fields.impactFactor", "metadata.updateJournalInfo"];
+    const settings = ["easyscholar.secretKey", "easyscholar.clearExtraBeforeUpdate", "easyscholar.updateAbbreviation", "easyscholar.writeToExtra", "easyscholar.fields.jcr", "easyscholar.fields.impactFactor", "metadata.updateJournalInfo", "insights.queryOnNavigation"];
     const previous = new Map(settings.map(key => [key, Zotero.Prefs.get(`${prefix}.${key}`, true)]));
     const request = Zotero.HTTP.request;
     let requests = 0;
     let fail = false;
     try {
+      Zotero.Prefs.set(`${prefix}.insights.queryOnNavigation`, true, true);
       Zotero.Prefs.set(`${prefix}.metadata.updateJournalInfo`, true, true);
       Zotero.Prefs.set(`${prefix}.easyscholar.secretKey`, "pane-isolated-key", true);
       Zotero.Prefs.set(`${prefix}.easyscholar.clearExtraBeforeUpdate`, false, true);
@@ -368,13 +389,14 @@ describe("independent journal insights in Zotero", function () {
       for (const scenario of ["empty", "disabled", "unselected"]) {
         mode = scenario;
         Zotero.Prefs.set(`${prefix}.easyscholar.fields.jcr`, scenario !== "disabled", true);
-        const item = await create(`Status ${scenario} QA`);
+        await waitForItemTree(win);
+        const item = await withinStage(`create ${scenario}`, create(`Status ${scenario} QA`));
         item.setField("extra", "Manual preserved note");
-        await item.saveTx();
+        await withinStage("save status item", item.saveTx());
         await selectItem(win, item);
-        await plugin().hooks.onLintInBatch("tool-update-easyscholar", [item]);
+        await withinStage(`update ${scenario}`, plugin().hooks.onLintInBatch("tool-update-easyscholar", [item]));
         const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-journal-insights']") as any;
-        await section._handleRefresh();
+        await withinStage(`refresh ${scenario}`, section._handleRefresh());
         const record = plugin().runner.lastResult.records.find((record: any) => record.code !== "journal-summary");
         assert.isDefined(record, scenario);
         assert.include(section.textContent!, record.message, `${scenario} has its specific inline outcome`);
@@ -397,6 +419,7 @@ describe("independent journal insights in Zotero", function () {
     try {
       for (const field of EASYSCHOLAR_FIELD_DEFINITIONS)
         Zotero.Prefs.set(`${prefix}.easyscholar.fields.${field.key}`, field.key === "jcr", true);
+      await waitForItemTree(Zotero.getMainWindow());
       const item = await create("Automatic status journal QA");
       const win = Zotero.getMainWindow();
       await selectItem(win, item);

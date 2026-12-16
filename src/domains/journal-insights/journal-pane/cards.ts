@@ -1,6 +1,11 @@
+import type { JournalInsights } from "../../../services/journals/journal-insights";
 import type { EditorialNotice } from "../../../services/metadata/editorial-notices";
-import type { JournalInsights } from "../../../utils/journal-insights";
 import type { CardContext, CardRenderOptions } from "./types";
+import { isEasyScholarFieldEnabled } from "../../../services/journals/easyscholar";
+import { cachedJournalInsights, getJournalInsights } from "../../../services/journals/journal-insights";
+import { presentJournalInsights } from "../../../services/journals/journal-insights-presentation";
+import { isJournalIndexEnabled } from "../../../services/journals/journal-permissions";
+import { journalRankingRows } from "../../../services/journals/journal-ranking-rows";
 import { readEditorialNotices } from "../../../services/metadata/editorial-notices";
 import {
   isUnconvertedArxivPreprint,
@@ -9,12 +14,7 @@ import {
   supportsRankings,
   supportsSection,
 } from "../../../services/metadata/preprint-status";
-import { isEasyScholarFieldEnabled } from "../../../utils/easyscholar";
-import { isWritableItem } from "../../../utils/item-write-policy";
-import { cachedJournalInsights, getJournalInsights } from "../../../utils/journal-insights";
-import { presentJournalInsights } from "../../../utils/journal-insights-presentation";
-import { isJournalIndexEnabled } from "../../../utils/journal-permissions";
-import { journalRankingRows } from "../../../utils/journal-ranking-rows";
+import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
 import {

@@ -1,9 +1,9 @@
 import { assert } from "chai";
 import { config } from "../../package.json";
-import { Rules } from "../../src/modules/rules";
-import { SemanticScholarService } from "../../src/modules/rules/tool-update-metadata/services/semantic-scholar-service";
-import { fetchEasyScholarRank } from "../../src/utils/easyscholar";
-import { useHTTPTransport } from "../../src/utils/http-transport";
+import { Rules } from "../../src/rule-catalog";
+import { fetchEasyScholarRank } from "../../src/services/journals/easyscholar";
+import { SemanticScholarService } from "../../src/services/metadata/tool-update-metadata/services/semantic-scholar-service";
+import { useHTTPTransport } from "../../src/services/network/http-transport";
 
 describe("settings panel layout and validation in Zotero", function () {
   this.timeout(30_000);
@@ -216,10 +216,10 @@ describe("settings panel layout and validation in Zotero", function () {
     assert.lengthOf(pane.querySelectorAll("details details"), 0, "settings expose a single disclosure level");
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-version-badge"));
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-prefs-status"));
-    assert.lengthOf(pane.querySelectorAll(".metaref-tabs .metaref-tab-btn[data-metaref-tab]"), 6);
-    assert.isNotNull(pane.querySelector("#metaref-overview-banner"));
-    assert.isNotNull(sections[0].querySelector(":scope > summary [data-l10n-id$='section-general']"));
-    assert.isNotNull(sections[1].querySelector(":scope > summary [data-l10n-id$='core-workflows-heading']"));
+    assert.lengthOf(pane.querySelectorAll(".metaref-tabs .metaref-tab-btn[data-metaref-tab]"), 7);
+    assert.isNull(pane.querySelector("#metaref-overview-banner"));
+    assert.isNotNull(sections[0].querySelector(":scope > summary [data-l10n-id$='subsystems-heading']"));
+    assert.isNotNull(sections[2].querySelector(":scope > summary [data-l10n-id$='core-workflows-heading']"));
     assert.lengthOf(pane.querySelectorAll("checkbox[preference]"), 0, "all preference checkboxes use the same visible native control");
     for (const card of pane.querySelectorAll(":scope > .metaref-section-card"))
       assert.isNotNull(card.querySelector(":scope > summary"));
@@ -270,8 +270,8 @@ describe("settings panel layout and validation in Zotero", function () {
     assert.isNotNull(data.querySelector("#metaref-open-cache-folder"));
     const cacheInput = data.querySelector<HTMLInputElement>("#metaref-cache-custom-path")!;
     assert.isNotNull(cacheInput);
-    assert.include(cacheInput.value, "zotero-metaflow-cache");
-    assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, "zotero-metaflow-cache");
+    assert.include(cacheInput.value, "metaflow-data");
+    assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, "metaflow-data");
     assert.include(data.querySelector("#metaref-runtime-data-policy")!.textContent!, "200");
     assert.include(data.querySelector("#metaref-runtime-data-policy")!.textContent!, "30");
     assert.lengthOf(data.querySelectorAll(".metaref-cache-policy-grid .metaref-cache-policy-item input[type='number']"), 6);
@@ -330,11 +330,11 @@ describe("settings panel layout and validation in Zotero", function () {
       await plugin.api.runtimeData.flush();
       assert.isTrue(await IOUtils.exists(PathUtils.join(customCacheDir, "operation-history.json")), "runtime history writes to custom directory");
       resetBtn.dispatchEvent(new win.Event("command", { bubbles: true }));
-      for (let attempt = 0; attempt < 40 && !cacheInput.value.includes("zotero-metaflow-cache"); attempt++)
+      for (let attempt = 0; attempt < 40 && !cacheInput.value.includes("metaflow-data"); attempt++)
         await Zotero.Promise.delay(25);
       assert.equal(Zotero.Prefs.get(pref("cache.customDirectory"), true), "");
-      assert.include(cacheInput.value, "zotero-metaflow-cache");
-      assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, "zotero-metaflow-cache");
+      assert.include(cacheInput.value, "metaflow-data");
+      assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, "metaflow-data");
     }
     finally {
       picker.open = originalOpen;
@@ -376,7 +376,7 @@ describe("settings panel layout and validation in Zotero", function () {
       for (const [key, id] of [["menu.standard", "metaref-workflow-settings"], ["menu.tool-update-metadata", "metaref-update-workflow-settings"]]) {
         const visible = find(key) as HTMLInputElement;
         assert.lengthOf(pane.querySelectorAll(`[preference='${pref(key)}']`), 1);
-        assert.equal(visible.closest(".metaref-static-card")!.id, id);
+        assert.equal(visible.closest("[id^=metaref-][id$=-workflow-settings], #metaref-workflow-settings")!.id, id);
         visible.click();
         assert.equal(Zotero.Prefs.get(pref(key), true), visible.checked);
         assert.deepEqual(stages.map(key => Zotero.Prefs.get(pref(key), true)), beforeStages);
@@ -386,7 +386,7 @@ describe("settings panel layout and validation in Zotero", function () {
           compact.click();
         assert.equal(Zotero.Prefs.get(pref("menu.compact"), true), enabled);
         assert.equal(additional.hidden, enabled);
-        for (const placement of core.querySelectorAll<HTMLSelectElement>("[data-core-menu-command] select"))
+        for (const placement of pane.querySelectorAll<HTMLSelectElement>("[data-core-menu-command] select"))
           assert.equal(placement.hidden, enabled);
       }
       for (const [key, value] of saved) {
@@ -687,7 +687,7 @@ describe("settings panel layout and validation in Zotero", function () {
 
   it("keeps identifier controls inset from card edges at both window widths", async function () {
     const input = find("rule.no-doi-prefix");
-    const card = input.closest(".metaref-static-card")!;
+    const card = input.closest(".metaref-section-card")!;
     const states = new Map<HTMLDetailsElement, boolean>();
     for (let ancestor: Element | null = card; ancestor; ancestor = ancestor.parentElement) {
       if (ancestor.localName === "details") {
@@ -696,7 +696,7 @@ describe("settings panel layout and validation in Zotero", function () {
       }
     }
     try {
-      assert.isNotNull(input.closest(".metaref-card-body"));
+      assert.isNotNull(input.closest("groupbox[data-task=rules]"));
       for (const width of [920, 780]) {
         win.resizeTo(width, 800);
         for (const overview of pane.querySelectorAll(".metaref-collapsible-card > p"))
@@ -706,7 +706,7 @@ describe("settings panel layout and validation in Zotero", function () {
         const rect = card.getBoundingClientRect();
         const control = input.getBoundingClientRect();
         assert.isAtLeast(control.left - rect.left, 13, "checkbox clears the border");
-        const heading = card.querySelector(":scope > .metaref-card-heading")!.firstElementChild!.getBoundingClientRect();
+        const heading = card.querySelector(":scope > summary label")!.firstElementChild!.getBoundingClientRect();
         assert.closeTo(control.left, heading.left, 1, "checkbox aligns with its heading");
         assert.isAtLeast(rect.right - control.right, 13);
         assert.isAtMost(pane.scrollWidth, pane.clientWidth + 1);
@@ -947,7 +947,8 @@ describe("settings panel layout and validation in Zotero", function () {
     for (const control of pane.querySelectorAll<HTMLElement>("input[preference], radiogroup[preference]")) {
       const labelID = control.getAttribute("aria-labelledby");
       assert.isNotNull(labelID, `${control.getAttribute("preference")} has an accessible label`);
-      assert.isNotNull(win.document.getElementById(labelID!));
+      for (const id of labelID!.trim().split(/\s+/))
+        assert.isNotNull(win.document.getElementById(id), id);
     }
     win.resizeTo(780, 720);
     await Zotero.Promise.delay(100);
@@ -960,5 +961,41 @@ describe("settings panel layout and validation in Zotero", function () {
     (context as any).drawWindow(win, rect.left, rect.top, canvas.width, canvas.height, "rgb(245,245,245)");
     const bytes = Uint8Array.from(win.atob(canvas.toDataURL("image/png").split(",")[1]), char => char.charCodeAt(0));
     await IOUtils.write(PathUtils.join(PathUtils.tempDir, `metaref-settings-${Zotero.locale}.png`), bytes);
+  });
+
+  it("captures the seven task pages and verifies their live task boundaries", async function () {
+    win.resizeTo(815, 900);
+    const tabs = [...pane.querySelectorAll<HTMLButtonElement>("button[data-metaref-tab]")];
+    const cards = [...pane.querySelectorAll<HTMLDetailsElement>(":scope > details")];
+    assert.lengthOf(tabs, 7);
+    for (const button of tabs) {
+      const task = button.dataset.metarefTab!;
+      button.click();
+      const visible = cards.filter(card => card.dataset.task === task);
+      assert.isNotEmpty(visible, task);
+      for (const card of cards)
+        card.open = card === visible[0];
+      pane.scrollIntoView({ block: "start" });
+      await Zotero.Promise.delay(200);
+      assert.equal(pane.dataset.activeTab, task);
+      assert.isAbove(visible[0].getBoundingClientRect().height, 0, task);
+      const body = visible[0].querySelector(":scope > .metaref-card-body, :scope > groupbox")!;
+      const style = win.getComputedStyle(body);
+      assert.equal(style.paddingInlineStart, "16px", task);
+      assert.equal(style.paddingInlineEnd, "16px", task);
+      if (task === "online") {
+        const box = body.querySelector("input[type=checkbox]")!.getBoundingClientRect();
+        assert.closeTo(box.left - visible[0].getBoundingClientRect().left, 17, 1, task);
+      }
+      for (const other of cards.filter(card => !visible.includes(card)))
+        assert.equal(other.getBoundingClientRect().height, 0, other.dataset.task);
+      const rect = pane.getBoundingClientRect();
+      const canvas = win.document.createElementNS("http://www.w3.org/1999/xhtml", "canvas") as HTMLCanvasElement;
+      canvas.width = Math.ceil(rect.width);
+      canvas.height = Math.min(800, Math.ceil(rect.height));
+      (canvas.getContext("2d") as any).drawWindow(win, rect.left, rect.top, canvas.width, canvas.height, "rgb(245,245,245)");
+      const bytes = Uint8Array.from(win.atob(canvas.toDataURL("image/png").split(",")[1]), char => char.charCodeAt(0));
+      await IOUtils.write(PathUtils.join(PathUtils.tempDir, `metaflow-preview-${task}.png`), bytes);
+    }
   });
 });

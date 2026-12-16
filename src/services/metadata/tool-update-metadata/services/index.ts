@@ -1,5 +1,5 @@
 import type { MetadataService } from "./base-service";
-import { getPref } from "../../../../utils/prefs";
+import { getPref } from "../../../preferences/prefs";
 import { ArxivService } from "./arxiv-service";
 import { CrossrefService } from "./crossref-service";
 import { DataCiteService } from "./datacite-service";

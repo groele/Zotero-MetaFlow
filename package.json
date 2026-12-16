@@ -1,7 +1,7 @@
 {
   "name": "zotero-metaflow",
   "type": "module",
-  "version": "17.9.4",
+  "version": "18.0.0",
   "packageManager": "pnpm@12.3.4",
   "description": "Validate, normalize, and enrich reference metadata.",
   "config": {
@@ -9,7 +9,7 @@
     "addonID": "metaflow@groele",
     "addonRef": "metaref",
     "addonInstance": "MetaRef",
-    "prefsPrefix": "extensions.zotero.metaref"
+    "prefsPrefix": "extensions.zotero.metaflow"
   },
   "author": "groele",
   "license": "AGPL-3.0-or-later",

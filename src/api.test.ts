@@ -6,7 +6,7 @@ const { mockGetJournalInsights } = vi.hoisted(() => ({
   mockGetJournalInsights: vi.fn().mockResolvedValue({ categories: [], esi: "", natureIndex: undefined, esiSource: "builtin", natureSource: "builtin" }),
 }));
 
-vi.mock("./utils/journal-insights", () => ({
+vi.mock("./services/journals/journal-insights", () => ({
   getJournalInsights: mockGetJournalInsights,
 }));
 

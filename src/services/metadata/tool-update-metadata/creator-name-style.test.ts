@@ -63,9 +63,9 @@ function stubNameStyle(
   overrides: Record<string, unknown> = {},
 ) {
   const prefs: Record<string, unknown> = {
-    "extensions.zotero.metaref.metadata.creators.nameStyle": style,
-    "extensions.zotero.metaref.metadata.creators.protectFullNames": true,
-    "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": false,
+    "extensions.zotero.metaflow.metadata.creators.nameStyle": style,
+    "extensions.zotero.metaflow.metadata.creators.protectFullNames": true,
+    "extensions.zotero.metaflow.metadata.creators.allowInitialsFallback": false,
     ...overrides,
   };
   vi.stubGlobal("Zotero", {
@@ -99,7 +99,7 @@ describe("creator name style preference", () => {
   });
 
   it("preserves other fields from an initials source and falls back to initials only when explicitly enabled", async () => {
-    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": true });
+    stubNameStyle("full", { "extensions.zotero.metaflow.metadata.creators.allowInitialsFallback": true });
     const item = createItem();
     services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors, abstractNote: "Only from S2" }));
     await run(item);
@@ -148,7 +148,7 @@ describe("creator name style preference", () => {
   });
 
   it("skips initials fallback for authorless items when allowInitialsFallback is false", async () => {
-    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.allowInitialsFallback": false });
+    stubNameStyle("full", { "extensions.zotero.metaflow.metadata.creators.allowInitialsFallback": false });
     const item = createItem();
     services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors, abstractNote: "Only from S2" }));
     await run(item);
@@ -186,7 +186,7 @@ describe("creator name style preference", () => {
   });
 
   it("never downgrades existing completely spelled-out authors to middle-initial or abbreviated forms", async () => {
-    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.protectFullNames": false });
+    stubNameStyle("full", { "extensions.zotero.metaflow.metadata.creators.protectFullNames": false });
     const completelySpelledAuthors = [
       { creatorType: "author", firstName: "Jack Nicholas", lastName: "Engdahl" },
       { creatorType: "author", firstName: "Harley David", lastName: "Scammell" },
@@ -203,7 +203,7 @@ describe("creator name style preference", () => {
   });
 
   it("always protects full-name creators from initials overwrite even if legacy protectFullNames is disabled", async () => {
-    stubNameStyle("full", { "extensions.zotero.metaref.metadata.creators.protectFullNames": false });
+    stubNameStyle("full", { "extensions.zotero.metaflow.metadata.creators.protectFullNames": false });
     const item = createItem();
     item.setCreators(fullAuthors);
     services.push(response("semantic-scholar", { DOI: "10.1234/original", creators: initialsAuthors }));

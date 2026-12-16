@@ -1,6 +1,6 @@
 import type { BatchResult } from "../../../services/lint/runner";
-import { shareJournalCard, showNativeNotice } from "../../../utils/journal-card-share";
-import { hasEnabledJournalMetrics } from "../../../utils/journal-permissions";
+import { shareJournalCard, showNativeNotice } from "../../../services/journals/journal-card-share";
+import { hasEnabledJournalMetrics } from "../../../services/journals/journal-permissions";
 import { getString } from "../../../utils/locale";
 
 import { createCheckSvgIcon, createRefreshSvgIcon, createShareSvgIcon } from "./icons";

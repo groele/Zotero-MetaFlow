@@ -1,8 +1,8 @@
 import type { MetadataContext, TransformedData } from "./services/base-service";
 import { getString } from "../../../utils/locale";
-import { getPref } from "../../../utils/prefs";
 import { isFieldValidForItemType } from "../../../utils/zotero";
 import { defineRule } from "../../lint/rule-base";
+import { getPref } from "../../preferences/prefs";
 import { discoverSnapshotIdentifiers, isSnapshotItem } from "../snapshot-reviver";
 import { applyCrossrefEditorial, applyItemCreators, applyItemFields, applyItemType, hasAuthors, normalizeMetadata } from "./applier";
 import { extractIdentifiers, isPreprint } from "./identifiers";

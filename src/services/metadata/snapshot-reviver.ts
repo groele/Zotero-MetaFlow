@@ -1,8 +1,8 @@
 import type { IdentifierCandidate, ReviewProposal } from "./review-policy";
 import type { TransformedData } from "./tool-update-metadata/services/base-service";
-import { requestGET } from "../../utils/http";
 import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
+import { requestGET } from "../network/http";
 import { normalizeArxiv, reviewChanges } from "./review-policy";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 

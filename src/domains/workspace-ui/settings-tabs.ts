@@ -1,59 +1,46 @@
 import { version } from "../../../package.json";
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getString } from "../../utils/locale";
-import { preferenceListeners } from "../../utils/preference-listeners";
 
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 
-export type SettingsTabId = "overview" | "rules" | "journals" | "duplicates" | "tools" | "maintenance";
+export type SettingsTabId = "overview" | "rules" | "online" | "journals" | "duplicates" | "tools" | "maintenance";
 
 export interface SettingsTabSpec {
   id: SettingsTabId;
   l10nId: string;
-  sectionHeadings: readonly string[];
 }
 
 export const SETTINGS_TABS: readonly SettingsTabSpec[] = [
   {
     id: "overview",
     l10nId: "metaref-settings-tab-overview",
-    sectionHeadings: ["section-general", "core-workflows-heading"],
   },
   {
     id: "rules",
     l10nId: "metaref-settings-tab-rules",
-    sectionHeadings: ["section-rules"],
+  },
+  {
+    id: "online",
+    l10nId: "metaref-settings-tab-online",
   },
   {
     id: "journals",
     l10nId: "metaref-settings-tab-journals",
-    sectionHeadings: ["section-article-esi", "section-article-abbreviation", "insights-share-heading"],
   },
   {
     id: "duplicates",
     l10nId: "metaref-settings-tab-duplicates",
-    sectionHeadings: ["duplicates-heading"],
   },
   {
     id: "tools",
     l10nId: "metaref-settings-tab-tools",
-    sectionHeadings: ["workflow-tool-center", "section-rich-text", "shortcuts-header"],
   },
   {
     id: "maintenance",
     l10nId: "metaref-settings-tab-maintenance",
-    sectionHeadings: ["data-settings-heading", "section-about"],
   },
 ] as const;
-
-const CIRCLED_NUMS = ["①", "②", "③", "④", "⑤"];
-
-const QUICK_STEPS: ReadonlyArray<{ step: string; jump: SettingsTabId; l10nId: string }> = [
-  { step: "1", jump: "rules", l10nId: "metaref-settings-step-rules" },
-  { step: "2", jump: "journals", l10nId: "metaref-settings-step-journals" },
-  { step: "3", jump: "duplicates", l10nId: "metaref-settings-step-duplicates" },
-  { step: "4", jump: "tools", l10nId: "metaref-settings-step-tools" },
-  { step: "5", jump: "maintenance", l10nId: "metaref-settings-step-maintenance" },
-];
 
 function localizeText(key: string): string {
   try {
@@ -78,11 +65,10 @@ function createEl<K extends keyof HTMLElementTagNameMap>(
 }
 
 function resolveCardTabId(card: Element): SettingsTabId {
-  for (const tab of SETTINGS_TABS) {
-    if (tab.sectionHeadings.some(h => card.querySelector(`:scope > summary [data-l10n-id$='${h}']`)))
-      return tab.id;
-  }
-  return "overview";
+  const explicit = SETTINGS_TABS.find(tab => tab.id === card.getAttribute("data-task"));
+  if (!explicit)
+    throw new Error(`Missing settings task for ${card.id}`);
+  return explicit.id;
 }
 
 function buildHeader(doc: Document): HTMLElement {
@@ -158,43 +144,6 @@ function buildTablist(doc: Document): HTMLElement {
   return nav;
 }
 
-function buildOverviewBanner(doc: Document): HTMLElement {
-  const banner = createEl(doc, "div", {
-    "id": "metaref-overview-banner",
-    "class": "metaref-banner",
-    "data-metaref-tab-item": "overview",
-  });
-  const title = createEl(doc, "div", {
-    "class": "metaref-banner-title",
-    "data-l10n-id": "metaref-settings-banner-title",
-  });
-  title.textContent = localizeText("settings-banner-title");
-
-  const desc = createEl(doc, "p", {
-    "class": "metaref-banner-desc",
-    "data-l10n-id": "metaref-settings-banner-desc",
-  });
-  desc.textContent = localizeText("settings-banner-desc");
-
-  const steps = createEl(doc, "div", { class: "metaref-steps" });
-  for (const [idx, item] of QUICK_STEPS.entries()) {
-    const btn = createEl(doc, "button", {
-      "type": "button",
-      "class": "metaref-step",
-      "data-metaref-jump": item.jump,
-    });
-    const num = createEl(doc, "span", { class: "metaref-step-num" });
-    num.textContent = CIRCLED_NUMS[idx] || item.step;
-    const label = createEl(doc, "span", { "data-l10n-id": item.l10nId });
-    label.textContent = localizeText(item.l10nId.replace(/^metaref-/, ""));
-    btn.append(num, label);
-    steps.append(btn);
-  }
-
-  banner.append(title, desc, steps);
-  return banner;
-}
-
 export function selectSettingsTab(
   pane: Element,
   tabId: string,
@@ -213,14 +162,6 @@ export function selectSettingsTab(
       btn.focus?.();
   }
 
-  const banner = pane.querySelector<HTMLElement>("#metaref-overview-banner");
-  if (banner) {
-    if (validTab === "overview")
-      banner.removeAttribute("data-tab-hidden");
-    else
-      banner.setAttribute("data-tab-hidden", "true");
-  }
-
   const cards = [...pane.querySelectorAll<HTMLDetailsElement>(":scope > .metaref-section-card")];
   const visibleCards: HTMLDetailsElement[] = [];
   for (const card of cards) {
@@ -234,8 +175,13 @@ export function selectSettingsTab(
       card.setAttribute("data-tab-hidden", "true");
     }
   }
-  if (options.userInitiated && visibleCards.length > 0 && !visibleCards.some(c => c.open))
-    visibleCards[0].open = true;
+  if (options.userInitiated && visibleCards.length && !visibleCards[0].hasAttribute("data-visited")) {
+    visibleCards[0].setAttribute("data-visited", "true");
+    if (!visibleCards.some(c => c.open))
+      visibleCards[0].open = true;
+  }
+  if (options.userInitiated)
+    tabButtons.find(btn => btn.getAttribute("data-metaref-tab") === validTab)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
 export function setupHorizontalTabs(pane: Element) {
@@ -246,13 +192,12 @@ export function setupHorizontalTabs(pane: Element) {
 
   const header = buildHeader(doc);
   const tablist = buildTablist(doc);
-  const banner = buildOverviewBanner(doc);
 
   const firstChild = pane.firstElementChild;
   if (firstChild)
-    firstChild.before(header, tablist, banner);
+    firstChild.before(header, tablist);
   else
-    pane.append(header, tablist, banner);
+    pane.append(header, tablist);
 
   const cards = [...pane.querySelectorAll<HTMLDetailsElement>(":scope > .metaref-section-card")];
   const seenTabPrimary = new Set<SettingsTabId>();
@@ -299,30 +244,6 @@ export function setupHorizontalTabs(pane: Element) {
     const nextTab = tabButtons[nextIndex]?.getAttribute("data-metaref-tab") || "overview";
     selectSettingsTab(pane, nextTab, { focusTab: true, userInitiated: true });
   });
-
-  for (const stepBtn of banner.querySelectorAll<HTMLButtonElement>("[data-metaref-jump]")) {
-    listen(stepBtn, "click", () => {
-      const jumpTarget = stepBtn.getAttribute("data-metaref-jump") || "overview";
-      selectSettingsTab(pane, jumpTarget, { focusTab: true, userInitiated: true });
-    });
-  }
-
-  const notifySaved = (event: Event) => {
-    const target = event.target as Element | null;
-    if (event.type !== "change" && target) {
-      const tag = (target.localName || (target as any).tagName || "").toLowerCase();
-      const hasPref = typeof target.hasAttribute === "function" ? target.hasAttribute("preference") : Boolean(target.getAttribute?.("preference"));
-      if (!hasPref && !["input", "select", "textarea", "checkbox", "radio", "radiogroup", "menulist"].includes(tag))
-        return;
-    }
-    const pill = pane.querySelector<HTMLElement>("#metaref-prefs-status");
-    if (!pill)
-      return;
-    pill.setAttribute("data-l10n-id", "metaref-settings-status-saved");
-    pill.textContent = localizeText("settings-status-saved");
-  };
-  listen(pane, "change", notifySaved);
-  listen(pane, "command", notifySaved);
 
   selectSettingsTab(pane, "overview", { focusTab: false, userInitiated: false });
 }

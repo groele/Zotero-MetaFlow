@@ -1,6 +1,6 @@
+import { getPref } from "../../services/preferences/prefs";
+import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { showZoteroDirectory } from "../../utils/directories";
-import { isWritableItem } from "../../utils/item-write-policy";
-import { getPref } from "../../utils/prefs";
 import { matchesShortcut, SHORTCUT_DEFAULTS } from "../../utils/shortcuts";
 import { getTitleEditor } from "./rich-text";
 

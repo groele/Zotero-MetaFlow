@@ -2,22 +2,15 @@ import { homepage } from "../../../package.json";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { dedupeAndRegisterPreferencePane, unregisterPluginPreferencePanes } from "../../services/host";
 import { setupBatchFeedback } from "../../services/lint/batch-feedback";
-import { clearSemanticScholarCache } from "../../services/metadata/tool-update-metadata/services/semantic-scholar-service";
-import { clearEasyScholarCache } from "../../utils/easyscholar";
-import { clearRequestCache } from "../../utils/http";
+import { releasePreferenceListeners } from "../../services/preferences/preference-listeners";
+import { watchPreferencePane } from "../../services/preferences/preference-window";
 import { getString } from "../../utils/locale";
-import { createLogger } from "../../utils/logger";
-import { preferenceListeners, releasePreferenceListeners } from "../../utils/preference-listeners";
-import { watchPreferencePane } from "../../utils/preference-window";
-import { clearStoredServiceCache } from "../../utils/service-cache-storage";
-import { clearSupplementalJournalCache } from "../../utils/supplemental-journals";
-import { refreshCacheUsage, setupCacheSettings } from "./cache-settings";
 import { setupCustomDataFiles } from "./custom-data-settings";
 import { setupDiagnosticActions } from "./diagnostic-ui";
 import { setupJournalDatabases, setupJournalShareSettings } from "./journal-database-settings";
 import { setupAbbreviationSettings, setupIntegrationStatus } from "./settings-abbrev";
-import { organizeSettingsModules, setupFunctionCards } from "./settings-cards";
-import { setupCustomDataReset, setupDependencies } from "./settings-dependencies";
+import { setupFunctionCards } from "./settings-cards";
+import { setupDependencies } from "./settings-dependencies";
 import { setupEasyScholarConnectionTest, setupEasyScholarSettings } from "./settings-easyscholar";
 import { setupMenuSettings } from "./settings-menu";
 import { setupSettingsPanel } from "./settings-panel";
@@ -25,7 +18,6 @@ import { setupShortcutInputs } from "./settings-shortcuts";
 import { setupToolCenter } from "./tool-center";
 import { setupWorkflowSettings } from "./workflow-settings";
 
-const logger = createLogger("preference");
 const initializedPanes = new WeakSet<Element>();
 const preferenceWindows = new Map<Window, () => void>();
 let preferenceRegistration: Promise<string> | undefined;
@@ -98,13 +90,12 @@ export function registerPrefsScripts(_window: Window) {
   // 1. 各功能与业务设置卡片排布与组装
   setupAbbreviationSettings(pane);
   setupMenuSettings(pane);
-  organizeSettingsModules(pane);
   setupEasyScholarSettings(pane);
   setupWorkflowSettings(pane);
   setupToolCenter(pane);
   resolveAddonHost()?.kernel?.ports?.get?.("review-duplicates")?.setupSettingsPane?.(pane);
   setupFunctionCards(pane);
-  setupCustomDataReset(pane);
+  resolveAddonHost()?.kernel?.ports?.get("data-maintenance")?.setupSettingsPane(pane);
   setupCustomDataFiles(pane);
   setupJournalDatabases(pane);
   setupJournalShareSettings(pane);
@@ -114,45 +105,5 @@ export function registerPrefsScripts(_window: Window) {
   setupSettingsPanel(pane);
   setupBatchFeedback(pane);
   setupDiagnosticActions(pane);
-  setupCacheSettings(pane);
-
-  // 2. API 缓存清理动作
-  const cacheButton = pane.querySelector("#metaref-clear-api-cache");
-  if (cacheButton) {
-    preferenceListeners(pane)(cacheButton, "command", async () => {
-      if (cacheButton.hasAttribute("disabled"))
-        return;
-      const status = pane.querySelector("#metaref-api-cache-status")!;
-      (cacheButton as HTMLButtonElement).disabled = true;
-      status.textContent = getString("api-cache-clearing");
-      try {
-        const hostAddon = resolveAddonHost();
-        const cacheService = hostAddon?.services?.cache;
-        if (cacheService) {
-          await cacheService.clearApiCaches();
-        }
-        else {
-          clearRequestCache();
-          clearEasyScholarCache();
-          clearSemanticScholarCache();
-          clearSupplementalJournalCache();
-          await clearStoredServiceCache(undefined, true);
-        }
-        await refreshCacheUsage(pane);
-        if (pane.isConnected && addon.data.alive)
-          status.textContent = getString("api-cache-cleared");
-      }
-      catch (error) {
-        logger.error("API cache clear failed", error);
-        if (pane.isConnected && addon.data.alive)
-          status.textContent = getString("api-cache-clear-failed");
-      }
-      finally {
-        cacheButton.removeAttribute("disabled");
-      }
-    });
-  }
-
-  // 3. 集成与迁移状态弹窗
   setupIntegrationStatus(pane);
 }

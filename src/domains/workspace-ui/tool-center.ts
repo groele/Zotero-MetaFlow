@@ -1,7 +1,7 @@
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
+import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { showZoteroDirectory } from "../../utils/directories";
-import { isWritableItem } from "../../utils/item-write-policy";
 import { getString } from "../../utils/locale";
-import { preferenceListeners } from "../../utils/preference-listeners";
 import { MENU_GROUPS } from "./menu";
 
 export function setupToolCenter(pane: Element) {

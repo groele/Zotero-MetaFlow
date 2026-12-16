@@ -33,7 +33,7 @@ def audit(root: Path):
         if path.name.endswith(".test.ts") or path.name == "prefs.ts":
             continue
         text = path.read_text(encoding="utf-8")
-        read_call = r'(?:getPref|pref)' if path.name == "core-workflow.ts" else r'getPref'
+        read_call = r'(?:getPref|pref)' if path.name == "core-workflow.ts" else r'(?:getPref|readIntPref)'
         for match in re.finditer(read_call + r'\(\s*(["\'`])(.*?)\1', text):
             readers[match[2]].append(f"{path.relative_to(root).as_posix()}:{text[:match.start()].count(chr(10)) + 1}")
 
@@ -41,19 +41,21 @@ def audit(root: Path):
         if key in readers:
             return {"kind": "direct", "references": readers[key]}
         for prefix, reference in [
-            ("easyscholar.fields.", "src/modules/rules/tool-update-easyscholar.ts"),
-            ("easyscholar.columns.", "src/modules/item-tree.ts"),
-            ("menu.", "src/modules/menu.ts"),
-            ("shortcut.", "src/modules/shortcuts.ts"),
+            ("easyscholar.fields.", "src/services/metadata/easyscholar-rule.ts"),
+            ("easyscholar.columns.", "src/domains/journal-insights/item-tree.ts"),
+            ("menu.", "src/domains/workspace-ui/menu.ts"),
+            ("shortcut.", "src/domains/workspace-ui/shortcuts.ts"),
         ]:
             if key.startswith(prefix):
                 return {"kind": "dynamic-family", "references": [reference]}
         if key.startswith("rule.") and key[5:] in registered:
-            return {"kind": "rule-registry", "references": ["src/modules/rules/index.ts"]}
+            return {"kind": "rule-registry", "references": ["src/rule-catalog.ts"]}
         if key in {"insights.esiSourcePriority", "insights.natureSourcePriority"}:
-            return {"kind": "dynamic-source-priority", "references": ["src/utils/journal-insights.ts"]}
-        if key.startswith("integration."):
-            return {"kind": "internal-migration-state", "references": ["src/utils/greenfrog-migration.ts"]}
+            return {"kind": "dynamic-source-priority", "references": ["src/services/journals/journal-insights.ts"]}
+        if key == "insights.queryOnNavigation":
+            source = "src/domains/journal-insights/journal-pane/index.ts"
+            if "prefsPrefix}." + key in (root / source).read_text(encoding="utf-8"):
+                return {"kind": "navigation-gate", "references": [source]}
         if key in {"cleanExtra", "rule.tool-update-metadata.option.slient"}:
             return {"kind": "legacy-hidden", "references": []}
         return {"kind": "review-required", "references": []}
@@ -68,7 +70,7 @@ def audit(root: Path):
         "missingDefaults": missing, "duplicateStaticBindings": duplicates,
         "unresolvedVisibleBindings": visible_unresolved,
         "generatedControls": {
-            "implementation": "src/modules/preference.ts and src/modules/workflow-settings.ts",
+            "implementation": "src/domains/workspace-ui/preference.ts and src/domains/workspace-ui/workflow-settings.ts",
             "verification": "Live settings tests click generated fields, columns, menu and workflow controls.",
         },
         "preferences": [
@@ -87,7 +89,7 @@ def main():
     result = audit(Path(__file__).resolve().parent.parent)
     if args.live_inventory:
         inventory = json.loads(args.live_inventory.read_text(encoding="utf-8-sig"))
-        live = collections.Counter(control["preference"].removeprefix("extensions.zotero.metaref.") for control in inventory["controls"])
+        live = collections.Counter(control["preference"].removeprefix("extensions.zotero.metaflow.") for control in inventory["controls"])
         preferences = {preference["key"]: preference for preference in result["preferences"]}
         result["liveInventory"] = {
             "controlCount": sum(live.values()),

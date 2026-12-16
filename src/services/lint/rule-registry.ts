@@ -1,5 +1,5 @@
 import type { Rule, RuleForRegularItemScopeItem, RuleForRegularScopeField } from "./rule-base";
-import { getPref } from "../../utils/prefs";
+import { getPref } from "../preferences/prefs";
 
 type StandardRuleID = Exclude<ID, `tool-${string}`>;
 

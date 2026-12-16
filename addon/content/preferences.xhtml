@@ -5,8 +5,40 @@
   <html:link rel="localization" href="schema.ftl" />
 </linkset>
 <vbox id="__addonRef__">
+  <groupbox data-task="overview">
+    <label><html:h2 data-l10n-id="subsystems-heading" /></label>
+    <description
+      class="metaref-pref-description"
+      data-l10n-id="subsystems-description"
+    />
+    <checkbox
+      preference="subsystem.normalization"
+      data-l10n-id="subsystem-normalization"
+      native="true"
+    />
+    <checkbox
+      preference="subsystem.enrichment"
+      data-l10n-id="subsystem-enrichment"
+      native="true"
+    />
+    <checkbox
+      preference="subsystem.journals"
+      data-l10n-id="subsystem-journals"
+      native="true"
+    />
+    <checkbox
+      preference="subsystem.duplicates"
+      data-l10n-id="subsystem-duplicates"
+      native="true"
+    />
+    <checkbox
+      preference="subsystem.tools"
+      data-l10n-id="subsystem-tools"
+      native="true"
+    />
+  </groupbox>
   <!-- 一般设置 -->
-  <groupbox>
+  <groupbox data-task="overview">
     <label><html:h2 data-l10n-id="section-general" /></label>
     <!-- 添加时自动执行格式化 -->
     <checkbox
@@ -23,7 +55,11 @@
       class="indented-pref metaref-pref-description"
     />
 
-    <!-- 添加时自动执行格式化（群组条目） -->
+    <checkbox
+      data-l10n-id="format-on-added"
+      preference="workflow.formatOnAdded"
+      native="true"
+    />
     <checkbox
       data-l10n-id="lint-on-groupItem-added"
       preference="lint.onGroup"
@@ -54,7 +90,7 @@
   </groupbox>
 
   <!-- 右键菜单与核心功能 -->
-  <groupbox id="metaref-core-workflows">
+  <groupbox id="metaref-core-workflows" data-task="overview">
     <label><html:h2 data-l10n-id="core-workflows-heading" /></label>
     <description
       data-l10n-id="core-workflows-description"
@@ -159,7 +195,7 @@
     </groupbox>
   </groupbox>
 
-  <groupbox id="metaref-data-settings">
+  <groupbox id="metaref-data-settings" data-task="maintenance">
     <label><html:h2 data-l10n-id="data-settings-heading" /></label>
     <description
       data-l10n-id="data-settings-description"
@@ -657,7 +693,7 @@
     </groupbox>
   </groupbox>
 
-  <groupbox id="metaref-tool-center">
+  <groupbox id="metaref-tool-center" data-task="tools">
     <label><html:h2 data-l10n-id="workflow-tool-center" /></label>
     <description
       data-l10n-id="workflow-tool-description"
@@ -672,7 +708,7 @@
     <html:div id="metaref-tool-status" role="status" aria-live="polite" />
   </groupbox>
 
-  <groupbox>
+  <groupbox data-task="tools">
     <label><html:h2 data-l10n-id="section-rich-text" /></label>
     <checkbox
       data-l10n-id="enable-richtext-toolbar"
@@ -690,7 +726,7 @@
     />
   </groupbox>
 
-  <groupbox class="metaref-shortcuts-section">
+  <groupbox class="metaref-shortcuts-section" data-task="tools">
     <label><html:h2 data-l10n-id="shortcuts-header" /></label>
     <description
       data-l10n-id="shortcut-description"
@@ -837,1215 +873,507 @@
   </groupbox>
 
   <!-- 详细设置 -->
-  <groupbox>
+  <groupbox data-task="rules">
     <label><html:h2 data-l10n-id="section-rules" /></label>
-
     <description
       data-l10n-id="section-item-description"
       class="metaref-pref-description"
     />
-    <!-- 条目 -->
-    <html:details class="metaref-pref-collapsible" open="open">
-      <html:summary><html:h2 data-l10n-id="section-item" /></html:summary>
-      <!-- 检测是否存在重复条目 -->
+    <!-- 检测是否存在重复条目 -->
+    <checkbox
+      data-l10n-id="rule-no-item-duplication"
+      preference="rule.no-item-duplication"
+      native="true"
+    />
+    <!-- 检测网页条目 -->
+    <checkbox
+      data-l10n-id="rule-no-article-webpage"
+      preference="rule.no-article-webpage"
+      native="true"
+    />
+    <!-- 检测预印本误存为期刊文章 -->
+    <checkbox
+      data-l10n-id="rule-no-journal-preprint"
+      preference="rule.no-journal-preprint"
+      native="true"
+    />
+    <!-- 字段值不得为无效值 -->
+    <checkbox
+      data-l10n-id="rule-no-value-nullish"
+      preference="rule.no-value-nullish"
+      native="true"
+    />
+    <!-- 不应非法占用字段 -->
+    <checkbox
+      data-l10n-id="rule-no-field-misuse"
+      preference="rule.no-field-misuse"
+      native="true"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-attachments" /></label>
+    <!-- 正文与补充材料 (SI) 角色解耦与规范命名 (ZotAssets 引擎) -->
+    <checkbox
+      id="__addonRef__-attachment-roles"
+      data-l10n-id="rule-correct-attachment-roles"
+      preference="rule.correct-attachment-roles"
+      native="true"
+    />
+    <vbox class="indented-pref">
       <checkbox
-        data-l10n-id="rule-no-item-duplication"
-        preference="rule.no-item-duplication"
+        data-l10n-id="rule-correct-attachment-roles-option-rename-pdf"
+        preference="rule.correct-attachment-roles.renamePdf"
         native="true"
       />
-      <!-- 检测网页条目 -->
       <checkbox
-        data-l10n-id="rule-no-article-webpage"
-        preference="rule.no-article-webpage"
+        data-l10n-id="rule-correct-attachment-roles-option-sync-title"
+        preference="rule.correct-attachment-roles.syncTitle"
         native="true"
       />
-      <!-- 检测预印本误存为期刊文章 -->
+      <hbox align="center" class="metaref-pref-row" style="margin-top: 4px">
+        <label
+          id="__addonRef__-attachment-roles-template-label"
+          data-l10n-id="rule-correct-attachment-roles-option-template"
+        />
+        <html:input
+          type="text"
+          preference="rule.correct-attachment-roles.template"
+          class="metaref-input"
+          size="36"
+          aria-labelledby="__addonRef__-attachment-roles-template-label"
+        />
+      </hbox>
+      <description
+        data-l10n-id="rule-correct-attachment-roles-option-template-description"
+        class="metaref-pref-description"
+      />
+      <description
+        data-l10n-id="rule-correct-attachment-roles-description"
+        class="metaref-pref-description"
+      />
+    </vbox>
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-title" /></label>
+
+    <!-- correct-title-chemical-formula -->
+    <checkbox
+      data-l10n-id="rule-correct-title-chemical-formula"
+      preference="rule.correct-title-chemical-formula"
+      native="true"
+    />
+    <vbox class="indented-pref">
       <checkbox
-        data-l10n-id="rule-no-journal-preprint"
-        preference="rule.no-journal-preprint"
+        data-l10n-id="rule-correct-title-chemical-formula-option-normalize-spaces"
+        preference="rule.correct-title-chemical-formula.normalize-spaces"
         native="true"
       />
-      <!-- 字段值不得为无效值 -->
-      <checkbox
-        data-l10n-id="rule-no-value-nullish"
-        preference="rule.no-value-nullish"
-        native="true"
+      <description
+        data-l10n-id="rule-correct-title-chemical-formula-description"
+        class="metaref-pref-description"
       />
-      <!-- 不应非法占用字段 -->
-      <checkbox
-        data-l10n-id="rule-no-field-misuse"
-        preference="rule.no-field-misuse"
-        native="true"
-      />
-      <!-- 正文与补充材料 (SI) 角色解耦与规范命名 (ZotAssets 引擎) -->
-      <checkbox
-        id="__addonRef__-attachment-roles"
-        data-l10n-id="rule-correct-attachment-roles"
-        preference="rule.correct-attachment-roles"
-        native="true"
-      />
-      <vbox class="indented-pref">
-        <checkbox
-          data-l10n-id="rule-correct-attachment-roles-option-rename-pdf"
-          preference="rule.correct-attachment-roles.renamePdf"
+    </vbox>
+
+    <!-- correct-title-sentence-case -->
+    <checkbox
+      id="__addonRef__-title-case"
+      data-l10n-id="rule-correct-title-sentence-case"
+      preference="rule.correct-title-sentence-case"
+      native="true"
+    />
+    <vbox class="indented-pref">
+      <hbox align="center">
+        <label data-l10n-id="rule-correct-title-sentence-option-custom-term" />
+        <html:input
+          style="flex: 1"
+          type="text"
+          readonly="true"
+          size="50"
+          data-l10n-id="rule-correct-title-sentence-option-custom-term"
+          preference="rule.correct-title-sentence-case.custom-term-path"
+        />
+        <button
+          data-l10n-id="rule-correct-title-sentence-option-custom-term-button"
+          id="__addonRef__-title-choose-custom-data-button"
           native="true"
         />
-        <checkbox
-          data-l10n-id="rule-correct-attachment-roles-option-sync-title"
-          preference="rule.correct-attachment-roles.syncTitle"
-          native="true"
+      </hbox>
+      <description
+        data-l10n-id="rule-correct-title-sentence-option-custom-term-desc"
+        class="metaref-pref-description"
+      />
+      <hbox align="center">
+        <label
+          data-l10n-id="rule-correct-title-sentence-option-disabled-languages"
         />
-        <hbox align="center" class="metaref-pref-row" style="margin-top: 4px">
-          <label
-            id="__addonRef__-attachment-roles-template-label"
-            data-l10n-id="rule-correct-attachment-roles-option-template"
-          />
-          <html:input
-            type="text"
-            preference="rule.correct-attachment-roles.template"
-            class="metaref-input"
-            size="36"
-            aria-labelledby="__addonRef__-attachment-roles-template-label"
-          />
-        </hbox>
-        <description
-          data-l10n-id="rule-correct-attachment-roles-option-template-description"
-          class="metaref-pref-description"
+        <html:input
+          style="flex: 1"
+          type="text"
+          size="15"
+          id="__addonRef__-title-case-disabled-languages"
+          data-l10n-id="rule-correct-title-sentence-option-disabled-languages"
+          preference="rule.correct-title-sentence-case.disabled-languages"
         />
-        <description
-          data-l10n-id="rule-correct-attachment-roles-description"
-          class="metaref-pref-description"
+        <label
+          data-l10n-id="rule-correct-title-sentence-option-disabled-languages-doc"
+          is="zotero-text-link"
+          class="zotero-text-link"
+          href="https://github.com/datasets/language-codes/blob/main/data/language-codes.csv"
         />
-      </vbox>
-    </html:details>
+      </hbox>
+      <description
+        data-l10n-id="rule-correct-title-sentence-option-disabled-languages-desc"
+        class="metaref-pref-description"
+      />
+    </vbox>
 
-    <!-- General Field: Title -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-title" /></html:summary>
+    <!-- no-title-trailing-dot -->
+    <checkbox
+      data-l10n-id="rule-no-title-trailing-dot"
+      preference="rule.no-title-trailing-dot"
+      native="true"
+    />
+    <!-- correct-title-web-artifacts -->
+    <checkbox
+      data-l10n-id="rule-correct-title-web-artifacts"
+      preference="rule.correct-title-web-artifacts"
+      native="true"
+    />
+    <!-- require-title -->
+    <checkbox
+      data-l10n-id="rule-require-title"
+      preference="rule.require-title"
+      native="true"
+    />
 
-      <!-- correct-title-chemical-formula -->
+    <!-- correct-title-punctuation -->
+    <checkbox
+      data-l10n-id="rule-correct-title-punctuation"
+      preference="rule.correct-title-punctuation"
+      native="true"
+    />
+    <vbox class="indented-pref">
       <checkbox
-        data-l10n-id="rule-correct-title-chemical-formula"
-        preference="rule.correct-title-chemical-formula"
+        data-l10n-id="rule-correct-title-punctuation-quotes"
+        preference="rule.correct-title-punctuation.quotes"
         native="true"
       />
-      <vbox class="indented-pref">
-        <checkbox
-          data-l10n-id="rule-correct-title-chemical-formula-option-normalize-spaces"
-          preference="rule.correct-title-chemical-formula.normalize-spaces"
-          native="true"
-        />
-        <description
-          data-l10n-id="rule-correct-title-chemical-formula-description"
-          class="metaref-pref-description"
-        />
-      </vbox>
+    </vbox>
 
-      <!-- correct-title-sentence-case -->
+    <!-- 需要短标题 -->
+    <checkbox
+      data-l10n-id="rule-require-short-title"
+      preference="rule.require-short-title"
+      native="true"
+    />
+
+    <!-- correct-shortTitle-sentence-case -->
+    <checkbox
+      data-l10n-id="rule-correct-shortTitle-sentence-case"
+      preference="rule.correct-shortTitle-sentence-case"
+      native="true"
+    />
+    <description
+      data-l10n-id="rule-correct-shortTitle-sentence-case-description"
+      class="indented-pref metaref-pref-description"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-creators" /></label>
+    <!-- require-creators -->
+    <checkbox
+      data-l10n-id="rule-require-creators"
+      preference="rule.require-creators"
+      native="true"
+    />
+    <!-- 修改作者大小写 -->
+    <checkbox
+      data-l10n-id="rule-correct-creators-case"
+      preference="rule.correct-creators-case"
+      native="true"
+    />
+    <!-- 修改作者中文拼音是否拆分 -->
+    <checkbox
+      data-l10n-id="rule-correct-creators-pinyin"
+      preference="rule.correct-creators-pinyin"
+      native="true"
+    />
+    <!-- correct-creators-punctuation -->
+    <checkbox
+      data-l10n-id="rule-correct-creators-punctuation"
+      preference="rule.correct-creators-punctuation"
+      native="true"
+    />
+    <checkbox
+      data-l10n-id="metadata-creators-allow-initials-fallback"
+      preference="metadata.creators.allowInitialsFallback"
+      native="true"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-language" /></label>
+    <checkbox
+      data-l10n-id="rule-require-language"
+      preference="rule.require-language"
+      native="true"
+    />
+    <vbox class="indented-pref">
       <checkbox
-        id="__addonRef__-title-case"
-        data-l10n-id="rule-correct-title-sentence-case"
-        preference="rule.correct-title-sentence-case"
+        id="__addonRef__-lang-only"
+        data-l10n-id="rule-require-language-option-only"
+        preference="rule.require-language.only"
         native="true"
       />
       <vbox class="indented-pref">
         <hbox align="center">
-          <label
-            data-l10n-id="rule-correct-title-sentence-option-custom-term"
-          />
-          <html:input
-            style="flex: 1"
-            type="text"
-            readonly="true"
-            size="50"
-            data-l10n-id="rule-correct-title-sentence-option-custom-term"
-            preference="rule.correct-title-sentence-case.custom-term-path"
-          />
-          <button
-            data-l10n-id="rule-correct-title-sentence-option-custom-term-button"
-            id="__addonRef__-title-choose-custom-data-button"
+          <checkbox
+            id="__addonRef__-lang-only-cmn"
+            data-l10n-id="rule-require-language-option-only-cmn"
+            preference="rule.require-language.only.cmn"
             native="true"
+          />
+          <checkbox
+            id="__addonRef__-lang-only-eng"
+            data-l10n-id="rule-require-language-option-only-eng"
+            preference="rule.require-language.only.eng"
+            native="true"
+          />
+          <label data-l10n-id="rule-require-language-option-only-other" />
+          <html:input
+            type="text"
+            id="__addonRef__-lang-only-other"
+            preference="rule.require-language.only.other"
+          />
+          <label
+            data-l10n-id="rule-require-language-option-only-other-doc"
+            is="zotero-text-link"
+            class="zotero-text-link"
+            href="https://github.com/groele/Zotero-MetaFlow/blob/main/docs/features.md#require-language-require-language"
           />
         </hbox>
         <description
-          data-l10n-id="rule-correct-title-sentence-option-custom-term-desc"
-          class="metaref-pref-description"
-        />
-        <hbox align="center">
-          <label
-            data-l10n-id="rule-correct-title-sentence-option-disabled-languages"
-          />
-          <html:input
-            style="flex: 1"
-            type="text"
-            size="15"
-            id="__addonRef__-title-case-disabled-languages"
-            data-l10n-id="rule-correct-title-sentence-option-disabled-languages"
-            preference="rule.correct-title-sentence-case.disabled-languages"
-          />
-          <label
-            data-l10n-id="rule-correct-title-sentence-option-disabled-languages-doc"
-            is="zotero-text-link"
-            class="zotero-text-link"
-            href="https://github.com/datasets/language-codes/blob/main/data/language-codes.csv"
-          />
-        </hbox>
-        <description
-          data-l10n-id="rule-correct-title-sentence-option-disabled-languages-desc"
+          data-l10n-id="rule-require-language-option-only-other-desc"
           class="metaref-pref-description"
         />
       </vbox>
+      <checkbox
+        data-l10n-id="rule-require-language-option-verify-before"
+        preference="rule.require-language.verify-before"
+        native="true"
+      />
+    </vbox>
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-article" /></label>
+    <!-- 修正期刊名别称 -->
+    <checkbox
+      data-l10n-id="rule-correct-publication-title-alias"
+      preference="rule.correct-publication-title-alias"
+      native="true"
+    />
+    <!-- 修正期刊名大小写 -->
+    <checkbox
+      data-l10n-id="rule-correct-publication-title-case"
+      preference="rule.correct-publication-title-case"
+      native="true"
+    />
 
-      <!-- no-title-trailing-dot -->
-      <checkbox
-        data-l10n-id="rule-no-title-trailing-dot"
-        preference="rule.no-title-trailing-dot"
-        native="true"
-      />
-      <!-- correct-title-web-artifacts -->
-      <checkbox
-        data-l10n-id="rule-correct-title-web-artifacts"
-        preference="rule.correct-title-web-artifacts"
-        native="true"
-      />
-      <!-- require-title -->
-      <checkbox
-        data-l10n-id="rule-require-title"
-        preference="rule.require-title"
-        native="true"
-      />
+    <!-- 字段：缩写 -->
 
-      <!-- correct-title-punctuation -->
-      <checkbox
-        data-l10n-id="rule-correct-title-punctuation"
-        preference="rule.correct-title-punctuation"
-        native="true"
-      />
-      <vbox class="indented-pref">
-        <checkbox
-          data-l10n-id="rule-correct-title-punctuation-quotes"
-          preference="rule.correct-title-punctuation.quotes"
-          native="true"
-        />
-      </vbox>
+    <!-- 期刊索引数据库 -->
 
-      <!-- 需要短标题 -->
+    <!-- 期卷页 -->
+    <groupbox>
+      <label><html:h3 data-l10n-id="section-article-pagination" /></label>
+      <!-- 去除期卷页0 -->
       <checkbox
-        data-l10n-id="rule-require-short-title"
-        preference="rule.require-short-title"
+        data-l10n-id="rule-no-issue-extra-zeros"
+        preference="rule.no-issue-extra-zeros"
         native="true"
       />
+      <checkbox
+        data-l10n-id="rule-no-pages-extra-zeros"
+        preference="rule.no-pages-extra-zeros"
+        native="true"
+      />
+      <checkbox
+        data-l10n-id="rule-no-volume-extra-zeros"
+        preference="rule.no-volume-extra-zeros"
+        native="true"
+      />
+      <!-- 页码连接符 -->
+      <checkbox
+        data-l10n-id="rule-correct-pages-connector"
+        preference="rule.correct-pages-connector"
+        native="true"
+      />
+      <!-- 页码范围 -->
+      <checkbox
+        data-l10n-id="rule-correct-pages-range"
+        preference="rule.correct-pages-range"
+        native="true"
+      />
+    </groupbox>
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-conference" /></label>
+    <!-- correct-proceedingsTitle-sentence-case -->
+    <checkbox
+      data-l10n-id="rule-correct-proceedingsTitle-sentence-case"
+      preference="rule.correct-proceedingsTitle-sentence-case"
+      native="true"
+    />
 
-      <!-- correct-shortTitle-sentence-case -->
-      <checkbox
-        data-l10n-id="rule-correct-shortTitle-sentence-case"
-        preference="rule.correct-shortTitle-sentence-case"
-        native="true"
-      />
-      <description
-        data-l10n-id="rule-correct-shortTitle-sentence-case-description"
-        class="indented-pref metaref-pref-description"
-      />
-    </html:details>
+    <!-- 更新会议名简写 -->
+    <checkbox
+      data-l10n-id="rule-correct-conference-abbr"
+      preference="rule.correct-conference-abbr"
+      native="true"
+    />
+    <description
+      data-l10n-id="rule-correct-conference-abbr-description"
+      class="indented-pref metaref-pref-description"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-thesis" /></label>
+    <!-- 纠正学位论文类别 -->
+    <checkbox
+      data-l10n-id="rule-correct-thesis-type"
+      preference="rule.correct-thesis-type"
+      native="true"
+    />
+    <!-- 更新大学字段 -->
+    <checkbox
+      data-l10n-id="rule-correct-university-punctuation"
+      preference="rule.correct-university-punctuation"
+      native="true"
+    />
+    <!-- 更新地点字段 -->
+    <checkbox
+      data-l10n-id="rule-require-university-place"
+      preference="rule.require-university-place"
+      native="true"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-book" /></label>
+    <!-- correct-edition-numeral -->
+    <checkbox
+      data-l10n-id="rule-correct-edition-numeral"
+      preference="rule.correct-edition-numeral"
+      native="true"
+    />
+    <!-- correct-value-numeral -->
+    <checkbox
+      data-l10n-id="rule-correct-volume-numeral"
+      preference="rule.correct-volume-numeral"
+      native="true"
+    />
+    <!-- correct-bookTitle-sentence-case -->
+    <checkbox
+      data-l10n-id="rule-correct-bookTitle-sentence-case"
+      preference="rule.correct-bookTitle-sentence-case"
+      native="true"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-patent" /></label>
+    <checkbox
+      data-l10n-id="rule-correct-filing-date-format"
+      preference="rule.correct-filing-date-format"
+      native="true"
+    />
+    <checkbox
+      data-l10n-id="rule-correct-issue-date-format"
+      preference="rule.correct-issue-date-format"
+      native="true"
+    />
+    <checkbox
+      data-l10n-id="rule-correct-priority-date-format"
+      preference="rule.correct-priority-date-format"
+      native="true"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-identifier" /></label>
+    <!-- DOI: 需要 DOI -->
+    <checkbox
+      data-l10n-id="rule-require-doi"
+      preference="rule.require-doi"
+      native="true"
+    />
+    <!-- DOI: 无前缀 -->
+    <checkbox
+      data-l10n-id="rule-no-doi-prefix"
+      preference="rule.no-doi-prefix"
+      native="true"
+    />
 
-    <!-- General Field: Creators -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-creators" /></html:summary>
-      <!-- require-creators -->
-      <checkbox
-        data-l10n-id="rule-require-creators"
-        preference="rule.require-creators"
-        native="true"
-      />
-      <!-- 修改作者大小写 -->
-      <checkbox
-        data-l10n-id="rule-correct-creators-case"
-        preference="rule.correct-creators-case"
-        native="true"
-      />
-      <!-- 修改作者中文拼音是否拆分 -->
-      <checkbox
-        data-l10n-id="rule-correct-creators-pinyin"
-        preference="rule.correct-creators-pinyin"
-        native="true"
-      />
-      <!-- correct-creators-punctuation -->
-      <checkbox
-        data-l10n-id="rule-correct-creators-punctuation"
-        preference="rule.correct-creators-punctuation"
-        native="true"
-      />
-      <checkbox
-        data-l10n-id="metadata-creators-allow-initials-fallback"
-        preference="metadata.creators.allowInitialsFallback"
-        native="true"
-      />
-    </html:details>
+    <!-- 规范化 ISSN / ISBN 与校验位检查 -->
+    <checkbox
+      data-l10n-id="rule-correct-identifier-format"
+      preference="rule.correct-identifier-format"
+      native="true"
+    />
+  </groupbox>
+  <groupbox data-task="rules">
+    <label><html:h2 data-l10n-id="section-others" /></label>
+    <!-- 更新日期格式 -->
+    <checkbox
+      data-l10n-id="rule-correct-date-format"
+      preference="rule.correct-date-format"
+      native="true"
+    />
+    <checkbox
+      data-l10n-id="rule-correct-abstract-format"
+      preference="rule.correct-abstract-format"
+      native="true"
+    />
+    <description
+      data-l10n-id="rule-correct-abstract-format-description"
+      class="indented-pref metaref-pref-description"
+    />
+    <!-- Extra -->
+    <checkbox
+      data-l10n-id="rule-correct-extra-order"
+      preference="rule.correct-extra-order"
+      native="true"
+    />
+    <!-- 清理追踪 URL 参数 -->
+    <checkbox
+      data-l10n-id="rule-correct-url-clean"
+      preference="rule.correct-url-clean"
+      native="true"
+    />
+    <!-- 规范化出版商名称 -->
+    <checkbox
+      data-l10n-id="rule-correct-publisher-name"
+      preference="rule.correct-publisher-name"
+      native="true"
+    />
+    <!-- 规范化出版地名称与美国州名缩写 -->
+    <checkbox
+      data-l10n-id="rule-correct-place-name"
+      preference="rule.correct-place-name"
+      native="true"
+    />
+  </groupbox>
 
-    <!-- General Field: Language -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-language" /></html:summary>
-      <checkbox
-        data-l10n-id="rule-require-language"
-        preference="rule.require-language"
-        native="true"
-      />
-      <vbox class="indented-pref">
-        <checkbox
-          id="__addonRef__-lang-only"
-          data-l10n-id="rule-require-language-option-only"
-          preference="rule.require-language.only"
-          native="true"
-        />
-        <vbox class="indented-pref">
-          <hbox align="center">
-            <checkbox
-              id="__addonRef__-lang-only-cmn"
-              data-l10n-id="rule-require-language-option-only-cmn"
-              preference="rule.require-language.only.cmn"
-              native="true"
-            />
-            <checkbox
-              id="__addonRef__-lang-only-eng"
-              data-l10n-id="rule-require-language-option-only-eng"
-              preference="rule.require-language.only.eng"
-              native="true"
-            />
-            <label data-l10n-id="rule-require-language-option-only-other" />
-            <html:input
-              type="text"
-              id="__addonRef__-lang-only-other"
-              preference="rule.require-language.only.other"
-            />
-            <label
-              data-l10n-id="rule-require-language-option-only-other-doc"
-              is="zotero-text-link"
-              class="zotero-text-link"
-              href="https://github.com/groele/Zotero-MetaFlow/blob/main/docs/features.md#require-language-require-language"
-            />
-          </hbox>
-          <description
-            data-l10n-id="rule-require-language-option-only-other-desc"
-            class="metaref-pref-description"
-          />
-        </vbox>
-        <checkbox
-          data-l10n-id="rule-require-language-option-verify-before"
-          preference="rule.require-language.verify-before"
-          native="true"
-        />
-      </vbox>
-    </html:details>
-
-    <!-- Article Related Field -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-article" /></html:summary>
-      <!-- 修正期刊名别称 -->
-      <checkbox
-        data-l10n-id="rule-correct-publication-title-alias"
-        preference="rule.correct-publication-title-alias"
-        native="true"
-      />
-      <!-- 修正期刊名大小写 -->
-      <checkbox
-        data-l10n-id="rule-correct-publication-title-case"
-        preference="rule.correct-publication-title-case"
-        native="true"
-      />
-
-      <!-- 字段：缩写 -->
-      <groupbox id="metaref-journal-abbreviation-settings">
-        <label><html:h2 data-l10n-id="section-article-abbreviation" /></label>
-        <!-- 更新期刊缩写 -->
-        <checkbox
-          data-l10n-id="rule-require-journal-abbr"
-          preference="rule.require-journal-abbr"
-          native="true"
-        />
-        <vbox class="indented-pref">
-          <description
-            data-l10n-id="abbr-settings-description"
-            class="metaref-pref-description"
-          />
-          <hbox align="center"
-            ><label
-              id="metaref-abbr-sourceMode-label"
-              data-l10n-id="abbr-setting-sourcemode" /><html:select
-              data-abbr-option="sourceMode"
-              aria-labelledby="metaref-abbr-sourceMode-label"
-            >
-              <html:option value="auto" data-l10n-id="abbr-choice-auto" />
-              <html:option value="custom" data-l10n-id="abbr-choice-custom" />
-              <html:option value="builtin" data-l10n-id="abbr-choice-builtin" />
-              <html:option
-                value="iso4"
-                data-l10n-id="abbr-choice-iso4"
-              /> </html:select
-          ></hbox>
-          <hbox align="center"
-            ><label
-              id="metaref-abbr-profile-label"
-              data-l10n-id="abbr-setting-profile" /><html:select
-              data-abbr-option="profile"
-              aria-labelledby="metaref-abbr-profile-label"
-            >
-              <html:option
-                value="combined"
-                data-l10n-id="abbr-choice-combined"
-              />
-              <html:option value="ieee" data-l10n-id="abbr-choice-ieee" />
-              <html:option value="acs" data-l10n-id="abbr-choice-acs" />
-              <html:option value="ams" data-l10n-id="abbr-choice-ams" />
-              <html:option value="aea" data-l10n-id="abbr-choice-aea" />
-              <html:option
-                value="annee-philologique"
-                data-l10n-id="abbr-choice-annee-philologique"
-              />
-              <html:option
-                value="astronomy"
-                data-l10n-id="abbr-choice-astronomy"
-              />
-              <html:option value="dainst" data-l10n-id="abbr-choice-dainst" />
-              <html:option value="entrez" data-l10n-id="abbr-choice-entrez" />
-              <html:option
-                value="geology_physics_variations"
-                data-l10n-id="abbr-choice-geology_physics_variations"
-              />
-              <html:option
-                value="lifescience"
-                data-l10n-id="abbr-choice-lifescience"
-              />
-              <html:option
-                value="mathematics"
-                data-l10n-id="abbr-choice-mathematics"
-              />
-              <html:option
-                value="mechanical"
-                data-l10n-id="abbr-choice-mechanical"
-              />
-              <html:option
-                value="meteorology"
-                data-l10n-id="abbr-choice-meteorology"
-              />
-              <html:option
-                value="sociology"
-                data-l10n-id="abbr-choice-sociology"
-              />
-              <html:option value="ubc" data-l10n-id="abbr-choice-ubc" />
-              <html:option value="general" data-l10n-id="abbr-choice-general" />
-              <html:option
-                value="geology_physics"
-                data-l10n-id="abbr-choice-geology_physics"
-              />
-              <html:option
-                value="medicus"
-                data-l10n-id="abbr-choice-medicus"
-              /> </html:select
-          ></hbox>
-          <hbox align="center"
-            ><label
-              id="metaref-abbr-matchMode-label"
-              data-l10n-id="abbr-setting-matchmode" /><html:select
-              data-abbr-option="matchMode"
-              aria-labelledby="metaref-abbr-matchMode-label"
-            >
-              <html:option value="exact" data-l10n-id="abbr-choice-exact" />
-              <html:option
-                value="flexible"
-                data-l10n-id="abbr-choice-flexible"
-              /> </html:select
-          ></hbox>
-          <hbox align="center"
-            ><label
-              id="metaref-abbr-existingPolicy-label"
-              data-l10n-id="abbr-setting-existingpolicy" /><html:select
-              data-abbr-option="existingPolicy"
-              aria-labelledby="metaref-abbr-existingPolicy-label"
-            >
-              <html:option value="known" data-l10n-id="abbr-choice-known" />
-              <html:option value="blank" data-l10n-id="abbr-choice-blank" />
-              <html:option
-                value="replace"
-                data-l10n-id="abbr-choice-replace"
-              /> </html:select
-          ></hbox>
-          <hbox align="center"
-            ><label
-              id="metaref-abbr-letterCase-label"
-              data-l10n-id="abbr-setting-lettercase" /><html:select
-              data-abbr-option="letterCase"
-              aria-labelledby="metaref-abbr-letterCase-label"
-            >
-              <html:option value="keep" data-l10n-id="abbr-choice-keep" />
-              <html:option value="upper" data-l10n-id="abbr-choice-upper" />
-              <html:option value="lower" data-l10n-id="abbr-choice-lower" />
-              <html:option value="title" data-l10n-id="abbr-choice-title" />
-              <html:option
-                value="initials"
-                data-l10n-id="abbr-choice-initials"
-              /> </html:select
-          ></hbox>
-          <checkbox
-            preference="rule.require-journal-abbr.tagSource"
-            data-l10n-id="abbr-tag-source"
-            native="true"
-          />
-          <checkbox
-            id="__addonRef__-abbr-infer"
-            data-l10n-id="rule-require-journal-abbr-option-infer"
-            preference="rule.require-journal-abbr.infer"
-            native="true"
-          />
-          <checkbox
-            data-l10n-id="rule-require-journal-abbr-option-with-dots"
-            preference="rule.require-journal-abbr.withDots"
-            native="true"
-          />
-          <hbox align="center">
-            <label data-l10n-id="rule-require-journal-abbr-option-usefull" />
-            <checkbox
-              id="__addonRef__-abbr-usefull-en"
-              data-l10n-id="rule-require-journal-abbr-option-usefull-en"
-              preference="rule.require-journal-abbr.usefull"
-              native="true"
-            />
-            <checkbox
-              id="__addonRef__-abbr-usefull-zh"
-              data-l10n-id="rule-require-journal-abbr-option-usefull-zh"
-              preference="rule.require-journal-abbr.usefullZh"
-              native="true"
-            />
-          </hbox>
-
-          <!-- 自定义缩写文件 -->
-          <hbox align="center">
-            <label
-              data-l10n-id="rule-require-journal-abbr-option-custom-data-label"
-            />
-            <html:input
-              style="flex: 1"
-              type="text"
-              readonly="true"
-              size="50"
-              id="__addonRef__-abbr-custom-path"
-              data-l10n-id="rule-require-journal-abbr-option-choose-custom-abbr-data-input"
-              preference="rule.require-journal-abbr.customDataPath"
-            />
-            <button
-              data-l10n-id="rule-require-journal-abbr-option-choose-custom-abbr-data-button"
-              id="__addonRef__-abbr-choose-custom-data-button"
-              native="true"
-            />
-          </hbox>
-          <description
-            data-l10n-id="rule-require-journal-abbr-option-custom-data-desc"
-            class="metaref-pref-description"
-          />
-        </vbox>
-      </groupbox>
-
-      <!-- 期刊索引数据库 -->
-      <groupbox id="metaref-easyscholar-settings">
-        <label><html:h2 data-l10n-id="section-article-esi" /></label>
-        <vbox class="indented-pref">
-          <label data-l10n-id="easyscholar-key-label" />
-          <html:input
-            type="password"
-            autocomplete="new-password"
-            spellcheck="false"
-            id="metaref-easyscholar-key"
-            preference="easyscholar.secretKey"
-          />
-          <label
-            is="zotero-text-link"
-            class="zotero-text-link"
-            href="https://www.easyscholar.cc/open/apidoc"
-            data-l10n-id="easyscholar-key-link"
-          />
-          <button
-            id="metaref-easyscholar-test"
-            data-l10n-id="easyscholar-test-button"
-            native="true"
-          />
-          <html:span
-            id="metaref-easyscholar-test-status"
-            role="status"
-            aria-live="polite"
-          />
-          <description
-            data-l10n-id="easyscholar-key-description"
-            class="metaref-pref-description"
-          />
-        </vbox>
-        <description
-          data-l10n-id="easyscholar-fields-description"
-          class="metaref-pref-description"
-        />
-        <html:div class="metaref-field-groups">
-          <groupbox>
-            <label
-              ><html:h4 data-l10n-id="easyscholar-field-group-rank"
-            /></label>
-            <checkbox
-              data-l10n-id="easyscholar-field-jcr"
-              preference="easyscholar.fields.jcr"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-cas-upgrade"
-              preference="easyscholar.fields.casUpgrade"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-cas-basic"
-              preference="easyscholar.fields.casBasic"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-cas-small"
-              preference="easyscholar.fields.casSmall"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-cas-top"
-              preference="easyscholar.fields.casTop"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-cas-warning"
-              preference="easyscholar.fields.casWarning"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-if"
-              preference="easyscholar.fields.impactFactor"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-if5"
-              preference="easyscholar.fields.impactFactor5Year"
-              native="true"
-            />
-          </groupbox>
-          <groupbox>
-            <label
-              ><html:h4 data-l10n-id="easyscholar-field-group-index"
-            /></label>
-            <checkbox
-              data-l10n-id="easyscholar-field-sci"
-              preference="easyscholar.fields.sci"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-ssci"
-              preference="easyscholar.fields.ssci"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-ei"
-              preference="easyscholar.fields.ei"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-ahci"
-              preference="easyscholar.fields.ahci"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-jci"
-              preference="easyscholar.fields.jci"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-esi"
-              preference="easyscholar.fields.esi"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="journal-nature-enabled"
-              preference="insights.natureEnabled"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-ajg"
-              preference="easyscholar.fields.ajg"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-ccf"
-              preference="easyscholar.fields.ccf"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-fms"
-              preference="easyscholar.fields.fms"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-utd24"
-              preference="easyscholar.fields.utd24"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-ft50"
-              preference="easyscholar.fields.ft50"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-cssci"
-              preference="easyscholar.fields.cssci"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-pku"
-              preference="easyscholar.fields.pku"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-cscd"
-              preference="easyscholar.fields.cscd"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-technology-core"
-              preference="easyscholar.fields.technologyCore"
-              native="true"
-            />
-          </groupbox>
-          <groupbox>
-            <label
-              ><html:h4 data-l10n-id="easyscholar-field-group-newsharp"
-            /></label>
-            <checkbox
-              data-l10n-id="easyscholar-field-new-sharp"
-              preference="easyscholar.fields.newSharp"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-new-sharp-top"
-              preference="easyscholar.fields.newSharpTop"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-new-sharp-small"
-              preference="easyscholar.fields.newSharpSmall"
-              native="true"
-            />
-            <checkbox
-              data-l10n-id="easyscholar-field-new-sharp-warning"
-              preference="easyscholar.fields.newSharpWarning"
-              native="true"
-            />
-          </groupbox>
-        </html:div>
-        <html:div class="metaref-field-groups">
-          <groupbox>
-            <label
-              ><html:h4 data-l10n-id="easyscholar-field-group-university"
-            /></label>
-            <html:div id="metaref-easyscholar-university-fields" />
-          </groupbox>
-          <groupbox>
-            <label
-              ><html:h4 data-l10n-id="easyscholar-field-group-custom"
-            /></label>
-            <description
-              data-l10n-id="easyscholar-custom-dataset-description"
-              class="metaref-pref-description"
-            />
-            <html:div id="metaref-easyscholar-custom-fields" />
-          </groupbox>
-        </html:div>
-        <groupbox
-          ><label
-            ><html:h4 data-l10n-id="easyscholar-supplemental-group" /></label
-          ><description
-            data-l10n-id="easyscholar-supplemental-description"
-            class="metaref-pref-description" /><html:div
-            id="metaref-easyscholar-supplemental-fields"
-        /></groupbox>
-        <description
-          data-l10n-id="easyscholar-extra-description"
-          class="metaref-pref-description"
-        />
-        <checkbox
-          data-l10n-id="easyscholar-write-to-extra"
-          preference="easyscholar.writeToExtra"
-          native="true"
-        />
-        <groupbox>
-          <label
-            ><html:h4 data-l10n-id="easyscholar-field-group-columns"
-          /></label>
-          <description
-            data-l10n-id="easyscholar-columns-description"
-            class="metaref-pref-description"
-          />
-          <html:div class="metaref-grid-2" id="metaref-easyscholar-columns" />
-        </groupbox>
-        <checkbox
-          data-l10n-id="insights-show-pane"
-          preference="insights.showPane"
-          native="true"
-        />
-        <description
-          data-l10n-id="insights-description"
-          class="metaref-pref-description"
-        />
-        <vbox class="indented-pref">
-          <hbox align="center">
-            <label data-l10n-id="rule-tool-query-esi-option-format" />
-            <html:input
-              type="text"
-              id="__addonRef__-esi-format"
-              size="20"
-              preference="insights.esiFormat"
-            />
-          </hbox>
-          <checkbox
-            data-l10n-id="easyscholar-update-abbreviation"
-            preference="easyscholar.updateAbbreviation"
-            native="true"
-          /><checkbox
-            data-l10n-id="easyscholar-clear-extra-before-update"
-            preference="easyscholar.clearExtraBeforeUpdate"
-            native="true"
-          /><description
-            data-l10n-id="easyscholar-clear-extra-description"
-            class="metaref-pref-description"
-          />
-          <description
-            data-l10n-id="rule-tool-query-esi-option-format-desc"
-            class="metaref-pref-description"
-          />
-        </vbox>
-        <!-- 期刊卡片分享设置 -->
-        <groupbox id="metaref-journal-share-settings">
-          <label><html:h3 data-l10n-id="insights-share-heading" /></label>
-          <description
-            data-l10n-id="insights-share-description"
-            class="metaref-pref-description"
-          />
-          <hbox align="center">
-            <label
-              id="metaref-insights-share-mode-label"
-              data-l10n-id="insights-share-mode-label"
-            />
-            <html:select
-              id="metaref-insights-share-mode"
-              data-share-setting="mode"
-              aria-labelledby="metaref-insights-share-mode-label"
-            >
-              <html:option
-                value="silent"
-                data-l10n-id="insights-share-mode-silent"
-              />
-              <html:option
-                value="modal"
-                data-l10n-id="insights-share-mode-modal"
-              />
-            </html:select>
-          </hbox>
-          <description
-            data-l10n-id="insights-share-mode-desc"
-            class="metaref-pref-description"
-          />
-          <hbox align="center" id="metaref-insights-share-format-row">
-            <label
-              id="metaref-insights-share-format-label"
-              data-l10n-id="insights-share-format-label"
-            />
-            <html:select
-              id="metaref-insights-share-format"
-              data-share-setting="format"
-              aria-labelledby="metaref-insights-share-format-label"
-            >
-              <html:option
-                value="image"
-                data-l10n-id="insights-share-format-image"
-              />
-              <html:option
-                value="text"
-                data-l10n-id="insights-share-format-text"
-              />
-            </html:select>
-          </hbox>
-          <description
-            data-l10n-id="insights-share-format-desc"
-            class="metaref-pref-description"
-          />
-        </groupbox>
-        <groupbox>
-          <label><html:h3 data-l10n-id="index-source-heading" /></label>
-          <hbox align="center">
-            <label
-              id="metaref-esi-priority-label"
-              data-l10n-id="index-source-esi"
-            />
-            <html:select
-              data-index-policy="esi"
-              aria-labelledby="metaref-esi-priority-label"
-            >
-              <html:option
-                value="api-first"
-                data-l10n-id="index-source-api-first"
-              />
-              <html:option
-                value="local-first"
-                data-l10n-id="index-source-local-first"
-              />
-              <html:option
-                value="api-only"
-                data-l10n-id="index-source-api-only"
-              />
-              <html:option
-                value="local-only"
-                data-l10n-id="index-source-local-only"
-              />
-            </html:select>
-          </hbox>
-          <hbox align="center">
-            <label
-              id="metaref-nature-priority-label"
-              data-l10n-id="index-source-nature"
-            />
-            <html:select
-              data-index-policy="nature"
-              aria-labelledby="metaref-nature-priority-label"
-            >
-              <html:option
-                value="api-first"
-                data-l10n-id="index-source-api-first"
-              />
-              <html:option
-                value="local-first"
-                data-l10n-id="index-source-local-first"
-              />
-              <html:option
-                value="api-only"
-                data-l10n-id="index-source-api-only"
-              />
-              <html:option
-                value="local-only"
-                data-l10n-id="index-source-local-only"
-              />
-            </html:select>
-          </hbox>
-          <description
-            data-l10n-id="index-source-description"
-            class="metaref-pref-description"
-          />
-          <hbox align="center">
-            <label
-              id="metaref-nature-dataset-label"
-              data-l10n-id="index-source-nature-uuid"
-            />
-            <html:input
-              type="text"
-              preference="insights.natureDatasetUUID"
-              aria-labelledby="metaref-nature-dataset-label"
-            />
-          </hbox>
-          <description
-            data-l10n-id="index-source-nature-description"
-            class="metaref-pref-description"
-          />
-        </groupbox>
-        <vbox class="indented-pref" data-journal-database="esi">
-          <!-- 自定义 ESI 数据集 -->
-          <hbox align="center">
-            <label
-              data-l10n-id="rule-tool-query-esi-option-custom-data-label"
-            />
-            <html:input
-              style="flex: 1"
-              type="text"
-              readonly="true"
-              size="50"
-              id="__addonRef__-esi-custom-path"
-              data-l10n-id="rule-tool-query-esi-option-choose-custom-data-input"
-              preference="insights.esiCustomDataPath"
-            />
-            <button
-              data-l10n-id="rule-tool-query-esi-option-choose-custom-data-button"
-              id="__addonRef__-esi-choose-custom-data-button"
-              native="true"
-            />
-          </hbox>
-          <description
-            data-l10n-id="rule-tool-query-esi-option-custom-data-desc"
-            class="metaref-pref-description"
-          />
-          <hbox class="journal-database-actions">
-            <button
-              id="__addonRef__-esi-validate-custom-data-button"
-              data-l10n-id="journal-database-validate"
-              native="true"
-            />
-            <button
-              id="__addonRef__-esi-reload-custom-data-button"
-              data-l10n-id="journal-database-reload"
-              native="true"
-            />
-            <button
-              id="__addonRef__-esi-export-custom-data-button"
-              data-l10n-id="journal-database-export"
-              native="true"
-            />
-          </hbox>
-          <html:div
-            class="journal-database-status"
-            role="status"
-            aria-live="polite"
-          />
-        </vbox>
-        <vbox class="indented-pref" data-journal-database="nature">
-          <label data-l10n-id="journal-database-nature" />
-          <hbox align="center">
-            <html:input
-              style="flex: 1"
-              type="text"
-              readonly="true"
-              size="50"
-              id="__addonRef__-nature-custom-path"
-              preference="insights.natureCustomDataPath"
-              data-l10n-id="journal-database-nature-path"
-            />
-            <button
-              id="__addonRef__-nature-choose-custom-data-button"
-              data-l10n-id="rule-tool-query-esi-option-choose-custom-data-button"
-              native="true"
-            />
-          </hbox>
-          <description
-            data-l10n-id="journal-database-description"
-            class="metaref-pref-description"
-          />
-          <hbox class="journal-database-actions">
-            <button
-              id="__addonRef__-nature-validate-custom-data-button"
-              data-l10n-id="journal-database-validate"
-              native="true"
-            />
-            <button
-              id="__addonRef__-nature-reload-custom-data-button"
-              data-l10n-id="journal-database-reload"
-              native="true"
-            />
-            <button
-              id="__addonRef__-nature-export-custom-data-button"
-              data-l10n-id="journal-database-export"
-              native="true"
-            />
-          </hbox>
-          <html:div
-            class="journal-database-status"
-            role="status"
-            aria-live="polite"
-          />
-        </vbox>
-      </groupbox>
-
-      <!-- 期卷页 -->
-      <groupbox>
-        <label><html:h3 data-l10n-id="section-article-pagination" /></label>
-        <!-- 去除期卷页0 -->
-        <checkbox
-          data-l10n-id="rule-no-issue-extra-zeros"
-          preference="rule.no-issue-extra-zeros"
-          native="true"
-        />
-        <checkbox
-          data-l10n-id="rule-no-pages-extra-zeros"
-          preference="rule.no-pages-extra-zeros"
-          native="true"
-        />
-        <checkbox
-          data-l10n-id="rule-no-volume-extra-zeros"
-          preference="rule.no-volume-extra-zeros"
-          native="true"
-        />
-        <!-- 页码连接符 -->
-        <checkbox
-          data-l10n-id="rule-correct-pages-connector"
-          preference="rule.correct-pages-connector"
-          native="true"
-        />
-        <!-- 页码范围 -->
-        <checkbox
-          data-l10n-id="rule-correct-pages-range"
-          preference="rule.correct-pages-range"
-          native="true"
-        />
-      </groupbox>
-    </html:details>
-
-    <!-- 字段：会议论文相关 -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-conference" /></html:summary>
-      <!-- correct-proceedingsTitle-sentence-case -->
-      <checkbox
-        data-l10n-id="rule-correct-proceedingsTitle-sentence-case"
-        preference="rule.correct-proceedingsTitle-sentence-case"
-        native="true"
-      />
-
-      <!-- 更新会议名简写 -->
-      <checkbox
-        data-l10n-id="rule-correct-conference-abbr"
-        preference="rule.correct-conference-abbr"
-        native="true"
-      />
-      <description
-        data-l10n-id="rule-correct-conference-abbr-description"
-        class="indented-pref metaref-pref-description"
-      />
-    </html:details>
-
-    <!-- 字段：学位论文相关 -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-thesis" /></html:summary>
-      <!-- 纠正学位论文类别 -->
-      <checkbox
-        data-l10n-id="rule-correct-thesis-type"
-        preference="rule.correct-thesis-type"
-        native="true"
-      />
-      <!-- 更新大学字段 -->
-      <checkbox
-        data-l10n-id="rule-correct-university-punctuation"
-        preference="rule.correct-university-punctuation"
-        native="true"
-      />
-      <!-- 更新地点字段 -->
-      <checkbox
-        data-l10n-id="rule-require-university-place"
-        preference="rule.require-university-place"
-        native="true"
-      />
-    </html:details>
-
-    <!-- 字段：书籍相关 -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-book" /></html:summary>
-      <!-- correct-edition-numeral -->
-      <checkbox
-        data-l10n-id="rule-correct-edition-numeral"
-        preference="rule.correct-edition-numeral"
-        native="true"
-      />
-      <!-- correct-value-numeral -->
-      <checkbox
-        data-l10n-id="rule-correct-volume-numeral"
-        preference="rule.correct-volume-numeral"
-        native="true"
-      />
-      <!-- correct-bookTitle-sentence-case -->
-      <checkbox
-        data-l10n-id="rule-correct-bookTitle-sentence-case"
-        preference="rule.correct-bookTitle-sentence-case"
-        native="true"
-      />
-    </html:details>
-
-    <!-- 字段：专利相关 -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-patent" /></html:summary>
-      <checkbox
-        data-l10n-id="rule-correct-filing-date-format"
-        preference="rule.correct-filing-date-format"
-        native="true"
-      />
-      <checkbox
-        data-l10n-id="rule-correct-issue-date-format"
-        preference="rule.correct-issue-date-format"
-        native="true"
-      />
-      <checkbox
-        data-l10n-id="rule-correct-priority-date-format"
-        preference="rule.correct-priority-date-format"
-        native="true"
-      />
-    </html:details>
-
-    <!-- 标识符 -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-identifier" /></html:summary>
-      <!-- DOI: 需要 DOI -->
-      <checkbox
-        data-l10n-id="rule-require-doi"
-        preference="rule.require-doi"
-        native="true"
-      />
-      <!-- DOI: 无前缀 -->
-      <checkbox
-        data-l10n-id="rule-no-doi-prefix"
-        preference="rule.no-doi-prefix"
-        native="true"
-      />
-      <!-- DOI: 应为长型 -->
-      <checkbox
-        data-l10n-id="rule-correct-doi-long"
-        preference="rule.correct-doi-long"
-        native="true"
-      />
-      <!-- 规范化 ISSN / ISBN 与校验位检查 -->
-      <checkbox
-        data-l10n-id="rule-correct-identifier-format"
-        preference="rule.correct-identifier-format"
-        native="true"
-      />
-    </html:details>
-
-    <!-- General Field: Others -->
-    <html:details class="metaref-pref-collapsible">
-      <html:summary><html:h2 data-l10n-id="section-others" /></html:summary>
-      <!-- 更新日期格式 -->
-      <checkbox
-        data-l10n-id="rule-correct-date-format"
-        preference="rule.correct-date-format"
-        native="true"
-      />
-      <checkbox
-        data-l10n-id="rule-correct-abstract-format"
-        preference="rule.correct-abstract-format"
-        native="true"
-      />
-      <description
-        data-l10n-id="rule-correct-abstract-format-description"
-        class="indented-pref metaref-pref-description"
-      />
-      <!-- Extra -->
-      <checkbox
-        data-l10n-id="rule-correct-extra-order"
-        preference="rule.correct-extra-order"
-        native="true"
-      />
-      <!-- 清理追踪 URL 参数 -->
-      <checkbox
-        data-l10n-id="rule-correct-url-clean"
-        preference="rule.correct-url-clean"
-        native="true"
-      />
-      <!-- 规范化出版商名称 -->
-      <checkbox
-        data-l10n-id="rule-correct-publisher-name"
-        preference="rule.correct-publisher-name"
-        native="true"
-      />
-      <!-- 规范化出版地名称与美国州名缩写 -->
-      <checkbox
-        data-l10n-id="rule-correct-place-name"
-        preference="rule.correct-place-name"
-        native="true"
-      />
-      <!-- 在线补充网页 Last-Modified 日期 -->
-      <checkbox
-        data-l10n-id="rule-require-url-last-modified"
-        preference="rule.require-url-last-modified"
-        native="true"
-      />
-    </html:details>
+  <groupbox data-task="online">
+    <label><html:h2 data-l10n-id="section-online-identifiers" /></label>
+    <!-- DOI: 应为长型 -->
+    <checkbox
+      data-l10n-id="rule-correct-doi-long"
+      preference="rule.correct-doi-long"
+      native="true"
+    />
+    <!-- 在线补充网页 Last-Modified 日期 -->
+    <checkbox
+      data-l10n-id="rule-require-url-last-modified"
+      preference="rule.require-url-last-modified"
+      native="true"
+    />
   </groupbox>
 
   <!-- 在线元数据更新组件暂存区（由 setupWorkflowSettings 统一编排并归纳至高等级选项“更新元数据”） -->
@@ -2234,7 +1562,7 @@
     </groupbox>
   </vbox>
 
-  <groupbox id="metaref-duplicate-settings">
+  <groupbox id="metaref-duplicate-settings" data-task="duplicates">
     <label><html:h2 data-l10n-id="duplicates-heading" /></label>
     <description
       data-l10n-id="duplicates-description"
@@ -2337,7 +1665,7 @@
   </groupbox>
 
   <!-- 关于 -->
-  <groupbox>
+  <groupbox data-task="maintenance">
     <label><html:h2 data-l10n-id="section-about" /></label>
     <label
       data-l10n-id="help-version"
@@ -2352,5 +1680,662 @@
         value="__homepage__"
       />
     </hbox>
+  </groupbox>
+  <groupbox id="metaref-journal-abbreviation-settings" data-task="journals">
+    <label><html:h2 data-l10n-id="section-article-abbreviation" /></label>
+    <!-- 更新期刊缩写 -->
+    <checkbox
+      data-l10n-id="rule-require-journal-abbr"
+      preference="rule.require-journal-abbr"
+      native="true"
+    />
+    <vbox class="indented-pref">
+      <description
+        data-l10n-id="abbr-settings-description"
+        class="metaref-pref-description"
+      />
+      <hbox align="center"
+        ><label
+          id="metaref-abbr-sourceMode-label"
+          data-l10n-id="abbr-setting-sourcemode" /><html:select
+          data-abbr-option="sourceMode"
+          aria-labelledby="metaref-abbr-sourceMode-label"
+        >
+          <html:option value="auto" data-l10n-id="abbr-choice-auto" />
+          <html:option value="custom" data-l10n-id="abbr-choice-custom" />
+          <html:option value="builtin" data-l10n-id="abbr-choice-builtin" />
+          <html:option
+            value="iso4"
+            data-l10n-id="abbr-choice-iso4"
+          /> </html:select
+      ></hbox>
+      <hbox align="center"
+        ><label
+          id="metaref-abbr-profile-label"
+          data-l10n-id="abbr-setting-profile" /><html:select
+          data-abbr-option="profile"
+          aria-labelledby="metaref-abbr-profile-label"
+        >
+          <html:option value="combined" data-l10n-id="abbr-choice-combined" />
+          <html:option value="ieee" data-l10n-id="abbr-choice-ieee" />
+          <html:option value="acs" data-l10n-id="abbr-choice-acs" />
+          <html:option value="ams" data-l10n-id="abbr-choice-ams" />
+          <html:option value="aea" data-l10n-id="abbr-choice-aea" />
+          <html:option
+            value="annee-philologique"
+            data-l10n-id="abbr-choice-annee-philologique"
+          />
+          <html:option value="astronomy" data-l10n-id="abbr-choice-astronomy" />
+          <html:option value="dainst" data-l10n-id="abbr-choice-dainst" />
+          <html:option value="entrez" data-l10n-id="abbr-choice-entrez" />
+          <html:option
+            value="geology_physics_variations"
+            data-l10n-id="abbr-choice-geology_physics_variations"
+          />
+          <html:option
+            value="lifescience"
+            data-l10n-id="abbr-choice-lifescience"
+          />
+          <html:option
+            value="mathematics"
+            data-l10n-id="abbr-choice-mathematics"
+          />
+          <html:option
+            value="mechanical"
+            data-l10n-id="abbr-choice-mechanical"
+          />
+          <html:option
+            value="meteorology"
+            data-l10n-id="abbr-choice-meteorology"
+          />
+          <html:option value="sociology" data-l10n-id="abbr-choice-sociology" />
+          <html:option value="ubc" data-l10n-id="abbr-choice-ubc" />
+          <html:option value="general" data-l10n-id="abbr-choice-general" />
+          <html:option
+            value="geology_physics"
+            data-l10n-id="abbr-choice-geology_physics"
+          />
+          <html:option
+            value="medicus"
+            data-l10n-id="abbr-choice-medicus"
+          /> </html:select
+      ></hbox>
+      <hbox align="center"
+        ><label
+          id="metaref-abbr-matchMode-label"
+          data-l10n-id="abbr-setting-matchmode" /><html:select
+          data-abbr-option="matchMode"
+          aria-labelledby="metaref-abbr-matchMode-label"
+        >
+          <html:option value="exact" data-l10n-id="abbr-choice-exact" />
+          <html:option
+            value="flexible"
+            data-l10n-id="abbr-choice-flexible"
+          /> </html:select
+      ></hbox>
+      <hbox align="center"
+        ><label
+          id="metaref-abbr-existingPolicy-label"
+          data-l10n-id="abbr-setting-existingpolicy" /><html:select
+          data-abbr-option="existingPolicy"
+          aria-labelledby="metaref-abbr-existingPolicy-label"
+        >
+          <html:option value="known" data-l10n-id="abbr-choice-known" />
+          <html:option value="blank" data-l10n-id="abbr-choice-blank" />
+          <html:option
+            value="replace"
+            data-l10n-id="abbr-choice-replace"
+          /> </html:select
+      ></hbox>
+      <hbox align="center"
+        ><label
+          id="metaref-abbr-letterCase-label"
+          data-l10n-id="abbr-setting-lettercase" /><html:select
+          data-abbr-option="letterCase"
+          aria-labelledby="metaref-abbr-letterCase-label"
+        >
+          <html:option value="keep" data-l10n-id="abbr-choice-keep" />
+          <html:option value="upper" data-l10n-id="abbr-choice-upper" />
+          <html:option value="lower" data-l10n-id="abbr-choice-lower" />
+          <html:option value="title" data-l10n-id="abbr-choice-title" />
+          <html:option
+            value="initials"
+            data-l10n-id="abbr-choice-initials"
+          /> </html:select
+      ></hbox>
+      <checkbox
+        preference="rule.require-journal-abbr.tagSource"
+        data-l10n-id="abbr-tag-source"
+        native="true"
+      />
+      <checkbox
+        id="__addonRef__-abbr-infer"
+        data-l10n-id="rule-require-journal-abbr-option-infer"
+        preference="rule.require-journal-abbr.infer"
+        native="true"
+      />
+      <checkbox
+        data-l10n-id="rule-require-journal-abbr-option-with-dots"
+        preference="rule.require-journal-abbr.withDots"
+        native="true"
+      />
+      <hbox align="center">
+        <label data-l10n-id="rule-require-journal-abbr-option-usefull" />
+        <checkbox
+          id="__addonRef__-abbr-usefull-en"
+          data-l10n-id="rule-require-journal-abbr-option-usefull-en"
+          preference="rule.require-journal-abbr.usefull"
+          native="true"
+        />
+        <checkbox
+          id="__addonRef__-abbr-usefull-zh"
+          data-l10n-id="rule-require-journal-abbr-option-usefull-zh"
+          preference="rule.require-journal-abbr.usefullZh"
+          native="true"
+        />
+      </hbox>
+
+      <!-- 自定义缩写文件 -->
+      <hbox align="center">
+        <label
+          data-l10n-id="rule-require-journal-abbr-option-custom-data-label"
+        />
+        <html:input
+          style="flex: 1"
+          type="text"
+          readonly="true"
+          size="50"
+          id="__addonRef__-abbr-custom-path"
+          data-l10n-id="rule-require-journal-abbr-option-choose-custom-abbr-data-input"
+          preference="rule.require-journal-abbr.customDataPath"
+        />
+        <button
+          data-l10n-id="rule-require-journal-abbr-option-choose-custom-abbr-data-button"
+          id="__addonRef__-abbr-choose-custom-data-button"
+          native="true"
+        />
+      </hbox>
+      <description
+        data-l10n-id="rule-require-journal-abbr-option-custom-data-desc"
+        class="metaref-pref-description"
+      />
+    </vbox>
+  </groupbox>
+  <groupbox id="metaref-easyscholar-settings" data-task="journals">
+    <label><html:h2 data-l10n-id="section-article-esi" /></label>
+    <checkbox
+      data-l10n-id="query-on-navigation"
+      preference="insights.queryOnNavigation"
+      native="true"
+    />
+    <vbox class="indented-pref">
+      <label data-l10n-id="easyscholar-key-label" />
+      <html:input
+        type="password"
+        autocomplete="new-password"
+        spellcheck="false"
+        id="metaref-easyscholar-key"
+        preference="easyscholar.secretKey"
+      />
+      <label
+        is="zotero-text-link"
+        class="zotero-text-link"
+        href="https://www.easyscholar.cc/open/apidoc"
+        data-l10n-id="easyscholar-key-link"
+      />
+      <button
+        id="metaref-easyscholar-test"
+        data-l10n-id="easyscholar-test-button"
+        native="true"
+      />
+      <html:span
+        id="metaref-easyscholar-test-status"
+        role="status"
+        aria-live="polite"
+      />
+      <description
+        data-l10n-id="easyscholar-key-description"
+        class="metaref-pref-description"
+      />
+    </vbox>
+    <description
+      data-l10n-id="easyscholar-fields-description"
+      class="metaref-pref-description"
+    />
+    <html:div class="metaref-field-groups">
+      <groupbox>
+        <label><html:h4 data-l10n-id="easyscholar-field-group-rank" /></label>
+        <checkbox
+          data-l10n-id="easyscholar-field-jcr"
+          preference="easyscholar.fields.jcr"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-cas-upgrade"
+          preference="easyscholar.fields.casUpgrade"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-cas-basic"
+          preference="easyscholar.fields.casBasic"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-cas-small"
+          preference="easyscholar.fields.casSmall"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-cas-top"
+          preference="easyscholar.fields.casTop"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-cas-warning"
+          preference="easyscholar.fields.casWarning"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-if"
+          preference="easyscholar.fields.impactFactor"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-if5"
+          preference="easyscholar.fields.impactFactor5Year"
+          native="true"
+        />
+      </groupbox>
+      <groupbox>
+        <label><html:h4 data-l10n-id="easyscholar-field-group-index" /></label>
+        <checkbox
+          data-l10n-id="easyscholar-field-sci"
+          preference="easyscholar.fields.sci"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-ssci"
+          preference="easyscholar.fields.ssci"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-ei"
+          preference="easyscholar.fields.ei"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-ahci"
+          preference="easyscholar.fields.ahci"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-jci"
+          preference="easyscholar.fields.jci"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-esi"
+          preference="easyscholar.fields.esi"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="journal-nature-enabled"
+          preference="insights.natureEnabled"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-ajg"
+          preference="easyscholar.fields.ajg"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-ccf"
+          preference="easyscholar.fields.ccf"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-fms"
+          preference="easyscholar.fields.fms"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-utd24"
+          preference="easyscholar.fields.utd24"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-ft50"
+          preference="easyscholar.fields.ft50"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-cssci"
+          preference="easyscholar.fields.cssci"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-pku"
+          preference="easyscholar.fields.pku"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-cscd"
+          preference="easyscholar.fields.cscd"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-technology-core"
+          preference="easyscholar.fields.technologyCore"
+          native="true"
+        />
+      </groupbox>
+      <groupbox>
+        <label
+          ><html:h4 data-l10n-id="easyscholar-field-group-newsharp"
+        /></label>
+        <checkbox
+          data-l10n-id="easyscholar-field-new-sharp"
+          preference="easyscholar.fields.newSharp"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-new-sharp-top"
+          preference="easyscholar.fields.newSharpTop"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-new-sharp-small"
+          preference="easyscholar.fields.newSharpSmall"
+          native="true"
+        />
+        <checkbox
+          data-l10n-id="easyscholar-field-new-sharp-warning"
+          preference="easyscholar.fields.newSharpWarning"
+          native="true"
+        />
+      </groupbox>
+    </html:div>
+    <html:div class="metaref-field-groups">
+      <groupbox>
+        <label
+          ><html:h4 data-l10n-id="easyscholar-field-group-university"
+        /></label>
+        <html:div id="metaref-easyscholar-university-fields" />
+      </groupbox>
+      <groupbox>
+        <label><html:h4 data-l10n-id="easyscholar-field-group-custom" /></label>
+        <description
+          data-l10n-id="easyscholar-custom-dataset-description"
+          class="metaref-pref-description"
+        />
+        <html:div id="metaref-easyscholar-custom-fields" />
+      </groupbox>
+    </html:div>
+    <groupbox
+      ><label><html:h4 data-l10n-id="easyscholar-supplemental-group" /></label
+      ><description
+        data-l10n-id="easyscholar-supplemental-description"
+        class="metaref-pref-description" /><html:div
+        id="metaref-easyscholar-supplemental-fields"
+    /></groupbox>
+    <description
+      data-l10n-id="easyscholar-extra-description"
+      class="metaref-pref-description"
+    />
+    <checkbox
+      data-l10n-id="easyscholar-write-to-extra"
+      preference="easyscholar.writeToExtra"
+      native="true"
+    />
+    <groupbox>
+      <label><html:h4 data-l10n-id="easyscholar-field-group-columns" /></label>
+      <description
+        data-l10n-id="easyscholar-columns-description"
+        class="metaref-pref-description"
+      />
+      <html:div class="metaref-grid-2" id="metaref-easyscholar-columns" />
+    </groupbox>
+    <checkbox
+      data-l10n-id="insights-show-pane"
+      preference="insights.showPane"
+      native="true"
+    />
+    <description
+      data-l10n-id="insights-description"
+      class="metaref-pref-description"
+    />
+    <vbox class="indented-pref">
+      <hbox align="center">
+        <label data-l10n-id="rule-tool-query-esi-option-format" />
+        <html:input
+          type="text"
+          id="__addonRef__-esi-format"
+          size="20"
+          preference="insights.esiFormat"
+        />
+      </hbox>
+      <checkbox
+        data-l10n-id="easyscholar-update-abbreviation"
+        preference="easyscholar.updateAbbreviation"
+        native="true"
+      /><checkbox
+        data-l10n-id="easyscholar-clear-extra-before-update"
+        preference="easyscholar.clearExtraBeforeUpdate"
+        native="true"
+      /><description
+        data-l10n-id="easyscholar-clear-extra-description"
+        class="metaref-pref-description"
+      />
+      <description
+        data-l10n-id="rule-tool-query-esi-option-format-desc"
+        class="metaref-pref-description"
+      />
+    </vbox>
+    <!-- 期刊卡片分享设置 -->
+
+    <groupbox>
+      <label><html:h3 data-l10n-id="index-source-heading" /></label>
+      <hbox align="center">
+        <label
+          id="metaref-esi-priority-label"
+          data-l10n-id="index-source-esi"
+        />
+        <html:select
+          data-index-policy="esi"
+          aria-labelledby="metaref-esi-priority-label"
+        >
+          <html:option
+            value="api-first"
+            data-l10n-id="index-source-api-first"
+          />
+          <html:option
+            value="local-first"
+            data-l10n-id="index-source-local-first"
+          />
+          <html:option value="api-only" data-l10n-id="index-source-api-only" />
+          <html:option
+            value="local-only"
+            data-l10n-id="index-source-local-only"
+          />
+        </html:select>
+      </hbox>
+      <hbox align="center">
+        <label
+          id="metaref-nature-priority-label"
+          data-l10n-id="index-source-nature"
+        />
+        <html:select
+          data-index-policy="nature"
+          aria-labelledby="metaref-nature-priority-label"
+        >
+          <html:option
+            value="api-first"
+            data-l10n-id="index-source-api-first"
+          />
+          <html:option
+            value="local-first"
+            data-l10n-id="index-source-local-first"
+          />
+          <html:option value="api-only" data-l10n-id="index-source-api-only" />
+          <html:option
+            value="local-only"
+            data-l10n-id="index-source-local-only"
+          />
+        </html:select>
+      </hbox>
+      <description
+        data-l10n-id="index-source-description"
+        class="metaref-pref-description"
+      />
+      <hbox align="center">
+        <label
+          id="metaref-nature-dataset-label"
+          data-l10n-id="index-source-nature-uuid"
+        />
+        <html:input
+          type="text"
+          preference="insights.natureDatasetUUID"
+          aria-labelledby="metaref-nature-dataset-label"
+        />
+      </hbox>
+      <description
+        data-l10n-id="index-source-nature-description"
+        class="metaref-pref-description"
+      />
+    </groupbox>
+    <vbox class="indented-pref" data-journal-database="esi">
+      <!-- 自定义 ESI 数据集 -->
+      <hbox align="center">
+        <label data-l10n-id="rule-tool-query-esi-option-custom-data-label" />
+        <html:input
+          style="flex: 1"
+          type="text"
+          readonly="true"
+          size="50"
+          id="__addonRef__-esi-custom-path"
+          data-l10n-id="rule-tool-query-esi-option-choose-custom-data-input"
+          preference="insights.esiCustomDataPath"
+        />
+        <button
+          data-l10n-id="rule-tool-query-esi-option-choose-custom-data-button"
+          id="__addonRef__-esi-choose-custom-data-button"
+          native="true"
+        />
+      </hbox>
+      <description
+        data-l10n-id="rule-tool-query-esi-option-custom-data-desc"
+        class="metaref-pref-description"
+      />
+      <hbox class="journal-database-actions">
+        <button
+          id="__addonRef__-esi-validate-custom-data-button"
+          data-l10n-id="journal-database-validate"
+          native="true"
+        />
+        <button
+          id="__addonRef__-esi-reload-custom-data-button"
+          data-l10n-id="journal-database-reload"
+          native="true"
+        />
+        <button
+          id="__addonRef__-esi-export-custom-data-button"
+          data-l10n-id="journal-database-export"
+          native="true"
+        />
+      </hbox>
+      <html:div
+        class="journal-database-status"
+        role="status"
+        aria-live="polite"
+      />
+    </vbox>
+    <vbox class="indented-pref" data-journal-database="nature">
+      <label data-l10n-id="journal-database-nature" />
+      <hbox align="center">
+        <html:input
+          style="flex: 1"
+          type="text"
+          readonly="true"
+          size="50"
+          id="__addonRef__-nature-custom-path"
+          preference="insights.natureCustomDataPath"
+          data-l10n-id="journal-database-nature-path"
+        />
+        <button
+          id="__addonRef__-nature-choose-custom-data-button"
+          data-l10n-id="rule-tool-query-esi-option-choose-custom-data-button"
+          native="true"
+        />
+      </hbox>
+      <description
+        data-l10n-id="journal-database-description"
+        class="metaref-pref-description"
+      />
+      <hbox class="journal-database-actions">
+        <button
+          id="__addonRef__-nature-validate-custom-data-button"
+          data-l10n-id="journal-database-validate"
+          native="true"
+        />
+        <button
+          id="__addonRef__-nature-reload-custom-data-button"
+          data-l10n-id="journal-database-reload"
+          native="true"
+        />
+        <button
+          id="__addonRef__-nature-export-custom-data-button"
+          data-l10n-id="journal-database-export"
+          native="true"
+        />
+      </hbox>
+      <html:div
+        class="journal-database-status"
+        role="status"
+        aria-live="polite"
+      />
+    </vbox>
+  </groupbox>
+  <groupbox id="metaref-journal-share-settings" data-task="journals">
+    <label><html:h3 data-l10n-id="insights-share-heading" /></label>
+    <description
+      data-l10n-id="insights-share-description"
+      class="metaref-pref-description"
+    />
+    <hbox align="center">
+      <label
+        id="metaref-insights-share-mode-label"
+        data-l10n-id="insights-share-mode-label"
+      />
+      <html:select
+        id="metaref-insights-share-mode"
+        data-share-setting="mode"
+        aria-labelledby="metaref-insights-share-mode-label"
+      >
+        <html:option value="silent" data-l10n-id="insights-share-mode-silent" />
+        <html:option value="modal" data-l10n-id="insights-share-mode-modal" />
+      </html:select>
+    </hbox>
+    <description
+      data-l10n-id="insights-share-mode-desc"
+      class="metaref-pref-description"
+    />
+    <hbox align="center" id="metaref-insights-share-format-row">
+      <label
+        id="metaref-insights-share-format-label"
+        data-l10n-id="insights-share-format-label"
+      />
+      <html:select
+        id="metaref-insights-share-format"
+        data-share-setting="format"
+        aria-labelledby="metaref-insights-share-format-label"
+      >
+        <html:option value="image" data-l10n-id="insights-share-format-image" />
+        <html:option value="text" data-l10n-id="insights-share-format-text" />
+      </html:select>
+    </hbox>
+    <description
+      data-l10n-id="insights-share-format-desc"
+      class="metaref-pref-description"
+    />
   </groupbox>
 </vbox>

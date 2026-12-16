@@ -1,9 +1,9 @@
 import type { ApplyContext } from "../lint/rule-base";
 import type { MetadataDecision } from "./review-policy";
 import type { TransformedData } from "./tool-update-metadata/services/base-service";
-import { isWritableItem } from "../../utils/item-write-policy";
 import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
+import { isWritableItem } from "../transactions/item-write-policy";
 import { REVIEW_FIELDS } from "./review-policy";
 import { revivalExtra } from "./snapshot-reviver";
 import { applyCrossrefEditorial } from "./tool-update-metadata/applier";

@@ -1,10 +1,10 @@
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { loadCustomAbbreviations } from "../../services/metadata/journal-abbr-rule";
+import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { builtinAbbreviationPath, writeBuiltinAbbreviationFile } from "../../utils/builtin-abbreviation-file";
 import { DataLoader } from "../../utils/data-loader";
 import { getString } from "../../utils/locale";
-import { preferenceLifetime, preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
 import { loadTitleTerms } from "../../utils/title-terms";
 
 export function setupCustomDataFiles(pane: Element) {

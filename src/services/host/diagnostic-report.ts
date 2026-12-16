@@ -1,12 +1,12 @@
-import type { CacheAuditEvent } from "../../utils/cache-audit";
-import type { CacheCategoryInventory } from "../../utils/cache-inventory";
+import type { CacheAuditEvent } from "../storage/cache-audit";
+import type { CacheCategoryInventory } from "../storage/cache-inventory";
 import type { HostCapabilitiesSnapshot } from "./host-capabilities";
 import { version as packageVersion } from "../../../package.json";
 import { resolveAddonHost, resolveZoteroHost } from "../../kernel/host-globals";
-import { readCacheAuditEvents } from "../../utils/cache-audit";
-import { getDetailedCacheInventory } from "../../utils/cache-inventory";
-import { getPref } from "../../utils/prefs";
-import { getServiceCacheStatus } from "../../utils/service-cache-storage";
+import { getPref } from "../preferences/prefs";
+import { readCacheAuditEvents } from "../storage/cache-audit";
+import { getDetailedCacheInventory } from "../storage/cache-inventory";
+import { getServiceCacheStatus } from "../storage/service-cache-storage";
 import { probeHostCapabilities } from "./host-capabilities";
 
 type ServiceCacheStatus = Awaited<ReturnType<typeof getServiceCacheStatus>>;

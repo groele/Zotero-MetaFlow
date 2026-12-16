@@ -1,6 +1,6 @@
-import { requestHEAD } from "../../utils/http";
 import { abortableDelay } from "../../utils/rule-execution";
 import { withThrottle } from "../../utils/throttle";
+import { requestHEAD } from "../network/http";
 
 interface LastModifiedCacheEntry {
   value: string;

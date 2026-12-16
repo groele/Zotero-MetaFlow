@@ -73,7 +73,7 @@ export class UnifiedPrefService {
       return this.prefixOption();
     if (typeof this.prefixOption === "string")
       return this.prefixOption;
-    return resolveAddonHost()?.data?.config?.prefsPrefix || "extensions.zotero.metaref";
+    return resolveAddonHost()?.data?.config?.prefsPrefix || "extensions.zotero.metaflow";
   }
 
   fullKey(key: string): string {
@@ -277,7 +277,7 @@ export class UnifiedPrefService {
 }
 
 const fallbackHostPrefService = new UnifiedPrefService({
-  prefix: () => resolveAddonHost()?.data?.config?.prefsPrefix || "extensions.zotero.metaref",
+  prefix: () => resolveAddonHost()?.data?.config?.prefsPrefix || "extensions.zotero.metaflow",
 });
 
 export function observeHostPrefs(

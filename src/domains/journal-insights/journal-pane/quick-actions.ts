@@ -5,7 +5,7 @@ import {
   extractArxivID,
   extractPreprintDOI,
 } from "../../../services/metadata/preprint-status";
-import { isWritableItem } from "../../../utils/item-write-policy";
+import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
 import { ensureJournalPaneStyles } from "./styles";

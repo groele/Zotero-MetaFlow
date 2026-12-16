@@ -1,6 +1,6 @@
 import { Rules } from "../../services/lint/rule-registry";
-import { preferenceListeners } from "../../utils/preference-listeners";
-import { getPref, setPref } from "../../utils/prefs";
+import { preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { MENU_GROUPS, MENU_SECTIONS } from "./menu";
 
 export function setupMenuSettings(pane: Element) {
