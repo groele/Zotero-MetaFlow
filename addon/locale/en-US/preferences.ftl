@@ -820,3 +820,9 @@ subsystem-enrichment = Online metadata enrichment
 subsystem-journals = Journal ratings and metrics
 subsystem-duplicates = Duplicate management
 subsystem-tools = Batch editing tools
+
+settings-banner-title = Modular scholarly metadata workbench
+settings-banner-desc = Five independent subsystems work together on demand. Select a subsystem pill to jump directly to its configuration; all changes save automatically.
+settings-subsystem-off-notice = This subsystem is currently disabled in Overview. Its settings are preserved but inactive.
+settings-subsystem-enable-btn = Enable now
+settings-footer-note = Zotero MetaFlow · All preference changes are saved automatically to the active profile

@@ -7,6 +7,8 @@ interface MockNode {
   className: string;
   textContent: string;
   open: boolean;
+  hidden: boolean;
+  dataset: Record<string, string>;
   parentElement: MockNode | null;
   children: MockNode[];
   ownerDocument: unknown;
@@ -112,6 +114,8 @@ function createMockElement(tag: string, doc: unknown): MockNode {
     className: "",
     textContent: "",
     open: false,
+    hidden: false,
+    dataset: {},
     parentElement: null,
     children: [],
     ownerDocument: doc,
@@ -271,25 +275,20 @@ describe("settings-tabs horizontal navigation controller", () => {
   it("mounts brand header, 7 horizontal tabs without a second navigation while preserving direct child cards", () => {
     const { pane, rawPane } = buildMockPane();
     setupHorizontalTabs(pane);
-
     expect(rawPane.querySelector(".metaref-header")).not.toBeNull();
     expect(rawPane.querySelector("#metaref-version-badge")?.textContent).toMatch(/^v\d+\.\d+\.\d+/);
     expect(rawPane.querySelector("#metaref-prefs-status")).not.toBeNull();
-
     const tabs = rawPane.querySelectorAll("[data-metaref-tab]");
     expect(tabs.map(t => t.getAttribute("data-metaref-tab"))).toEqual(SETTINGS_TABS.map(t => t.id));
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
-
     const cards = rawPane.querySelectorAll(":scope > .metaref-section-card");
     expect(cards).toHaveLength(12);
     expect(cards.every(c => c.parentElement === rawPane)).toBe(true);
     expect(cards[0].open).toBe(true);
     expect(cards.slice(1).every(c => !c.open)).toBe(true);
-
     const overviewCards = cards.filter(c => c.getAttribute("data-metaref-tab-panel") === "overview");
     expect(overviewCards).toHaveLength(2);
     expect(overviewCards.every(c => !c.hasAttribute("data-tab-hidden"))).toBe(true);
-
     const hiddenCards = cards.filter(c => c.getAttribute("data-metaref-tab-panel") !== "overview");
     expect(hiddenCards).toHaveLength(10);
     expect(hiddenCards.every(c => c.getAttribute("data-tab-hidden") === "true")).toBe(true);
@@ -304,7 +303,7 @@ describe("settings-tabs horizontal navigation controller", () => {
 
     expect(rawPane.getAttribute("data-active-tab")).toBe("journals");
     expect(journalsTab.getAttribute("aria-selected")).toBe("true");
-    expect(rawPane.querySelector("#metaref-overview-banner")).toBeNull();
+    expect(rawPane.querySelector("#metaref-overview-banner")?.hidden).toBe(true);
 
     const cards = rawPane.querySelectorAll(":scope > .metaref-section-card");
     const journalCards = cards.filter(c => c.getAttribute("data-metaref-tab-panel") === "journals");
@@ -332,11 +331,12 @@ describe("settings-tabs horizontal navigation controller", () => {
     expect(rawPane.getAttribute("data-active-tab")).toBe("overview");
   });
 
-  it("uses one navigation and does not claim unconfirmed changes are saved", () => {
+  it("mounts BridgeFlow overview banner and footer without claiming unconfirmed change events are saved", () => {
     const { pane, rawPane } = buildMockPane();
     setupHorizontalTabs(pane);
     expect(rawPane.querySelectorAll("[data-metaref-tab]")).toHaveLength(7);
-    expect(rawPane.querySelector("[data-metaref-jump]")).toBeNull();
+    expect(rawPane.querySelector("#metaref-overview-banner")?.hidden).toBe(false);
+    expect(rawPane.querySelector("#metaref-settings-footer")).not.toBeNull();
     selectSettingsTab(pane, "online");
     expect(rawPane.getAttribute("data-active-tab")).toBe("online");
     rawPane.dispatchEvent({ type: "change", bubbles: true });

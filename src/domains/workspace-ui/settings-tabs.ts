@@ -1,6 +1,14 @@
 import { version } from "../../../package.json";
 import { preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getString } from "../../utils/locale";
+import {
+  buildDisabledSubsystemBanner,
+  buildOverviewBanner,
+  buildSettingsFooter,
+  flashSavedFeedback,
+  setupSaveFeedback,
+  syncBridgeFlowBanners,
+} from "./settings-bridgeflow-ui";
 
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 
@@ -182,6 +190,7 @@ export function selectSettingsTab(
   }
   if (options.userInitiated)
     tabButtons.find(btn => btn.getAttribute("data-metaref-tab") === validTab)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  syncBridgeFlowBanners(pane, validTab);
 }
 
 export function setupHorizontalTabs(pane: Element) {
@@ -192,12 +201,23 @@ export function setupHorizontalTabs(pane: Element) {
 
   const header = buildHeader(doc);
   const tablist = buildTablist(doc);
+  const overviewBanner = buildOverviewBanner(
+    doc,
+    tabId => selectSettingsTab(pane, tabId, { focusTab: false, userInitiated: true }),
+    listen,
+  );
+  const disabledBanner = buildDisabledSubsystemBanner(doc, listen, () => {
+    syncBridgeFlowBanners(pane);
+    flashSavedFeedback(pane);
+  });
 
   const firstChild = pane.firstElementChild;
   if (firstChild)
-    firstChild.before(header, tablist);
+    firstChild.before(header, tablist, overviewBanner, disabledBanner);
   else
-    pane.append(header, tablist);
+    pane.append(header, tablist, overviewBanner, disabledBanner);
+  pane.append(buildSettingsFooter(doc));
+  setupSaveFeedback(pane);
 
   const cards = [...pane.querySelectorAll<HTMLDetailsElement>(":scope > .metaref-section-card")];
   const seenTabPrimary = new Set<SettingsTabId>();

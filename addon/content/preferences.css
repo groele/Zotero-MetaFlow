@@ -326,6 +326,8 @@ groupbox:has(#metaref) > label:first-child {
   --metaref-p-text: var(--fill-primary, light-dark(#1f2328, #eeeeee));
   --metaref-p-muted: var(--fill-secondary, light-dark(#58616c, #bcc1cb));
   --metaref-p-accent: var(--accent-blue, light-dark(#245eb7, #85baff));
+  --metaref-p-banner-bg: color-mix(in srgb, var(--metaref-p-accent) 7%, transparent);
+  --metaref-p-banner-border: color-mix(in srgb, var(--metaref-p-accent) 20%, transparent);
   --metaref-p-border: color-mix(in srgb, currentColor 13%, transparent);
   --metaref-p-divider: color-mix(in srgb, currentColor 11%, transparent);
   --metaref-p-card-bg: color-mix(in srgb, currentColor 2.2%, transparent);
@@ -411,6 +413,11 @@ groupbox:has(#metaref) > label:first-child {
     color 0.16s ease;
 }
 
+#metaref .metaref-status-pill.is-saved {
+  color: light-dark(#15803d, #4ade80);
+  background: light-dark(rgba(21, 128, 61, 0.12), rgba(74, 222, 128, 0.16));
+}
+
 #metaref .metaref-subtitle {
   margin: 4px 0 0;
   color: var(--metaref-p-muted);
@@ -418,10 +425,9 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 #metaref .metaref-tabs {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(max-content, 1fr));
-  overflow-x: auto;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
   width: 100%;
   box-sizing: border-box;
   margin: 0 0 12px;
@@ -430,8 +436,8 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 #metaref .metaref-tab-btn {
+  flex: 0 0 auto;
   min-width: 0;
-  width: 100%;
   text-align: center;
   appearance: none;
   border: 0;
@@ -441,12 +447,10 @@ groupbox:has(#metaref) > label:first-child {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 4px;
+  padding: 7px 10px;
   margin-bottom: -1px;
   cursor: pointer;
   border-radius: 6px 6px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   transition:
     color 0.14s ease,
@@ -466,9 +470,136 @@ groupbox:has(#metaref) > label:first-child {
   background: color-mix(in srgb, var(--metaref-p-accent) 8%, transparent);
 }
 
+#metaref .metaref-tab-btn[data-subsystem-off="true"] {
+  opacity: 0.56;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
 #metaref .metaref-tab-btn:focus-visible {
   outline: 2px solid var(--metaref-p-accent);
   outline-offset: -2px;
+}
+
+/* BridgeFlow-style Overview Banner & Quick Subsystem Pills */
+#metaref .metaref-banner {
+  padding: 12px 16px;
+  margin: 0 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--metaref-p-banner-border);
+  background: var(--metaref-p-banner-bg);
+}
+
+#metaref .metaref-banner[hidden] {
+  display: none !important;
+}
+
+#metaref .metaref-banner-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--metaref-p-text);
+  margin-bottom: 3px;
+}
+
+#metaref .metaref-banner-desc {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--metaref-p-muted);
+}
+
+#metaref .metaref-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#metaref .metaref-step {
+  appearance: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--metaref-p-accent) 13%, transparent);
+  color: var(--metaref-p-accent);
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    opacity 0.14s ease,
+    transform 0.1s ease;
+}
+
+#metaref .metaref-step:hover {
+  background: color-mix(in srgb, var(--metaref-p-accent) 20%, transparent);
+  border-color: color-mix(in srgb, var(--metaref-p-accent) 36%, transparent);
+}
+
+#metaref .metaref-step:active {
+  transform: scale(0.97);
+}
+
+#metaref .metaref-step[data-subsystem-off="true"] {
+  opacity: 0.56;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: var(--metaref-p-muted);
+  border-color: var(--metaref-p-border);
+}
+
+/* BridgeFlow-style Disabled Subsystem Notice Banner */
+#metaref .metaref-disabled-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  margin: 0 0 10px;
+  border-radius: 8px;
+  border: 1px solid light-dark(#fde68a, rgba(251, 191, 36, 0.3));
+  background: light-dark(#fefce8, rgba(251, 191, 36, 0.1));
+  color: light-dark(#854d0e, #fcd34d);
+  font-size: 13px;
+}
+
+#metaref .metaref-disabled-banner[hidden] {
+  display: none !important;
+}
+
+#metaref .metaref-enable-sub-btn {
+  appearance: none;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  border: 1px solid light-dark(rgba(133, 77, 14, 0.32), rgba(252, 211, 77, 0.36));
+  background: light-dark(#ffffff, rgba(251, 191, 36, 0.16));
+  color: light-dark(#854d0e, #fde68a);
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+#metaref .metaref-enable-sub-btn:hover {
+  background: light-dark(#fef3c7, rgba(251, 191, 36, 0.24));
+}
+
+/* Card Focus Accent & Subtle Footer */
+#metaref .metaref-section-card:focus-within {
+  border-color: color-mix(in srgb, var(--metaref-p-accent) 26%, var(--metaref-p-border));
+}
+
+#metaref .metaref-settings-footer {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--metaref-p-divider);
+  color: var(--metaref-p-muted);
+  font-size: 12px;
 }
 
 #metaref label,

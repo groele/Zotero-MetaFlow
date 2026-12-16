@@ -820,3 +820,9 @@ subsystem-enrichment = 在线元数据更新
 subsystem-journals = 期刊评价与指标
 subsystem-duplicates = 重复条目治理
 subsystem-tools = 批量编辑工具
+
+settings-banner-title = 模块化科研元数据工作台
+settings-banner-desc = 五大子系统独立开关、按需协作。点击下方胶囊可快速直达对应配置页，所有修改自动保存并即时生效。
+settings-subsystem-off-notice = 当前子系统已在总览中停用，以下配置项已保留但暂不执行。
+settings-subsystem-enable-btn = 立即启用
+settings-footer-note = Zotero MetaFlow · 所有设置变更自动持久化至当前配置档案

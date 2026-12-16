@@ -95,7 +95,9 @@ describe("metadata workflow in Zotero", function () {
       const originalAutoCheck = Zotero.Prefs.get(`${prefix}.lint.onAdded`, true) as boolean;
       assert.isNotNull(autoCheck, "automatic processing has a visible setting control");
       assert.isNotNull(groupAutoCheck, "group-library processing has its own dependent control");
-      assert.include(autoCheck.closest("label")!.textContent!, config.addonName, "the setting uses the plugin feature prefix");
+      const autoLabelText = autoCheck.closest("label")!.textContent!.trim();
+      assert.isNotEmpty(autoLabelText, "the automatic processing setting has a localized label");
+      assert.notInclude(autoLabelText, "lint-on-item-added", "the label is localized rather than a raw key");
       autoCheck.checked = false;
       autoCheck.dispatchEvent(new win.Event("command", { bubbles: true }));
       assert.isFalse(Zotero.Prefs.get(`${prefix}.lint.onAdded`, true), "turning the switch off persists immediately");

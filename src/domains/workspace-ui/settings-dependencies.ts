@@ -1,6 +1,7 @@
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getPref } from "../../services/preferences/prefs";
+import { syncBridgeFlowBanners } from "./settings-bridgeflow-ui";
 
 export function setupDependencies(pane: Element) {
   const listen = preferenceListeners(pane);
@@ -43,8 +44,16 @@ export function setupDependencies(pane: Element) {
       }
     }
     if (auto) {
-      for (const step of importSteps)
-        step.disabled = !auto.checked;
+      const stepSubsystems: Record<string, string> = {
+        "workflow.formatOnAdded": "normalization",
+        "metadata.autoUpdateOnAdded": "enrichment",
+        "easyscholar.autoUpdateOnAdded": "journals",
+      };
+      for (const step of importSteps) {
+        const sub = stepSubsystems[key(step)];
+        const subOff = Boolean(sub && getPref((`subsystem.${sub}`) as any) === false);
+        step.disabled = !auto.checked || subOff;
+      }
     }
     if (tldrParent && tldrChild)
       tldrChild.disabled = !tldrParent.checked;
@@ -71,6 +80,15 @@ export function setupDependencies(pane: Element) {
         body.dataset.disabled = String(off);
       }
     }
+    for (const tabBtn of pane.querySelectorAll<HTMLElement>("[data-metaref-tab]")) {
+      const tabId = tabBtn.getAttribute("data-metaref-tab") || "";
+      const subsystem = tasks[tabId];
+      if (subsystem) {
+        const off = getPref((`subsystem.${subsystem}`) as any) === false;
+        tabBtn.dataset.subsystemOff = String(off);
+      }
+    }
+    syncBridgeFlowBanners(pane);
     for (const control of controls)
       control.closest(".metaref-check-option, .subordinate-row")?.classList.toggle("is-disabled", control.disabled);
     for (const custom of pane.querySelectorAll<HTMLInputElement>(".metaref-check-option > input"))

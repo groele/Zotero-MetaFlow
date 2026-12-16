@@ -12,7 +12,7 @@ Target: Developed and perfected based on Zotero 10, forward-looking for future v
 
 The maintained MetaFlow source is the repository root, on local `main` tracking `origin/main`. `.scaffold/` contains ignored build and test artifacts, not another maintained checkout. The historical workspace and nested publishing worktree were compared, their useful HTTP regression tests were retained, and the old workspace was archived outside the project. GitHub keeps only `main` after integration and cleanup; remove temporary development branches when their useful changes are integrated. See [`docs/repository-mainline.md`](docs/repository-mainline.md) and [`docs/workspace-consolidation-2026-10-19.md`](docs/workspace-consolidation-2026-10-19.md) for the source layout and comparison evidence.
 
-Zotero 11 / Firefox 153 migration work is tracked in `docs/zotero11-compatibility.md`. The manifest and update metadata use `strict_max_version: 12.*` as requested. Zotero 11 and 12 compatibility is covered in development and build configurations; rerun isolated tests after host changes. Internal `metaref` resources, `Zotero.MetaRef`, and `extensions.zotero.metaref` preferences are retained for settings continuity. Set `METAREF_TEST_PLATFORM=153` or `140` to assert the runtime platform during isolated E2E tests.
+Zotero 11 / Firefox 153 migration work is tracked in `docs/zotero11-compatibility.md`. The manifest and update metadata use `strict_max_version: 12.*` as requested. Zotero 11 and 12 compatibility is covered in development and build configurations; rerun isolated tests after host changes. Starting in v18.0.0, preferences use the `extensions.zotero.metaflow` namespace and caches use `metaflow-data` under the Zotero profile directory (previous `extensions.zotero.metaref` data is not imported; see `docs/subsystems.md`). Set `METAREF_TEST_PLATFORM=153` or `140` to assert the runtime platform during isolated E2E tests.
 
 ## Commands
 
@@ -28,7 +28,7 @@ pnpm lint:fix            # eslint . --fix && autocorrect --fix
 pnpm test                 # unit (vitest) then e2e (zotero-plugin test)
 pnpm test:unit            # Run vitest unit tests (files matching **/*.test.ts)
 pnpm test:e2e             # Build production XPI, run live Zotero tests, then install and validate the XPI
-pnpm run guard            # Run 28 architecture guard assertions
+pnpm run guard            # Run 29 architecture guard assertions
 pnpm run smoke:host       # Verify real Zotero omni.ja host contracts without launching GUI
 pnpm run smoke:launch     # Launch isolated headless Zotero (-headless -no-remote) to verify live startup & cleanup
 pnpm coverage             # vitest run --coverage (covers src/domains/ and src/services/)
@@ -37,7 +37,7 @@ pnpm update-data          # refresh built-in journal-abbr / related data (git su
 pnpm release              # zotero-plugin release (version bump + GitHub release in CI)
 ```
 
-Run a single unit test: `pnpm exec vitest run src/domains/lint-engine/rules/no-extra-zeros.test.ts` (or `vitest -t "<test name>"`).
+Run a single unit test: `pnpm exec vitest run src/domains/metadata-normalization/rules/no-extra-zeros.test.ts` (or `vitest -t "<test name>"`).
 
 Before running `pnpm start`, copy `.env.example` to `.env` and set `ZOTERO_PLUGIN_ZOTERO_BIN_PATH` and `ZOTERO_PLUGIN_PROFILE_PATH`. On Windows escape path separators with `\\`.
 
@@ -52,17 +52,21 @@ Two test tiers exist because plugin code depends on the Zotero global runtime:
 
 ### Five-Layer Microkernel Architecture (Aligned with Zotero BridgeFlow)
 
-MetaFlow adopts the same unidirectional five-layer architecture as `Zotero-BridgeFlow`, guarded by 28 automated checks in `scripts/architecture-guard.mjs`:
+MetaFlow adopts the same unidirectional five-layer architecture as `Zotero-BridgeFlow`, guarded by 29 automated checks in `scripts/architecture-guard.mjs`:
 
-1. **Bootstrap & Entry (`addon/bootstrap.js`, `src/index.ts`, `src/addon.ts`, `src/hooks.ts`, `src/api.ts`)**: `Addon` instantiates `PluginKernel`, `ServiceContainer`, 4 `DomainModule`s (`workspace-ui`, `journal-insights`, `review-duplicates`, `lint-engine`), and 2 `BridgeModule`s (`item-sync`, `automatic-ingest`). `src/hooks.ts` delegates Zotero lifecycle callbacks (`onStartup`, `onMainWindowLoad`, `onMainWindowUnload`, `onShutdown`, `onNotify`, `onRefreshJournal`) to the kernel and domain ports.
+1. **Bootstrap & Entry (`addon/bootstrap.js`, `src/index.ts`, `src/addon.ts`, `src/hooks.ts`, `src/api.ts`, `src/rule-catalog.ts`)**: `Addon` instantiates `PluginKernel`, `ServiceContainer`, domain modules, and `BridgeModule`s (`item-sync`, `automatic-ingest`). `src/hooks.ts` delegates Zotero lifecycle callbacks (`onStartup`, `onMainWindowLoad`, `onMainWindowUnload`, `onShutdown`, `onNotify`, `onRefreshJournal`) to the kernel and domain ports.
 2. **Microkernel (`src/kernel/`)**: Zero external domain/service dependencies. Houses `PluginKernel` (with `revive()` and concurrent window load deduplication), `DisposableStack` / `AsyncDisposableStack`, `TypedEventBus` (`MetaFlowEventMap`), `DomainPortRegistry`, `CommandRegistry`, `NativeRuntime` (WeakMap-safe prototype patch chains), `UnifiedNotifierHub`, and `UnifiedPrefService` / `observeHostPrefs()`.
-3. **Shared Services & Host Anti-Corruption Layer (`src/services/`, `src/utils/`)**: Houses `CacheCoordinatorService`, `ServiceContainer`, `notifier.ts`, `src/services/host/` (`host-capabilities.ts`, `collection-tree-adapter.ts`, `preference-pane-adapter.ts`), `src/services/lint/` (`rule-base.ts`, `rule-registry.ts`, `runner.ts` + `runner/*`, `reporter.ts`, `progress-ui.ts`, `completion-notice.ts`, `batch-feedback.ts`, `batch-undo.ts`), `src/services/metadata/` (scholarly metadata providers, preprint/snapshot status, TL;DR, ISSN resolver, review policy/inspector), and `src/services/duplicates/non-duplicates.ts`. All host prototype patches and internal property accesses are fenced inside `src/services/host/` and verified via `pnpm run smoke:host` and `pnpm run smoke:launch`.
-4. **Isolated Domains (`src/domains/`)**: Four cohesive domain packages owning 100% of domain implementations and registering narrow ports (`WorkspaceUiPort`, `JournalInsightsPort`, `ReviewDuplicatesPort`, `LintEnginePort`):
-   - `src/domains/workspace-ui/`: preferences pane controllers (`preference.ts`, `settings-*.ts`, `workflow-settings.ts`, `cache-settings.ts`, `custom-data-settings.ts`, `journal-database-settings.ts`, `tool-center.ts`), `menu.ts`, `shortcuts.ts`, `rich-text.ts`, `title-editor.ts`, `item-info-row.ts`, `tldr-migration.ts`.
-   - `src/domains/journal-insights/`: `journal-pane/*` and `item-tree.ts`.
-   - `src/domains/review-duplicates/`: `review/*`, `duplicate-stats.ts`, `native-duplicate-pane.ts`, and `duplicate-settings.ts`.
-   - `src/domains/lint-engine/`: 35 rule modules in `rules/*`, `batch-dispatch.ts`, `core-workflow.ts`, and `item-diagnostics.ts`.
-     Cross-domain direct imports are strictly forbidden (`0` allowed); `src/modules/` retains only 7 single-line `export *` shims for external E2E specs and build scripts (never imported from `src/`).
+3. **Shared Services & Host Anti-Corruption Layer (`src/services/`, `src/utils/`)**: Houses `CacheCoordinatorService`, `ServiceContainer`, `notifier.ts`, `src/services/host/` (`host-capabilities.ts`, `collection-tree-adapter.ts`, `preference-pane-adapter.ts`), `src/services/lint/` (`rule-base.ts`, `rule-registry.ts`, `runner.ts` + `runner/*`, `reporter.ts`, `progress-ui.ts`, `completion-notice.ts`, `batch-feedback.ts`, `batch-undo.ts`), `src/services/metadata/`, `src/services/journals/`, `src/services/preferences/` (`preference-defaults.ts`, `subsystems.ts`, `prefs.ts`), and `src/services/duplicates/non-duplicates.ts`. All host prototype patches and internal property accesses are fenced inside `src/services/host/` and verified via `pnpm run smoke:host` and `pnpm run smoke:launch`.
+4. **Isolated Domains (`src/domains/`) & Workflows (`src/workflows/`)**: Eight cohesive domain packages plus runtime workflow orchestration (`workflows/planning`, `workflows/execution`, `workflows/automatic`):
+   - `src/domains/metadata-normalization/`: local offline field normalization rules.
+   - `src/domains/metadata-enrichment/`: remote identifier and web enrichment rules.
+   - `src/domains/journal-insights/`: `journal-pane/*`, `item-tree.ts`, and journal metric lookup rules.
+   - `src/domains/duplicate-management/`: `review/*`, `duplicate-stats.ts`, `native-duplicate-pane.ts`, and `duplicate-settings.ts`.
+   - `src/domains/item-governance/`: attachment role/renaming, item type, entity, and library maintenance commands.
+   - `src/domains/editing-tools/`: editing commands and CSL tools.
+   - `src/domains/workspace-ui/`: preferences pane controllers (`preference.ts`, `settings-*.ts`, `workflow-settings.ts`, `custom-data-settings.ts`, `journal-database-settings.ts`, `tool-center.ts`), `menu.ts`, `shortcuts.ts`, `rich-text.ts`, `title-editor.ts`, `item-info-row.ts`, `tldr-migration.ts`, and `actions-pane*.ts`.
+   - `src/domains/data-maintenance/`: cache cleanup, directory and path reset, and audit UI.
+     Cross-domain direct imports are strictly forbidden (`0` allowed); rules are assembled centrally in `src/rule-catalog.ts` (see `docs/subsystems.md`).
 5. **Pure Bridges (`src/bridges/`)**: `ItemSyncBridge` and `AutomaticIngestBridge` depend exclusively on `src/kernel/` and `src/services/`, coordinating cross-domain reactions via `DomainPortRegistry` and `TypedEventBus` with `requires` domain lifecycle coupling.
 
 ### Lifecycle: Bootstrap → sandbox globals → hooks
@@ -78,7 +82,7 @@ Prefer changing behavior through rules/runner/hooks rather than bootstrap.
 
 ### Rule system (the core abstraction)
 
-Everything the plugin does is expressed as a **Rule**. Standard/tool rules live in `src/domains/lint-engine/rules/` (with shared cross-domain metadata rules in `src/services/metadata/`) and are defined with `defineRule()` from `src/services/lint/rule-base.ts`. A rule declares:
+Everything the plugin does is expressed as a **Rule**. Standard/tool rules live across `src/domains/{metadata-normalization,metadata-enrichment,journal-insights,duplicate-management,item-governance,editing-tools}/rules/` (assembled by `src/rule-catalog.ts`) and are defined with `defineRule()` from `src/services/lint/rule-base.ts`. A rule declares:
 
 - `id` — kebab-case, following `<category>-<target>-<attribute>` (see CONTRIBUTING.md for the naming taxonomy). `category` ∈ `no` | `require` | `correct` | `tool`.
 - `scope` — `"item"` (operates on whole item) or `"field"` (operates on one field; requires `targetItemField`). `"tag"`/`"attachment"` are declared but unimplemented.
@@ -90,7 +94,7 @@ Everything the plugin does is expressed as a **Rule**. Standard/tool rules live 
 
 ### Rule registration
 
-`src/domains/lint-engine/rules/index.ts` holds the `register` array — **order in this array is execution order** — and registers it into `src/services/lint/rule-registry.ts` (`Rules`). The `Rules` class exposes `getAll()`, `getStandard()` (non-tool), `getEnabledStandard()` (filtered by `getPref('rule.${id}')`), `getTool()`, `getByID()`, `getByType()`. To add a rule: copy `_template.ts`, implement it, import + add it to `register` at the correct position, then add prefs in `addon/prefs.js` and l10n in `addon/locale/**/rules.ftl` as needed.
+`src/rule-catalog.ts` holds the `register` array — **order in this array is execution order** — and registers it into `src/services/lint/rule-registry.ts` (`Rules`). The `Rules` class exposes `getAll()`, `getStandard()` (non-tool), `getEnabledStandard()` (filtered by `getPref('rule.${id}')`), `getTool()`, `getByID()`, `getByType()`. To add a rule: implement it in the matching domain `rules/` folder, import + add it to `register` at the correct position in `src/rule-catalog.ts`, then add prefs in `addon/prefs.js` + `src/services/preferences/preference-defaults.ts` and l10n in `addon/locale/**/rules.ftl` as needed.
 
 Rule IDs are the source of truth for the `ID` type: `zotero-plugin.config.ts`'s `build:bundle` hook imports the registered rules and generates `typings/rules.d.ts` (an `ID` union of all rule ids) at build time. New rules won't be in the `ID` type until a build regenerates that file (`defineRule` accepts a `string` id to suppress the type error meanwhile).
 

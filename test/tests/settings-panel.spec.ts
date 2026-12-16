@@ -217,7 +217,10 @@ describe("settings panel layout and validation in Zotero", function () {
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-version-badge"));
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-prefs-status"));
     assert.lengthOf(pane.querySelectorAll(".metaref-tabs .metaref-tab-btn[data-metaref-tab]"), 7);
-    assert.isNull(pane.querySelector("#metaref-overview-banner"));
+    assert.isNotNull(pane.querySelector("#metaref-overview-banner"));
+    assert.lengthOf(pane.querySelectorAll("#metaref-overview-banner .metaref-step[data-metaref-jump]"), 5);
+    assert.isNotNull(pane.querySelector("#metaref-disabled-subsystem-banner"));
+    assert.isNotNull(pane.querySelector("#metaref-settings-footer"));
     assert.isNotNull(sections[0].querySelector(":scope > summary [data-l10n-id$='subsystems-heading']"));
     assert.isNotNull(sections[2].querySelector(":scope > summary [data-l10n-id$='core-workflows-heading']"));
     assert.lengthOf(pane.querySelectorAll("checkbox[preference]"), 0, "all preference checkboxes use the same visible native control");
