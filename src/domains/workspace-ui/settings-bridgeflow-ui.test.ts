@@ -114,7 +114,7 @@ describe("settings-bridgeflow-ui", () => {
     expect(disabledBanner.hidden).toBe(true);
 
     const pills = pane.querySelectorAll(".metaref-step[data-metaref-subsystem]");
-    expect(pills).toHaveLength(5);
+    expect(pills).toHaveLength(6);
     const journalsPill = pills.find((p: any) => p.getAttribute("data-metaref-subsystem") === "journals");
     expect(journalsPill.dataset.subsystemOff).toBe("true");
     journalsPill.click();

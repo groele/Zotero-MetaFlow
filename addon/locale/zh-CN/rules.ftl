@@ -687,3 +687,57 @@ reproducibility-status-mixed = 复现结果混合
 reproducibility-status-original-study = 原始研究
 reproducibility-status-unknown = 已收录记录
 reproducibility-view-flora = 查看 FLoRA 详情
+
+## tool-disambiguate-creators
+rule-tool-disambiguate-creators =
+    .label = 作者姓名消歧与变体统一
+rule-tool-disambiguate-creators-menu-item =
+    .label = 规范化与消歧作者姓名
+
+## tool-check-submission-compliance
+rule-tool-check-submission-compliance =
+    .label = 投稿前元数据合规预检（按预设方案）
+rule-tool-check-submission-compliance-menu-item =
+    .label = 投稿前合规缺失预检
+
+## tool-normalize-tags
+rule-tool-normalize-tags =
+    .label = 标签与关键词规范化治理
+rule-tool-normalize-tags-menu-item =
+    .label = 规范化与合并标签
+
+## tool-audit-integrity-risks
+rule-tool-audit-integrity-risks =
+    .label = 学术诚信与风险引用核验（撤稿 / 勘误 / 预警）
+rule-tool-audit-integrity-risks-menu-item =
+    .label = 核验撤稿与学术诚信风险
+
+## tool-enrich-oa-grants
+rule-tool-enrich-oa-grants =
+    .label = 补全开放获取（OA）状态与基金资助信息
+rule-tool-enrich-oa-grants-menu-item =
+    .label = 补全 OA 链接与基金资助
+
+## tool-audit-attachment-hygiene
+rule-tool-audit-attachment-hygiene =
+    .label = 附件去重、断链与残缺条目离线体检
+rule-tool-audit-attachment-hygiene-menu-item =
+    .label = 体检重复附件、断链与残缺条目
+
+## tool-replace-published-pdf
+rule-tool-replace-published-pdf =
+    .label = 正式版 PDF 智能替换与批注迁移评估
+rule-tool-replace-published-pdf-menu-item =
+    .label = 获取正式版 PDF 并评估批注迁移
+
+## tool-download-supplementary
+rule-tool-download-supplementary =
+    .label = 一键获取补充材料（SI）
+rule-tool-download-supplementary-menu-item =
+    .label = 一键获取补充材料（SI）
+
+## tool-extract-publication-timeline
+rule-tool-extract-publication-timeline =
+    .label = 提取论文投稿与出版日期历程
+rule-tool-extract-publication-timeline-menu-item =
+    .label = 提取投稿与出版日期

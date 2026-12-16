@@ -334,7 +334,7 @@ describe("settings-tabs horizontal navigation controller", () => {
   it("mounts BridgeFlow overview banner and footer without claiming unconfirmed change events are saved", () => {
     const { pane, rawPane } = buildMockPane();
     setupHorizontalTabs(pane);
-    expect(rawPane.querySelectorAll("[data-metaref-tab]")).toHaveLength(7);
+    expect(rawPane.querySelectorAll("[data-metaref-tab]")).toHaveLength(8);
     expect(rawPane.querySelector("#metaref-overview-banner")?.hidden).toBe(false);
     expect(rawPane.querySelector("#metaref-settings-footer")).not.toBeNull();
     selectSettingsTab(pane, "online");

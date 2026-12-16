@@ -47,9 +47,9 @@ interface RuleBase<Option = object> {
   /**
    * The type of the rule.
    *
-   * Tag and attachment scopes are not part of the public rule type.
+   * Attachment scope is not part of the public rule type.
    */
-  scope: "field" | "item";
+  scope: "field" | "item" | "tag";
   /**
    * Whether the rule is a tool.
    *
@@ -123,7 +123,7 @@ interface RuleBase<Option = object> {
 }
 
 interface RuleForRegularItem<Option = object> extends RuleBase<Option> {
-  scope: "item" | "field";
+  scope: "item" | "field" | "tag";
   /**
    * The target item types of the rule.
    */
@@ -136,6 +136,10 @@ interface RuleForRegularItem<Option = object> extends RuleBase<Option> {
 
 export interface RuleForRegularItemScopeItem<Option = object> extends RuleForRegularItem<Option> {
   scope: "item";
+}
+
+export interface RuleForRegularItemScopeTag<Option = object> extends RuleForRegularItem<Option> {
+  scope: "tag";
 }
 
 export interface RuleForRegularScopeField<Option = object> extends RuleForRegularItem<Option> {
@@ -172,6 +176,7 @@ export interface RuleForRegularScopeField<Option = object> extends RuleForRegula
 
 export type Rule<Option = object>
   = | RuleForRegularItemScopeItem<Option>
+    | RuleForRegularItemScopeTag<Option>
     | RuleForRegularScopeField<Option>;
 
 // We overide id's type to string, so that

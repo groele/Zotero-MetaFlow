@@ -28,7 +28,7 @@ describe("runner module boundaries", () => {
     expect(groups.filter(group => group.includes("data-task=\"rules\""))).toHaveLength(12);
     expect(groups[0]).toContain("data-task=\"overview\"");
     for (const group of groups)
-      expect(group).toMatch(/data-task="(?:overview|rules|online|journals|maintenance|duplicates|tools)"/);
+      expect(group).toMatch(/data-task="(?:overview|rules|online|journals|maintenance|duplicates|timeline|tools)"/);
     expect(template).not.toContain("<html:details");
   });
 });

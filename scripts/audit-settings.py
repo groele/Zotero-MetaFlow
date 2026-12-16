@@ -42,7 +42,6 @@ def audit(root: Path):
             return {"kind": "direct", "references": readers[key]}
         for prefix, reference in [
             ("easyscholar.fields.", "src/services/metadata/easyscholar-rule.ts"),
-            ("easyscholar.columns.", "src/domains/journal-insights/item-tree.ts"),
             ("menu.", "src/domains/workspace-ui/menu.ts"),
             ("shortcut.", "src/domains/workspace-ui/shortcuts.ts"),
         ]:

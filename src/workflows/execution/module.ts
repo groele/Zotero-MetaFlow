@@ -8,6 +8,7 @@ import { getJournalInsights } from "../../services/journals/journal-insights";
 import { hasEnabledJournalMetrics } from "../../services/journals/journal-permissions";
 import { clearSemanticScholarCache } from "../../services/metadata/tool-update-metadata/services/semantic-scholar-service";
 import { getPref } from "../../services/preferences/prefs";
+import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { logger } from "../../utils/logger";
 import { AutomaticItems } from "../automatic/automatic-items";
@@ -247,6 +248,8 @@ export class LintEngineDomainModule implements DomainModule {
         && getPref("lint.onAdded")
         && !workflow.stages.some(stage => stage.status === "cancelled")
       ) {
+        if (isSubsystemEnabled("timeline") && getPref("timeline.autoExtractOnAdded" as any, false) === true)
+          await dispatchLintInBatch("tool-extract-publication-timeline", items, { automatic: true });
         await reviewPort?.processImportedDuplicates(items);
       }
     }

@@ -26,6 +26,9 @@ export function setupCustomDataFiles(pane: Element) {
       const displayPath = String(getPref(key as any, "")) || (kind === "abbr" ? builtinAbbreviationPath() : "");
       input.value = displayPath;
       input.title = displayPath;
+      const resetButton = row.querySelector<HTMLButtonElement>("button[data-reset-path='true']");
+      if (resetButton && !row.hasAttribute("data-busy"))
+        resetButton.disabled = input.disabled || !getPref(key as any);
     };
     syncPath();
     listen(input, "syncfrompreference", () => {
@@ -35,7 +38,8 @@ export function setupCustomDataFiles(pane: Element) {
       });
     });
     if (kind === "abbr") {
-      const builtin = doc.createXULElement("button");
+      const builtin = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
+      builtin.type = "button";
       builtin.id = "metaref-abbr-use-builtin-button";
       doc.l10n!.setAttributes(builtin, "metaref-settings-abbr-use-builtin");
       button.before(builtin);
@@ -70,7 +74,11 @@ export function setupCustomDataFiles(pane: Element) {
           buttons.forEach(button => button.disabled = input.disabled || (button.dataset.resetPath === "true" && !getPref(key as any)));
         }
       };
-      listen(builtin, "command", () => refreshBuiltin(true));
+      const onUseBuiltin = () => {
+        void refreshBuiltin(true);
+      };
+      listen(builtin, "click", onUseBuiltin);
+      listen(builtin, "command", onUseBuiltin);
       void refreshBuiltin(false);
     }
     listen(pane, "metaref-preferences-synced", syncPath);

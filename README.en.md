@@ -1,16 +1,16 @@
 # Zotero MetaFlow
 
-**18.0.0** · Seven settings tabs, explicit network controls and isolated storage. Upgrades start with fresh defaults and do not import prior credentials or caches.
+**18.1.0** · Six subsystems and eight settings tabs, featuring Publication Timeline extraction, Overview online/offline workflow toggles, 4-layer Supplementary Material downloader, published PDF replacement, offline attachment hygiene audit, and zero-XUL modernized settings UI.
 
 > **Clean, trustworthy, searchable metadata — for every item in your library.**
 
 _Connect each step of research._
 
-`71 governance rules` · `29 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
+`80 governance rules` · `30 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.0.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.1.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)

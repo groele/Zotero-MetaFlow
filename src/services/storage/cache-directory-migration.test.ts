@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.stubGlobal("PathUtils", { join: path.posix.join, normalize: path.posix.normalize, parent: (p: string) => p === "/" ? null : path.posix.dirname(p) });
   vi.stubGlobal("IOUtils", {
     exists: async (p: string) => files.has(p),
-    stat: async (p: string) => ({ type: links.has(p) ? "other" : files.has(p) ? "regular" : ["api-cache.json", "api-responses-v1.json", "operation-history-v1.json", "journal-rankings.json", "operation-history.json", "cache-audit.json"].some(name => path.posix.basename(p).startsWith(name)) ? (() => { throw new DOMException("", "NotFoundError"); })() : "directory", size: files.get(p)?.length || 0 }),
+    stat: async (p: string) => ({ type: links.has(p) ? "other" : files.has(p) ? "regular" : ["api-cache.json", "api-responses-v1.json", "operation-history-v1.json", "journal-rankings.json", "operation-history.json", "cache-audit.json", "publication-timeline.json"].some(name => path.posix.basename(p).startsWith(name)) ? (() => { throw new DOMException("", "NotFoundError"); })() : "directory", size: files.get(p)?.length || 0 }),
     getFile: async (p: string) => ({ path: p, normalize() {}, isSymlink: () => links.has(p) }),
     readJSON: async (p: string) => JSON.parse(files.get(p)!),
     writeJSON: async (p: string, value: unknown) => files.set(p, JSON.stringify(value)),

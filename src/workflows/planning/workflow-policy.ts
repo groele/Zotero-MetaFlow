@@ -12,6 +12,6 @@ export function commandPrimary(key: string, compact: boolean, configured: boolea
 }
 
 export function ruleSupportsItems(rule: { scope: string; targetItemTypes?: readonly string[]; ignoreItemTypes?: readonly string[] }, items: { itemType: string }[]): boolean {
-  return (rule.scope === "item" || rule.scope === "field")
+  return (rule.scope === "item" || rule.scope === "field" || rule.scope === "tag")
     && items.some(item => (!rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType)) && !rule.ignoreItemTypes?.includes(item.itemType));
 }

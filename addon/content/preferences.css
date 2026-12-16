@@ -426,17 +426,19 @@ groupbox:has(#metaref) > label:first-child {
 
 #metaref .metaref-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 4px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
   width: 100%;
   box-sizing: border-box;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   border-bottom: 1px solid var(--metaref-p-divider);
   padding-bottom: 0;
 }
 
 #metaref .metaref-tab-btn {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   min-width: 0;
   text-align: center;
   appearance: none;
@@ -447,7 +449,7 @@ groupbox:has(#metaref) > label:first-child {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  padding: 7px 10px;
+  padding: 6px 6px;
   margin-bottom: -1px;
   cursor: pointer;
   border-radius: 6px 6px 0 0;
@@ -483,8 +485,8 @@ groupbox:has(#metaref) > label:first-child {
 
 /* BridgeFlow-style Overview Banner & Quick Subsystem Pills */
 #metaref .metaref-banner {
-  padding: 12px 16px;
-  margin: 0 0 10px;
+  padding: 10px 14px;
+  margin: 0 0 8px;
   border-radius: 9px;
   border: 1px solid var(--metaref-p-banner-border);
   background: var(--metaref-p-banner-bg);
@@ -498,30 +500,30 @@ groupbox:has(#metaref) > label:first-child {
   font-size: 14px;
   font-weight: 600;
   color: var(--metaref-p-text);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 #metaref .metaref-banner-desc {
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--metaref-p-muted);
 }
 
 #metaref .metaref-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  gap: 5px;
+  margin-top: 7px;
 }
 
 #metaref .metaref-step {
   appearance: none;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 999px;
   font: inherit;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.35;
   border: 1px solid transparent;
   background: color-mix(in srgb, var(--metaref-p-accent) 13%, transparent);
   color: var(--metaref-p-accent);
@@ -600,6 +602,75 @@ groupbox:has(#metaref) > label:first-child {
   border-top: 1px solid var(--metaref-p-divider);
   color: var(--metaref-p-muted);
   font-size: 12px;
+}
+
+/* Creator 3-axis Storage Format Presets & Live Demo Preview */
+#metaref .metaref-creator-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 6px 8px;
+}
+
+#metaref .metaref-creator-preset-btn {
+  appearance: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--metaref-p-banner-border);
+  background: var(--metaref-p-banner-bg);
+  color: var(--metaref-p-accent);
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+#metaref .metaref-creator-preset-btn:hover {
+  background: color-mix(in srgb, var(--metaref-p-accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--metaref-p-accent) 40%, transparent);
+}
+
+#metaref .metaref-creator-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--metaref-p-border);
+  background: color-mix(in srgb, currentColor 2.2%, transparent);
+}
+
+#metaref .metaref-creator-preview-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--metaref-p-muted);
+}
+
+#metaref .metaref-creator-preview-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+
+#metaref .metaref-creator-preview-tag {
+  min-width: 64px;
+  color: var(--metaref-p-muted);
+  font-weight: 500;
+}
+
+#metaref .metaref-creator-preview-val {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+  color: var(--metaref-p-text);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  padding: 1px 6px;
+  border-radius: 4px;
 }
 
 #metaref label,
@@ -1247,7 +1318,7 @@ groupbox:has(#metaref) > label:first-child {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-block: 6px 4px;
   min-width: 0;
 }
@@ -1260,8 +1331,8 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 #metaref #metaref-data-settings #metaref-cache-custom-path {
-  flex: 1 1 22em;
-  min-width: 15em;
+  flex: 1 1 11em;
+  min-width: 9em;
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 12.5px;
   padding: 5px 8px;
@@ -1573,22 +1644,77 @@ groupbox:has(#metaref) > label:first-child {
 
 #metaref #metaref-metric-search {
   width: 100%;
-  margin-block: 8px;
+  box-sizing: border-box;
+  margin-block: 6px 10px;
+  padding: 6px 10px;
+  border-radius: 7px;
   font-size: 14px;
 }
-#metaref .metaref-choice-grid:has(> .metaref-metric-row) {
-  grid-template-columns: minmax(0, 1fr);
-}
-#metaref .metaref-metric-row {
+#metaref .metaref-metric-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(112px, 32%);
-  gap: 8px;
-  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 6px 16px;
+  align-items: center;
+  margin-block: 6px 8px;
 }
-#metaref .metaref-metric-row[hidden] {
-  display: none;
+#metaref .metaref-metric-grid > .metaref-metric-item {
+  margin-block: 0;
+  padding-block: 3px;
+}
+#metaref .metaref-metric-item[hidden],
+#metaref .metaref-setting-card[hidden] {
+  display: none !important;
 }
 
-#metaref groupbox[data-task="rules"] > .metaref-choice-grid {
+#metaref groupbox[data-task="rules"] > .metaref-choice-grid,
+#metaref #metaref-timeline-settings > .metaref-choice-grid {
   grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+#metaref #metaref-subsystems-settings > .metaref-choice-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+
+#metaref .metaref-key-row,
+#metaref .metaref-inline-action-row,
+#metaref .metaref-inline-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 4px 6px;
+  min-width: 0;
+}
+
+#metaref .metaref-key-row > input,
+#metaref .metaref-inline-action-row > select {
+  flex: 1 1 14em;
+  min-width: 10em;
+}
+
+#metaref .metaref-menu-group {
+  margin-block: 6px 12px;
+}
+
+#metaref .metaref-menu-group-heading {
+  margin: 0 0 6px 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--metaref-p-text);
+}
+
+#metaref .metaref-section-card,
+#metaref .metaref-setting-card {
+  contain: layout style;
+}
+
+#metaref .metaref-tab,
+#metaref .metaref-check-option {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }

@@ -2,6 +2,7 @@ import { Rules } from "../../services/lint/rule-registry";
 import { preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getPref, setPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
+import { setupOnlineWorkflowGroupsCard } from "./online-workflow-groups";
 import { setupProviderAndPreprintSettings } from "./provider-settings";
 
 export function workflowGroup(id: string) {
@@ -112,6 +113,11 @@ export function setupWorkflowSettings(pane: Element) {
     update();
   }
   choice("check-duplicates", "workflow.reviewDuplicatesOnCheck", false, card);
+  choice("check-timeline", "workflow.extractTimelineOnCheck", false, card);
+  choice("check-attachments", "workflow.auditAttachmentsOnCheck", false, card);
+
+  // 1b. 总览页联网数据处理集合开关区（与上方纯本地离线卡片对称，三态双向联动「在线更新」精细项）
+  setupOnlineWorkflowGroupsCard(pane, makeCard, makeChoice, listen);
 
   // 2. 高等级选项 B：【更新元数据】（集中收敛在线学术增强与自动补全）
   const update = makeCard("metaref-update-workflow-settings", "metaref-workflow-update-heading", "metaref-workflow-update-description");

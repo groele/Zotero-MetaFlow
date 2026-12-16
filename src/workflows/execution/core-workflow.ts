@@ -8,6 +8,7 @@ import { showCoreCompletionToast, updateBatchFeedback, updateCoreStageProgress }
 import { ToolUpdateEasyScholar } from "../../services/metadata/easyscholar-rule";
 import { runMetadataReview } from "../../services/metadata/review-rules";
 import { getPref } from "../../services/preferences/prefs";
+import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { beginRuntimeOperation, beginRuntimeStage, finishRuntimeStage, recordRuntimeResult } from "../../services/storage/runtime-data-storage";
 import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { redrawItemValues } from "../../utils/item-value-refresh";
@@ -17,6 +18,7 @@ import { createAbortController } from "../../utils/rule-execution";
 import { coreWorkflowPlan } from "../planning/core-workflow";
 import { REMOTE_STANDARD_RULES } from "../planning/workflow-policy";
 import { combineWorkflowResults, CoreWorkflowQueue } from "../planning/workflow-result";
+import { getEnabledOnlineEnrichmentRules, hasEnabledOnlineEnrichmentExtras } from "./enrichment-extras";
 import { inspectItemDefects } from "./item-diagnostics";
 
 let cachedLocalDOICheckRule: ReturnType<typeof buildLocalDOICheckRule> | undefined;
@@ -105,7 +107,10 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
     checkAuthors: false,
     checkJournal: false,
     checkDuplicates: pref("workflow.reviewDuplicatesOnCheck", false),
+    checkTimeline: pref("workflow.extractTimelineOnCheck", false) && isSubsystemEnabled("timeline"),
+    checkAttachments: pref("workflow.auditAttachmentsOnCheck", false) && isSubsystemEnabled("duplicates"),
     updateMetadata: pref("workflow.updateBibliographic", true),
+    updateEnrichment: hasEnabledOnlineEnrichmentExtras(),
     updateFormat: pref("workflow.formatAfterUpdate", true),
     updateJournal: pref("metadata.updateJournalInfo", true),
     updateDuplicates: pref("workflow.reviewDuplicatesOnUpdate", false),
@@ -151,6 +156,12 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
       if (reviewPort?.runReview)
         return reviewPort.runReview("tool-review-metadata", current, stage === "metadata" && updateVersions, stageOpts) as Promise<BatchResult | undefined>;
       return runMetadataReview("tool-review-metadata", current, stage === "metadata" && updateVersions, stageOpts);
+    }
+    if (stage === "enrichment") {
+      const enrichmentRules = getEnabledOnlineEnrichmentRules();
+      if (enrichmentRules.length)
+        return addon.runner.add({ items: current, rules: enrichmentRules, silent: true, history: false, signal: controller.signal, onProgress });
+      return;
     }
     if (stage === "format") {
       if (localRules.length)
@@ -240,6 +251,18 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
         }
       }
       return result;
+    }
+    if (stage === "timeline") {
+      const timelineRule = Rules.getByID("tool-extract-publication-timeline");
+      if (timelineRule)
+        return addon.runner.add({ items: current, rules: [timelineRule], silent: true, history: false, signal: controller.signal, onProgress });
+      return;
+    }
+    if (stage === "attachments") {
+      const hygieneRule = Rules.getByID("tool-audit-attachment-hygiene");
+      if (hygieneRule)
+        return addon.runner.add({ items: current, rules: [hygieneRule], silent: true, history: false, signal: controller.signal, onProgress });
+      return;
     }
     if (stage === "duplicates")
       return reviewPort?.runReview("tool-review-duplicates", current, false, { history: false, signal: controller.signal }) as Promise<BatchResult | undefined>;

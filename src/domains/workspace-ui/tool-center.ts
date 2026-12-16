@@ -11,6 +11,7 @@ export function setupToolCenter(pane: Element) {
   if (!select || !button || !status)
     return;
   const doc = pane.ownerDocument!;
+  const fragment = doc.createDocumentFragment();
   for (const [group, keys] of MENU_GROUPS) {
     const options = doc.createElementNS("http://www.w3.org/1999/xhtml", "optgroup");
     options.setAttribute("label", getString(`menu-group-${group}` as any));
@@ -20,8 +21,9 @@ export function setupToolCenter(pane: Element) {
       option.textContent = getString((key.startsWith("show-") ? `menu-${key}` : `rule-${key}-menu-item`) as any);
       options.append(option);
     }
-    select.append(options);
+    fragment.append(options);
   }
+  select.append(fragment);
   preferenceListeners(pane)(button, "command", async () => {
     const key = select.value;
     const items = Zotero.getActiveZoteroPane()?.getSelectedItems() || [];

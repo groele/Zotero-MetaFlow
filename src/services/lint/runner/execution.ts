@@ -22,8 +22,8 @@ export { createAbortController };
 const logger = createLogger("Runner");
 
 function shouldApplyRule(rule: Rule<any>, item: Zotero.Item): boolean {
-  // tag and attachment rules are not implemented
-  if (rule.scope !== "item" && rule.scope !== "field") {
+  // attachment rules are not implemented
+  if (rule.scope !== "item" && rule.scope !== "field" && rule.scope !== "tag") {
     return false;
   }
   if (!item.isRegularItem()) {

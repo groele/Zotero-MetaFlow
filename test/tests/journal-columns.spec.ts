@@ -89,7 +89,7 @@ describe("complete journal metric columns", function () {
   it("enforces master selections in the live pane, registry and direct actions while preserving saved data", async function () {
     // Several native tree rebuilds, including restoration of all 61 definitions.
     this.timeout(90_000);
-    const keys = ["insights.natureEnabled", "easyscholar.columns.jcr", "easyscholar.clearExtraBeforeUpdate", ...EASYSCHOLAR_FIELD_DEFINITIONS.map(field => `easyscholar.fields.${field.key}`)];
+    const keys = ["insights.natureEnabled", "easyscholar.clearExtraBeforeUpdate", ...EASYSCHOLAR_FIELD_DEFINITIONS.map(field => `easyscholar.fields.${field.key}`)];
     const previous = new Map(keys.map(key => [key, Zotero.Prefs.get(`${config.prefsPrefix}.${key}`, true)]));
     const set = (key: string, value: boolean) => Zotero.Prefs.set(`${config.prefsPrefix}.${key}`, value, true);
     const columns = () => (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID });
@@ -111,7 +111,6 @@ describe("complete journal metric columns", function () {
       for (const field of EASYSCHOLAR_FIELD_DEFINITIONS)
         set(`easyscholar.fields.${field.key}`, ["casBasic", "impactFactor"].includes(field.key));
       set("insights.natureEnabled", false);
-      set("easyscholar.columns.jcr", true);
       set("easyscholar.clearExtraBeforeUpdate", true);
       await wait(() => columns().length === 5);
       assert.isFalse(columns().some((column: any) => column.dataKey.endsWith("easyScholar-jcr")));

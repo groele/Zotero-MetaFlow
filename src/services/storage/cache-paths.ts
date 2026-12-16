@@ -4,6 +4,7 @@ export const API_CACHE_FILE = "api-cache.json";
 export const OPERATION_HISTORY_FILE = "operation-history.json";
 export const JOURNAL_RANKINGS_FILE = "journal-rankings.json";
 export const CACHE_AUDIT_FILE = "cache-audit.json";
+export const PUBLICATION_TIMELINE_FILE = "publication-timeline.json";
 
 const CUSTOM_DIR_PREF = "extensions.zotero.metaflow.cache.customDirectory";
 

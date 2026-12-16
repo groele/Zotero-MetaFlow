@@ -31,12 +31,11 @@ describe("green Frog integration in Zotero", function () {
   it("translates all generated controls, persists output choices and toggles real columns", async function () {
     const entry = (Zotero.PreferencePanes as any).pluginPanes.find((pane: any) => pane.pluginID === config.addonID);
     const win = Zotero.Utilities.Internal.openPreferences(entry.id)! as Window & typeof globalThis;
-    const originalChoices = new Map(EASYSCHOLAR_FIELD_DEFINITIONS.flatMap(field => ["fields", "columns"].map((kind) => {
-      const key = pref(`easyscholar.${kind}.${field.key}`);
+    const originalChoices = new Map(EASYSCHOLAR_FIELD_DEFINITIONS.map((field) => {
+      const key = pref(`easyscholar.fields.${field.key}`);
       return [key, Zotero.Prefs.get(key, true)] as const;
-    })));
+    }));
     const oldField = Zotero.Prefs.get(pref("easyscholar.fields.swufe"), true) as boolean;
-    const oldColumn = Zotero.Prefs.get(pref("easyscholar.columns.jcr"), true) as boolean;
     try {
       for (let attempt = 0; attempt < 100 && !win.document.getElementById("metaref-shortcut-profileDirectory"); attempt++)
         await Zotero.Promise.delay(50);
@@ -77,29 +76,22 @@ describe("green Frog integration in Zotero", function () {
       (canvas.getContext("2d") as any).drawWindow(win, 0, 0, canvas.width, canvas.height, "rgb(245,245,245)");
       await IOUtils.write(PathUtils.join(PathUtils.tempDir, "metaref-es-cards-two-column.png"), Uint8Array.from(win.atob(canvas.toDataURL("image/png").split(",")[1]), char => char.charCodeAt(0)));
       for (const field of EASYSCHOLAR_FIELD_DEFINITIONS) {
-        for (const kind of ["fields", "columns"]) {
-          const master = pane.querySelector<HTMLInputElement>(`input[preference='${pref(`easyscholar.fields.${field.key}`)}']`)!;
-          const masterWasEnabled = master.checked;
-          if (kind === "columns" && !masterWasEnabled)
-            master.click();
-          const key = pref(`easyscholar.${kind}.${field.key}`);
-          const control = pane.querySelector<HTMLInputElement>(`input[preference='${key}']`)!;
-          assert.isNotNull(control, `${kind}.${field.key} has a control`);
-          const previous = control.checked;
-          control.click();
-          assert.equal(Zotero.Prefs.get(key, true), !previous, `${kind}.${field.key} persists`);
-          const column = () => (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID }).find((entry: any) => entry.dataKey.endsWith(field.key === "esi" ? "esiDiscipline" : `easyScholar-${field.key}`));
-          if (kind === "columns")
-            assert.equal(!column().columnPickerSubMenu, !previous, `${field.key} main-menu placement follows the switch`);
-          control.click();
-          assert.equal(Zotero.Prefs.get(key, true), previous);
-          if (kind === "columns")
-            assert.equal(!column().columnPickerSubMenu, previous, `${field.key} main-menu placement is restored`);
-          if (kind === "columns" && !masterWasEnabled) {
-            master.click();
-            assert.notExists(column(), `${field.key} disappears when its master switch is disabled`);
-          }
+        const key = pref(`easyscholar.fields.${field.key}`);
+        const control = pane.querySelector<HTMLInputElement>(`input[preference='${key}']`)!;
+        assert.isNotNull(control, `fields.${field.key} has a control`);
+        const previous = control.checked;
+        const column = () => (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID }).find((entry: any) => entry.dataKey.endsWith(field.key === "esi" ? "esiDiscipline" : `easyScholar-${field.key}`));
+        control.click();
+        assert.equal(Zotero.Prefs.get(key, true), !previous, `fields.${field.key} persists`);
+        if (!previous) {
+          assert.exists(column(), `${field.key} registers column when checked`);
+          assert.isFalse(column().columnPickerSubMenu, `${field.key} appears directly in primary column menu when checked`);
         }
+        else {
+          assert.notExists(column(), `${field.key} disappears when unchecked`);
+        }
+        control.click();
+        assert.equal(Zotero.Prefs.get(key, true), previous);
       }
       const statusButton = pane.querySelector("#metaref-integration-status")!;
       assert.isNotEmpty(statusButton.getAttribute("label") || "");
@@ -115,28 +107,33 @@ describe("green Frog integration in Zotero", function () {
       finally {
         Zotero.alert = alert;
       }
-      const controls = pane.querySelectorAll(".metaref-metric-row input");
-      assert.lengthOf(controls, 122);
+      const controls = pane.querySelectorAll(".metaref-metric-item input");
+      assert.lengthOf(controls, 62);
+      assert.lengthOf(pane.querySelectorAll("[preference*='.easyscholar.columns.']"), 0);
       for (const control of controls)
         assert.isNotEmpty(control.closest("label")?.textContent?.trim() || "", control.getAttribute("preference") || "missing preference");
       const field = pane.querySelector(`[preference='${pref("easyscholar.fields.swufe")}']`) as XULElement & { checked: boolean };
       field.checked = !oldField;
       field.dispatchEvent(new win.Event("command", { bubbles: true }));
       assert.equal(Zotero.Prefs.get(pref("easyscholar.fields.swufe"), true), !oldField);
-      const column = pane.querySelector(`[preference='${pref("easyscholar.columns.jcr")}']`) as XULElement & { checked: boolean };
-      column.checked = true;
-      column.dispatchEvent(new win.Event("command", { bubbles: true }));
+      const jcrField = pane.querySelector(`[preference='${pref("easyscholar.fields.jcr")}']`) as XULElement & { checked: boolean };
+      const oldJcrField = jcrField.checked;
+      jcrField.checked = true;
+      jcrField.dispatchEvent(new win.Event("command", { bubbles: true }));
       const columns = () => (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID });
-      assert.isTrue(columns().some((entry: any) => entry.dataKey.includes("easyScholar-jcr")));
-      column.checked = false;
-      column.dispatchEvent(new win.Event("command", { bubbles: true }));
-      assert.isTrue(columns().find((entry: any) => entry.dataKey.includes("easyScholar-jcr")).columnPickerSubMenu);
+      const registeredJcr = columns().find((entry: any) => entry.dataKey.includes("easyScholar-jcr"));
+      assert.isDefined(registeredJcr);
+      assert.isFalse(registeredJcr.columnPickerSubMenu);
+      jcrField.checked = false;
+      jcrField.dispatchEvent(new win.Event("command", { bubbles: true }));
+      assert.isUndefined(columns().find((entry: any) => entry.dataKey.includes("easyScholar-jcr")));
+      jcrField.checked = oldJcrField;
+      jcrField.dispatchEvent(new win.Event("command", { bubbles: true }));
     }
     finally {
       for (const [key, value] of originalChoices)
         Zotero.Prefs.set(key, value as boolean, true);
       Zotero.Prefs.set(pref("easyscholar.fields.swufe"), oldField, true);
-      Zotero.Prefs.set(pref("easyscholar.columns.jcr"), oldColumn, true);
       win.close();
     }
   });

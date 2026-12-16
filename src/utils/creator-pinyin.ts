@@ -106,7 +106,7 @@ const CHINESE_COMPOUND_SURNAMES = new Set([
   "lvqiu",
 ]);
 
-function isChinesePinyinSurname(lastName: string): boolean {
+export function isChinesePinyinSurname(lastName: string): boolean {
   const cleaned = lastName.trim().toLowerCase().replace(/\s+/g, "");
   if (!cleaned)
     return false;

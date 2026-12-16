@@ -5,7 +5,7 @@
   <html:link rel="localization" href="schema.ftl" />
 </linkset>
 <vbox id="__addonRef__">
-  <groupbox data-task="overview">
+  <groupbox id="metaref-subsystems-settings" data-task="overview">
     <label><html:h2 data-l10n-id="subsystems-heading" /></label>
     <description
       class="metaref-pref-description"
@@ -29,6 +29,11 @@
     <checkbox
       preference="subsystem.duplicates"
       data-l10n-id="subsystem-duplicates"
+      native="true"
+    />
+    <checkbox
+      preference="subsystem.timeline"
+      data-l10n-id="subsystem-timeline"
       native="true"
     />
     <checkbox
@@ -179,6 +184,44 @@
       />
       <vbox id="__addonRef__-menu-settings" />
     </html:section>
+    <!-- 投稿合规预设方案 -->
+    <groupbox id="metaref-style-profile-box">
+      <label><html:h3 data-l10n-id="style-profile-heading" /></label>
+      <description
+        data-l10n-id="style-profile-description"
+        class="metaref-pref-description"
+      />
+      <hbox align="center">
+        <label
+          control="metaref-style-profile-select"
+          data-l10n-id="style-profile-select-label"
+        />
+        <html:select id="metaref-style-profile-select">
+          <html:option value="gbt7714" data-l10n-id="style-profile-gbt7714" />
+          <html:option value="ieee-acm" data-l10n-id="style-profile-ieee-acm" />
+          <html:option
+            value="nature-science"
+            data-l10n-id="style-profile-nature-science"
+          />
+          <html:option value="apa7" data-l10n-id="style-profile-apa7" />
+          <html:option
+            value="pubmed-vancouver"
+            data-l10n-id="style-profile-pubmed-vancouver"
+          />
+        </html:select>
+        <button
+          id="metaref-apply-style-profile"
+          data-l10n-id="style-profile-apply-btn"
+          native="true"
+        />
+      </hbox>
+      <html:div
+        id="metaref-style-profile-status"
+        class="metaref-input-status"
+        role="status"
+        aria-live="polite"
+      />
+    </groupbox>
     <!-- 字段右键菜单 -->
     <groupbox>
       <label><html:h3 data-l10n-id="section-menu-field" /></label>
@@ -699,13 +742,71 @@
       data-l10n-id="workflow-tool-description"
       class="metaref-pref-description"
     />
-    <html:select id="metaref-tool-choice" data-l10n-id="workflow-tool-choice" />
-    <button
-      id="metaref-run-tool"
-      data-l10n-id="workflow-run-tool"
+    <hbox align="center" class="metaref-inline-action-row">
+      <html:select
+        id="metaref-tool-choice"
+        style="flex: 1"
+        data-l10n-id="workflow-tool-choice"
+      />
+      <button
+        id="metaref-run-tool"
+        data-l10n-id="workflow-run-tool"
+        native="true"
+      />
+    </hbox>
+    <html:div id="metaref-tool-status" role="status" aria-live="polite" />
+  </groupbox>
+
+  <groupbox id="metaref-tag-governance-settings" data-task="tools">
+    <label><html:h2 data-l10n-id="tag-governance-heading" /></label>
+    <description
+      data-l10n-id="tag-governance-description"
+      class="metaref-pref-description"
+    />
+    <hbox align="center">
+      <label
+        control="metaref-tag-case-mode"
+        data-l10n-id="tag-governance-case-label"
+      />
+      <html:select id="metaref-tag-case-mode">
+        <html:option
+          value="title-case"
+          data-l10n-id="tag-governance-case-title"
+        />
+        <html:option
+          value="lowercase"
+          data-l10n-id="tag-governance-case-lower"
+        />
+        <html:option
+          value="preserve"
+          data-l10n-id="tag-governance-case-preserve"
+        />
+      </html:select>
+    </hbox>
+    <checkbox
+      id="metaref-tag-remove-auto-noise"
+      data-l10n-id="tag-governance-remove-noise"
+      preference="tags.governance.removeAutoNoise"
       native="true"
     />
-    <html:div id="metaref-tool-status" role="status" aria-live="polite" />
+    <checkbox
+      id="metaref-tag-use-builtin-synonyms"
+      data-l10n-id="tag-governance-builtin-synonyms"
+      preference="tags.governance.useBuiltinSynonyms"
+      native="true"
+    />
+    <hbox align="center">
+      <label
+        control="metaref-tag-custom-synonyms"
+        data-l10n-id="tag-governance-custom-synonyms-label"
+      />
+      <html:input
+        id="metaref-tag-custom-synonyms"
+        type="text"
+        preference="tags.governance.customSynonyms"
+        data-l10n-id="tag-governance-custom-synonyms-input"
+      />
+    </hbox>
   </groupbox>
 
   <groupbox data-task="tools">
@@ -1104,6 +1205,161 @@
       preference="rule.correct-creators-punctuation"
       native="true"
     />
+    <!-- correct-creators-name-style: 3-axis storage format -->
+    <checkbox
+      id="metaref-rule-correct-creators-name-style"
+      data-l10n-id="rule-correct-creators-name-style"
+      preference="rule.correct-creators-name-style"
+      native="true"
+    />
+    <vbox id="metaref-creator-storage-format-options" class="indented-pref">
+      <description
+        data-l10n-id="creator-format-storage-description"
+        class="metaref-pref-description"
+      />
+      <html:div class="metaref-creator-preset-bar">
+        <html:button
+          type="button"
+          class="metaref-creator-preset-btn"
+          data-creator-preset="recommended"
+          data-l10n-id="creator-format-preset-recommended"
+        />
+        <html:button
+          type="button"
+          class="metaref-creator-preset-btn"
+          data-creator-preset="engineering"
+          data-l10n-id="creator-format-preset-engineering"
+        />
+        <html:button
+          type="button"
+          class="metaref-creator-preset-btn"
+          data-creator-preset="gbt7714"
+          data-l10n-id="creator-format-preset-gbt7714"
+        />
+        <html:button
+          type="button"
+          class="metaref-creator-preset-btn"
+          data-creator-preset="preserve"
+          data-l10n-id="creator-format-preset-preserve"
+        />
+      </html:div>
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-creator-format-western"
+          data-l10n-id="creator-format-western-label"
+        />
+        <html:select id="metaref-creator-format-western">
+          <html:option
+            value="full"
+            data-l10n-id="creator-format-western-full"
+          />
+          <html:option
+            value="full-middle-initial"
+            data-l10n-id="creator-format-western-middle-initial"
+          />
+          <html:option
+            value="initials-dotted"
+            data-l10n-id="creator-format-western-initials-dotted"
+          />
+          <html:option
+            value="initials-compact"
+            data-l10n-id="creator-format-western-initials-compact"
+          />
+          <html:option
+            value="preserve"
+            data-l10n-id="creator-format-preserve"
+          />
+        </html:select>
+      </hbox>
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-creator-format-pinyin"
+          data-l10n-id="creator-format-pinyin-label"
+        />
+        <html:select id="metaref-creator-format-pinyin">
+          <html:option
+            value="joined"
+            data-l10n-id="creator-format-pinyin-joined"
+          />
+          <html:option
+            value="hyphenated"
+            data-l10n-id="creator-format-pinyin-hyphenated"
+          />
+          <html:option
+            value="spaced"
+            data-l10n-id="creator-format-pinyin-spaced"
+          />
+          <html:option
+            value="initials-dotted"
+            data-l10n-id="creator-format-pinyin-initials-dotted"
+          />
+          <html:option
+            value="initials-compact"
+            data-l10n-id="creator-format-pinyin-initials-compact"
+          />
+          <html:option
+            value="preserve"
+            data-l10n-id="creator-format-preserve"
+          />
+        </html:select>
+      </hbox>
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-creator-format-cjk"
+          data-l10n-id="creator-format-cjk-label"
+        />
+        <html:select id="metaref-creator-format-cjk">
+          <html:option value="split" data-l10n-id="creator-format-cjk-split" />
+          <html:option
+            value="single"
+            data-l10n-id="creator-format-cjk-single"
+          />
+          <html:option
+            value="preserve"
+            data-l10n-id="creator-format-preserve"
+          />
+        </html:select>
+      </hbox>
+      <html:div
+        id="metaref-creator-format-preview"
+        class="metaref-creator-preview-card"
+      >
+        <html:div
+          class="metaref-creator-preview-title"
+          data-l10n-id="creator-format-preview-title"
+        />
+        <html:div class="metaref-creator-preview-row">
+          <html:span
+            class="metaref-creator-preview-tag"
+            data-l10n-id="creator-format-preview-western-tag"
+          />
+          <html:code
+            id="metaref-creator-preview-western"
+            class="metaref-creator-preview-val"
+          />
+        </html:div>
+        <html:div class="metaref-creator-preview-row">
+          <html:span
+            class="metaref-creator-preview-tag"
+            data-l10n-id="creator-format-preview-pinyin-tag"
+          />
+          <html:code
+            id="metaref-creator-preview-pinyin"
+            class="metaref-creator-preview-val"
+          />
+        </html:div>
+        <html:div class="metaref-creator-preview-row">
+          <html:span
+            class="metaref-creator-preview-tag"
+            data-l10n-id="creator-format-preview-cjk-tag"
+          />
+          <html:code
+            id="metaref-creator-preview-cjk"
+            class="metaref-creator-preview-val"
+          />
+        </html:div>
+      </html:div>
+    </vbox>
     <checkbox
       data-l10n-id="metadata-creators-allow-initials-fallback"
       preference="metadata.creators.allowInitialsFallback"
@@ -1406,6 +1662,92 @@
       data-l10n-id="metadata-repair-creators-description"
       class="metaref-pref-description"
     />
+    <vbox id="metaref-creator-disambiguation-options" class="indented-pref">
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-creator-disambiguation-format"
+          data-l10n-id="creator-disambiguation-format-label"
+        />
+        <html:select
+          id="metaref-creator-disambiguation-format"
+          data-creator-disambig-pref="creators.disambiguation.format"
+        >
+          <html:option
+            value="full-western"
+            data-l10n-id="creator-disambiguation-format-full-western"
+          />
+          <html:option
+            value="full-middle-initial"
+            data-l10n-id="creator-disambiguation-format-full-middle-initial"
+          />
+          <html:option
+            value="initials-dotted"
+            data-l10n-id="creator-disambiguation-format-initials-dotted"
+          />
+          <html:option
+            value="initials-compact"
+            data-l10n-id="creator-disambiguation-format-initials-compact"
+          />
+          <html:option
+            value="cjk-pinyin-standard"
+            data-l10n-id="creator-disambiguation-format-cjk-pinyin-standard"
+          />
+        </html:select>
+      </hbox>
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-creator-disambiguation-api-profile"
+          data-l10n-id="creator-disambiguation-api-label"
+        />
+        <html:select
+          id="metaref-creator-disambiguation-api-profile"
+          data-creator-disambig-pref="creators.disambiguation.apiProfile"
+        >
+          <html:option
+            value="auto"
+            data-l10n-id="creator-disambiguation-api-auto"
+          />
+          <html:option
+            value="orcid"
+            data-l10n-id="creator-disambiguation-api-orcid"
+          />
+          <html:option
+            value="openalex"
+            data-l10n-id="creator-disambiguation-api-openalex"
+          />
+          <html:option
+            value="crossref"
+            data-l10n-id="creator-disambiguation-api-crossref"
+          />
+          <html:option
+            value="local-only"
+            data-l10n-id="creator-disambiguation-api-local-only"
+          />
+        </html:select>
+      </hbox>
+      <description
+        data-l10n-id="creator-disambiguation-api-description"
+        class="metaref-pref-description"
+      />
+      <checkbox
+        id="metaref-creator-disambiguation-on-update"
+        data-l10n-id="workflow-disambiguate-creators-on-update"
+        preference="workflow.disambiguateCreatorsOnUpdate"
+        native="true"
+      />
+      <checkbox
+        id="metaref-creator-disambiguation-preserve"
+        data-l10n-id="creator-disambiguation-preserve-full"
+        preference="creators.disambiguation.preserveManualFullName"
+        native="true"
+      />
+      <checkbox
+        id="metaref-creator-disambiguation-write-orcid"
+        data-l10n-id="creator-disambiguation-write-orcid"
+        preference="creators.disambiguation.writeOrcidToExtra"
+        native="true"
+      />
+    </vbox>
     <checkbox
       id="metaref-metadata-update-journal-info"
       data-l10n-id="metadata-update-journal-info"
@@ -1428,6 +1770,112 @@
       data-l10n-id="metadata-update-snapshots-description"
       class="metaref-pref-description"
     />
+    <groupbox id="metaref-integrity-oa-settings">
+      <label><html:h3 data-l10n-id="integrity-oa-heading" /></label>
+      <description
+        data-l10n-id="integrity-oa-description"
+        class="metaref-pref-description"
+      />
+      <checkbox
+        id="metaref-integrity-audit-on-update"
+        data-l10n-id="workflow-audit-integrity-on-update"
+        preference="workflow.auditIntegrityOnUpdate"
+        native="true"
+      />
+      <checkbox
+        id="metaref-oa-grants-on-update"
+        data-l10n-id="workflow-enrich-oa-grants-on-update"
+        preference="workflow.enrichOAGrantsOnUpdate"
+        native="true"
+      />
+      <checkbox
+        id="metaref-integrity-write-extra"
+        data-l10n-id="integrity-audit-write-extra"
+        preference="integrity.audit.writeToExtra"
+        native="true"
+      />
+      <checkbox
+        id="metaref-integrity-add-tag"
+        data-l10n-id="integrity-audit-add-tag"
+        preference="integrity.audit.addRiskTag"
+        native="true"
+      />
+      <checkbox
+        id="metaref-oa-write-status"
+        data-l10n-id="metadata-oa-write-status"
+        preference="metadata.oa.writeStatus"
+        native="true"
+      />
+      <checkbox
+        id="metaref-oa-add-tag"
+        data-l10n-id="metadata-oa-add-tag"
+        preference="metadata.oa.addTag"
+        native="true"
+      />
+      <checkbox
+        id="metaref-grants-write-funding"
+        data-l10n-id="metadata-grants-write-funding"
+        preference="metadata.grants.writeFunding"
+        native="true"
+      />
+    </groupbox>
+    <groupbox id="metaref-pdf-si-settings">
+      <label><html:h3 data-l10n-id="pdf-si-heading" /></label>
+      <description
+        data-l10n-id="pdf-si-description"
+        class="metaref-pref-description"
+      />
+      <checkbox
+        id="metaref-published-pdf-on-update"
+        data-l10n-id="workflow-replace-published-pdf-on-update"
+        preference="workflow.replacePublishedPdfOnUpdate"
+        native="true"
+      />
+      <checkbox
+        id="metaref-supplementary-on-update"
+        data-l10n-id="workflow-download-supplementary-on-update"
+        preference="workflow.downloadSupplementaryOnUpdate"
+        native="true"
+      />
+      <hbox align="center">
+        <label
+          control="metaref-published-pdf-mode"
+          data-l10n-id="published-pdf-mode-label"
+        />
+        <html:select id="metaref-published-pdf-mode">
+          <html:option
+            value="side-by-side"
+            data-l10n-id="published-pdf-mode-side-by-side"
+          />
+          <html:option
+            value="replace-if-no-annotations"
+            data-l10n-id="published-pdf-mode-replace-clean"
+          />
+          <html:option
+            value="assess-only"
+            data-l10n-id="published-pdf-mode-assess-only"
+          />
+        </html:select>
+      </hbox>
+      <checkbox
+        id="metaref-published-pdf-migration-note"
+        data-l10n-id="published-pdf-migration-note"
+        preference="preprint.pdfReplacement.createMigrationNote"
+        native="true"
+      />
+      <checkbox
+        id="metaref-supplementary-pdf-only"
+        data-l10n-id="supplementary-pdf-only"
+        preference="supplementary.download.pdfOnly"
+        native="true"
+      />
+      <checkbox
+        id="metaref-supplementary-allow-publisher"
+        data-l10n-id="supplementary-allow-publisher"
+        preference="supplementary.download.allowPublisherPage"
+        native="true"
+      />
+    </groupbox>
     <checkbox
       id="metaref-metadata-update-tldr"
       data-l10n-id="metadata-update-tldr"
@@ -1583,18 +2031,21 @@
         role="radiogroup"
         data-l10n-id="duplicates-master-aria"
       />
-      <label
-        control="metaref-duplicates-concurrency"
-        data-l10n-id="duplicates-concurrency"
-      />
-      <html:input
-        id="metaref-duplicates-concurrency"
-        type="number"
-        min="1"
-        max="8"
-        step="1"
-        data-l10n-id="duplicates-concurrency-aria"
-      />
+      <hbox align="center" class="metaref-inline-field-row">
+        <label
+          control="metaref-duplicates-concurrency"
+          data-l10n-id="duplicates-concurrency"
+        />
+        <html:input
+          id="metaref-duplicates-concurrency"
+          type="number"
+          min="1"
+          max="8"
+          step="1"
+          style="width: 84px"
+          data-l10n-id="duplicates-concurrency-aria"
+        />
+      </hbox>
     </groupbox>
     <groupbox>
       <label><html:h3 data-l10n-id="duplicates-type-heading" /></label>
@@ -1661,7 +2112,119 @@
         native="true"
       />
     </groupbox>
+    <groupbox id="metaref-duplicates-hygiene-box">
+      <label><html:h3 data-l10n-id="duplicates-hygiene-heading" /></label>
+      <description
+        data-l10n-id="duplicates-hygiene-description"
+        class="metaref-pref-description"
+      />
+      <checkbox
+        id="metaref-hygiene-check-dupes"
+        data-l10n-id="duplicates-hygiene-check-dupes"
+        preference="duplicates.hygiene.checkDuplicateFiles"
+        native="true"
+      />
+      <checkbox
+        id="metaref-hygiene-trash-dupes"
+        data-l10n-id="duplicates-hygiene-trash-dupes"
+        preference="duplicates.hygiene.trashRedundantFiles"
+        native="true"
+      />
+      <checkbox
+        id="metaref-hygiene-check-broken"
+        data-l10n-id="duplicates-hygiene-check-broken"
+        preference="duplicates.hygiene.checkBrokenLinks"
+        native="true"
+      />
+      <checkbox
+        id="metaref-hygiene-check-untitled"
+        data-l10n-id="duplicates-hygiene-check-untitled"
+        preference="duplicates.hygiene.checkUntitledItems"
+        native="true"
+      />
+      <checkbox
+        id="metaref-hygiene-add-tags"
+        data-l10n-id="duplicates-hygiene-add-tags"
+        preference="duplicates.hygiene.addAuditTags"
+        native="true"
+      />
+    </groupbox>
     <html:div id="metaref-duplicates-status" role="status" aria-live="polite" />
+  </groupbox>
+
+  <!-- 出版历程 -->
+  <groupbox id="metaref-timeline-settings" data-task="timeline">
+    <label><html:h2 data-l10n-id="timeline-heading" /></label>
+    <description
+      data-l10n-id="timeline-description"
+      class="metaref-pref-description"
+    />
+    <checkbox
+      id="metaref-timeline-show-pane"
+      data-l10n-id="timeline-show-in-pane"
+      preference="timeline.showInPane"
+      native="true"
+    />
+    <checkbox
+      id="metaref-timeline-show-column"
+      data-l10n-id="timeline-show-column"
+      preference="timeline.showColumn"
+      native="true"
+    />
+    <checkbox
+      id="metaref-timeline-auto-added"
+      data-l10n-id="timeline-auto-added"
+      preference="timeline.autoExtractOnAdded"
+      native="true"
+    />
+    <checkbox
+      id="metaref-timeline-online-enrichment"
+      data-l10n-id="timeline-online-enrichment"
+      preference="timeline.onlineEnrichment"
+      native="true"
+    />
+    <hbox align="center">
+      <label
+        control="metaref-timeline-concurrency"
+        data-l10n-id="timeline-concurrency-label"
+      />
+      <html:input
+        id="metaref-timeline-concurrency"
+        type="number"
+        min="1"
+        max="4"
+        step="1"
+        preference="timeline.concurrency"
+      />
+    </hbox>
+    <hbox align="center">
+      <button
+        id="metaref-timeline-export-csv"
+        data-l10n-id="timeline-export-csv-btn"
+        native="true"
+      />
+      <button
+        id="metaref-timeline-clear-cache"
+        data-l10n-id="timeline-clear-cache-btn"
+        native="true"
+      />
+    </hbox>
+    <html:div
+      id="metaref-timeline-status"
+      class="metaref-input-status"
+      role="status"
+      aria-live="polite"
+    />
+    <html:div
+      id="metaref-timeline-stats"
+      class="metaref-pref-description"
+      style="
+        margin-top: 8px;
+        padding: 8px 12px;
+        border-radius: 6px;
+        background: rgba(128, 128, 128, 0.06);
+      "
+    />
   </groupbox>
 
   <!-- 关于 -->
@@ -1869,25 +2432,28 @@
       native="true"
     />
     <vbox class="indented-pref">
-      <label data-l10n-id="easyscholar-key-label" />
-      <html:input
-        type="password"
-        autocomplete="new-password"
-        spellcheck="false"
-        id="metaref-easyscholar-key"
-        preference="easyscholar.secretKey"
-      />
-      <label
-        is="zotero-text-link"
-        class="zotero-text-link"
-        href="https://www.easyscholar.cc/open/apidoc"
-        data-l10n-id="easyscholar-key-link"
-      />
-      <button
-        id="metaref-easyscholar-test"
-        data-l10n-id="easyscholar-test-button"
-        native="true"
-      />
+      <hbox align="center" class="metaref-key-row">
+        <label data-l10n-id="easyscholar-key-label" />
+        <html:input
+          type="password"
+          autocomplete="new-password"
+          spellcheck="false"
+          style="flex: 1"
+          id="metaref-easyscholar-key"
+          preference="easyscholar.secretKey"
+        />
+        <button
+          id="metaref-easyscholar-test"
+          data-l10n-id="easyscholar-test-button"
+          native="true"
+        />
+        <label
+          is="zotero-text-link"
+          class="zotero-text-link"
+          href="https://www.easyscholar.cc/open/apidoc"
+          data-l10n-id="easyscholar-key-link"
+        />
+      </hbox>
       <html:span
         id="metaref-easyscholar-test-status"
         role="status"
@@ -2087,14 +2653,6 @@
       preference="easyscholar.writeToExtra"
       native="true"
     />
-    <groupbox>
-      <label><html:h4 data-l10n-id="easyscholar-field-group-columns" /></label>
-      <description
-        data-l10n-id="easyscholar-columns-description"
-        class="metaref-pref-description"
-      />
-      <html:div class="metaref-grid-2" id="metaref-easyscholar-columns" />
-    </groupbox>
     <checkbox
       data-l10n-id="insights-show-pane"
       preference="insights.showPane"

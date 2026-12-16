@@ -60,7 +60,8 @@ export function setupFunctionCards(pane: Element) {
     summary.append(title);
     heading.remove();
     section.className = "metaref-card-body";
-    detail.setAttribute("data-task", section.id === "metaref-workflow-settings" ? "overview" : "online");
+    const overviewCard = section.id === "metaref-workflow-settings" || section.id === "metaref-online-workflow-groups";
+    detail.setAttribute("data-task", overviewCard ? "overview" : "online");
     detail.append(summary, section);
     const remote = pane.querySelector(":scope > details[data-task=online] > groupbox");
     pane.insertBefore(detail, remote?.parentElement ?? null);

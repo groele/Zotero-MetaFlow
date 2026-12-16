@@ -1,16 +1,16 @@
 # Zotero MetaFlow
 
-**18.0.0** · 七个任务标签、独立联网控制及新的本地数据目录。升级后设置从默认值开始，旧缓存和凭据不会导入。
+**18.1.0** · 六大子系统与八个任务标签（新增出版历程提取、总览页联网/离线集合开关、4 层补充材料一键获取、正式版 PDF 替换、离线附件卫生体检及无 XUL 现代化设置面板）。
 
 > **让每一条文献元数据干净、可信、可检索。**
 
 _让研究的每一步衔接起来。 / Connect each step of research._
 
-`71 项治理规则` · `29 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
+`80 项治理规则` · `30 项架构守卫` · `ISO 4 离线缩写` · `权威期刊画像` · `全库无损去重` · `arXiv 预印本转正` · `TL;DR 核心论点` · `网页快照复活` · `正文 / SI 解耦`
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.0.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.1.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
@@ -403,7 +403,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.0.0/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.1.0/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -422,9 +422,9 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 | ------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | **Zotero 版本**    | **声明 10.0 ～ 12.*** · **本机实测 Zotero 10.0.10**                             | 基于 Zotero 10 开发打磨，前瞻兼容 11/12（详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md)） |
 | **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
-| **验证矩阵**       | **1002 项单元测试 + 29 项架构守卫 + 7 项宿主契约检查**（100% 通过）             | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
+| **验证矩阵**       | **1005 项单元测试 + 30 项架构守卫 + 7 项宿主契约检查**（100% 通过）             | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
 | **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
-| **源码版本**       | **v18.0.0**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
+| **源码版本**       | **v18.1.0**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 

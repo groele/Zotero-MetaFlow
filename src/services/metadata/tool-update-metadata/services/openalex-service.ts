@@ -13,6 +13,19 @@ export interface OpenAlexWork {
   publication_date?: string;
   type?: string;
   is_retracted?: boolean;
+  open_access?: {
+    is_oa?: boolean;
+    oa_status?: string | null;
+    oa_url?: string | null;
+  } | null;
+  best_oa_location?: {
+    pdf_url?: string | null;
+    landing_page_url?: string | null;
+  } | null;
+  grants?: {
+    funder_display_name?: string | null;
+    award_id?: string | null;
+  }[] | null;
   abstract_inverted_index?: Record<string, number[]> | null;
   biblio?: {
     volume?: string | number | null;

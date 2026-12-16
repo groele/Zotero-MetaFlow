@@ -10,12 +10,14 @@ describe("core workflow scheduling", () => {
   });
   it("enforces strict offline execution for check and repair", () => {
     expect(coreWorkflowPlan("check", { ...defaults, checkMetadata: true, checkAuthors: true, checkJournal: true, checkDuplicates: true })).toEqual(["format", "duplicates"]);
+    expect(coreWorkflowPlan("check", { ...defaults, checkTimeline: true, checkAttachments: true })).toEqual(["format", "timeline", "attachments"]);
     expect(coreWorkflowPlan("check", { ...defaults, checkAuthors: true })).toEqual(["format"]);
   });
   it("can run journal metrics alone and keeps expensive duplicate review opt-in", () => {
     expect(coreWorkflowPlan("update", { ...defaults, updateMetadata: false, updateFormat: false })).toEqual(["journal"]);
     expect(coreWorkflowPlan("update", { ...defaults, updateMetadata: false, updateFormat: false, updateJournal: false })).toEqual([]);
     expect(coreWorkflowPlan("update", { ...defaults, updateDuplicates: true })).toEqual(["metadata", "format", "journal", "duplicates"]);
+    expect(coreWorkflowPlan("update", { ...defaults, updateEnrichment: true })).toEqual(["metadata", "enrichment", "format", "journal"]);
   });
   it("stops every later stage when the review is cancelled", async () => {
     const run = vi.fn(async () => ({ cancelled: true }));

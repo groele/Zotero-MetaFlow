@@ -1,4 +1,5 @@
 import { getPref } from "../../services/preferences/prefs";
+import { isSubsystemEnabled, subsystemAllowsRule } from "../../services/preferences/subsystems";
 import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { showZoteroDirectory } from "../../utils/directories";
 import { matchesShortcut, SHORTCUT_DEFAULTS } from "../../utils/shortcuts";
@@ -37,15 +38,17 @@ export function registerShortcuts(win: Window): () => void {
       const items = (win as unknown as ReturnType<typeof Zotero.getMainWindow>).ZoteroPane?.getSelectedItems() ?? [];
       if (!items.some(item => item.isRegularItem() && isWritableItem(item)))
         return;
+      const ruleID = action === "lint" ? "standard" : action === "chemicalFormula" ? "correct-title-chemical-formula" : action === "titleSentence" ? "correct-title-sentence-case" : action === "publicationCase" ? "correct-publication-title-case" : "tool-update-easyscholar";
+      if (!subsystemAllowsRule(ruleID))
+        return;
       event.preventDefault();
       event.stopPropagation();
-      const ruleID = action === "lint" ? "standard" : action === "chemicalFormula" ? "correct-title-chemical-formula" : action === "titleSentence" ? "correct-title-sentence-case" : action === "publicationCase" ? "correct-publication-title-case" : "tool-update-easyscholar";
       if (ruleID === "standard")
         void addon.hooks.onLintInBatch(ruleID, items, { core: true });
       else
         void addon.hooks.onLintInBatch(ruleID, items);
     }
-    else if (getPref("richtext.hotkey") && editor) {
+    else if (getPref("richtext.hotkey") && isSubsystemEnabled("tools") && editor) {
       event.preventDefault();
       event.stopPropagation();
       addon.hooks.onShortcuts(action, win);

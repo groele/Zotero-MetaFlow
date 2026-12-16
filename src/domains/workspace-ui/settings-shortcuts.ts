@@ -68,10 +68,11 @@ export function setupShortcutInputs(pane: Element) {
     actions.setAttribute("aria-labelledby", label.id);
     row.appendChild(actions);
     const makeButton = (l10nID: string, onCommand: () => void) => {
-      const button = doc.createXULElement("button");
+      const button = doc.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
+      button.type = "button";
       doc.l10n!.setAttributes(button, `metaref-${l10nID}`);
-      button.setAttribute("native", "true");
       button.classList.add("metaref-shortcut-action");
+      listen(button, "click", onCommand);
       listen(button, "command", onCommand);
       actions.appendChild(button);
     };

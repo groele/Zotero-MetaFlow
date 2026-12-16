@@ -30,6 +30,10 @@ export function setupDependencies(pane: Element) {
   const abbrSelects = typeof pane.querySelectorAll === "function"
     ? [...pane.querySelectorAll<HTMLSelectElement>("select[data-abbr-option]")]
     : [];
+  const creatorStyleParent = controls.find(control => key(control) === "rule.correct-creators-name-style");
+  const creatorStyleBox = typeof pane.querySelector === "function"
+    ? pane.querySelector<HTMLElement>("#metaref-creator-storage-format-options")
+    : null;
   const update = () => {
     if (signal.aborted || !pane.isConnected || !addon.data.alive)
       return;
@@ -61,6 +65,11 @@ export function setupDependencies(pane: Element) {
       actionsPanePositionSelect.disabled = !actionsPaneParent.checked;
       actionsPanePositionRow?.classList.toggle("is-disabled", !actionsPaneParent.checked);
     }
+    if (creatorStyleParent && creatorStyleBox) {
+      const off = !creatorStyleParent.checked;
+      creatorStyleBox.inert = off;
+      creatorStyleBox.dataset.disabled = String(off);
+    }
     for (const button of pane.querySelectorAll<HTMLButtonElement>("hbox button")) {
       if (button.closest("[data-busy='true']")) {
         button.disabled = true;
@@ -70,7 +79,7 @@ export function setupDependencies(pane: Element) {
       if (input)
         button.disabled = input.disabled || (button.dataset.resetPath === "true" && !getPref(key(input) as any));
     }
-    const tasks: Record<string, string> = { rules: "normalization", online: "enrichment", journals: "journals", duplicates: "duplicates", tools: "tools" };
+    const tasks: Record<string, string> = { rules: "normalization", online: "enrichment", journals: "journals", duplicates: "duplicates", timeline: "timeline", tools: "tools" };
     for (const body of pane.querySelectorAll<HTMLElement>("details[data-task] > :is(groupbox, .metaref-card-body)")) {
       const task = body.parentElement!.dataset.task!;
       const subsystem = tasks[task];
@@ -137,6 +146,14 @@ export function setupDependencies(pane: Element) {
     "duplicates.defaultAction",
     "duplicates.masterStrategy",
     "duplicates.concurrency",
+    "creators.disambiguation.format",
+    "creators.disambiguation.apiProfile",
+    "creators.format.western",
+    "creators.format.pinyin",
+    "creators.format.cjk",
+    "workflow.styleProfile",
+    "tags.governance.caseMode",
+    "preprint.pdfReplacement.mode",
   ];
   const keys = [...new Set([...controls.map(key), ...manualPrefKeys])];
   observeHostPrefs(keys, syncPreferences, signal);

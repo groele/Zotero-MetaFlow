@@ -359,13 +359,37 @@ test("cache taxonomy, safe directory fence, and audit redaction guard", () => {
 test("DEFAULT_PREFS keys are all declared in addon/prefs.js", () => {
   const prefsJs = read("addon/prefs.js");
   const prefsTs = read("src/services/preferences/preference-defaults.ts");
+  const journalTs = read("src/services/preferences/preference-defaults-journals.ts");
   const jsKeys = new Set([...prefsJs.matchAll(/pref\("([^"]+)"/g)].map(m => m[1]));
-  const block = prefsTs.match(/export const DEFAULT_PREFS[^=]*= \{([\s\S]*?)\};/)?.[1] || "";
-  const tsKeys = [...block.matchAll(/^\s*"([^"]+)":/gm)].map(m => m[1]);
+  const extractObject = (source, name) => {
+    const raw = source.match(new RegExp(`export const ${name}[^=]*= \\{([\\s\\S]*?)\\};`))?.[1] || "";
+    const cleaned = raw.replace(/^\s*\.\.\.[A-Z0-9_]+,\s*$/gm, "").trim().replace(/,$/, "");
+    return cleaned ? JSON.parse(`{${cleaned}}`) : {};
+  };
+  const merged = {
+    ...extractObject(journalTs, "JOURNAL_METRIC_DEFAULT_PREFS"),
+    ...extractObject(prefsTs, "DEFAULT_PREFS"),
+  };
+  const tsKeys = Object.keys(merged);
   assert.ok(jsKeys.size > 0);
   assert.deepEqual(new Set(tsKeys), jsKeys);
   const declared = Object.fromEntries([...prefsJs.matchAll(/^pref\("([^"]+)", (.*)\);/gm)].map(m => [m[1], JSON.parse(m[2])]));
-  assert.deepEqual(JSON.parse(`{${block.trim().replace(/,$/, "")}}`), declared);
+  assert.deepEqual(merged, declared);
   const missing = tsKeys.filter(key => !jsKeys.has(key));
   assert.deepEqual(missing, [], `DEFAULT_PREFS keys missing in addon/prefs.js: ${missing.join(", ")}`);
+});
+
+test("explicit subsystem rule catalog covers every registered rule without regex guessing", () => {
+  const subsystemsSrc = read("src/services/preferences/subsystems.ts");
+  assert.ok(!/\.test\s*\(/.test(subsystemsSrc), "subsystems.ts must use explicit rule-to-subsystem registration, not regex guessing");
+
+  const catalogSrc = read("src/rule-catalog.ts");
+  const registerBlock = catalogSrc.match(/const register:\s*Rule<any>\[\]\s*=\s*\[([\s\S]*?)\];/)?.[1] || "";
+  const registeredSymbols = [...registerBlock.matchAll(/^\s*([A-Z]\w+),/gm)].map(m => m[1]);
+  assert.ok(registeredSymbols.length >= 60, "expected registered rule symbols in src/rule-catalog.ts");
+
+  const groupsBlock = catalogSrc.match(/export const SUBSYSTEM_RULE_GROUPS[\s\S]*?=\s*\{([\s\S]*?)\n\};/)?.[1] || "";
+  const groupedSymbols = [...groupsBlock.matchAll(/^\s*([A-Z]\w+),/gm)].map(m => m[1]);
+  assert.equal(new Set(groupedSymbols).size, groupedSymbols.length, "each rule must belong to exactly one subsystem");
+  assert.deepEqual(new Set(groupedSymbols), new Set(registeredSymbols), "SUBSYSTEM_RULE_GROUPS must match registered rules 1:1");
 });

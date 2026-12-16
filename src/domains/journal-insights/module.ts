@@ -9,6 +9,7 @@ import { loadJournalRankingIndex } from "../../services/journals/journal-ranking
 import { invalidateSupplementalJournalTitle } from "../../services/journals/supplemental-journals";
 import { ToolUpdateEasyScholar } from "../../services/metadata/easyscholar-rule";
 import { getPref } from "../../services/preferences/prefs";
+import { loadTimelineStore } from "../../services/publication-timeline/store";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { logger } from "../../utils/logger";
@@ -43,7 +44,7 @@ export class JournalInsightsDomainModule implements DomainModule {
   }
 
   public async preload(): Promise<void> {
-    await Promise.all([loadJournalInsights(), loadJournalRankingIndex()]);
+    await Promise.all([loadJournalInsights(), loadJournalRankingIndex(), loadTimelineStore()]);
   }
 
   public ensurePortRegistered(): void {
@@ -85,6 +86,16 @@ export class JournalInsightsDomainModule implements DomainModule {
           ? refreshJournalInsights()
           : refreshJournalPane(itemIDs ? [...itemIDs] : undefined);
         void task.catch(error => logger.error("Failed to handle journal refresh request:", error));
+      }),
+      this.kernel.bus.on("prefs:changed", (ev?: { key?: string }) => {
+        const key = ev?.key;
+        if (key === "timeline.showColumn" || key === "subsystem.timeline") {
+          registerExtraColumns();
+          void refreshJournalPane().catch(error => logger.error("Failed to refresh pane after timeline pref change:", error));
+        }
+        else if (key === "timeline.showInPane") {
+          void refreshJournalPane().catch(error => logger.error("Failed to refresh pane after timeline visibility change:", error));
+        }
       }),
       this.kernel.commands.register({
         id: "journal:refresh",

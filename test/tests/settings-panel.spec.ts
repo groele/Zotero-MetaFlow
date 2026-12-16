@@ -216,9 +216,9 @@ describe("settings panel layout and validation in Zotero", function () {
     assert.lengthOf(pane.querySelectorAll("details details"), 0, "settings expose a single disclosure level");
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-version-badge"));
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-prefs-status"));
-    assert.lengthOf(pane.querySelectorAll(".metaref-tabs .metaref-tab-btn[data-metaref-tab]"), 7);
+    assert.lengthOf(pane.querySelectorAll(".metaref-tabs .metaref-tab-btn[data-metaref-tab]"), 8);
     assert.isNotNull(pane.querySelector("#metaref-overview-banner"));
-    assert.lengthOf(pane.querySelectorAll("#metaref-overview-banner .metaref-step[data-metaref-jump]"), 5);
+    assert.lengthOf(pane.querySelectorAll("#metaref-overview-banner .metaref-step[data-metaref-jump]"), 6);
     assert.isNotNull(pane.querySelector("#metaref-disabled-subsystem-banner"));
     assert.isNotNull(pane.querySelector("#metaref-settings-footer"));
     assert.isNotNull(sections[0].querySelector(":scope > summary [data-l10n-id$='subsystems-heading']"));
@@ -468,16 +468,15 @@ describe("settings panel layout and validation in Zotero", function () {
       const versions = pane.querySelector<HTMLInputElement>("#metaref-workflow-update-versions")!;
       const pdf = pane.querySelector<HTMLInputElement>("#metaref-workflow-scan-pdf")!;
       const title = pane.querySelector<HTMLInputElement>("#metaref-workflow-search-title")!;
-      const column = find("easyscholar.columns.jcr") as HTMLInputElement;
+      assert.isNull(pane.querySelector("[preference$='.easyscholar.columns.jcr']"));
       pane.dispatchEvent(new win.Event("command", { bubbles: true }));
-      for (const input of [versions, pdf, title, column])
+      for (const input of [versions, pdf, title])
         assert.isTrue(input.disabled, input.id);
       set("workflow.updateBibliographic", true);
       set("easyscholar.fields.jcr", true);
       assert.isFalse(versions.disabled);
       assert.isFalse(pdf.disabled);
       assert.isFalse(title.disabled);
-      assert.isFalse(column.disabled);
     }
     finally {
       for (const [key, value] of before)
@@ -970,7 +969,7 @@ describe("settings panel layout and validation in Zotero", function () {
     win.resizeTo(815, 900);
     const tabs = [...pane.querySelectorAll<HTMLButtonElement>("button[data-metaref-tab]")];
     const cards = [...pane.querySelectorAll<HTMLDetailsElement>(":scope > details")];
-    assert.lengthOf(tabs, 7);
+    assert.lengthOf(tabs, 8);
     for (const button of tabs) {
       const task = button.dataset.metarefTab!;
       button.click();

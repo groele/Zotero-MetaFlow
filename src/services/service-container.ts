@@ -43,8 +43,15 @@ export class ServiceContainer {
 
     const prefsSub = this.kernel.bus.on("prefs:changed", (ev?: { key?: string }) => {
       const key = ev?.key;
-      if (!key || key.startsWith("rule.") || key === "duplicates.nonDuplicatePairs")
+      if (
+        !key
+        || key.startsWith("rule.")
+        || key.startsWith("creators.format.")
+        || key.startsWith("subsystem.")
+        || key === "duplicates.nonDuplicatePairs"
+      ) {
         bumpLintPrefsRevision();
+      }
     });
     const auditSub = this.kernel.bus.on("cache:audit-recorded", () => {});
     const notifierSub = this.kernel.notifier.subscribe(["item"], (ev: NotifierEventPayload) => {

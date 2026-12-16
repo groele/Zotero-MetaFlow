@@ -70,7 +70,7 @@ export function setupJournalDatabases(pane: Element) {
       const button = action === "reset"
         ? group.querySelector("[data-l10n-id='metaref-settings-custom-data-reset']")!
         : group.querySelector(`#metaref-${kind}-${action}-custom-data-button`)!;
-      listen(button, "command", async () => {
+      const handleAction = async () => {
         if (busy)
           return;
         busy = true;
@@ -136,7 +136,10 @@ export function setupJournalDatabases(pane: Element) {
             buttons.forEach(button => button.disabled = pathInput.disabled || (button.dataset.resetPath === "true" && !getPref(key)));
           }
         }
-      });
+      };
+      listen(button, "command", handleAction);
+      if (action === "reset")
+        listen(button, "click", handleAction);
     }
   }
 }

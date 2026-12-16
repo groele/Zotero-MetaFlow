@@ -8,6 +8,8 @@ import * as journalRankingIndex from "../../services/journals/journal-ranking-in
 import { readJournalRankingValues } from "../../services/journals/journal-ranking-rows";
 import { extractTLDRFromItem } from "../../services/metadata/tool-update-metadata/tldr";
 import { getPref } from "../../services/preferences/prefs";
+import { isSubsystemEnabled } from "../../services/preferences/subsystems";
+import { getTimelineEntrySync, resolveTimelineView } from "../../services/publication-timeline/store";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { getString } from "../../utils/locale";
 import { logger } from "../../utils/logger";
@@ -200,15 +202,14 @@ export function registerEasyScholarColumns() {
       easyScholarColumns.delete(field.key);
       continue;
     }
-    const enabled = getPref(`easyscholar.columns.${field.key}` as any, field.key === "esi") === true;
-    if (existing && existing.main === enabled && Zotero.ItemTreeManager.isCustomColumn(existing.id))
+    if (existing && existing.main === true && Zotero.ItemTreeManager.isCustomColumn(existing.id))
       continue;
     if (existing && Zotero.ItemTreeManager.isCustomColumn(existing.id))
       Zotero.ItemTreeManager.unregisterColumn(existing.id);
     const registered = Zotero.ItemTreeManager.registerColumn({
       dataKey: field.key === "esi" ? "esiDiscipline" : `easyScholar-${field.key}`,
       label: getString(field.key === "esi" ? "field-esi" : getEasyScholarFieldMessageID(field.key) as any),
-      columnPickerSubMenu: !enabled,
+      columnPickerSubMenu: false,
       dataProvider: (item: Zotero.Item) => {
         if (!addon.data.alive || !isEasyScholarFieldEnabled(field.key) || !["journalArticle", "conferencePaper"].includes(item.itemType) || (field.key === "esi" && item.itemType !== "journalArticle"))
           return "";
@@ -225,12 +226,56 @@ export function registerEasyScholarColumns() {
       zoteroPersist: ["width", "hidden", "sortDirection"],
     });
     if (registered)
-      easyScholarColumns.set(field.key, { id: registered, main: enabled });
+      easyScholarColumns.set(field.key, { id: registered, main: true });
   }
+  registerTimelineColumn();
+}
+
+let timelineColumnID: string | undefined;
+
+export function registerTimelineColumn() {
+  if (!addon?.data?.alive || !Zotero.ItemTreeManager)
+    return;
+  const enabled = isSubsystemEnabled("timeline") && getPref("timeline.showColumn", false) === true;
+  if (!enabled) {
+    if (timelineColumnID && Zotero.ItemTreeManager.isCustomColumn(timelineColumnID))
+      Zotero.ItemTreeManager.unregisterColumn(timelineColumnID);
+    timelineColumnID = undefined;
+    return;
+  }
+  if (timelineColumnID && Zotero.ItemTreeManager.isCustomColumn(timelineColumnID))
+    return;
+  const registered = Zotero.ItemTreeManager.registerColumn({
+    dataKey: "publicationTimelineCycle",
+    label: getString("field-timeline-cycle"),
+    dataProvider: (item: Zotero.Item) => {
+      if (!addon.data.alive || !isSubsystemEnabled("timeline") || !item?.isRegularItem?.())
+        return "";
+      const entry = getTimelineEntrySync(item.libraryID, item.key);
+      if (!entry)
+        return "";
+      const days = resolveTimelineView(entry).metrics.receivedToAcceptedDays;
+      return days === null ? "" : journalNumericSortValue(String(days));
+    },
+    renderCell: (_index: number, value: string, column: { className: string }, _first: boolean, doc: Document) => {
+      const cell = doc.createElementNS("http://www.w3.org/1999/xhtml", "span") as HTMLSpanElement;
+      cell.className = `cell ${column.className}`;
+      const num = journalNumericDisplayValue(value);
+      cell.textContent = num ? `${num} d` : "";
+      return cell;
+    },
+    pluginID: addon.data.config.addonID,
+    zoteroPersist: ["width", "hidden", "sortDirection"],
+  });
+  timelineColumnID = registered || undefined;
 }
 
 export function unregisterExtraColumns() {
   const easyScholarIDs = [...easyScholarColumns.values()].map(column => column.id).concat([...indexColumns.values()]);
+  if (timelineColumnID) {
+    easyScholarIDs.push(timelineColumnID);
+    timelineColumnID = undefined;
+  }
   indexColumns.clear();
   easyScholarColumns.clear();
   rankingCache = new WeakMap();

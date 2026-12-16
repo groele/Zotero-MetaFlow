@@ -14,6 +14,7 @@ import {
   supportsRankings,
   supportsSection,
 } from "../../../services/metadata/preprint-status";
+import { renderReadOnlyTimelineCard } from "../../../services/publication-timeline/pane-card";
 import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
@@ -329,5 +330,8 @@ function buildJournalCardTemplate(
     indexSection.append(sources);
   if (hasIndexResults)
     container.append(indexSection);
+  const timelineCard = renderReadOnlyTimelineCard(doc, item);
+  if (timelineCard)
+    container.append(timelineCard);
   return container;
 }

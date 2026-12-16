@@ -17,7 +17,7 @@ describe("menu module", () => {
     try {
       const root = registered();
       expect(root.menus.filter((menu: any) => menu.menuType === "submenu")).toHaveLength(0);
-      expect(root.menus.filter((menu: any) => menu.menuType === "menuitem")).toHaveLength(39);
+      expect(root.menus.filter((menu: any) => menu.menuType === "menuitem")).toHaveLength(48);
     }
     finally {
       unregisterMenu();
@@ -160,9 +160,9 @@ describe("menu module", () => {
     it("covers all 32 menu items across all sections", () => {
       const allItemIDs = Object.values(MENU_SECTIONS).flat();
 
-      expect(allItemIDs).toHaveLength(39);
+      expect(allItemIDs).toHaveLength(48);
       const uniqueIDs = new Set(allItemIDs);
-      expect(uniqueIDs.size).toBe(39);
+      expect(uniqueIDs.size).toBe(48);
     });
 
     it("references valid registered rules for all rule-based menu items", () => {

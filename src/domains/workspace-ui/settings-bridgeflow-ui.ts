@@ -6,7 +6,7 @@ const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 export interface SubsystemTabBinding {
   tabId: string;
-  subsystem: "normalization" | "enrichment" | "journals" | "duplicates" | "tools";
+  subsystem: "normalization" | "enrichment" | "journals" | "duplicates" | "timeline" | "tools";
   l10nId: string;
 }
 
@@ -15,6 +15,7 @@ export const SUBSYSTEM_TAB_BINDINGS: readonly SubsystemTabBinding[] = [
   { tabId: "online", subsystem: "enrichment", l10nId: "metaref-subsystem-enrichment" },
   { tabId: "journals", subsystem: "journals", l10nId: "metaref-subsystem-journals" },
   { tabId: "duplicates", subsystem: "duplicates", l10nId: "metaref-subsystem-duplicates" },
+  { tabId: "timeline", subsystem: "timeline", l10nId: "metaref-subsystem-timeline" },
   { tabId: "tools", subsystem: "tools", l10nId: "metaref-subsystem-tools" },
 ] as const;
 

@@ -6,6 +6,16 @@
  */
 export function waitUtilAsync(condition: () => boolean, interval = 100, timeout = 10000) {
   return new Promise<void>((resolve, reject) => {
+    try {
+      if (condition()) {
+        resolve();
+        return;
+      }
+    }
+    catch (error) {
+      reject(error);
+      return;
+    }
     const start = Date.now();
     const clear = ztoolkit.getGlobal("clearInterval");
     const intervalId = ztoolkit.getGlobal("setInterval")(() => {

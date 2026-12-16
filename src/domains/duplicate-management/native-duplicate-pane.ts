@@ -1,5 +1,6 @@
 import type { NativeDuplicatePlan, NativeDuplicateResult } from "./review/native-duplicates";
 import { tileProgressWindow } from "../../services/host";
+import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { getString } from "../../utils/locale";
 import { selectedLibraryIDs } from "../../utils/selection";
 import { waitUtilAsync } from "../../utils/wait";
@@ -69,6 +70,8 @@ export function registerNativeDuplicatePane(win: Window) {
         status.title = result.errors.join("\n");
     };
     button.addEventListener("click", () => {
+      if (!isSubsystemEnabled("duplicates"))
+        return;
       if (active) {
         const message = getString("duplicates-already-running");
         if (feedback?.isConnected)

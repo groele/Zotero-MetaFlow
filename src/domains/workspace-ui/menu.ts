@@ -118,12 +118,12 @@ export function shouldShowSeparator(
 
 export const MENU_SECTIONS = {
   primary: ["standard", "tool-update-metadata"],
-  review: ["tool-review-metadata", "tool-review-duplicates"],
+  review: ["tool-review-metadata", "tool-review-duplicates", "tool-audit-attachment-hygiene"],
   title: ["correct-title-sentence-case", "correct-title-chemical-formula", "tool-title-guillemet", "tool-title-replace"],
-  creators: ["correct-creators-case", "correct-creators-pinyin", "tool-creators-ext", "tool-creators-style", "tool-creators-swap"],
+  creators: ["correct-creators-case", "correct-creators-pinyin", "tool-disambiguate-creators", "tool-creators-ext", "tool-creators-style", "tool-creators-swap"],
   publication: ["require-language", "tool-set-language", "correct-publication-title-alias", "correct-publication-title-case", "require-journal-abbr", "correct-conference-abbr", "require-university-place"],
-  indexing: ["tool-query-esi", "tool-query-nature-index", "tool-update-easyscholar", "tool-check-reproducibility"],
-  maintenance: ["correct-date-format", "correct-publisher-name", "correct-place-name", "require-url-last-modified", "no-doi-prefix", "tool-get-short-doi", "correct-attachment-roles", "tool-csl-helper", "tool-clean-extra", "tool-clear-all-extra", "tool-publication-replace", "tool-normalize-entities", "tool-convert-item-type", "show-data-directory", "show-profile-directory"],
+  indexing: ["tool-query-esi", "tool-query-nature-index", "tool-update-easyscholar", "tool-check-reproducibility", "tool-audit-integrity-risks", "tool-enrich-oa-grants", "tool-replace-published-pdf", "tool-download-supplementary", "tool-extract-publication-timeline"],
+  maintenance: ["correct-date-format", "correct-publisher-name", "correct-place-name", "require-url-last-modified", "no-doi-prefix", "tool-get-short-doi", "correct-attachment-roles", "tool-csl-helper", "tool-clean-extra", "tool-clear-all-extra", "tool-publication-replace", "tool-normalize-entities", "tool-normalize-tags", "tool-check-submission-compliance", "tool-convert-item-type", "show-data-directory", "show-profile-directory"],
 } satisfies Record<string, string[]>;
 
 export const MENU_GROUPS = Object.entries(MENU_SECTIONS).filter(([key]) => key !== "primary") as [Exclude<keyof typeof MENU_SECTIONS, "primary">, string[]][];
@@ -148,7 +148,7 @@ function registerItemMenus() {
       onShowing(_event, context) {
         context.setVisible(isMenuVisible(key) && isPrimaryMenu(key) === primary);
         const eligible = context.items?.filter(item => item.isRegularItem() && !isTrashedItem(item) && (indexing || item.isEditable())
-          && (!(rule?.scope === "item" || rule?.scope === "field") || !rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType)));
+          && (!(rule?.scope === "item" || rule?.scope === "field" || rule?.scope === "tag") || !rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType)));
         context.setEnabled((directory || (context.items ? !!eligible?.length : hasMenuItems(context)))
           && !(custom?.mutiltipleItems === false && (context.items?.length ?? 0) > 1));
       },

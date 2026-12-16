@@ -5,8 +5,10 @@ import { setupBatchFeedback } from "../../services/lint/batch-feedback";
 import { releasePreferenceListeners } from "../../services/preferences/preference-listeners";
 import { watchPreferencePane } from "../../services/preferences/preference-window";
 import { getString } from "../../utils/locale";
+import { setupCreatorDisambiguationSettings } from "./creator-disambiguation-settings";
 import { setupCustomDataFiles } from "./custom-data-settings";
 import { setupDiagnosticActions } from "./diagnostic-ui";
+import { setupGovernanceProfilesSettings } from "./governance-profiles-settings";
 import { setupJournalDatabases, setupJournalShareSettings } from "./journal-database-settings";
 import { setupAbbreviationSettings, setupIntegrationStatus } from "./settings-abbrev";
 import { setupFunctionCards } from "./settings-cards";
@@ -15,6 +17,7 @@ import { setupEasyScholarConnectionTest, setupEasyScholarSettings } from "./sett
 import { setupMenuSettings } from "./settings-menu";
 import { setupSettingsPanel } from "./settings-panel";
 import { setupShortcutInputs } from "./settings-shortcuts";
+import { setupTimelineSettings } from "./timeline-settings";
 import { setupToolCenter } from "./tool-center";
 import { setupWorkflowSettings } from "./workflow-settings";
 
@@ -91,6 +94,9 @@ export function registerPrefsScripts(_window: Window) {
   setupAbbreviationSettings(pane);
   setupMenuSettings(pane);
   setupEasyScholarSettings(pane);
+  setupCreatorDisambiguationSettings(pane);
+  setupGovernanceProfilesSettings(pane);
+  setupTimelineSettings(pane);
   setupWorkflowSettings(pane);
   setupToolCenter(pane);
   resolveAddonHost()?.kernel?.ports?.get?.("review-duplicates")?.setupSettingsPane?.(pane);

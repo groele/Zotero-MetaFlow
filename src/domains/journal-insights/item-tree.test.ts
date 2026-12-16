@@ -38,20 +38,18 @@ it("makes all 61 ranking fields available without enabling writes or making API 
   expect(columns.size).toBe(69);
   for (const field of EASYSCHOLAR_FIELD_DEFINITIONS)
     expect(columns.has(field.key === "esi" ? "esiDiscipline" : `easyScholar-${field.key}`), field.key).toBe(true);
-  expect(columns.get("easyScholar-impactFactor").columnPickerSubMenu).toBe(true);
-  mocks.preferences.set("easyscholar.columns.impactFactor", true);
-  registerEasyScholarColumns();
-  expect(columns.size).toBe(69);
   expect(columns.get("easyScholar-impactFactor").columnPickerSubMenu).toBe(false);
-  mocks.preferences.set("easyscholar.columns.impactFactor", false);
+  mocks.preferences.set("easyscholar.fields.impactFactor", false);
+  registerEasyScholarColumns();
+  expect(columns.has("easyScholar-impactFactor")).toBe(false);
+  mocks.preferences.set("easyscholar.fields.impactFactor", true);
   registerEasyScholarColumns();
   expect(columns.has("easyScholar-impactFactor")).toBe(true);
-  expect(columns.get("easyScholar-impactFactor").columnPickerSubMenu).toBe(true);
+  expect(columns.get("easyScholar-impactFactor").columnPickerSubMenu).toBe(false);
 });
 
-it("treats the field switch as authoritative even with a saved value and a column shortcut", () => {
+it("treats the field switch as authoritative even with a saved value", () => {
   mocks.preferences.set("easyscholar.fields.jcr", true);
-  mocks.preferences.set("easyscholar.columns.jcr", true);
   registerExtraColumns();
   const provider = columns.get("easyScholar-jcr").dataProvider;
   const item = { itemType: "journalArticle", getField: () => "JCR 分区: Q1" } as unknown as Zotero.Item;

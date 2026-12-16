@@ -13,6 +13,7 @@ import { clearReproducibilityCache } from "./metadata/reproducibility-check";
 import { clearSemanticScholarCache } from "./metadata/tool-update-metadata/services/semantic-scholar-service";
 import { clearLastModifiedCache } from "./metadata/url-last-modified";
 import { clearRequestCache, clearServiceRequestCache } from "./network/http";
+import { flushTimelineStore, resetTimelineMemoryForTests } from "./publication-timeline/store";
 import { clearCacheAuditEvents, flushCacheAudit, recordCacheAuditEvent } from "./storage/cache-audit";
 import { getDetailedCacheInventory } from "./storage/cache-inventory";
 import { startCacheMaintenance, stopCacheMaintenance } from "./storage/cache-maintenance";
@@ -219,6 +220,7 @@ export class CacheCoordinatorService {
       flushServiceCache(),
       flushJournalRankingIndex(),
       flushCacheAudit(),
+      flushTimelineStore(),
     ]);
     const debug = resolveZoteroHost()?.debug;
     for (const result of results) {
@@ -230,6 +232,7 @@ export class CacheCoordinatorService {
   public resetInMemoryIndexes(): void {
     resetJournalRankingIndex();
     clearJournalInsights();
+    resetTimelineMemoryForTests();
   }
 
   private runMemoryCleaners(): void {

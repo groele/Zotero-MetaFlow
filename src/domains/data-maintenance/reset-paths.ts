@@ -9,12 +9,12 @@ import { cacheDirectoryErrorMessage, refreshCacheUsage, syncCachePathDisplay } f
 export function setupCustomDataReset(pane: Element) {
   const listen = preferenceListeners(pane);
   for (const input of pane.querySelectorAll<HTMLInputElement>("input[readonly][preference]")) {
-    const button = input.ownerDocument.createXULElement("button");
+    const button = input.ownerDocument.createElementNS("http://www.w3.org/1999/xhtml", "button") as HTMLButtonElement;
+    button.type = "button";
     input.ownerDocument.l10n!.setAttributes(button, "metaref-settings-custom-data-reset");
-    button.setAttribute("native", "true");
     button.dataset.resetPath = "true";
     if (!input.closest("[data-journal-database]")) {
-      listen(button, "command", () => {
+      const handleReset = () => {
         if (input.parentElement!.hasAttribute("data-busy"))
           return;
         const status = input.parentElement!.querySelector(".metaref-custom-data-status");
@@ -49,7 +49,9 @@ export function setupCustomDataReset(pane: Element) {
           });
         }
         else { setPref(key as any, ""); }
-      });
+      };
+      listen(button, "click", handleReset);
+      listen(button, "command", handleReset);
     }
     input.parentElement!.appendChild(button);
   }

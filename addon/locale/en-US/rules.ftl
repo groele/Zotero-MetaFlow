@@ -686,3 +686,57 @@ reproducibility-status-mixed = Mixed outcomes
 reproducibility-status-original-study = Original study
 reproducibility-status-unknown = Recorded
 reproducibility-view-flora = View on FLoRA
+
+## tool-disambiguate-creators
+rule-tool-disambiguate-creators =
+    .label = Disambiguate and unify creator name variants
+rule-tool-disambiguate-creators-menu-item =
+    .label = Disambiguate & Normalize Creators
+
+## tool-check-submission-compliance
+rule-tool-check-submission-compliance =
+    .label = Pre-submission metadata compliance audit
+rule-tool-check-submission-compliance-menu-item =
+    .label = Audit Submission Compliance Gaps
+
+## tool-normalize-tags
+rule-tool-normalize-tags =
+    .label = Normalize and unify item tags
+rule-tool-normalize-tags-menu-item =
+    .label = Normalize & Merge Tags
+
+## tool-audit-integrity-risks
+rule-tool-audit-integrity-risks =
+    .label = Audit retraction, correction, and journal warning risks
+rule-tool-audit-integrity-risks-menu-item =
+    .label = Audit Academic Integrity Risks
+
+## tool-enrich-oa-grants
+rule-tool-enrich-oa-grants =
+    .label = Enrich Open Access (OA) status and grant funding
+rule-tool-enrich-oa-grants-menu-item =
+    .label = Enrich OA Links & Grants
+
+## tool-audit-attachment-hygiene
+rule-tool-audit-attachment-hygiene =
+    .label = Offline audit for duplicate attachments, broken links & incomplete items
+rule-tool-audit-attachment-hygiene-menu-item =
+    .label = Audit Duplicate Attachments & Broken Links
+
+## tool-replace-published-pdf
+rule-tool-replace-published-pdf =
+    .label = Smart published PDF replacement & annotation migration check
+rule-tool-replace-published-pdf-menu-item =
+    .label = Fetch Published PDF & Check Annotations
+
+## tool-download-supplementary
+rule-tool-download-supplementary =
+    .label = Download supplementary materials (SI)
+rule-tool-download-supplementary-menu-item =
+    .label = Download Supplementary Materials (SI)
+
+## tool-extract-publication-timeline
+rule-tool-extract-publication-timeline =
+    .label = Extract submission and publication timeline dates
+rule-tool-extract-publication-timeline-menu-item =
+    .label = Extract Submission & Publication Dates

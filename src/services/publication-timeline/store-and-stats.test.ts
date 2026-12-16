@@ -1,0 +1,116 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parsePublicationTimelineText } from "./parser";
+import { buildTimelineAuditCSV, computeJournalCycleStats } from "./stats";
+import {
+  clearAutoTimelineCache,
+  flushTimelineStore,
+  getAllTimelineEntriesSync,
+  loadTimelineStore,
+  resetTimelineMemoryForTests,
+  resolveTimelineStorageFilePath,
+  resolveTimelineView,
+  saveAutoTimelineResult,
+  setManualTimelineOverride,
+  undoManualTimelineOverride,
+} from "./store";
+
+describe("publication-timeline 3-layer store & journal stats", () => {
+  afterEach(() => {
+    resetTimelineMemoryForTests();
+    vi.unstubAllGlobals();
+  });
+
+  it("preserves manual overrides across auto re-extraction and cache clearing, and supports undo", () => {
+    const parsed = parsePublicationTimelineText({
+      text: "Received 17 April 2023; Accepted 18 July 2023",
+    });
+    saveAutoTimelineResult({
+      libraryID: 1,
+      itemKey: "ITEM1",
+      journalTitle: "Materials Today Nano",
+      doi: "10.1016/j.mtnano.2023.100357",
+      status: "complete",
+      parsed,
+    });
+
+    setManualTimelineOverride(1, "ITEM1", { received: "2023-04-10", accepted: "2023-07-18" });
+    const withManual = resolveTimelineView(getAllTimelineEntriesSync()[0]);
+    expect(withManual.hasManualOverride).toBe(true);
+    expect(withManual.hasCandidateConflict).toBe(true);
+    expect(withManual.metrics.receivedToAcceptedDays).toBe(99);
+
+    const cleared = clearAutoTimelineCache();
+    expect(cleared.clearedAuto).toBe(1);
+    expect(cleared.preservedManual).toBe(1);
+    expect(getAllTimelineEntriesSync()).toHaveLength(1);
+    expect(getAllTimelineEntriesSync()[0].manual?.received).toBe("2023-04-10");
+
+    // Re-extracting preserves manual override
+    saveAutoTimelineResult({
+      libraryID: 1,
+      itemKey: "ITEM1",
+      journalTitle: "Materials Today Nano",
+      status: "complete",
+      parsed,
+    });
+    expect(resolveTimelineView(getAllTimelineEntriesSync()[0]).received?.date).toBe("2023-04-10");
+
+    // Undo restores automatic extraction
+    undoManualTimelineOverride(1, "ITEM1");
+    expect(resolveTimelineView(getAllTimelineEntriesSync()[0]).received?.date).toBe("2023-04-17");
+    expect(resolveTimelineView(getAllTimelineEntriesSync()[0]).metrics.receivedToAcceptedDays).toBe(92);
+  });
+
+  it("deduplicates by DOI, computes median/quartiles, flags small samples, and exports auditable CSV without raw snippets", () => {
+    const addSample = (key: string, doi: string, rec: string, acc: string) => {
+      const parsed = parsePublicationTimelineText({ text: `Received ${rec}; Accepted ${acc}` });
+      saveAutoTimelineResult({ libraryID: 1, itemKey: key, journalTitle: "Nature Comm", doi, itemType: "journalArticle", status: "complete", parsed });
+    };
+    addSample("A", "10.1038/1", "2024-01-01", "2024-02-01"); // 31d
+    addSample("A_DUP", "10.1038/1", "2024-01-01", "2024-02-01"); // duplicate DOI
+    addSample("B", "10.1038/2", "2024-01-01", "2024-03-01"); // 60d (2024 leap)
+    addSample("C", "10.1038/3", "2024-01-01", "2024-04-01"); // 91d
+
+    const stats = computeJournalCycleStats(getAllTimelineEntriesSync(), "received");
+    expect(stats).toHaveLength(1);
+    expect(stats[0].totalItems).toBe(3);
+    expect(stats[0].validReceivedToAccepted).toBe(3);
+    expect(stats[0].medianDays).toBe(60);
+    expect(stats[0].smallSample).toBe(true);
+
+    const csv = buildTimelineAuditCSV(getAllTimelineEntriesSync());
+    expect(csv.split("\n")).toHaveLength(4); // header + 3 deduplicated items
+    expect(csv).toContain("10.1038/2");
+    expect(csv).not.toContain("Received 2024"); // raw snippet excluded
+  });
+
+  it("persists atomically to custom cache.customDirectory via writeJSON with tmpPath", async () => {
+    const written = new Map<string, { data: any; tmpPath?: string }>();
+    vi.stubGlobal("PathUtils", { join: (...parts: string[]) => parts.join("/") });
+    vi.stubGlobal("Zotero", {
+      Profile: { dir: "/profile" },
+      Prefs: { get: () => "/custom-metaflow-cache" },
+    });
+    vi.stubGlobal("IOUtils", {
+      exists: async (p: string) => written.has(p),
+      makeDirectory: vi.fn(async () => {}),
+      writeJSON: vi.fn(async (p: string, data: any, opts?: { tmpPath?: string }) => {
+        written.set(p, { data, tmpPath: opts?.tmpPath });
+      }),
+      readJSON: vi.fn(async (p: string) => written.get(p)?.data),
+    });
+
+    expect(resolveTimelineStorageFilePath()).toBe("/custom-metaflow-cache/publication-timeline.json");
+    saveAutoTimelineResult({ libraryID: 1, itemKey: "K1", status: "no-pdf" });
+    await flushTimelineStore();
+
+    const saved = written.get("/custom-metaflow-cache/publication-timeline.json");
+    expect(saved).toBeDefined();
+    expect(saved?.tmpPath).toBe("/custom-metaflow-cache/publication-timeline.json.tmp");
+    expect(saved?.data.version).toBe(1);
+
+    resetTimelineMemoryForTests();
+    await loadTimelineStore();
+    expect(getAllTimelineEntriesSync()).toHaveLength(1);
+  });
+});
