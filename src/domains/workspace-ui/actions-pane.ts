@@ -9,6 +9,7 @@ import { isTrashedItem, isWritableItem } from "../../services/transactions/item-
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { getLocaleID, getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
+import { createQuickActionChips } from "./actions-pane-chips";
 import { clearExpandedDefects, createActionsDrawerElements, readLintDefects, resolvePostActionStatus } from "./actions-pane-drawer";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
 import { interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
@@ -218,7 +219,12 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
     },
   });
 
-  wrap.append(grid, statusCard, ...drawerElements);
+  const quickChips = createQuickActionChips(doc, {
+    item,
+    disabled,
+    onFinished: () => { void refreshActionsPane([item.id]); },
+  });
+  wrap.append(grid, statusCard, ...drawerElements, ...(quickChips ? [quickChips] : []));
   body.replaceChildren(wrap);
   ensureOpenHeightUnlocked(body);
 }

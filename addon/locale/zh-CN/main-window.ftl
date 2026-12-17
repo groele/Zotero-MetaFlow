@@ -144,8 +144,12 @@ actions-pane-done-saved = 已完成，已保存最新元数据。
 actions-pane-done-clean = 已完成检查，当前条目无需修改。
 actions-pane-done-cancelled = 本次操作已停止。
 actions-pane-done-failed = 执行遇到问题，可在设置页查看最近报告。
+actions-pane-chip-si = 补充材料
+actions-pane-chip-timeline = 出版历程
+actions-pane-chip-hygiene = 附件体检
 
 timeline-pane-heading = 投稿与出版历程
+timeline-pane-not-extracted = 尚未提取该文献的投稿与出版时间线。
 timeline-pane-received = 收稿
 timeline-pane-revised = 修回
 timeline-pane-accepted = 接收

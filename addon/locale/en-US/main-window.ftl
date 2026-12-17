@@ -144,8 +144,12 @@ actions-pane-done-saved = Completed; item metadata updated.
 actions-pane-done-clean = Check complete; no changes needed.
 actions-pane-done-cancelled = Operation stopped.
 actions-pane-done-failed = Completed with issues; check the latest report in Settings.
+actions-pane-chip-si = Get SI
+actions-pane-chip-timeline = Timeline
+actions-pane-chip-hygiene = Hygiene
 
 timeline-pane-heading = Publication Timeline
+timeline-pane-not-extracted = Not extracted yet. Extract publication dates from PDF or DOI.
 timeline-pane-received = Received
 timeline-pane-revised = Revised
 timeline-pane-accepted = Accepted

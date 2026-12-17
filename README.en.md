@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-**18.1.1** · Hardened Supplementary Material (SI) Download Engine with dedicated settings card, full-source discovery before dedup, strict SI vs related-dataset opt-in separation, native DecompressionStream in-memory ZIP extraction, streaming size caps, per-source error diagnostics, and Zotero 10 host security verification.
+**18.2.0** · Sidebar quick-action chips (Get SI, Timeline, Hygiene), on-demand Publication Timeline extract prompt for unextracted journal articles, 100% Fluent SI diagnostics localization, and zero-unresolved static settings audit.
 
 > **Clean, trustworthy, searchable metadata — for every item in your library.**
 
@@ -10,7 +10,7 @@ _Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.1.1-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.2.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)

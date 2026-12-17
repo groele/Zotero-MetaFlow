@@ -1,4 +1,4 @@
-> Current architecture and profile reset: [MetaFlow 18.0.0](subsystems.md). The verification matrix below records an earlier release.
+> Current architecture (6 subsystems, 8 settings tabs, 80 rules, 30 architecture guards): [MetaFlow 18.1.1+](subsystems.md). Verified on Zotero 10.0.11 (Gecko 140.17.0).
 
 # Zotero MetaFlow Current Status & Verification Matrix
 

@@ -106,9 +106,9 @@ export const ToolDownloadSupplementary = defineRule({
     if (!candidates.length) {
       const diagNotes: string[] = [];
       if (failedSources.length)
-        diagNotes.push(`failed: ${failedSources.slice(0, 3).join("; ")}`);
+        diagNotes.push(getString("si-note-failed-sources" as any, { args: { errors: failedSources.slice(0, 3).join("; ") } }));
       if (!includeRelatedDatasets && relatedDatasetCount > 0)
-        diagNotes.push(`${relatedDatasetCount} related dataset(s) excluded by setting`);
+        diagNotes.push(getString("si-note-related-excluded" as any, { args: { count: relatedDatasetCount } }));
       const suffix = diagNotes.length ? ` [${diagNotes.join("; ")}]` : "";
       report({
         level: blockedReason || failedSources.length ? "warning" : "info",
@@ -175,19 +175,19 @@ export const ToolDownloadSupplementary = defineRule({
 
     const notes: string[] = [];
     if (remainingCandidates > 0)
-      notes.push(`${remainingCandidates} remaining candidates not imported (limit ${maxFiles})`);
+      notes.push(getString("si-note-remaining-limit" as any, { args: { remaining: remainingCandidates, limit: maxFiles } }));
     if (zipTruncated > 0)
-      notes.push(`${zipTruncated} more in ZIP skipped by limit`);
+      notes.push(getString("si-note-zip-limit" as any, { args: { count: zipTruncated } }));
     if (zipOversizedSkipped > 0)
-      notes.push(`${zipOversizedSkipped} in ZIP skipped over size limit`);
+      notes.push(getString("si-note-zip-oversized" as any, { args: { count: zipOversizedSkipped } }));
     if (!includeRelatedDatasets && relatedDatasetCount > 0)
-      notes.push(`${relatedDatasetCount} related dataset(s) excluded by setting`);
+      notes.push(getString("si-note-related-excluded" as any, { args: { count: relatedDatasetCount } }));
     if (failedSources.length)
-      notes.push(`source errors: ${failedSources.slice(0, 2).join("; ")}`);
+      notes.push(getString("si-note-failed-sources" as any, { args: { errors: failedSources.slice(0, 2).join("; ") } }));
     if (!hashAudit.subtleAvailable || hashAudit.skippedCount > 0)
-      notes.push(`hash dedup partial (${hashAudit.skippedCount} unchecked)`);
+      notes.push(getString("si-note-hash-partial" as any, { args: { unchecked: hashAudit.skippedCount } }));
     if (cancelled)
-      notes.push("cancelled");
+      notes.push(getString("si-note-cancelled" as any));
     const suffix = notes.length ? ` [${notes.join("; ")}]` : "";
     const sourceLabel = [...usedSources].join(", ") || candidates[0].source;
     const failureSummary = failures.slice(0, 3).join("; ");

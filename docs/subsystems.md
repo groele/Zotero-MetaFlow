@@ -1,4 +1,4 @@
-# Zotero MetaFlow 18.0.0 维护说明
+# Zotero MetaFlow 18.1.1+ 维护说明
 
 ## 启动与数据隔离
 
@@ -13,7 +13,8 @@
 | domains/metadata-normalization | 本地字段规则 |
 | domains/metadata-enrichment | 远程标识符和网页规则，书目服务在 services/metadata |
 | domains/journal-insights | 指标列、期刊面板和查询规则，底层索引在 services/journals |
-| domains/duplicate-management | 查重、合并、重复统计及审阅对话框 |
+| domains/duplicate-management | 查重、合并、重复统计、离线附件卫生体检及审阅对话框 |
+| domains/publication-timeline | 投稿与出版历程离线 PDF 日期提取、CrossRef 补齐与审稿周期统计 |
 | domains/item-governance | 附件角色与命名、类型、实体和库维护命令 |
 | domains/editing-tools | 编辑命令和 CSL 工具 |
 | domains/workspace-ui | 菜单、快捷键、设置窗口和条目交互 |

@@ -154,6 +154,9 @@ export function setupDependencies(pane: Element) {
     "workflow.styleProfile",
     "tags.governance.caseMode",
     "preprint.pdfReplacement.mode",
+    "supplementary.download.includeRelatedDatasets",
+    "supplementary.download.maxFiles",
+    "timeline.concurrency",
   ];
   const keys = [...new Set([...controls.map(key), ...manualPrefKeys])];
   observeHostPrefs(keys, syncPreferences, signal);

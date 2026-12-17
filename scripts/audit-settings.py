@@ -44,9 +44,18 @@ def audit(root: Path):
             ("easyscholar.fields.", "src/services/metadata/easyscholar-rule.ts"),
             ("menu.", "src/domains/workspace-ui/menu.ts"),
             ("shortcut.", "src/domains/workspace-ui/shortcuts.ts"),
+            ("subsystem.", "src/services/preferences/subsystems.ts"),
         ]:
             if key.startswith(prefix):
                 return {"kind": "dynamic-family", "references": [reference]}
+        if key in {
+            "workflow.auditIntegrityOnUpdate",
+            "workflow.disambiguateCreatorsOnUpdate",
+            "workflow.downloadSupplementaryOnUpdate",
+            "workflow.enrichOAGrantsOnUpdate",
+            "workflow.replacePublishedPdfOnUpdate",
+        }:
+            return {"kind": "enrichment-stage", "references": ["src/workflows/execution/enrichment-extras.ts"]}
         if key.startswith("rule.") and key[5:] in registered:
             return {"kind": "rule-registry", "references": ["src/rule-catalog.ts"]}
         if key in {"insights.esiSourcePriority", "insights.natureSourcePriority"}:

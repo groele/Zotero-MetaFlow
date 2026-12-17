@@ -18,16 +18,43 @@ export function renderReadOnlyTimelineCard(doc: Document, item: Zotero.Item): HT
     return null;
 
   const entry = getTimelineEntrySync(item.libraryID, item.key);
-  if (!entry)
-    return null;
-
-  const view = resolveTimelineView(entry);
   const el = (tag: string, content: string, style: string) => {
     const node = doc.createElementNS(XHTML, tag) as HTMLElement;
     node.textContent = content;
     node.setAttribute("style", style);
     return node;
   };
+  const btnStyle = "font-size:11.5px;padding:2px 8px;border-radius:4px;border:1px solid var(--fill-quinary);background:transparent;cursor:pointer;color:inherit;";
+  const makeExtractButton = () => {
+    const btn = el("button", getString("timeline-pane-btn-extract" as any), btnStyle) as HTMLButtonElement;
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      const host = resolveAddonHost();
+      void host?.hooks?.onLintInBatch?.("tool-extract-publication-timeline", [item]);
+    });
+    return btn;
+  };
+
+  if (!entry) {
+    if (item.itemType !== "journalArticle")
+      return null;
+    const hasDoi = Boolean(String(item.getField?.("DOI") || "").trim());
+    const hasAttachments = (item.getAttachments?.() || []).length > 0;
+    if (!hasDoi && !hasAttachments)
+      return null;
+    const prompt = doc.createElementNS(XHTML, "section") as HTMLElement;
+    prompt.setAttribute("data-metaflow-timeline-card", "prompt");
+    prompt.setAttribute("style", "padding:8px 12px;border:1px solid var(--fill-quinary);border-radius:8px;margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;");
+    const info = doc.createElementNS(XHTML, "div") as HTMLElement;
+    info.append(
+      el("div", getString("timeline-pane-heading" as any), "font-size:12.5px;font-weight:600;"),
+      el("div", getString("timeline-pane-not-extracted" as any), "font-size:11.5px;color:var(--fill-secondary);margin-top:2px;"),
+    );
+    prompt.append(info, makeExtractButton());
+    return prompt;
+  }
+
+  const view = resolveTimelineView(entry);
 
   const section = doc.createElementNS(XHTML, "section") as HTMLElement;
   section.setAttribute("data-metaflow-timeline-card", "true");
@@ -95,15 +122,7 @@ export function renderReadOnlyTimelineCard(doc: Document, item: Zotero.Item): HT
 
   const actions = doc.createElementNS(XHTML, "div") as HTMLElement;
   actions.setAttribute("style", "display:flex;gap:8px;margin-top:8px;");
-  const btnStyle = "font-size:11.5px;padding:2px 8px;border-radius:4px;border:1px solid var(--fill-quinary);background:transparent;cursor:pointer;color:inherit;";
-
-  const extractBtn = el("button", getString("timeline-pane-btn-extract" as any), btnStyle) as HTMLButtonElement;
-  extractBtn.type = "button";
-  extractBtn.addEventListener("click", () => {
-    const host = resolveAddonHost();
-    void host?.hooks?.onLintInBatch?.("tool-extract-publication-timeline", [item]);
-  });
-  actions.append(extractBtn);
+  actions.append(makeExtractButton());
 
   if (view.hasManualOverride) {
     const undoBtn = el("button", getString("timeline-pane-btn-undo" as any), btnStyle) as HTMLButtonElement;

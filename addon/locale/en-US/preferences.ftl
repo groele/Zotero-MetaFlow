@@ -983,6 +983,13 @@ si-report-none = Supplementary materials: no downloadable files found (checked: 
 si-report-attached = Supplementary materials: attached { $downloaded }, skipped existing { $skipped } (source: { $source }).
 si-report-attached-partial = Supplementary materials: attached { $downloaded }, skipped { $skipped }, failed { $failed } ({ $reason }).
 si-report-download-failed = Supplementary materials: found { $count } link(s) from { $source }, but download failed ({ $reason }).
+si-note-failed-sources = source errors: { $errors }
+si-note-related-excluded = { $count } related dataset(s) excluded by setting
+si-note-remaining-limit = { $remaining } remaining candidate(s) not imported (limit { $limit })
+si-note-zip-limit = { $count } more in ZIP skipped by limit
+si-note-zip-oversized = { $count } in ZIP skipped over size limit
+si-note-hash-partial = hash dedup partial ({ $unchecked } unchecked)
+si-note-cancelled = cancelled
 
 timeline-status-cleared = Cleared { $cleared } auto-extracted cache record(s); preserved { $preserved } manual confirmation(s).
 timeline-status-exported = Exported { $records } timeline record(s) across { $groups } journal/year group(s).

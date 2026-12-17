@@ -327,6 +327,24 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
     .metaref-actions-pane-wrap .metaref-undo-pill:active:not(:disabled) { transform: translateY(0.5px); }
     .metaref-actions-pane-wrap .metaref-undo-pill:focus-visible { outline: 2px solid var(--accent-blue, #245ac7); outline-offset: 2px; }
     .metaref-actions-pane-wrap .metaref-undo-pill:disabled { opacity: 0.55; cursor: default; }
+    .metaref-quick-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; min-width: 0; }
+    .metaref-actions-pane-wrap .metaref-quick-chip {
+      appearance: none; -moz-appearance: none; flex: 1 1 auto;
+      height: auto !important; min-height: 0 !important; max-height: none !important;
+      margin: 0 !important; padding: 4px 8px !important; border-radius: 7px !important;
+      border: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 12%, transparent) !important;
+      background: color-mix(in srgb, var(--material-background, #ffffff) 96%, var(--fill-primary, #000000) 4%) !important;
+      background-image: none !important; box-shadow: none !important;
+      color: var(--fill-secondary) !important; font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1.35;
+      cursor: pointer; white-space: nowrap; text-align: center;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .metaref-actions-pane-wrap .metaref-quick-chip:hover:not(:disabled) {
+      background: var(--material-background, #ffffff) !important;
+      border-color: color-mix(in srgb, var(--accent-blue, #2563eb) 36%, transparent) !important;
+      color: var(--accent-blue, #2563eb) !important;
+    }
+    .metaref-actions-pane-wrap .metaref-quick-chip:disabled { opacity: 0.5; cursor: default; }
   `;
   (doc.head || doc.documentElement)?.append(style);
 }

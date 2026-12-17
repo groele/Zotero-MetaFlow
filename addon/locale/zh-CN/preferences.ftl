@@ -983,6 +983,13 @@ si-report-none = 补充材料：未找到可下载文件（已检查：{ $source
 si-report-attached = 补充材料：已挂载 { $downloaded } 个，跳过已有 { $skipped } 个（来源：{ $source }）。
 si-report-attached-partial = 补充材料：已挂载 { $downloaded } 个，跳过已有 { $skipped } 个，失败 { $failed } 个（{ $reason }）。
 si-report-download-failed = 补充材料：从 { $source } 发现 { $count } 个链接，但下载失败（{ $reason }）。
+si-note-failed-sources = 部分来源请求失败：{ $errors }
+si-note-related-excluded = 另有 { $count } 个关联数据集未导入（可在设置中开启）
+si-note-remaining-limit = 剩余 { $remaining } 个候选未导入（受上限 { $limit } 限制）
+si-note-zip-limit = 压缩包内另有 { $count } 个文件受上限跳过
+si-note-zip-oversized = 压缩包内 { $count } 个文件超出大小上限已跳过
+si-note-hash-partial = 哈希去重降级（{ $unchecked } 个已有附件未校验）
+si-note-cancelled = 已取消
 
 timeline-status-cleared = 已清空 { $cleared } 条自动提取缓存，完整保留 { $preserved } 条人工确认记录。
 timeline-status-exported = 已导出 { $records } 条历程记录（覆盖 { $groups } 个期刊年份分组）。
