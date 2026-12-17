@@ -58,8 +58,8 @@ export function analyzeItemAttachmentHygiene(
   const byHash = new Map<string, AttachmentAuditCandidate[]>();
 
   for (const att of attachments) {
-    // Skip linked URLs (linkMode === 2 in Zotero) and web links without local files
-    if (att.linkMode === 2)
+    // Skip linked URLs (linkMode === 3 in Zotero; linkMode === 2 is LINKED_FILE used by Attanger)
+    if (att.linkMode === 3)
       continue;
     if (!att.exists) {
       brokenAttachments.push(att);

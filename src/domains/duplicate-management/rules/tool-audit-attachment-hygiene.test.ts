@@ -30,6 +30,7 @@ function createMockAttachment(opts: {
   filename: string;
   contentType: string;
   filePath: string;
+  linkMode?: number;
 }) {
   const tags = new Set<string>();
   let currentTitle = opts.title;
@@ -40,7 +41,7 @@ function createMockAttachment(opts: {
     key: `ATT${opts.id}`,
     deleted: false,
     inTrash: false,
-    attachmentLinkMode: 0,
+    attachmentLinkMode: opts.linkMode ?? 0,
     attachmentContentType: opts.contentType,
     attachmentFilename: opts.filename,
     dateModified: "2024-05-01T00:00:00Z",
@@ -84,6 +85,7 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
       filename: "paper_raw.pdf",
       contentType: "application/pdf",
       filePath: "C:/zotero/paper_raw.pdf",
+      linkMode: 2, // Attanger LINK_MODE_LINKED_FILE
     });
     const attSi = createMockAttachment({
       id: 102,

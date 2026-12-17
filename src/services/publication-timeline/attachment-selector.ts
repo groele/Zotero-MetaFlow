@@ -21,7 +21,7 @@ export function selectMainPdfAttachment(
   preferredAttachmentKey?: string,
 ): MainPdfSelectionOutcome {
   const pdfs = attachments.filter(att =>
-    att.contentType === "application/pdf" && att.linkMode !== 2,
+    att.contentType === "application/pdf" && att.linkMode !== 3,
   );
   if (!pdfs.length)
     return { kind: "none" };

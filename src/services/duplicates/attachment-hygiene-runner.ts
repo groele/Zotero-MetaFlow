@@ -51,7 +51,7 @@ export async function runAttachmentRoleGovernance(
   signal?: AbortSignal,
 ): Promise<{ processed: number; renamed: number; titled: number; tagged: number; parentDirty: boolean }> {
   const parentMeta = extractParentItemMetadata(item);
-  const liveCandidates = candidates.filter(c => c.linkMode !== 2 && c.exists && !trashedIds.has(c.id));
+  const liveCandidates = candidates.filter(c => c.linkMode !== 3 && c.exists && !trashedIds.has(c.id));
   if (liveCandidates.length === 0)
     return { processed: 0, renamed: 0, titled: 0, tagged: 0, parentDirty: false };
 

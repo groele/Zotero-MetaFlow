@@ -50,10 +50,11 @@ export const ToolAuditAttachmentHygiene = defineRule({
         ? await (att as any).getFilePathAsync()
         : undefined;
 
-      let exists = linkMode === 2;
+      // Zotero linkMode: 0=IMPORTED_FILE, 1=IMPORTED_URL, 2=LINKED_FILE (Attanger), 3=LINKED_URL
+      let exists = linkMode === 3;
       let fileSize: number | undefined;
       let sha256: string | undefined;
-      if (linkMode !== 2 && filePath) {
+      if (linkMode !== 3 && filePath) {
         const meta = await readLocalFileAuditMeta(filePath);
         exists = meta.exists;
         fileSize = meta.fileSize;
