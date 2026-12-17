@@ -277,7 +277,7 @@ describe("core command execution and optional costs", function () {
   it("keeps one complete result and runtime record without double-counting saves", async function () {
     const item = await create();
     const dialogs = plugin().data.dialogs.size;
-    const runtime = plugin().api.runtimeData;
+    const runtime = plugin().api.cache.runtimeData;
     await runtime.flush();
     const before = new Set((await runtime.read()).runs.map((run: any) => run.id));
     const result = await plugin().hooks.onLintInBatch("tool-update-metadata", [item, item], { review: true });
@@ -443,7 +443,7 @@ describe("core command execution and optional costs", function () {
     const fixture = Zotero.Prefs.get("metaref.test.fixturePath", true) as string;
     const attachment = await Zotero.Attachments.importFromFile({ file: PathUtils.join(fixture, "pages-three.pdf"), parentItemID: item.id });
     await IOUtils.writeUTF8(Zotero.Fulltext.getItemCacheFile(attachment).path, "DOI: 10.1234/core-pdf-fallback");
-    assert.isEmpty(await plugin().api.review.discoverIdentifiers(item, undefined, false));
+    assert.isEmpty(await plugin().api.enrichment.discoverIdentifiers(item, undefined, false));
     pref("lint.notify", true);
     translations = requests = 0;
     pref("workflow.formatAfterUpdate", false);
@@ -478,7 +478,7 @@ describe("core command execution and optional costs", function () {
       throw new Error("An unrelated item's full metadata should not be serialized");
     };
     try {
-      const pairs = await plugin().api.review.findDuplicates([left]);
+      const pairs = await plugin().api.duplicates.find([left]);
       assert.lengthOf(pairs, 1);
       assert.equal(pairs[0].right.id, right.id);
       assert.equal(pairs[0].left.data.key, left.key, "matching candidates still carry complete snapshots");
@@ -608,7 +608,7 @@ describe("core command execution and optional costs", function () {
     assert.isFalse(result.cancelled);
     assert.lengthOf(result.records, 1);
     assert.deepEqual(plugin().data.lastCoreWorkflow.stages.map((entry: any) => entry.stage), ["duplicates"]);
-    assert.isEmpty(await plugin().api.review.findDuplicates([a]));
+    assert.isEmpty(await plugin().api.duplicates.find([a]));
   });
 
   it("reports cancellation when duplicate review is the only enabled core stage", async function () {

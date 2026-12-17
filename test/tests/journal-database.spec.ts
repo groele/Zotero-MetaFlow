@@ -39,13 +39,13 @@ describe("user-defined journal databases in Zotero", function () {
       else
         Zotero.Prefs.set(key, value as string | boolean, true);
     }
-    await plugin().api.refreshJournalInsights();
+    await plugin().api.journals.refreshInsights();
   });
 
   it("uses custom JSON and BOM CSV consistently in the pane, columns and rules, and reloads edited files", async function () {
     const esi = await file("esi.JSON", JSON.stringify({ journals: [{ title: "Custom QA Journal", category: "PHYSICS" }] }));
     const nature = await file("nature.CSV", "\uFEFFtitle,type,aliases,issn\nCustom QA Journal,journal,Custom. QA.,\n");
-    assert.equal((await plugin().api.validateJournalDatabase("nature", nature)).journals, 1);
+    assert.equal((await plugin().api.journals.validateDatabase("nature", nature)).journals, 1);
     pref("insights.esiCustomDataPath", esi);
     pref("insights.natureCustomDataPath", nature);
     const item = new Zotero.Item("journalArticle");
@@ -59,12 +59,12 @@ describe("user-defined journal databases in Zotero", function () {
     await waitForItemTree(win);
     await win.ZoteroPane.selectItem(item.id);
     await win.ZoteroPane.itemSelected();
-    await plugin().api.refreshJournalInsights();
+    await plugin().api.journals.refreshInsights();
     const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-journal-insights']") as any;
     await section._handleRefresh();
     const body = section.querySelector("[data-type='body']");
     assert.include(body.textContent, "Nature Index");
-    const result = await plugin().api.getJournalInsights(item);
+    const result = await plugin().api.journals.getInsights(item);
     assert.equal(result.esiSource, "custom");
     assert.equal(result.natureSource, "custom");
     assert.isTrue(result.natureIndex);
@@ -77,13 +77,13 @@ describe("user-defined journal databases in Zotero", function () {
     assert.equal(plugin().runner.lastResult.saved, 0);
     assert.equal(JSON.stringify(item.toJSON()), snapshot);
     await Zotero.File.putContentsAsync(nature, "title\nDifferent QA Journal\n");
-    await plugin().api.refreshJournalInsights();
-    assert.isFalse((await plugin().api.getJournalInsights(item)).natureIndex);
+    await plugin().api.journals.refreshInsights();
+    assert.isFalse((await plugin().api.journals.getInsights(item)).natureIndex);
     assert.equal(natureColumn.dataProvider(item), "");
     await Zotero.File.putContentsAsync(nature, "title,aliases\nCustom QA Journal,123\n");
     pref("insights.natureCustomDataPath", "missing-nature-qa.json");
-    await plugin().api.refreshJournalInsights();
-    const fallback = await plugin().api.getJournalInsights(item);
+    await plugin().api.journals.refreshInsights();
+    const fallback = await plugin().api.journals.getInsights(item);
     assert.equal(fallback.natureSource, "builtin");
     assert.isNotEmpty(fallback.natureFallback);
     assert.equal(fallback.esiSource, "custom");
@@ -125,26 +125,26 @@ describe("user-defined journal databases in Zotero", function () {
       await act("choose");
       assert.equal(Zotero.Prefs.get(`${config.prefsPrefix}.insights.natureCustomDataPath`, true), valid);
       assert.include(status.textContent!, "1");
-      assert.isTrue((await plugin().api.getJournalInsights(items[0])).natureIndex);
+      assert.isTrue((await plugin().api.journals.getInsights(items[0])).natureIndex);
       await act("choose");
       assert.equal(Zotero.Prefs.get(`${config.prefsPrefix}.insights.natureCustomDataPath`, true), valid);
       assert.include(status.textContent!, "2");
       await Zotero.File.putContentsAsync(valid, JSON.stringify([{ title: "Edited QA Journal" }]));
       await act("reload");
-      assert.isFalse((await plugin().api.getJournalInsights(items[0])).natureIndex);
+      assert.isFalse((await plugin().api.journals.getInsights(items[0])).natureIndex);
       await act("validate");
       await act("choose");
       assert.equal(status.textContent, "");
       assert.equal(Zotero.Prefs.get(`${config.prefsPrefix}.insights.natureCustomDataPath`, true), valid);
       await act("export");
-      assert.equal((await plugin().api.validateJournalDatabase("nature", output)).journals, 177);
+      assert.equal((await plugin().api.journals.validateDatabase("nature", output)).journals, 177);
       assert.equal(JSON.parse(await Zotero.File.getContentsAsync(output) as string).venues.length, 178);
       const builtinItem = new Zotero.Item("journalArticle");
       builtinItem.setField("title", "Database reset regression");
       builtinItem.setField("publicationTitle", "Physical Review Letters");
       await builtinItem.saveTx();
       items.push(builtinItem);
-      assert.isFalse((await plugin().api.getJournalInsights(builtinItem)).natureIndex);
+      assert.isFalse((await plugin().api.journals.getInsights(builtinItem)).natureIndex);
       const reset = group.querySelector("[data-l10n-id='metaref-settings-custom-data-reset']") as HTMLButtonElement;
       reset.dispatchEvent(new win.Event("command", { bubbles: true }));
       assert.isTrue(reset.disabled, "reset remains disabled until the built-in database is active");
@@ -157,7 +157,7 @@ describe("user-defined journal databases in Zotero", function () {
       assert.isTrue((group.querySelector("input[readonly]") as HTMLInputElement).value.endsWith("nature-index-journals.json"));
       assert.include(status.textContent!, "177");
       assert.include(status.textContent!, "nature-index-journals.json");
-      assert.isTrue((await plugin().api.getJournalInsights(builtinItem)).natureIndex, "reset restores the built-in journal matches");
+      assert.isTrue((await plugin().api.journals.getInsights(builtinItem)).natureIndex, "reset restores the built-in journal matches");
       assert.isEmpty(choices);
     }
     finally {
@@ -175,19 +175,19 @@ describe("user-defined journal databases in Zotero", function () {
     await item.saveTx();
     items.push(item);
     for (const extension of ["json", "csv"]) {
-      assert.equal((await plugin().api.validateJournalDatabase("esi", PathUtils.join(root, `esi-journals.${extension}`))).journals, 12245);
-      assert.equal((await plugin().api.validateJournalDatabase("nature", PathUtils.join(root, `nature-index-journals.${extension}`))).journals, 177);
+      assert.equal((await plugin().api.journals.validateDatabase("esi", PathUtils.join(root, `esi-journals.${extension}`))).journals, 12245);
+      assert.equal((await plugin().api.journals.validateDatabase("nature", PathUtils.join(root, `nature-index-journals.${extension}`))).journals, 177);
       pref("insights.esiCustomDataPath", PathUtils.join(root, `esi-journals.${extension}`));
       pref("insights.natureCustomDataPath", PathUtils.join(root, `nature-index-journals.${extension}`));
-      await plugin().api.refreshJournalInsights();
-      const insight = await plugin().api.getJournalInsights(item);
+      await plugin().api.journals.refreshInsights();
+      const insight = await plugin().api.journals.getInsights(item);
       assert.equal(insight.esiSource, "custom");
       assert.equal(insight.natureSource, "custom");
       assert.deepEqual(insight.categories, ["PHYSICS"]);
       assert.isTrue(insight.natureIndex);
     }
     const output = await file("esi-export.json", "");
-    await plugin().api.exportJournalDatabase("esi", output);
-    assert.equal((await plugin().api.validateJournalDatabase("esi", output)).journals, 12245);
+    await plugin().api.journals.exportDatabase("esi", output);
+    assert.equal((await plugin().api.journals.validateDatabase("esi", output)).journals, 12245);
   });
 });

@@ -9,7 +9,7 @@ import { isTrashedItem, isWritableItem } from "../../services/transactions/item-
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { getLocaleID, getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
-import { createQuickActionChips } from "./actions-pane-chips";
+import { ACTIONS_PANE_OBSERVED_PREFS, createQuickActionChips } from "./actions-pane-chips";
 import { clearExpandedDefects, createActionsDrawerElements, readLintDefects, resolvePostActionStatus } from "./actions-pane-drawer";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
 import { interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
@@ -222,6 +222,11 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
   const quickChips = createQuickActionChips(doc, {
     item,
     disabled,
+    onStatus: (s) => {
+      setStatusMessage(item.id, s);
+      if (s.level === "running")
+        void refreshActionsPane([item.id]);
+    },
     onFinished: () => { void refreshActionsPane([item.id]); },
   });
   wrap.append(grid, statusCard, ...drawerElements, ...(quickChips ? [quickChips] : []));
@@ -290,7 +295,7 @@ export function registerActionsPane() {
   if (id)
     sectionID = id;
   stopPrefObserver?.();
-  stopPrefObserver = observeHostPrefs(["workflow.showActionsPane", "workflow.actionsPanePosition"], (changedKey) => {
+  stopPrefObserver = observeHostPrefs(ACTIONS_PANE_OBSERVED_PREFS, (changedKey) => {
     if (changedKey === "workflow.actionsPanePosition") {
       applyActionsPaneSidenavPosition(
         resolveZoteroHost(),

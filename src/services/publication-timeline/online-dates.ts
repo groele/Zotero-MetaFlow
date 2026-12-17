@@ -1,6 +1,15 @@
-import type { TimelineEventEvidence } from "./parser";
+import type { TimelineEventEvidence, TimelineEventKind } from "./parser";
 import { normalizeDOI } from "../metadata/tool-update-metadata/policy";
 import { parseResponseJSON, requestServiceGET } from "../network/http";
+import { parseTimelineDate } from "./dates";
+
+export interface OnlineTimelineDates {
+  received?: TimelineEventEvidence;
+  revisions?: TimelineEventEvidence[];
+  accepted?: TimelineEventEvidence;
+  online?: TimelineEventEvidence;
+  published?: TimelineEventEvidence;
+}
 
 function datePartsToIso(parts?: number[][]): string | undefined {
   const row = parts?.[0];
@@ -14,10 +23,36 @@ function datePartsToIso(parts?: number[][]): string | undefined {
   return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+function buildOnlineEvidence(kind: TimelineEventKind, iso: string, label: string): TimelineEventEvidence {
+  return {
+    kind,
+    date: iso,
+    rawDate: iso,
+    rawLabel: label,
+    snippet: `${label}: ${iso}`,
+    source: "online",
+  };
+}
+
+function parseAssertionKind(name: string): TimelineEventKind | null {
+  const lower = name.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (lower === "received" || lower === "date_received" || lower === "submitted")
+    return "received";
+  if (lower === "revised" || lower === "date_revised" || lower === "revision_received")
+    return "revision";
+  if (lower === "accepted" || lower === "date_accepted")
+    return "accepted";
+  if (lower === "first_online" || lower === "published_online" || lower === "available_online" || lower === "online")
+    return "online";
+  if (lower === "published" || lower === "publication_date" || lower === "published_print")
+    return "published";
+  return null;
+}
+
 export async function fetchOnlineTimelineDates(
   doi: string,
   signal?: AbortSignal,
-): Promise<{ online?: TimelineEventEvidence; published?: TimelineEventEvidence }> {
+): Promise<OnlineTimelineDates> {
   const cleanDoi = normalizeDOI(doi);
   if (!cleanDoi)
     return {};
@@ -30,36 +65,51 @@ export async function fetchOnlineTimelineDates(
     );
     const data = parseResponseJSON<{
       message?: {
+        "assertion"?: Array<{ name?: string; label?: string; value?: string }>;
         "published-online"?: { "date-parts"?: number[][] };
         "published-print"?: { "date-parts"?: number[][] };
         "published"?: { "date-parts"?: number[][] };
       };
     }>(res);
     const msg = data?.message;
+    const out: OnlineTimelineDates = {};
+    const revisions: TimelineEventEvidence[] = [];
+
+    for (const assertion of msg?.assertion || []) {
+      const name = String(assertion?.name || assertion?.label || "").trim();
+      const rawVal = String(assertion?.value || "").trim();
+      if (!name || !rawVal)
+        continue;
+      const kind = parseAssertionKind(name);
+      if (!kind)
+        continue;
+      const parsed = parseTimelineDate(rawVal);
+      if (!parsed?.iso)
+        continue;
+      const ev = buildOnlineEvidence(kind, parsed.iso, `CrossRef assertion (${name})`);
+      if (kind === "revision")
+        revisions.push(ev);
+      else if (kind === "received" && !out.received)
+        out.received = ev;
+      else if (kind === "accepted" && !out.accepted)
+        out.accepted = ev;
+      else if (kind === "online" && !out.online)
+        out.online = ev;
+      else if (kind === "published" && !out.published)
+        out.published = ev;
+    }
+
+    if (revisions.length > 0)
+      out.revisions = revisions;
+
     const onlineIso = datePartsToIso(msg?.["published-online"]?.["date-parts"]);
     const printIso = datePartsToIso(msg?.["published-print"]?.["date-parts"]) || datePartsToIso(msg?.published?.["date-parts"]);
 
-    const out: { online?: TimelineEventEvidence; published?: TimelineEventEvidence } = {};
-    if (onlineIso) {
-      out.online = {
-        kind: "online",
-        date: onlineIso,
-        rawDate: onlineIso,
-        rawLabel: "CrossRef published-online",
-        snippet: `CrossRef published-online: ${onlineIso}`,
-        source: "online",
-      };
-    }
-    if (printIso) {
-      out.published = {
-        kind: "published",
-        date: printIso,
-        rawDate: printIso,
-        rawLabel: "CrossRef published",
-        snippet: `CrossRef published: ${printIso}`,
-        source: "online",
-      };
-    }
+    if (onlineIso && !out.online)
+      out.online = buildOnlineEvidence("online", onlineIso, "CrossRef published-online");
+    if (printIso && !out.published)
+      out.published = buildOnlineEvidence("published", printIso, "CrossRef published");
+
     return out;
   }
   catch {

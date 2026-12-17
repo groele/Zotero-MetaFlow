@@ -73,6 +73,17 @@ describe("sidebar quick-action chips and unextracted timeline prompt card", () =
       "tool-download-supplementary",
       "tool-audit-attachment-hygiene",
     ]);
+
+    prefValues.set("subsystem.timeline", true);
+    prefValues.set("workflow.actionsPane.chip.hygiene", false);
+    const customRow = createQuickActionChips(doc, { item, disabled: false, onFinished: () => {} }) as any;
+    expect(customRow.children.map((b: any) => b.getAttribute("data-rule-id"))).toEqual([
+      "tool-download-supplementary",
+      "tool-extract-publication-timeline",
+    ]);
+
+    prefValues.set("workflow.actionsPane.showQuickChips", false);
+    expect(createQuickActionChips(doc, { item, disabled: false, onFinished: () => {} })).toBeNull();
   });
 
   it("renders an on-demand extract prompt card for unextracted journal articles with a DOI or attachment", () => {

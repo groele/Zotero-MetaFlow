@@ -329,8 +329,8 @@ describe("settings panel layout and validation in Zotero", function () {
       assert.equal(Zotero.Prefs.get(pref("cache.customDirectory"), true), customCacheDir);
       assert.equal(cacheInput.value, customCacheDir);
       assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, customCacheDir);
-      assert.equal(plugin.api.runtimeData.cacheDirectory(), customCacheDir);
-      await plugin.api.runtimeData.flush();
+      assert.equal(plugin.api.cache.runtimeData.cacheDirectory(), customCacheDir);
+      await plugin.api.cache.runtimeData.flush();
       assert.isTrue(await IOUtils.exists(PathUtils.join(customCacheDir, "operation-history.json")), "runtime history writes to custom directory");
       resetBtn.dispatchEvent(new win.Event("command", { bubbles: true }));
       for (let attempt = 0; attempt < 40 && !cacheInput.value.includes("metaflow-data"); attempt++)

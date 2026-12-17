@@ -292,6 +292,10 @@ declare namespace _ZoteroTypes {
       "workflow.remoteAuthorsOnCheck": boolean;
       "workflow.showActionsPane": boolean;
       "workflow.actionsPanePosition": string;
+      "workflow.actionsPane.showQuickChips": boolean;
+      "workflow.actionsPane.chip.supplementary": boolean;
+      "workflow.actionsPane.chip.timeline": boolean;
+      "workflow.actionsPane.chip.hygiene": boolean;
       "workflow.actionsPaneOrderSynced": boolean;
       "workflow.updateBibliographic": boolean;
       "workflow.updateVersions": boolean;
@@ -321,6 +325,17 @@ declare namespace _ZoteroTypes {
       "duplicates.mergeDifferentTypes": boolean;
       "duplicates.showStats": boolean;
       "duplicates.nonDuplicatePairs": string;
+      "duplicates.hygiene.classifyRoles": boolean;
+      "duplicates.hygiene.classifyRoles.renameFiles": boolean;
+      "duplicates.hygiene.classifyRoles.filenameTemplate": string;
+      "duplicates.hygiene.classifyRoles.syncTitlePrefix": boolean;
+      "duplicates.hygiene.classifyRoles.addRoleTags": boolean;
+      "duplicates.hygiene.classifyRoles.addFormatTag": boolean;
+      "duplicates.hygiene.classifyRoles.tagTarget": string;
+      "duplicates.hygiene.classifyRoles.mainLabel": string;
+      "duplicates.hygiene.classifyRoles.supplementLabel": string;
+      "duplicates.hygiene.classifyRoles.snapshotLabel": string;
+      "duplicates.hygiene.classifyRoles.customSupplementKeywords": string;
       "cache.customDirectory": string;
       "cache.easyScholarHours": number;
       "cache.semanticScholarHours": number;

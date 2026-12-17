@@ -248,6 +248,23 @@ export function setupHorizontalTabs(pane: Element) {
     });
   }
 
+  for (const jumpBtn of pane.querySelectorAll<HTMLButtonElement>("[data-metaref-jump-tab]")) {
+    listen(jumpBtn, "click", () => {
+      const targetTab = jumpBtn.getAttribute("data-metaref-jump-tab") || "overview";
+      const targetId = jumpBtn.getAttribute("data-metaref-jump-target") || "";
+      selectSettingsTab(pane, targetTab, { focusTab: false, userInitiated: true });
+      if (!targetId)
+        return;
+      const targetEl = pane.querySelector<HTMLElement>(`#${targetId}`);
+      if (!targetEl)
+        return;
+      const details = targetEl.closest("details") as HTMLDetailsElement | null;
+      if (details)
+        details.open = true;
+      targetEl.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    });
+  }
+
   listen(tablist, "keydown", (event: Event) => {
     const keyEvent = event as KeyboardEvent;
     if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(keyEvent.key))

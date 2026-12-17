@@ -90,8 +90,8 @@ describe("integrated duplicate settings", function () {
     await a.saveTx();
     await b.saveTx();
     await c.saveTx();
-    const pairs = await plugin().api.review.findDuplicates([a, b, c, d, e]);
-    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.review.bulkMergeDuplicates(pairs, signal));
+    const pairs = await plugin().api.duplicates.find([a, b, c, d, e]);
+    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.duplicates.bulkMerge(pairs, signal));
     assert.deepEqual(result.errors, []);
     assert.equal(result.total, 2);
     assert.equal(result.completed, 2);
@@ -108,30 +108,30 @@ describe("integrated duplicate settings", function () {
     const b = await create("10.1234/nonduplicate");
     const pane = Zotero.getActiveZoteroPane()!;
     await pane.setVirtual(a.libraryID, "duplicates", true, true);
-    await plugin().api.review.refreshDuplicateStats(a.libraryID);
+    await plugin().api.duplicates.refreshStats(a.libraryID);
     const tree = pane.collectionsView;
     if (!tree)
       throw new Error("The fixture collection tree is unavailable");
     const row = Array.from({ length: tree.rowCount }, (_, index) => tree.getRow(index)).find(row => row.isDuplicates());
     assert.isDefined(row);
     assert.match(row!.getName(), /1\/2$/);
-    plugin().api.review.markNonDuplicate(a, b);
+    plugin().api.duplicates.markNonDuplicate(a, b);
     assert.notMatch(row!.getName(), /1\/2$/, "excluding a pair immediately invalidates the old label");
-    assert.isEmpty(await plugin().api.review.findDuplicates([a]));
-    const exported = plugin().api.review.exportNonDuplicates();
+    assert.isEmpty(await plugin().api.duplicates.find([a]));
+    const exported = plugin().api.duplicates.exportNonDuplicates();
     assert.equal(exported.format, "zoplicate-nonduplicates");
     assert.equal(exported.libraries[0].pairs[0].key1, a.key);
-    plugin().api.review.clearNonDuplicates();
-    assert.lengthOf(await plugin().api.review.findDuplicates([a]), 1);
-    assert.equal((await plugin().api.review.importNonDuplicates(exported)).imported, 1);
-    assert.isEmpty(await plugin().api.review.findDuplicates([a]));
+    plugin().api.duplicates.clearNonDuplicates();
+    assert.lengthOf(await plugin().api.duplicates.find([a]), 1);
+    assert.equal((await plugin().api.duplicates.importNonDuplicates(exported)).imported, 1);
+    assert.isEmpty(await plugin().api.duplicates.find([a]));
     let rejected = false;
     try {
-      await plugin().api.review.importNonDuplicates({ format: "zoplicate-nonduplicates", version: 1, libraries: [{ libraryType: "user", pairs: [{ key1: "../bad", key2: b.key }] }] });
+      await plugin().api.duplicates.importNonDuplicates({ format: "zoplicate-nonduplicates", version: 1, libraries: [{ libraryType: "user", pairs: [{ key1: "../bad", key2: b.key }] }] });
     }
     catch { rejected = true; }
     assert.isTrue(rejected);
-    assert.equal(plugin().api.review.exportNonDuplicates().libraries[0].pairs.length, 1);
+    assert.equal(plugin().api.duplicates.exportNonDuplicates().libraries[0].pairs.length, 1);
   });
 
   it("requires the type setting and preserves incompatible fields when merging different types", async function () {
@@ -141,10 +141,10 @@ describe("integrated duplicate settings", function () {
     b.setField("proceedingsTitle", "Conference proceedings");
     await a.saveTx();
     await b.saveTx();
-    const pair = (await plugin().api.review.findDuplicates([a])).find((pair: any) => pair.right.id === b.id);
+    const pair = (await plugin().api.duplicates.find([a])).find((pair: any) => pair.right.id === b.id);
     pref("duplicates.mergeDifferentTypes", true);
     try {
-      await plugin().api.review.applyDuplicateDecision({ pair, action: "merge", masterID: a.id, donors: new Map() });
+      await plugin().api.duplicates.applyDecision({ pair, action: "merge", masterID: a.id, donors: new Map() });
       assert.isTrue(b.deleted);
       assert.include(a.getField("extra"), "Conference proceedings");
       assert.equal(a.getField("publicationTitle"), "Journal title");
@@ -153,7 +153,7 @@ describe("integrated duplicate settings", function () {
   });
 
   it("inherits non-duplicate decisions and prevents a transitive bulk merge", async function () {
-    plugin().api.review.clearNonDuplicates();
+    plugin().api.duplicates.clearNonDuplicates();
     pref("duplicates.masterStrategy", "oldest");
     const a = await create("10.1234/exclusion-chain");
     const b = await create("10.1234/exclusion-chain");
@@ -162,67 +162,67 @@ describe("integrated duplicate settings", function () {
       item.setField("dateAdded", `${2020 + index}-01-01 00:00:00`);
       await item.saveTx();
     }
-    plugin().api.review.markNonDuplicate(b, c);
-    const pairs = await plugin().api.review.findDuplicates([a, b, c]);
+    plugin().api.duplicates.markNonDuplicate(b, c);
+    const pairs = await plugin().api.duplicates.find([a, b, c]);
     const connects = (pair: any, item: Zotero.Item) => [pair.left.id, pair.right.id].includes(a.id) && [pair.left.id, pair.right.id].includes(item.id);
     const ab = pairs.find((pair: any) => connects(pair, b));
     const ac = pairs.find((pair: any) => connects(pair, c));
     assert.isDefined(ab);
     assert.isDefined(ac);
-    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.review.bulkMergeDuplicates([ab, ac], signal));
+    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.duplicates.bulkMerge([ab, ac], signal));
     assert.deepEqual(result.errors, []);
     assert.equal(result.merged, 1);
     assert.equal(result.skipped, 1);
     assert.isTrue(b.deleted);
     assert.isFalse(a.deleted);
     assert.isFalse(c.deleted);
-    assert.isEmpty(await plugin().api.review.findDuplicates([a, c]));
-    const exported = plugin().api.review.exportNonDuplicates();
+    assert.isEmpty(await plugin().api.duplicates.find([a, c]));
+    const exported = plugin().api.duplicates.exportNonDuplicates();
     assert.lengthOf(exported.libraries[0].pairs, 1);
     assert.sameMembers(Object.values(exported.libraries[0].pairs[0]), [a.key, c.key]);
   });
 
   it("keeps exclusions attached to the original items when the host merge fails", async function () {
-    plugin().api.review.clearNonDuplicates();
+    plugin().api.duplicates.clearNonDuplicates();
     const a = await create("10.1234/failed-exclusion");
     const b = await create("10.1234/failed-exclusion");
     const c = await create("10.1234/failed-exclusion");
-    plugin().api.review.markNonDuplicate(b, c);
+    plugin().api.duplicates.markNonDuplicate(b, c);
     const original = Zotero.Items.merge;
-    const pair = (await plugin().api.review.findDuplicates([a])).find((entry: any) => entry.right.id === b.id);
+    const pair = (await plugin().api.duplicates.find([a])).find((entry: any) => entry.right.id === b.id);
     (Zotero.Items as any).merge = async () => {
       throw new Error("Controlled host merge failure");
     };
     try {
       let error = "";
       try {
-        await plugin().api.review.applyDuplicateDecision({ pair, action: "merge", masterID: a.id, donors: new Map() });
+        await plugin().api.duplicates.applyDecision({ pair, action: "merge", masterID: a.id, donors: new Map() });
       }
       catch (caught) { error = String(caught); }
       assert.include(error, "Controlled host merge failure");
       assert.isFalse(b.deleted);
-      const exported = plugin().api.review.exportNonDuplicates();
+      const exported = plugin().api.duplicates.exportNonDuplicates();
       assert.sameMembers(Object.values(exported.libraries[0].pairs[0]), [b.key, c.key]);
     }
     finally { Zotero.Items.merge = original; }
   });
 
   it("omits trashed exclusions from portable exports without erasing recoverable decisions", async function () {
-    plugin().api.review.clearNonDuplicates();
+    plugin().api.duplicates.clearNonDuplicates();
     const a = await create("10.1234/trashed-exclusion");
     const b = await create("10.1234/trashed-exclusion");
-    plugin().api.review.markNonDuplicate(a, b);
+    plugin().api.duplicates.markNonDuplicate(a, b);
     b.deleted = true;
     await b.saveTx();
-    assert.isEmpty(plugin().api.review.exportNonDuplicates().libraries);
+    assert.isEmpty(plugin().api.duplicates.exportNonDuplicates().libraries);
     b.deleted = false;
     await b.saveTx();
-    assert.lengthOf(plugin().api.review.exportNonDuplicates().libraries[0].pairs, 1);
-    assert.isEmpty(await plugin().api.review.findDuplicates([a]));
+    assert.lengthOf(plugin().api.duplicates.exportNonDuplicates().libraries[0].pairs, 1);
+    assert.isEmpty(await plugin().api.duplicates.find([a]));
   });
 
   it("coalesces collection redraws when several exclusion decisions change together", async function () {
-    plugin().api.review.clearNonDuplicates();
+    plugin().api.duplicates.clearNonDuplicates();
     await Zotero.Promise.delay(0);
     const a = await create("10.1234/redraw-exclusion");
     const b = await create("10.1234/redraw-exclusion");
@@ -233,11 +233,11 @@ describe("integrated duplicate settings", function () {
         redraws++;
     } }, ["collection"], "metaflow-exclusion-redraw-test");
     try {
-      plugin().api.review.markNonDuplicate(a, b);
-      plugin().api.review.markNonDuplicate(a, c);
+      plugin().api.duplicates.markNonDuplicate(a, b);
+      plugin().api.duplicates.markNonDuplicate(a, c);
       await Zotero.Promise.delay(0);
       assert.equal(redraws, 1);
-      plugin().api.review.markNonDuplicate(a, b);
+      plugin().api.duplicates.markNonDuplicate(a, b);
       await Zotero.Promise.delay(0);
       assert.equal(redraws, 1, "an unchanged decision does not repaint or invalidate the cache");
     }
@@ -245,7 +245,7 @@ describe("integrated duplicate settings", function () {
   });
 
   it("preserves decisions made by another dialog while an import resolves item keys", async function () {
-    plugin().api.review.clearNonDuplicates();
+    plugin().api.duplicates.clearNonDuplicates();
     const a = await create("10.1234/import-race");
     const b = await create("10.1234/import-race");
     const c = await create("10.1234/import-race");
@@ -255,15 +255,15 @@ describe("integrated duplicate settings", function () {
       const item = await original.apply(this, args);
       if (!competingWrite) {
         competingWrite = true;
-        plugin().api.review.markNonDuplicate(b, c);
+        plugin().api.duplicates.markNonDuplicate(b, c);
       }
       return item;
     };
     try {
-      const result = await plugin().api.review.importNonDuplicates({ format: "zoplicate-nonduplicates", version: 1, libraries: [{ libraryType: "user", groupID: null, pairs: [{ key1: a.key, key2: b.key }] }] });
+      const result = await plugin().api.duplicates.importNonDuplicates({ format: "zoplicate-nonduplicates", version: 1, libraries: [{ libraryType: "user", groupID: null, pairs: [{ key1: a.key, key2: b.key }] }] });
       assert.equal(result.imported, 1);
-      assert.lengthOf(plugin().api.review.exportNonDuplicates().libraries[0].pairs, 2);
-      assert.lengthOf(await plugin().api.review.findDuplicates([a, b, c]), 1);
+      assert.lengthOf(plugin().api.duplicates.exportNonDuplicates().libraries[0].pairs, 2);
+      assert.lengthOf(await plugin().api.duplicates.find([a, b, c]), 1);
     }
     finally { Zotero.Items.getByLibraryAndKeyAsync = original; }
   });
@@ -285,7 +285,7 @@ describe("integrated duplicate settings", function () {
   it("rejects a relationship proposal edited while waiting to enter its transaction", async function () {
     const left = await create("10.1234/relation-entry-race");
     const right = await create("10.1234/relation-entry-race");
-    const pair = (await plugin().api.review.findDuplicates([left, right]))[0];
+    const pair = (await plugin().api.duplicates.find([left, right]))[0];
     const original = Zotero.DB.executeTransaction;
     (Zotero.DB as any).executeTransaction = async (...args: unknown[]) => {
       left.setField("extra", "Unsaved edit while waiting for the relationship transaction");
@@ -294,7 +294,7 @@ describe("integrated duplicate settings", function () {
     try {
       let failure: unknown;
       try {
-        await plugin().api.review.applyDuplicateDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
+        await plugin().api.duplicates.applyDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
       }
       catch (error) { failure = error; }
       assert.isDefined(failure);
@@ -309,7 +309,7 @@ describe("integrated duplicate settings", function () {
   it("rolls back failed relationships without discarding unrelated unsaved edits", async function () {
     const left = await create("10.1234/relation-save-failure");
     const right = await create("10.1234/relation-save-failure");
-    const pair = (await plugin().api.review.findDuplicates([left, right]))[0];
+    const pair = (await plugin().api.duplicates.find([left, right]))[0];
     const original = right.save;
     right.save = (async () => {
       left.setField("extra", "Manual edit during the relationship write");
@@ -318,7 +318,7 @@ describe("integrated duplicate settings", function () {
     try {
       let failure: unknown;
       try {
-        await plugin().api.review.applyDuplicateDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
+        await plugin().api.duplicates.applyDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
       }
       catch (error) { failure = error; }
       assert.include(String(failure), "fixture relationship save failure");
@@ -333,16 +333,16 @@ describe("integrated duplicate settings", function () {
   it("does not persist a non-duplicate decision after cancellation", async function () {
     const left = await create("10.1234/cancel-exclusion");
     const right = await create("10.1234/cancel-exclusion");
-    const pair = (await plugin().api.review.findDuplicates([left, right]))[0];
+    const pair = (await plugin().api.duplicates.find([left, right]))[0];
     const controller = new AbortController();
     controller.abort();
     let failure: unknown;
     try {
-      await plugin().api.review.applyDuplicateDecision({ pair, action: "notDuplicate", masterID: left.id, donors: new Map() }, controller.signal);
+      await plugin().api.duplicates.applyDecision({ pair, action: "notDuplicate", masterID: left.id, donors: new Map() }, controller.signal);
     }
     catch (error) { failure = error; }
     assert.equal((failure as Error)?.name, "AbortError");
-    assert.lengthOf(await plugin().api.review.findDuplicates([left, right]), 1);
+    assert.lengthOf(await plugin().api.duplicates.find([left, right]), 1);
   });
 
   it("finishes concurrent merges even when the progress observer throws", async function () {
@@ -352,9 +352,9 @@ describe("integrated duplicate settings", function () {
       items.push(await create(`10.1234/observer-failure-${group}`));
       items.push(await create(`10.1234/observer-failure-${group}`));
     }
-    const pairs = await plugin().api.review.findDuplicates(items);
+    const pairs = await plugin().api.duplicates.find(items);
     let callbacks = 0;
-    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.review.bulkMergeDuplicates(pairs, signal, undefined, (state: { completed: number }) => {
+    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.duplicates.bulkMerge(pairs, signal, undefined, (state: { completed: number }) => {
       callbacks++;
       if (state.completed)
         throw new Error("fixture progress observer failure");
@@ -372,7 +372,7 @@ describe("integrated duplicate settings", function () {
     const items: Zotero.Item[] = [];
     for (let index = 0; index < 12; index++)
       items.push(await create("10.1234/compact-group"));
-    const pairs = await plugin().api.review.findDuplicates(items, undefined, true);
+    const pairs = await plugin().api.duplicates.find(items, undefined, true);
     assert.lengthOf(pairs, 11);
     assert.equal(new Set(pairs.flatMap((pair: any) => [pair.left.id, pair.right.id])).size, 12);
     const original = Zotero.Items.get;
@@ -380,7 +380,7 @@ describe("integrated duplicate settings", function () {
       return id === items[1].id ? undefined : (original as any).call(this, id, ...args);
     };
     try {
-      const remaining = await plugin().api.review.findDuplicates(items, undefined, true);
+      const remaining = await plugin().api.duplicates.find(items, undefined, true);
       assert.isFalse(remaining.some((pair: any) => pair.left.id === items[1].id || pair.right.id === items[1].id));
       assert.equal(new Set(remaining.flatMap((pair: any) => [pair.left.id, pair.right.id])).size, 11);
     }
@@ -389,7 +389,7 @@ describe("integrated duplicate settings", function () {
 
   it("rejects later donor edits made while an earlier native merge is pending", async function () {
     const items = [await create("10.1234/late-donor"), await create("10.1234/late-donor"), await create("10.1234/late-donor")];
-    const pairs = await plugin().api.review.findDuplicates(items);
+    const pairs = await plugin().api.duplicates.find(items);
     const original = Zotero.Items.merge;
     let count = 0;
     let later!: Zotero.Item;
@@ -404,7 +404,7 @@ describe("integrated duplicate settings", function () {
       return result;
     };
     try {
-      const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.review.bulkMergeDuplicates(pairs, signal));
+      const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.duplicates.bulkMerge(pairs, signal));
       assert.equal(result.merged, 1);
       assert.lengthOf(result.errors, 1);
       assert.deepEqual(result.failedIDs, [later.id]);
@@ -432,7 +432,7 @@ describe("integrated duplicate settings", function () {
     try {
       let failure: unknown;
       try {
-        await plugin().api.review.findDuplicates(items, controller.signal);
+        await plugin().api.duplicates.find(items, controller.signal);
       }
       catch (error) { failure = error; }
       assert.equal((failure as Error)?.name, "AbortError");

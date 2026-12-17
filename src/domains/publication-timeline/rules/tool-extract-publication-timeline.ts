@@ -80,7 +80,49 @@ export const ToolExtractPublicationTimeline = defineRule({
       const doi = String(item.getField("DOI") || "").trim();
       const journalPort = resolveAddonHost()?.kernel?.ports?.get?.("journal-insights");
 
+      const onlineEnabled = getPref("timeline.onlineEnrichment" as any, true) !== false;
+
       if (selection.kind === "none") {
+        if (onlineEnabled && doi && !signal?.aborted) {
+          const online = await fetchOnlineTimelineDates(doi, signal);
+          if (online.received || online.accepted || online.online || online.published) {
+            const metrics = computeTimelineMetrics({
+              received: online.received,
+              revisions: online.revisions ?? [],
+              accepted: online.accepted,
+              online: online.online,
+              published: online.published,
+            });
+            const status = online.received && online.accepted ? "complete" : "partial";
+            const saved = saveAutoTimelineResult({
+              libraryID: item.libraryID,
+              itemKey: item.key,
+              journalTitle,
+              doi,
+              itemType: item.itemType,
+              status,
+              parsed: {
+                status,
+                received: online.received,
+                revisions: online.revisions ?? [],
+                accepted: online.accepted,
+                online: online.online,
+                published: online.published,
+                metrics,
+                issues: [],
+              },
+            });
+            await flushTimelineStore();
+            await redrawItemValues([item.id]);
+            await journalPort?.refreshPane([item.id]);
+            const view = resolveTimelineView(saved);
+            const cycle = view.metrics.receivedToAcceptedDays !== null
+              ? `${view.metrics.receivedToAcceptedDays}d`
+              : view.effectiveStatus;
+            report({ level: "info", message: getString("timeline-report-extracted" as any, { args: { status: view.effectiveStatus, cycle } }) });
+            return;
+          }
+        }
         saveAutoTimelineResult({
           libraryID: item.libraryID,
           itemKey: item.key,
@@ -117,7 +159,17 @@ export const ToolExtractPublicationTimeline = defineRule({
         existing?.auto?.fingerprint === fingerprint
         && existing.auto.parserVersion === TIMELINE_PARSER_VERSION
         && existing.auto.status !== "read-error"
+        && !(onlineEnabled && doi && (existing.auto.status === "unmatched" || existing.auto.status === "partial"))
       ) {
+        const view = resolveTimelineView(existing);
+        await journalPort?.refreshPane([item.id]);
+        const cycle = view.metrics.receivedToAcceptedDays !== null
+          ? `${view.metrics.receivedToAcceptedDays}d`
+          : view.effectiveStatus;
+        report({
+          level: view.effectiveStatus === "needs-review" || view.effectiveStatus === "doi-mismatch" ? "warning" : "info",
+          message: getString("timeline-report-extracted" as any, { args: { status: view.effectiveStatus, cycle } }),
+        });
         return;
       }
 
@@ -157,13 +209,24 @@ export const ToolExtractPublicationTimeline = defineRule({
         });
       }
 
-      // Opt-in online enrichment for missing online/published dates only when user enables timeline.onlineEnrichment.
-      if (getPref("timeline.onlineEnrichment" as any, false) === true && doi && (!parsed.online || !parsed.published) && !signal?.aborted) {
+      // Online enrichment via CrossRef assertions & publication dates when local PDF misses milestones.
+      if (onlineEnabled && doi && (!parsed.received || !parsed.accepted || !parsed.online || !parsed.published) && !signal?.aborted) {
         const online = await fetchOnlineTimelineDates(doi, signal);
+        if (online.received && !parsed.received)
+          parsed = { ...parsed, received: online.received };
+        if (online.revisions?.length && parsed.revisions.length === 0)
+          parsed = { ...parsed, revisions: online.revisions };
+        if (online.accepted && !parsed.accepted)
+          parsed = { ...parsed, accepted: online.accepted };
         if (online.online && !parsed.online)
           parsed = { ...parsed, online: online.online };
         if (online.published && !parsed.published)
           parsed = { ...parsed, published: online.published };
+        const nextStatus = parsed.received && parsed.accepted
+          ? "complete"
+          : (parsed.status === "unmatched" && (parsed.received || parsed.accepted || parsed.online || parsed.published))
+              ? "partial"
+              : parsed.status;
         parsed = {
           ...parsed,
           metrics: computeTimelineMetrics({
@@ -173,7 +236,7 @@ export const ToolExtractPublicationTimeline = defineRule({
             online: parsed.online,
             published: parsed.published,
           }),
-          status: parsed.status === "unmatched" && (parsed.online || parsed.published) ? "partial" : parsed.status,
+          status: nextStatus,
         };
       }
 

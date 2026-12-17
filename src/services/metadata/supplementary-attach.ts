@@ -80,9 +80,15 @@ export function sanitizeProvenanceUrl(rawUrl: string): string {
   }
 }
 
+function resolveSubtleCrypto(): SubtleCrypto | undefined {
+  const zotero = resolveZoteroHost();
+  const win = typeof zotero?.getMainWindow === "function" ? zotero.getMainWindow() as any : undefined;
+  return (globalThis as any).crypto?.subtle ?? win?.crypto?.subtle;
+}
+
 export async function computeSha256Hex(bytes: Uint8Array): Promise<string | undefined> {
   try {
-    const subtle = (globalThis as any).crypto?.subtle;
+    const subtle = resolveSubtleCrypto();
     if (typeof subtle?.digest !== "function")
       return undefined;
     const copy = new Uint8Array(bytes.byteLength);
@@ -99,7 +105,7 @@ export async function collectExistingAttachmentHashes(item: Zotero.Item): Promis
   const hashes = new Set<string>();
   const existingSourceUrls = new Set<string>();
   let skippedCount = 0;
-  const subtleAvailable = typeof (globalThis as any).crypto?.subtle?.digest === "function";
+  const subtleAvailable = typeof resolveSubtleCrypto()?.digest === "function";
   const zotero = resolveZoteroHost();
   const io = (globalThis as any).IOUtils;
   if (typeof zotero?.Items?.getAsync !== "function")

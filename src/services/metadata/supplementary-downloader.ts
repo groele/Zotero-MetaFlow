@@ -16,6 +16,7 @@ import {
   matchesSupplementaryFilter,
 } from "./supplementary-patterns";
 import {
+  discoverFromApsSupplemental,
   discoverFromFigshareId,
   discoverFromNcbiPmcJats,
   discoverFromZenodoId,
@@ -41,6 +42,7 @@ const FIGSHARE_DOI_RE = /^10\.6084\/m9\.figshare\.(\d+)/i;
 const SOURCE_PRIORITY: Record<string, number> = {
   "springer-cdn": 1,
   "elsevier-cdn": 1,
+  "aps-direct": 1,
   "plos-direct": 1,
   "pmc-jats": 1,
   "publisher-html": 2,
@@ -198,18 +200,24 @@ export async function discoverSupplementaryWithDiagnostics(input: {
   let crossrefPublisherUrl: string | undefined;
   if (cleanDoi && !signal?.aborted) {
     triedSources.push("ncbi-pmc", "springer-cdn", "crossref");
-    const [ncbi, springerDirect, crossref] = await Promise.all([
+    const isAps = /^10\.1103\//.test(cleanDoi);
+    if (isAps)
+      triedSources.push("aps-direct");
+    const [ncbi, springerDirect, crossref, apsDirect] = await Promise.all([
       discoverFromNcbiPmcJats(cleanDoi, input.filter, signal),
       probeSpringerCdnDirect(cleanDoi, input.filter, 6, signal),
       resolveCrossRefInfo(cleanDoi, signal),
+      isAps ? discoverFromApsSupplemental(cleanDoi, input.filter, signal) : Promise.resolve({ candidates: [], error: undefined }),
     ]);
     knownPmcId = ncbi.pmcid;
     crossrefPublisherUrl = crossref.publisherUrl;
     pushUnique(ncbi.candidates);
     pushUnique(springerDirect.candidates);
+    pushUnique(apsDirect.candidates);
     recordError(ncbi.error);
     recordError(springerDirect.error);
     recordError(crossref.error);
+    recordError(apsDirect.error);
 
     const pii = extractElsevierPii(crossrefPublisherUrl || "")
       || extractElsevierPii(input.landingUrl || "")

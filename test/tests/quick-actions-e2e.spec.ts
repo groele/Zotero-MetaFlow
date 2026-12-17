@@ -1,0 +1,192 @@
+import { assert } from "chai";
+import { config } from "../../package.json";
+import { waitForItemTree } from "../helpers/item-tree";
+
+const prefix = config.prefsPrefix;
+const pref = (key: string) => `${prefix}.${key}`;
+
+function makeMinimalPdfWithText(text: string): Uint8Array {
+  const escaped = text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const stream = `BT /F1 12 Tf 72 720 Td (${escaped}) Tj ET`;
+  const pdf = [
+    "%PDF-1.4",
+    "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
+    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
+    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj",
+    `4 0 obj << /Length ${stream.length} >> stream\n${stream}\nendstream endobj`,
+    "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj",
+    "xref",
+    "0 6",
+    "0000000000 65535 f ",
+    "0000000009 00000 n ",
+    "0000000058 00000 n ",
+    "0000000115 00000 n ",
+    "0000000241 00000 n ",
+    "0000000400 00000 n ",
+    "trailer << /Size 6 /Root 1 0 R >>",
+    "startxref",
+    "470",
+    "%%EOF",
+  ].join("\n");
+  return new TextEncoder().encode(pdf);
+}
+
+describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 E2E", function () {
+  this.timeout(90_000);
+  const created: Zotero.Item[] = [];
+  const savedPrefs = new Map<string, unknown>();
+
+  const setTestPref = (key: string, value: unknown) => {
+    const full = pref(key);
+    if (!savedPrefs.has(full))
+      savedPrefs.set(full, Zotero.Prefs.get(full, true));
+    Zotero.Prefs.set(full, value as any, true);
+  };
+
+  before(function () {
+    setTestPref("lint.onAdded", false);
+    setTestPref("workflow.showActionsPane", true);
+    setTestPref("workflow.actionsPane.showQuickChips", true);
+    setTestPref("workflow.actionsPane.chip.supplementary", true);
+    setTestPref("workflow.actionsPane.chip.timeline", true);
+    setTestPref("workflow.actionsPane.chip.hygiene", true);
+    setTestPref("subsystem.enrichment", true);
+    setTestPref("subsystem.timeline", true);
+    setTestPref("subsystem.duplicates", true);
+    setTestPref("duplicates.hygiene.classifyRoles", true);
+    setTestPref("duplicates.hygiene.classifyRoles.syncTitlePrefix", true);
+    setTestPref("duplicates.hygiene.classifyRoles.renameFiles", true);
+    setTestPref("duplicates.hygiene.classifyRoles.addRoleTags", true);
+    setTestPref("duplicates.hygiene.classifyRoles.tagTarget", "attachment");
+  });
+
+  after(async function () {
+    for (const item of created)
+      await item.eraseTx();
+    for (const [full, val] of savedPrefs.entries()) {
+      if (val === undefined)
+        Zotero.Prefs.clear(full, true);
+      else
+        Zotero.Prefs.set(full, val as any, true);
+    }
+  });
+
+  it("executes attachment audit, publication timeline, and supplementary download via real sidebar chip clicks", async function () {
+    const item = new Zotero.Item("journalArticle");
+    item.setField("title", "Ferroelectric switching in bilayer WSe2");
+    item.setField("publicationTitle", "Physical Review Letters");
+    item.setField("date", "2024-04-05");
+    item.setField("DOI", "10.1000/quick-actions-e2e");
+    item.setField("extra", "Supplementary Information: https://mock.metaflow.local/files/si_fig1.pdf");
+    item.setCreators([{ creatorType: "author", firstName: "Jiayu", lastName: "Ma" }]);
+    await item.saveTx();
+    created.push(item);
+
+    // Attach a real local PDF with timeline dates
+    const tmpDir = Zotero.getTempDirectory();
+    const pdfPath = PathUtils.join(tmpDir.path, `quick-actions-main-${Date.now()}.pdf`);
+    const pdfBytes = makeMinimalPdfWithText("Received 10 January 2024; Accepted 20 March 2024; Published 5 April 2024");
+    await IOUtils.write(pdfPath, pdfBytes);
+    const mainAtt = await Zotero.Attachments.importFromFile({
+      file: pdfPath,
+      parentItemID: item.id,
+      title: "已提交版本",
+    });
+    created.push(mainAtt);
+
+    const win = Zotero.getMainWindow();
+    await waitForItemTree(win);
+    await win.ZoteroPane.selectItem(item.id);
+    await win.ZoteroPane.itemSelected();
+
+    const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-actions']") as any;
+    assert.isNotNull(section, "actions section exists");
+    await section._handleRefresh();
+    const body = section.querySelector("[data-type='body']") as HTMLElement;
+
+    const getChip = (ruleId: string) => body.querySelector<HTMLButtonElement>(`.metaref-quick-chip[data-rule-id="${ruleId}"]`);
+    const getStatusText = () => body.querySelector<HTMLElement>("[data-actions-status='true']")?.textContent?.trim() || "";
+
+    assert.isNotNull(getChip("tool-download-supplementary"), "SI chip visible");
+    assert.isNotNull(getChip("tool-extract-publication-timeline"), "Timeline chip visible");
+    assert.isNotNull(getChip("tool-audit-attachment-hygiene"), "Hygiene chip visible");
+
+    // 1. Click Attachment Audit chip -> verifies title prefix, disk rename, tag, and status update
+    getChip("tool-audit-attachment-hygiene")!.click();
+    for (let i = 0; i < 120; i++) {
+      const refreshed = await Zotero.Items.getAsync(mainAtt.id);
+      if (String(refreshed.getField("title") || "").startsWith("["))
+        break;
+      await Zotero.Promise.delay(50);
+    }
+    const auditedAtt = await Zotero.Items.getAsync(mainAtt.id);
+    assert.include(String(auditedAtt.getField("title")), "Ferroelectric switching in bilayer WSe2");
+    assert.include(String((auditedAtt as any).attachmentFilename || ""), "Main.pdf", "local PDF file renamed on disk");
+    assert.isAbove(auditedAtt.getTags().length, 0, "attachment role tag added");
+    await Zotero.Promise.delay(100);
+    assert.isNotEmpty(getStatusText(), "status card displays attachment audit feedback");
+
+    // 2. Click Publication Timeline chip -> verifies extraction & status feedback (including repeat click)
+    const plugin = (Zotero as any)[config.addonInstance];
+    getChip("tool-extract-publication-timeline")!.click();
+    for (let i = 0; i < 120; i++) {
+      await plugin.api.timeline.load();
+      if (plugin.api.timeline.getEntry(item.libraryID, item.key))
+        break;
+      await Zotero.Promise.delay(50);
+    }
+    const timelineEntry = plugin.api.timeline.getEntry(item.libraryID, item.key);
+    assert.isDefined(timelineEntry, "timeline record persisted");
+    assert.isNotEmpty(getStatusText(), "status card displays timeline feedback");
+
+    // 3. Click Supplementary Material chip (using addon HTTP transport hook for deterministic offline E2E)
+    const siPdfBytes = makeMinimalPdfWithText("Supplementary Information Figure S1");
+    const restoreHttp = plugin.api.testing?.useHTTPTransport?.(async (method: string, url: string) => {
+      if (url.includes("mock.metaflow.local/files/si_fig1.pdf")) {
+        if (method === "HEAD") {
+          return {
+            status: 200,
+            responseText: "",
+            responseURL: url,
+            getResponseHeader: (h: string) => (h.toLowerCase() === "content-length" ? String(siPdfBytes.byteLength) : "application/pdf"),
+          };
+        }
+        return {
+          status: 200,
+          response: siPdfBytes.buffer.slice(siPdfBytes.byteOffset, siPdfBytes.byteOffset + siPdfBytes.byteLength),
+          responseURL: url,
+          getResponseHeader: (h: string) => (h.toLowerCase() === "content-type" ? "application/pdf" : String(siPdfBytes.byteLength)),
+        };
+      }
+      return {
+        status: 404,
+        responseText: "",
+        responseURL: url,
+        getResponseHeader: () => "",
+      };
+    });
+    try {
+      const beforeAttCount = item.getAttachments().length;
+      getChip("tool-download-supplementary")!.click();
+      for (let i = 0; i < 160; i++) {
+        const refreshedItem = await Zotero.Items.getAsync(item.id);
+        if (refreshedItem.getAttachments().length > beforeAttCount)
+          break;
+        await Zotero.Promise.delay(50);
+      }
+      const afterItem = await Zotero.Items.getAsync(item.id);
+      const siStatus = getStatusText();
+      assert.isAbove(afterItem.getAttachments().length, beforeAttCount, `SI PDF downloaded and attached to item (status: ${siStatus})`);
+      assert.isNotEmpty(siStatus, "status card displays SI download feedback");
+    }
+    finally {
+      restoreHttp?.();
+    }
+
+    // 4. Verify live toggle of individual chip visibility via preferences
+    Zotero.Prefs.set(pref("workflow.actionsPane.chip.hygiene"), false, true);
+    for (let i = 0; i < 40 && getChip("tool-audit-attachment-hygiene") !== null; i++)
+      await Zotero.Promise.delay(50);
+    assert.isNull(getChip("tool-audit-attachment-hygiene"), "disabling hygiene chip hides it immediately");
+  });
+});

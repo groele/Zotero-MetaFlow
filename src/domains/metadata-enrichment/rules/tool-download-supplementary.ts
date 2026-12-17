@@ -7,6 +7,7 @@ import {
   downloadAndAttachSupplementary,
 } from "../../../services/metadata/supplementary-downloader";
 import { getPref, readIntPref } from "../../../services/preferences/prefs";
+import { redrawItemValues } from "../../../utils/item-value-refresh";
 import { getString } from "../../../utils/locale";
 
 const SI_ATTACHMENT_TITLE_RE = /^\s*\[(?:si|data|suppl(?:ementary)?)\]|suppl(?:ement(?:ary)?)?|supporting[\s_-]+info/i;
@@ -193,6 +194,8 @@ export const ToolDownloadSupplementary = defineRule({
     const failureSummary = failures.slice(0, 3).join("; ");
 
     if (downloaded > 0 || skipped > 0) {
+      if (downloaded > 0)
+        await redrawItemValues([item.id]);
       const baseMsg = failures.length
         ? getString("si-report-attached-partial" as any, {
             args: { downloaded, skipped, failed: failures.length, reason: failureSummary },

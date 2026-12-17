@@ -3,9 +3,19 @@ import {
   analyzeItemAttachmentHygiene,
   readLocalFileAuditMeta,
 } from "../../../services/duplicates/attachment-hygiene";
+import { loadAttachmentHygieneRoleConfig } from "../../../services/duplicates/attachment-hygiene-roles";
+import { runAttachmentRoleGovernance } from "../../../services/duplicates/attachment-hygiene-runner";
 import { defineRule } from "../../../services/lint/rule-base";
 import { getPref } from "../../../services/preferences/prefs";
+import { redrawItemValues } from "../../../utils/item-value-refresh";
 import { getString } from "../../../utils/locale";
+
+function resolveLocalizedLabel(key: string, fallback: string): string {
+  if (typeof addon === "undefined" || !addon.data?.locale?.current)
+    return fallback;
+  const val = getString(key as any);
+  return val && !val.endsWith(key) ? val : fallback;
+}
 
 export const ToolAuditAttachmentHygiene = defineRule({
   id: "tool-audit-attachment-hygiene",
@@ -17,6 +27,12 @@ export const ToolAuditAttachmentHygiene = defineRule({
     const checkBroken = getPref("duplicates.hygiene.checkBrokenLinks" as any, true) !== false;
     const checkUntitled = getPref("duplicates.hygiene.checkUntitledItems" as any, true) !== false;
     const tagFlagged = getPref("duplicates.hygiene.addAuditTags" as any, false) === true;
+
+    const roleConfig = loadAttachmentHygieneRoleConfig({
+      mainLabel: resolveLocalizedLabel("hygiene-default-label-main", "正文"),
+      supplementLabel: resolveLocalizedLabel("hygiene-default-label-supplement", "支撑材料"),
+      snapshotLabel: resolveLocalizedLabel("hygiene-default-label-snapshot", "快照"),
+    });
 
     const attachmentIDs = item.getAttachments?.() || [];
     const attachments: AttachmentAuditCandidate[] = [];
@@ -70,6 +86,8 @@ export const ToolAuditAttachmentHygiene = defineRule({
     }, attachments);
 
     const messages: string[] = [];
+    const trashedIds = new Set<number>();
+    let parentDirty = false;
 
     if (checkDupes && result.duplicateGroups.length > 0) {
       let trashed = 0;
@@ -81,13 +99,16 @@ export const ToolAuditAttachmentHygiene = defineRule({
             if (target && !target.deleted) {
               target.deleted = true;
               await target.saveTx();
+              trashedIds.add(dup.id);
               trashed++;
             }
           }
         }
       }
-      if (tagFlagged && !item.hasTag?.("MetaFlow:DuplicateAttachment"))
+      if (tagFlagged && !item.hasTag?.("MetaFlow:DuplicateAttachment")) {
         item.addTag?.("MetaFlow:DuplicateAttachment");
+        parentDirty = true;
+      }
       messages.push(
         autoTrashDupes
           ? getString("hygiene-report-trashed" as any, { args: { count: trashed } })
@@ -96,21 +117,68 @@ export const ToolAuditAttachmentHygiene = defineRule({
     }
 
     if (checkBroken && result.brokenAttachments.length > 0) {
-      if (tagFlagged && !item.hasTag?.("MetaFlow:BrokenAttachment"))
+      if (tagFlagged && !item.hasTag?.("MetaFlow:BrokenAttachment")) {
         item.addTag?.("MetaFlow:BrokenAttachment");
+        parentDirty = true;
+      }
       messages.push(getString("hygiene-report-broken" as any, { args: { count: result.brokenAttachments.length } }));
     }
 
     if (checkUntitled && result.isUntitledIncomplete) {
-      if (tagFlagged && !item.hasTag?.("MetaFlow:IncompleteItem"))
+      if (tagFlagged && !item.hasTag?.("MetaFlow:IncompleteItem")) {
         item.addTag?.("MetaFlow:IncompleteItem");
+        parentDirty = true;
+      }
       messages.push(getString("hygiene-report-untitled" as any));
+    }
+
+    let renamedAny = false;
+    if (roleConfig.enabled) {
+      const roleStats = await runAttachmentRoleGovernance(
+        item,
+        attachments,
+        attachmentItems,
+        trashedIds,
+        roleConfig,
+        signal,
+      );
+      if (roleStats.parentDirty)
+        parentDirty = true;
+      if (roleStats.renamed > 0)
+        renamedAny = true;
+      if (roleStats.renamed > 0 || roleStats.titled > 0 || roleStats.tagged > 0) {
+        messages.push(
+          getString("hygiene-report-roles" as any, {
+            args: {
+              processed: roleStats.processed,
+              titled: roleStats.titled,
+              renamed: roleStats.renamed,
+              tagged: roleStats.tagged,
+            },
+          }),
+        );
+      }
+    }
+
+    if (parentDirty && typeof item.saveTx === "function") {
+      await item.saveTx({ skipSelect: true });
+    }
+
+    if (parentDirty || renamedAny || messages.length > 0) {
+      await redrawItemValues([item.id, ...attachmentItems.keys()]);
     }
 
     if (messages.length > 0) {
       report({
         level: result.brokenAttachments.length > 0 || result.isUntitledIncomplete ? "warning" : "info",
+        ...(renamedAny ? { code: "attachment-renamed-irreversible" } : {}),
         message: messages.join(" | "),
+      });
+    }
+    else {
+      report({
+        level: "info",
+        message: getString("hygiene-report-clean" as any, { args: { count: attachments.length } }),
       });
     }
   },

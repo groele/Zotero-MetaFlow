@@ -213,7 +213,7 @@ describe("green Frog integration in Zotero", function () {
       assert.equal(item.getField("publicationTitle"), "Automatic QA Journal");
       assert.lengthOf(item.getCreators(), 1);
       assert.isFalse(item.hasChanged());
-      const workflow = plugin().api.getLastAutomaticWorkflow();
+      const workflow = plugin().api.workflows.getLastAutomaticWorkflow();
       assert.equal(workflow.undoScope, "stage");
       assert.deepEqual(workflow.stages.map((stage: any) => stage.phase), ["metadata", "format", "journal"]);
       assert.deepEqual(workflow.stages.map((stage: any) => stage.status), ["complete", "complete", "complete"], JSON.stringify(plugin().runner.lastResult.records.map((row: any) => ({ rule: row.ruleID, code: row.code, message: row.message }))));

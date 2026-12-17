@@ -1719,3 +1719,23 @@ groupbox:has(#metaref) > label:first-child {
     border-color 120ms ease,
     color 120ms ease;
 }
+
+#metaref .metaref-inline-jump-btn {
+  appearance: none;
+  flex: 0 0 auto;
+  margin-inline-start: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--metaref-p-border, rgba(128, 128, 128, 0.3));
+  background: transparent;
+  color: var(--metaref-p-accent, #2563eb);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#metaref .metaref-inline-jump-btn:hover {
+  background: color-mix(in srgb, var(--metaref-p-accent, #2563eb) 10%, transparent);
+  border-color: var(--metaref-p-accent, #2563eb);
+}

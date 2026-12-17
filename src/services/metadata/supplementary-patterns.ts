@@ -6,12 +6,16 @@
  * PLOS direct files, Zenodo, Figshare, and Elsevier embedded links.
  */
 
+import { guessMimeType } from "./supplementary-mime";
+
+export { guessMimeType };
 export type SupplementaryFileFilter = "all" | "pdf-only";
 export type SupplementaryKind = "supplementary" | "related-dataset";
 
 export type SupplementarySource
   = | "springer-cdn"
     | "elsevier-cdn"
+    | "aps-direct"
     | "plos-direct"
     | "zenodo"
     | "figshare"
@@ -45,30 +49,6 @@ const ZENODO_ID_RE = /(?:10\.5281\/zenodo\.|zenodo\.org\/records?\/)(\d{4,12})/g
 const FIGSHARE_ID_RE = /(?:10\.6084\/m9\.figshare\.|figshare\.com\/articles\/[^/\s]+\/[^/\s]+\/)(\d{4,12})/gi;
 const SPRINGER_MODERN_DOI_RE = /^10\.(?:1038|1007|1186)\/s(\d{4,5})-(\d{3})-(\d+)-[a-z0-9]+$/i;
 const ELSEVIER_PII_RE = /(?:\/pii\/|1-s2\.0-)([SB]\d{15,17}[X\d]?)/i;
-
-const MIME_MAP: Record<string, string> = {
-  pdf: "application/pdf",
-  doc: "application/msword",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  xls: "application/vnd.ms-excel",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ppt: "application/vnd.ms-powerpoint",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  zip: "application/zip",
-  gz: "application/gzip",
-  tar: "application/x-tar",
-  csv: "text/csv",
-  tsv: "text/tab-separated-values",
-  txt: "text/plain",
-  rtf: "application/rtf",
-  xml: "application/xml",
-  mp4: "video/mp4",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  tif: "image/tiff",
-  tiff: "image/tiff",
-};
 
 const GENERIC_SUPPL_URL_PATTERNS: readonly RegExp[] = [
   /MOESM\d+/i,
@@ -104,6 +84,8 @@ function getDomainPatterns(hostname: string): readonly RegExp[] {
     return [/supplementary/i, /\/s\d+\b/i, /\.suppl/i, /media-\d+\.[a-z0-9]{2,5}/i];
   if (hostname.includes("ncbi.nlm.nih.gov"))
     return [/\/articles\/instance\/\d+\/bin\/[^"']+\.[a-z0-9]{2,5}/i];
+  if (hostname.includes("aps.org"))
+    return [/\/supplemental\//i, /\/media\//i, /\/multimedia\//i];
   return [];
 }
 
@@ -115,11 +97,6 @@ export function isSafeHttpUrl(rawUrl: string): boolean {
   catch {
     return false;
   }
-}
-
-export function guessMimeType(filename: string): string {
-  const ext = (filename.split(".").pop() || "").toLowerCase();
-  return MIME_MAP[ext] || "application/octet-stream";
 }
 
 export function deriveFilename(url: string, fallbackIndex: number): string {
@@ -217,8 +194,9 @@ export function buildSpringerEsmProbeCandidates(doi: string, maxProbes = 3): Sup
   const match = doi.trim().match(SPRINGER_MODERN_DOI_RE);
   if (!match)
     return [];
-  const [, journalId, year3, articleId] = match;
+  const [, journalId, year3, rawArticleId] = match;
   const fullYear = 2000 + Number(year3);
+  const articleId = String(Number(rawArticleId));
   const out: SupplementaryFileCandidate[] = [];
   for (let i = 1; i <= maxProbes; i++) {
     const filename = `${journalId}_${fullYear}_${articleId}_MOESM${i}_ESM.pdf`;
@@ -262,6 +240,20 @@ export function extractRepositoryRefsFromText(text: string): {
   const figshareIds = [...new Set([...text.matchAll(FIGSHARE_ID_RE)].map(m => m[1]))];
   const directUrls: SupplementaryFileCandidate[] = [];
   const seen = new Set<string>();
+  const explicitSiLineRe = /(?:supplementary|supporting|supplemental|\u8865\u5145\u6750\u6599|\u652F\u6491\u6750\u6599)[^\r\n]{0,40}?(https?:\/\/[^\s"'<>\\]+\.(?:pdf|zip|docx?|xlsx?|csv|mp4)(?:\?[^\s"'<>\\]*)?)/gi;
+  for (const m of text.matchAll(explicitSiLineRe)) {
+    const url = (m[1] || "").replace(/[.,;)\]]+$/, "");
+    if (!isSafeHttpUrl(url) || seen.has(url))
+      continue;
+    seen.add(url);
+    const filename = deriveFilename(url, directUrls.length + 1);
+    directUrls.push({
+      url,
+      filename,
+      source: "local-pdf-link",
+      contentType: guessMimeType(filename),
+    });
+  }
   for (const re of [SPRINGER_ESM_RE, ELSEVIER_CDN_RE]) {
     for (const m of text.matchAll(re)) {
       const url = m[0].replace(/[.,;)\]]+$/, "");

@@ -4,6 +4,8 @@
  * Eliminates reliance on host Zotero.File.unzip and guarantees path safety + actual decompressed size caps.
  */
 
+import { resolveZoteroHost } from "../../kernel/host-globals";
+
 export interface ZipInspectionResult {
   ok: true;
   entryCount: number;
@@ -157,7 +159,9 @@ export function inspectZipBuffer(
 }
 
 async function inflateRawWithCap(compressed: Uint8Array, maxBytes: number): Promise<Uint8Array> {
-  const DS = (globalThis as any).DecompressionStream;
+  const zotero = resolveZoteroHost();
+  const win = typeof zotero?.getMainWindow === "function" ? zotero.getMainWindow() as any : undefined;
+  const DS = (globalThis as any).DecompressionStream ?? win?.DecompressionStream;
   if (typeof DS !== "function")
     throw new Error("DecompressionStream unavailable in host runtime");
   const ds = new DS("deflate-raw");

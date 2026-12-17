@@ -44,28 +44,38 @@ export async function downloadBytesWithSizeCap(
     return { ok: false, reason: "Cancelled", cancelled: true };
 
   const zotero = resolveZoteroHost();
-  const useStreamFetch = typeof (globalThis as any).fetch === "function"
-    && (preferStreamingFetch || typeof zotero?.getMainWindow === "function");
+  const mainWin = typeof zotero?.getMainWindow === "function" ? zotero.getMainWindow() as any : undefined;
+  const fetchFn = typeof (globalThis as any).fetch === "function"
+    ? (globalThis as any).fetch.bind(globalThis)
+    : (typeof mainWin?.fetch === "function" ? mainWin.fetch.bind(mainWin) : undefined);
+  const AbortCtrl = (globalThis as any).AbortController ?? mainWin?.AbortController;
+  const setTimer = typeof (globalThis as any).setTimeout === "function"
+    ? (globalThis as any).setTimeout.bind(globalThis)
+    : (typeof mainWin?.setTimeout === "function" ? mainWin.setTimeout.bind(mainWin) : undefined);
+  const clearTimer = typeof (globalThis as any).clearTimeout === "function"
+    ? (globalThis as any).clearTimeout.bind(globalThis)
+    : (typeof mainWin?.clearTimeout === "function" ? mainWin.clearTimeout.bind(mainWin) : undefined);
+  const useStreamFetch = Boolean(fetchFn) && (preferStreamingFetch || Boolean(mainWin));
 
-  if (useStreamFetch) {
-    const ctrl = new AbortController();
+  if (useStreamFetch && fetchFn) {
+    const ctrl = typeof AbortCtrl === "function" ? new AbortCtrl() : undefined;
     let timedOut = false;
-    const onAbort = () => ctrl.abort();
+    const onAbort = () => ctrl?.abort();
     signal?.addEventListener("abort", onAbort, { once: true });
-    const timer = timeoutMs > 0
-      ? setTimeout(() => {
+    const timer = timeoutMs > 0 && setTimer && ctrl
+      ? setTimer(() => {
           timedOut = true;
           ctrl.abort();
         }, timeoutMs)
       : undefined;
     try {
-      const resp = await (globalThis as any).fetch(url, { headers, signal: ctrl.signal, redirect: "follow" });
+      const resp = await fetchFn(url, { headers, signal: ctrl?.signal ?? signal, redirect: "follow" });
       if (!resp || resp.status < 200 || resp.status >= 400)
         return { ok: false, reason: `HTTP ${resp?.status || "error"}` };
       const contentType = String(resp.headers?.get?.("content-type") || "").split(";")[0].trim();
       const declaredLen = Number(resp.headers?.get?.("content-length") || 0);
       if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
-        ctrl.abort();
+        ctrl?.abort();
         return { ok: false, reason: `File size ${(declaredLen / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(maxBytes / (1024 * 1024))} MiB)` };
       }
       if (resp.body?.getReader) {
@@ -79,7 +89,7 @@ export async function downloadBytesWithSizeCap(
           if (value instanceof Uint8Array) {
             total += value.byteLength;
             if (total > maxBytes) {
-              ctrl.abort();
+              ctrl?.abort();
               try {
                 await reader.cancel();
               }
@@ -105,16 +115,16 @@ export async function downloadBytesWithSizeCap(
         return { ok: false, reason: `File size ${(bytes.byteLength / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(maxBytes / (1024 * 1024))} MiB)` };
       return { ok: true, bytes, contentType };
     }
-    catch (error: any) {
+    catch {
       if (timedOut)
         return { ok: false, reason: `Download timed out after ${Math.round(timeoutMs / 1000)}s` };
       if (signal?.aborted)
         return { ok: false, reason: "Cancelled", cancelled: true };
-      return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+      // Fall through to Zotero.HTTP.request fallback so host proxy/cookies/mock transport still work.
     }
     finally {
-      if (timer !== undefined)
-        clearTimeout(timer);
+      if (timer !== undefined && clearTimer)
+        clearTimer(timer);
       signal?.removeEventListener("abort", onAbort);
     }
   }
@@ -125,9 +135,16 @@ export async function downloadBytesWithSizeCap(
   try {
     const res = await requestGET(url, { responseType: "arraybuffer", timeout: timeoutMs, headers }, signal);
     const status = Number(res?.status || 0);
-    if (status < 200 || status >= 400 || !(res?.response instanceof ArrayBuffer))
+    const raw = res?.response as any;
+    const bytes = raw instanceof Uint8Array
+      ? raw
+      : ArrayBuffer.isView(raw)
+        ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+        : (raw && typeof raw === "object" && typeof raw.byteLength === "number" && typeof raw.slice === "function")
+            ? new Uint8Array(raw)
+            : null;
+    if (status < 200 || status >= 400 || !bytes)
       return { ok: false, reason: `HTTP ${status || "error"}` };
-    const bytes = new Uint8Array(res.response);
     if (bytes.byteLength > maxBytes)
       return { ok: false, reason: `File size ${(bytes.byteLength / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(maxBytes / (1024 * 1024))} MiB)` };
     const contentType = String((res as any).getResponseHeader?.("Content-Type") || "").split(";")[0].trim();

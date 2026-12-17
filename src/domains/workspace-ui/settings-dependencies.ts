@@ -26,6 +26,11 @@ export function setupDependencies(pane: Element) {
   const actionsPanePositionRow = typeof pane.querySelector === "function"
     ? pane.querySelector<HTMLElement>("#metaref-actions-pane-position-row")
     : null;
+  const quickChipsParent = controls.find(control => key(control) === "workflow.actionsPane.showQuickChips");
+  const quickChipChildren = controls.filter(control => key(control).startsWith("workflow.actionsPane.chip."));
+  const quickChipsBox = typeof pane.querySelector === "function"
+    ? pane.querySelector<HTMLElement>("#metaref-actions-pane-chips-options")
+    : null;
   const abbrParent = controls.find(control => key(control) === "rule.require-journal-abbr");
   const abbrSelects = typeof pane.querySelectorAll === "function"
     ? [...pane.querySelectorAll<HTMLSelectElement>("select[data-abbr-option]")]
@@ -33,6 +38,17 @@ export function setupDependencies(pane: Element) {
   const creatorStyleParent = controls.find(control => key(control) === "rule.correct-creators-name-style");
   const creatorStyleBox = typeof pane.querySelector === "function"
     ? pane.querySelector<HTMLElement>("#metaref-creator-storage-format-options")
+    : null;
+  const hygieneRolesParent = controls.find(control => key(control) === "duplicates.hygiene.classifyRoles");
+  const hygieneRenameParent = controls.find(control => key(control) === "duplicates.hygiene.classifyRoles.renameFiles");
+  const hygieneTemplateInput = controls.find(control => key(control) === "duplicates.hygiene.classifyRoles.filenameTemplate");
+  const hygieneRoleTagsParent = controls.find(control => key(control) === "duplicates.hygiene.classifyRoles.addRoleTags");
+  const hygieneFormatTagChild = controls.find(control => key(control) === "duplicates.hygiene.classifyRoles.addFormatTag");
+  const hygieneTagTargetSelect = typeof pane.querySelector === "function"
+    ? pane.querySelector<HTMLSelectElement>("#metaref-hygiene-tag-target")
+    : null;
+  const hygieneTagTargetRow = typeof pane.querySelector === "function"
+    ? pane.querySelector<HTMLElement>("#metaref-hygiene-tag-target-row")
     : null;
   const update = () => {
     if (signal.aborted || !pane.isConnected || !addon.data.alive)
@@ -65,10 +81,32 @@ export function setupDependencies(pane: Element) {
       actionsPanePositionSelect.disabled = !actionsPaneParent.checked;
       actionsPanePositionRow?.classList.toggle("is-disabled", !actionsPaneParent.checked);
     }
+    if (actionsPaneParent && quickChipsParent) {
+      quickChipsParent.disabled = !actionsPaneParent.checked;
+      if (quickChipsBox)
+        quickChipsBox.dataset.disabled = String(!actionsPaneParent.checked);
+    }
+    const chipsOff = Boolean(
+      (actionsPaneParent && !actionsPaneParent.checked)
+      || (quickChipsParent && !quickChipsParent.checked),
+    );
+    for (const child of quickChipChildren)
+      child.disabled = chipsOff;
     if (creatorStyleParent && creatorStyleBox) {
       const off = !creatorStyleParent.checked;
       creatorStyleBox.inert = off;
       creatorStyleBox.dataset.disabled = String(off);
+    }
+    const hygieneRolesEnabled = !hygieneRolesParent || hygieneRolesParent.checked;
+    if (hygieneTemplateInput && hygieneRenameParent)
+      hygieneTemplateInput.disabled = !hygieneRolesEnabled || !hygieneRenameParent.checked;
+    if (hygieneRoleTagsParent) {
+      const tagsOff = !hygieneRolesEnabled || !hygieneRoleTagsParent.checked;
+      if (hygieneFormatTagChild)
+        hygieneFormatTagChild.disabled = tagsOff;
+      if (hygieneTagTargetSelect)
+        hygieneTagTargetSelect.disabled = tagsOff;
+      hygieneTagTargetRow?.classList.toggle("is-disabled", tagsOff);
     }
     for (const button of pane.querySelectorAll<HTMLButtonElement>("hbox button")) {
       if (button.closest("[data-busy='true']")) {
@@ -146,6 +184,7 @@ export function setupDependencies(pane: Element) {
     "duplicates.defaultAction",
     "duplicates.masterStrategy",
     "duplicates.concurrency",
+    "duplicates.hygiene.classifyRoles.tagTarget",
     "creators.disambiguation.format",
     "creators.disambiguation.apiProfile",
     "creators.format.western",

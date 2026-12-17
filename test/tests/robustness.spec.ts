@@ -391,7 +391,7 @@ describe("data processing resilience in Zotero", function () {
       assert.include(item.getField("title", false, true), "H<sub>2</sub>O");
     }
     assert.isNotEmpty(items[0].getField("journalAbbreviation"));
-    assert.include((await plugin().api.getJournalInsights(items[0])).esi, "ESI");
+    assert.include((await plugin().api.journals.getInsights(items[0])).esi, "ESI");
     assert.isNotEmpty(items[2].getField("place"));
   });
 
@@ -835,7 +835,7 @@ describe("data processing resilience in Zotero", function () {
     try {
       await plugin().hooks.onLintInBatch(["require-journal-abbr", "tool-query-esi"], [item]);
       assert.isNotEmpty(item.getField("journalAbbreviation"));
-      assert.include((await plugin().api.getJournalInsights(item)).esi, "ESI");
+      assert.include((await plugin().api.journals.getInsights(item)).esi, "ESI");
       assert.equal(plugin().runner.lastResult.failed, 0);
       assert.equal(plugin().runner.lastResult.records.filter((row: { level: string }) => row.level === "warning").length, 2);
     }

@@ -89,7 +89,7 @@ describe("independent journal insights in Zotero", function () {
       blocked: false,
       changes: [],
     };
-    plugin().api.review.applyReviewedMetadata(item, { proposal, fields: new Set(), action: "update", acknowledged: true }, () => {});
+    plugin().api.enrichment.applyReviewedMetadata(item, { proposal, fields: new Set(), action: "update", acknowledged: true }, () => {});
     await item.saveTx();
     assert.equal(item.getField("extra"), "Research note: keep this\nEditorial Notice: Retracted (10.1234/retraction)\nEditorial Notice: Correction (10.1234/correction)");
     const win = Zotero.getMainWindow();
@@ -201,9 +201,9 @@ describe("independent journal insights in Zotero", function () {
     item.setField("ISSN", "");
     await item.saveTx();
     await section._handleRefresh();
-    assert.equal((await plugin().api.getJournalInsights(item)).esi, "");
+    assert.equal((await plugin().api.journals.getInsights(item)).esi, "");
     assert.equal(body.querySelector("[data-journal-title]")?.textContent, "Unknown journal QA");
-    assert.isFalse((await plugin().api.getJournalInsights(item)).natureIndex);
+    assert.isFalse((await plugin().api.journals.getInsights(item)).natureIndex);
     assert.isNull(body.querySelector("[data-journal-shared-basis]"), "unmatched results show no successful basis");
     assert.equal(natureColumn.dataProvider(item), "");
     assert.equal(item.getField("series"), "Manual series");
@@ -473,7 +473,7 @@ describe("independent journal insights in Zotero", function () {
         return refreshColumns.call(Zotero.ItemTreeManager);
       };
       await plugin().hooks.onLintInBatch("tool-query-nature-index", [item]);
-      const result = await plugin().api.getJournalInsights(item);
+      const result = await plugin().api.journals.getInsights(item);
       assert.isTrue(result.natureIndex);
       assert.equal(result.natureSource, "api");
       assert.equal(result.natureAPIDataset, "自然指数");
@@ -576,7 +576,7 @@ describe("independent journal insights in Zotero", function () {
       assert.equal(requests, 0, "selection and rendering do not query the API");
       await plugin().hooks.onLintInBatch(["tool-query-esi", "tool-query-nature-index"], [item]);
       assert.equal(requests, 1, "the two index commands reuse one API response");
-      const resolved = await plugin().api.getJournalInsights(item);
+      const resolved = await plugin().api.journals.getInsights(item);
       assert.equal(resolved.esiSource, "api");
       assert.equal(resolved.natureSource, "api");
       assert.deepEqual(resolved.categories, ["CHEMISTRY"]);
@@ -593,7 +593,7 @@ describe("independent journal insights in Zotero", function () {
         Zotero.Prefs.set(`${prefix}.insights.esiSourcePriority`, policy, true);
         Zotero.Prefs.set(`${prefix}.insights.natureSourcePriority`, policy, true);
         await section._handleRefresh();
-        const local = await plugin().api.getJournalInsights(item);
+        const local = await plugin().api.journals.getInsights(item);
         assert.notEqual(local.esiSource, "api");
         assert.isTrue(local.natureIndex);
         assert.equal(requests, 1);
@@ -603,7 +603,7 @@ describe("independent journal insights in Zotero", function () {
       const unknown = await create("Unqueried priority journal QA");
       await selectItem(win, unknown);
       await section._handleRefresh();
-      const missing = await plugin().api.getJournalInsights(unknown);
+      const missing = await plugin().api.journals.getInsights(unknown);
       assert.equal(missing.esi, "");
       assert.isUndefined(missing.natureIndex);
       assert.isNotEmpty(missing.natureError || "");

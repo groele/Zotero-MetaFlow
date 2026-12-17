@@ -58,13 +58,13 @@ describe("production XPI installation", function () {
       assert.equal(item.getField("archiveLocation"), "Local record 42");
       assert.isFalse(item.hasTag("Nature Index"));
       assert.isTrue(item.hasTag("user-topic"));
-      const firstInsights = await plugin.api.getJournalInsights(item);
+      const firstInsights = await plugin.api.journals.getInsights(item);
       assert.include(firstInsights.esi, "ESI");
       assert.isTrue(firstInsights.natureIndex);
-      const interdisciplinaryInsights = await plugin.api.getJournalInsights(crossDisciplinary);
+      const interdisciplinaryInsights = await plugin.api.journals.getInsights(crossDisciplinary);
       assert.include(interdisciplinaryInsights.esi, "综合交叉学科" + "ESI");
       assert.isTrue(interdisciplinaryInsights.natureIndex);
-      assert.isFalse((await plugin.api.getJournalInsights(unmatched)).natureIndex);
+      assert.isFalse((await plugin.api.journals.getInsights(unmatched)).natureIndex);
       assert.equal(crossDisciplinary.getField("series"), "");
       assert.equal(crossDisciplinary.getField("archive"), "");
       assert.equal(crossDisciplinary.getField("archiveLocation"), "");

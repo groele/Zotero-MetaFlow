@@ -227,8 +227,8 @@ describe("local runtime data persistence", function () {
         item.setField("language", "en");
         report({ level: "warning", code: "metadata-auto-evidence", message: "api-key=private-runtime-key" });
       } }] });
-      await plugin().api.runtimeData.flush();
-      const path = plugin().api.runtimeData.path();
+      await plugin().api.cache.runtimeData.flush();
+      const path = plugin().api.cache.runtimeData.path();
       assert.equal(PathUtils.filename(path), "operation-history.json");
       assert.equal(PathUtils.parent(path), PathUtils.join((Zotero as any).Profile.dir, "metaflow-data"));
       const text = await IOUtils.readUTF8(path);

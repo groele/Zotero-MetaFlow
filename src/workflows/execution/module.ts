@@ -6,6 +6,7 @@ import { resolveAddonHost } from "../../kernel/host-globals";
 import { Rules } from "../../rule-catalog";
 import { getJournalInsights } from "../../services/journals/journal-insights";
 import { hasEnabledJournalMetrics } from "../../services/journals/journal-permissions";
+import { undoLastBatch } from "../../services/lint/batch-undo";
 import { clearSemanticScholarCache } from "../../services/metadata/tool-update-metadata/services/semantic-scholar-service";
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
@@ -93,6 +94,54 @@ export class LintEngineDomainModule implements DomainModule {
         owner: this.id,
         title: "Update metadata",
         action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-update-metadata", items ?? "item", { core: true }),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:audit-attachments",
+        owner: this.id,
+        title: "Audit attachments, roles, renaming, and tags",
+        action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-audit-attachment-hygiene", items ?? "item"),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:download-supplementary",
+        owner: this.id,
+        title: "Download supplementary materials",
+        action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-download-supplementary", items ?? "item"),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:extract-timeline",
+        owner: this.id,
+        title: "Extract publication timeline",
+        action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-extract-publication-timeline", items ?? "item"),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:disambiguate-creators",
+        owner: this.id,
+        title: "Disambiguate creator names",
+        action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-disambiguate-creators", items ?? "item"),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:replace-published-pdf",
+        owner: this.id,
+        title: "Replace preprint with published PDF",
+        action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-replace-published-pdf", items ?? "item"),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:normalize-tags",
+        owner: this.id,
+        title: "Normalize tags",
+        action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-normalize-tags", items ?? "item"),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:check-compliance",
+        owner: this.id,
+        title: "Check submission compliance",
+        action: (items?: Zotero.Item[]) => dispatchLintInBatch("tool-check-submission-compliance", items ?? "item"),
+      }),
+      this.kernel.commands.register({
+        id: "metaflow:undo",
+        owner: this.id,
+        title: "Undo last batch operation",
+        action: (itemID?: number) => undoLastBatch(undefined, itemID),
       }),
     );
   }

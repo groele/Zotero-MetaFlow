@@ -5,6 +5,7 @@ import {
   buildSpringerEsmProbeCandidates,
   buildSpringerEsmUrl,
   deriveFilename,
+  extractSupplementaryLinksFromHTML,
   guessMimeType,
   isSafeHttpUrl,
   matchesSupplementaryFilter,
@@ -209,4 +210,58 @@ export async function probeSpringerCdnDirect(
     }
   }
   return { candidates: confirmed };
+}
+
+export async function discoverFromApsSupplemental(
+  doi: string,
+  filter: SupplementaryFileFilter,
+  signal?: AbortSignal,
+): Promise<SourceDiscoveryResult> {
+  if (!/^10\.1103\//.test(doi.trim()))
+    return { candidates: [] };
+  const smUrl = `https://link.aps.org/supplemental/${encodeURI(doi.trim())}`;
+  try {
+    const res = await requestGET(smUrl, {
+      responseType: "text",
+      timeout: 15_000,
+      headers: {
+        "User-Agent": SUPPLEMENTARY_BROWSER_UA,
+        "Accept": "text/html,application/pdf,*/*;q=0.8",
+      },
+    }, signal);
+    const status = Number(res?.status || 0);
+    if (status === 404)
+      return { candidates: [] };
+    const ct = String((res as any)?.getResponseHeader?.("Content-Type") || "").toLowerCase();
+    const finalUrl = String((res as any)?.responseURL || smUrl);
+    if (ct.includes("application/pdf") || ct.includes("application/zip")) {
+      const filename = deriveFilename(finalUrl, 1);
+      if (matchesSupplementaryFilter(finalUrl, filename, filter)) {
+        return {
+          candidates: [{
+            url: finalUrl,
+            filename,
+            source: "aps-direct",
+            kind: "supplementary",
+            contentType: ct.split(";")[0].trim() || guessMimeType(filename),
+            referrer: "https://journals.aps.org/",
+          }],
+        };
+      }
+      return { candidates: [] };
+    }
+    const html = String(res?.responseText || res?.response || "");
+    if (!html)
+      return { candidates: [] };
+    const extracted = extractSupplementaryLinksFromHTML(html, finalUrl, filter, "publisher-html")
+      .slice(0, 20)
+      .map(c => ({ ...c, source: "aps-direct" as const, kind: "supplementary" as const }));
+    return { candidates: extracted };
+  }
+  catch (error: any) {
+    const status = Number(error?.status || error?.xmlhttp?.status || 0);
+    if (status === 404)
+      return { candidates: [] };
+    return { candidates: [], error: formatSourceError("aps-direct", error) };
+  }
 }

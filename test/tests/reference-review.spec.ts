@@ -22,7 +22,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     return item;
   };
   const selection = (proposal: any, action = "update", fields = proposal.changes.map((change: any) => change.field)) => ({ proposal, action, fields: new Set(fields), acknowledged: true });
-  const apply = (item: Zotero.Item, choice: any) => plugin().runner.add({ items: [item], rules: [{ id: "tool-review-metadata", category: "tool", scope: "item", apply: ({ item, report }: any) => plugin().api.review.applyReviewedMetadata(item, choice, report) }], silent: true });
+  const apply = (item: Zotero.Item, choice: any) => plugin().runner.add({ items: [item], rules: [{ id: "tool-review-metadata", category: "tool", scope: "item", apply: ({ item, report }: any) => plugin().api.enrichment.applyReviewedMetadata(item, choice, report) }], silent: true });
   const dialog = async (selector: string) => {
     for (let attempt = 0; attempt < 200; attempt++) {
       const main = Zotero.getMainWindow();
@@ -93,7 +93,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     const item = await create("Current title");
     item.setField("DOI", "10.1234/current");
     await item.saveTx();
-    const proposal = await plugin().api.review.inspectMetadata(item, { kind: "DOI", value: "10.1234/current", source: "item" }, item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectMetadata(item, { kind: "DOI", value: "10.1234/current", source: "item" }, item.toJSON());
     assert.isTrue(proposal.blocked);
     await apply(item, selection(proposal));
     assert.equal(item.getField("title"), "Current title");
@@ -210,7 +210,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     const item = await create("Optical response of layered materials");
     item.setField("DOI", response.DOI);
     await item.saveTx();
-    const proposal = await plugin().api.review.inspectMetadata(item, { kind: "DOI", value: response.DOI, source: "item" }, item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectMetadata(item, { kind: "DOI", value: response.DOI, source: "item" }, item.toJSON());
     item.setField("title", "Manual edit while reviewing");
     await item.saveTx();
     const result = await apply(item, selection(proposal));
@@ -224,9 +224,9 @@ describe("reference verification, versions and duplicate decisions", function ()
     item.setField("ISBN", "9780131103627");
     await item.saveTx();
     response = { itemType: "book", title: "The C programming language", ISBN: "0131103628", publisher: "Prentice Hall", date: "1988" };
-    const candidates = await plugin().api.review.discoverIdentifiers(item);
+    const candidates = await plugin().api.enrichment.discoverIdentifiers(item);
     assert.equal(candidates[0].kind, "ISBN");
-    const proposal = await plugin().api.review.inspectMetadata(item, candidates[0], item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectMetadata(item, candidates[0], item.toJSON());
     assert.isFalse(proposal.blocked);
     await apply(item, selection(proposal, "update", ["publisher", "date"]));
     await item.reload(["itemData"], true);
@@ -240,16 +240,16 @@ describe("reference verification, versions and duplicate decisions", function ()
     const attachment = await Zotero.Attachments.importFromFile({ file: PathUtils.join(fixture, "pages-three.pdf"), parentItemID: item.id });
     const path = Zotero.Fulltext.getItemCacheFile(attachment).path;
     await IOUtils.writeUTF8(path, "Header DOI: 10.1234/header\nReferences DOI: 10.1234/reference");
-    const candidates = await plugin().api.review.discoverIdentifiers(item);
+    const candidates = await plugin().api.enrichment.discoverIdentifiers(item);
     assert.deepEqual(candidates.map((candidate: any) => candidate.value), ["10.1234/header", "10.1234/reference"]);
     assert.include(candidates[1].excerpt, "References");
     assert.equal(item.getField("DOI"), "");
   });
 
   it("checks an explicit arXiv version and rejects a different returned record", function () {
-    assert.throws(() => plugin().api.review.parseArxiv(xml("2610.54321v2"), "2610.12345v1", true));
-    assert.throws(() => plugin().api.review.parseArxiv(xml(), "2610.12345v1", false));
-    assert.equal(plugin().api.review.parseArxiv(xml(), "2610.12345v1", true).id, "2610.12345v2");
+    assert.throws(() => plugin().api.enrichment.parseArxiv(xml("2610.54321v2"), "2610.12345v1", true));
+    assert.throws(() => plugin().api.enrichment.parseArxiv(xml(), "2610.12345v1", false));
+    assert.equal(plugin().api.enrichment.parseArxiv(xml(), "2610.12345v1", true).id, "2610.12345v2");
   });
 
   it("updates a preprint in place while retaining ID, provenance, attachments and notes", async function () {
@@ -265,7 +265,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     await note.saveTx();
     const attachment = await Zotero.Attachments.linkFromURL({ url: "https://arxiv.org/pdf/2610.12345v1", parentItemID: item.id, title: "Annotated preprint" });
     const id = item.id;
-    const proposal = await plugin().api.review.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
     await apply(item, selection(proposal));
     await item.reload(["primaryData", "itemData", "childItems"], true);
     assert.equal(item.id, id);
@@ -281,15 +281,15 @@ describe("reference verification, versions and duplicate decisions", function ()
     const item = await create("Optical response of layered materials", "preprint");
     item.setField("url", "https://arxiv.org/abs/2610.12345v1");
     await item.saveTx();
-    const proposal = await plugin().api.review.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
-    const published = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.review.createRelatedVersion(item, selection(proposal, "related"), signal));
+    const proposal = await plugin().api.enrichment.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
+    const published = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.enrichment.createRelatedVersion(item, selection(proposal, "related"), signal));
     created.push(published.id);
     assert.equal(item.itemType, "preprint");
     assert.equal(item.getField("DOI"), "");
     assert.include(item.relatedItems, published.key);
     assert.include(published.relatedItems, item.key);
     const fresh = { ...proposal, original: structuredClone(item.toJSON()) };
-    const reused = await plugin().api.review.createRelatedVersion(item, selection(fresh, "related"));
+    const reused = await plugin().api.enrichment.createRelatedVersion(item, selection(fresh, "related"));
     assert.equal(reused.id, published.id);
   });
 
@@ -298,7 +298,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     item.setField("url", "https://arxiv.org/abs/2610.12345v1");
     item.setField("DOI", response.DOI);
     await item.saveTx();
-    const proposal = await plugin().api.review.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
     await apply(item, selection(proposal));
     assert.equal(item.itemType, "journalArticle");
     assert.equal(item.getField("DOI"), response.DOI);
@@ -310,7 +310,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     const item = await create("Optical response of layered materials", "preprint");
     item.setField("url", "https://arxiv.org/abs/2610.12345v1");
     await item.saveTx();
-    const proposal = await plugin().api.review.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
     const original = Zotero.DB.executeTransaction;
     let intervened = false;
     (Zotero.DB as any).executeTransaction = function (...args: any[]) {
@@ -322,7 +322,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     };
     let rejected = false;
     try {
-      await plugin().api.review.createRelatedVersion(item, selection(proposal, "related"));
+      await plugin().api.enrichment.createRelatedVersion(item, selection(proposal, "related"));
     }
     catch { rejected = true; }
     finally { Zotero.DB.executeTransaction = original; }
@@ -336,7 +336,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     const item = await create("Optical response of layered materials", "preprint");
     item.setField("url", "https://arxiv.org/abs/2610.12345v1");
     await item.saveTx();
-    const proposal = await plugin().api.review.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectPreprint(item, { kind: "arXiv", value: "2610.12345v1", source: "item" }, item.toJSON());
     const original = Zotero.Item.prototype.save;
     let publicationSaves = 0;
     Zotero.Item.prototype.save = async function (...args: Parameters<typeof original>) {
@@ -348,7 +348,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     };
     let error = "";
     try {
-      await plugin().api.review.createRelatedVersion(item, selection(proposal, "related"));
+      await plugin().api.enrichment.createRelatedVersion(item, selection(proposal, "related"));
     }
     catch (caught) { error = String(caught); }
     finally { Zotero.Item.prototype.save = original; }
@@ -365,7 +365,7 @@ describe("reference verification, versions and duplicate decisions", function ()
     const item = await create("A different reference");
     item.setField("DOI", response.DOI);
     await item.saveTx();
-    const proposal = await plugin().api.review.inspectMetadata(item, { kind: "DOI", value: response.DOI, source: "item" }, item.toJSON());
+    const proposal = await plugin().api.enrichment.inspectMetadata(item, { kind: "DOI", value: response.DOI, source: "item" }, item.toJSON());
     await apply(item, { ...selection(proposal), acknowledged: false });
     assert.equal(item.getField("title"), "A different reference");
     assert.equal(item.getField("date"), "");
@@ -420,21 +420,21 @@ describe("reference verification, versions and duplicate decisions", function ()
       item.setCreators([{ creatorType: "author", lastName: "Doe" }]);
       await item.saveTx();
     }
-    const pair = (await plugin().api.review.findDuplicates([left])).find((pair: any) => pair.right.id === right.id);
+    const pair = (await plugin().api.duplicates.find([left])).find((pair: any) => pair.right.id === right.id);
     assert.isFalse(pair.mergeable);
     let rejected = false;
     try {
-      await plugin().api.review.applyDuplicateDecision({ pair, action: "merge", masterID: left.id, donors: new Map() });
+      await plugin().api.duplicates.applyDecision({ pair, action: "merge", masterID: left.id, donors: new Map() });
     }
     catch { rejected = true; }
     assert.isTrue(rejected);
-    await plugin().api.review.applyDuplicateDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
+    await plugin().api.duplicates.applyDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
     assert.isFalse(left.deleted);
     assert.isFalse(right.deleted);
     assert.include(left.relatedItems, right.key);
     let stale = false;
     try {
-      await plugin().api.review.applyDuplicateDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
+      await plugin().api.duplicates.applyDecision({ pair, action: "relate", masterID: left.id, donors: new Map() });
     }
     catch { stale = true; }
     assert.isTrue(stale);

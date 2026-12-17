@@ -1,3 +1,4 @@
+import { isHygieneTagTarget } from "../../services/duplicates/attachment-hygiene-roles";
 import { isPdfReplacementMode } from "../../services/metadata/published-pdf-replacement";
 import { isTagCaseMode } from "../../services/metadata/tag-governance";
 import { preferenceListeners } from "../../services/preferences/preference-listeners";
@@ -17,6 +18,7 @@ export function setupGovernanceProfilesSettings(pane: Element) {
   const statusEl = pane.querySelector<HTMLElement>("#metaref-style-profile-status");
   const tagCaseSelect = pane.querySelector<HTMLSelectElement>("#metaref-tag-case-mode");
   const pdfModeSelect = pane.querySelector<HTMLSelectElement>("#metaref-published-pdf-mode");
+  const hygieneTagTargetSelect = pane.querySelector<HTMLSelectElement>("#metaref-hygiene-tag-target");
 
   const sync = () => {
     if (profileSelect)
@@ -28,6 +30,10 @@ export function setupGovernanceProfilesSettings(pane: Element) {
     if (pdfModeSelect) {
       const current = getPref("preprint.pdfReplacement.mode" as any, "side-by-side");
       pdfModeSelect.value = isPdfReplacementMode(current) ? current : "side-by-side";
+    }
+    if (hygieneTagTargetSelect) {
+      const current = getPref("duplicates.hygiene.classifyRoles.tagTarget" as any, "attachment");
+      hygieneTagTargetSelect.value = isHygieneTagTarget(current) ? current : "attachment";
     }
   };
 
@@ -81,6 +87,12 @@ export function setupGovernanceProfilesSettings(pane: Element) {
     listen(pdfModeSelect, "change", () => {
       if (isPdfReplacementMode(pdfModeSelect.value))
         setPref("preprint.pdfReplacement.mode" as any, pdfModeSelect.value);
+    });
+  }
+  if (hygieneTagTargetSelect) {
+    listen(hygieneTagTargetSelect, "change", () => {
+      if (isHygieneTagTarget(hygieneTagTargetSelect.value))
+        setPref("duplicates.hygiene.classifyRoles.tagTarget" as any, hygieneTagTargetSelect.value);
     });
   }
 

@@ -3,7 +3,7 @@ import { config } from "../../package.json";
 
 describe("native duplicate pane batch merge", function () {
   this.timeout(60_000);
-  const api = () => (Zotero as any)[config.addonInstance].api.review;
+  const api = () => (Zotero as any)[config.addonInstance].api.duplicates;
   const ids: number[] = [];
   const collections: number[] = [];
   const prefs = new Map<string, unknown>();
@@ -34,8 +34,8 @@ describe("native duplicate pane batch merge", function () {
     ids.push(item.id);
     return item;
   };
-  const plan = () => api().planNativeDuplicates(Zotero.Libraries.userLibraryID);
-  const merge = (p: any, signal = new (win().AbortController)().signal, update?: (result: any) => void) => (Zotero as any)[config.addonInstance].runner.exclusive(() => api().mergeNativeDuplicates(p, signal, update));
+  const plan = () => api().planNative(Zotero.Libraries.userLibraryID);
+  const merge = (p: any, signal = new (win().AbortController)().signal, update?: (result: any) => void) => (Zotero as any)[config.addonInstance].runner.exclusive(() => api().mergeNative(p, signal, update));
   const wait = async (check: () => boolean, message = "native batch UI reached the expected state") => {
     for (let attempt = 0; attempt < 400 && !check(); attempt++)
       await Zotero.Promise.delay(25);
