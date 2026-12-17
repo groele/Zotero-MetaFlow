@@ -40,6 +40,7 @@ pref("preprint.pdfReplacement.mode", "side-by-side");
 pref("preprint.pdfReplacement.createMigrationNote", true);
 pref("supplementary.download.pdfOnly", false);
 pref("supplementary.download.allowPublisherPage", true);
+pref("supplementary.download.includeRelatedDatasets", false);
 pref("supplementary.download.maxFiles", 5);
 pref("menu.tool-audit-attachment-hygiene", true);
 pref("menu.tool-replace-published-pdf", true);

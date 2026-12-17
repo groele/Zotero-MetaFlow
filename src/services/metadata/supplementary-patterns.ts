@@ -7,12 +7,15 @@
  */
 
 export type SupplementaryFileFilter = "all" | "pdf-only";
+export type SupplementaryKind = "supplementary" | "related-dataset";
 
 export type SupplementarySource
   = | "springer-cdn"
+    | "elsevier-cdn"
     | "plos-direct"
     | "zenodo"
     | "figshare"
+    | "dryad"
     | "publisher-html"
     | "pmc-jats"
     | "europepmc"
@@ -23,6 +26,7 @@ export interface SupplementaryFileCandidate {
   url: string;
   filename: string;
   source: SupplementarySource;
+  kind?: SupplementaryKind;
   contentType?: string;
   referrer?: string;
 }
@@ -40,6 +44,7 @@ const SPRINGER_ESM_RE = /https?:\/\/static-content\.springer\.com\/esm\/[^"'\s<>
 const ZENODO_ID_RE = /(?:10\.5281\/zenodo\.|zenodo\.org\/records?\/)(\d{4,12})/gi;
 const FIGSHARE_ID_RE = /(?:10\.6084\/m9\.figshare\.|figshare\.com\/articles\/[^/\s]+\/[^/\s]+\/)(\d{4,12})/gi;
 const SPRINGER_MODERN_DOI_RE = /^10\.(?:1038|1007|1186)\/s(\d{4,5})-(\d{3})-(\d+)-[a-z0-9]+$/i;
+const ELSEVIER_PII_RE = /(?:\/pii\/|1-s2\.0-)([SB]\d{15,17}[X\d]?)/i;
 
 const MIME_MAP: Record<string, string> = {
   pdf: "application/pdf",
@@ -157,7 +162,51 @@ export function looksLikeHtmlErrorPage(bytes: Uint8Array, contentType: string, f
   if (bytes.byteLength < 16)
     return true;
   const head = new TextDecoder("utf-8", { fatal: false }).decode(bytes.slice(0, 512)).trimStart().toLowerCase();
-  return head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<head");
+  if (head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<head"))
+    return true;
+  if (/\.pdf$/i.test(filename) || lowerType === "application/pdf") {
+    const isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+    if (!isPdf)
+      return true;
+  }
+  if (/\.(?:zip|docx|xlsx|pptx)$/i.test(filename) || lowerType === "application/zip") {
+    const isZip = bytes[0] === 0x50 && bytes[1] === 0x4B && (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07);
+    if (!isZip)
+      return true;
+  }
+  return false;
+}
+
+export function extractElsevierPii(raw: string): string | undefined {
+  if (!raw)
+    return undefined;
+  const m = raw.match(ELSEVIER_PII_RE);
+  return m?.[1]?.toUpperCase();
+}
+
+export function buildElsevierCdnProbeCandidates(
+  pii: string,
+  filter: SupplementaryFileFilter,
+  maxProbes = 3,
+): SupplementaryFileCandidate[] {
+  const cleanPii = pii.trim().toUpperCase();
+  if (!/^[SB]\d{15,17}[X\d]?$/.test(cleanPii))
+    return [];
+  const exts = filter === "pdf-only" ? ["pdf"] : ["pdf", "docx", "xlsx"];
+  const out: SupplementaryFileCandidate[] = [];
+  for (let i = 1; i <= maxProbes; i++) {
+    for (const ext of exts) {
+      const filename = `1-s2.0-${cleanPii}-mmc${i}.${ext}`;
+      out.push({
+        url: `https://ars.els-cdn.com/content/image/${filename}`,
+        filename,
+        source: "elsevier-cdn",
+        contentType: guessMimeType(filename),
+        referrer: "https://www.sciencedirect.com/",
+      });
+    }
+  }
+  return out;
 }
 
 export function buildSpringerEsmUrl(doi: string, filename: string): string {

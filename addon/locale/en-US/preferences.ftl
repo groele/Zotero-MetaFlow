@@ -920,8 +920,13 @@ duplicates-hygiene-check-untitled =
 duplicates-hygiene-add-tags =
     .label = Add diagnostic tags to flagged items (e.g. MetaFlow:BrokenAttachment)
 
-pdf-si-heading = Published PDF smart replacement & supplementary material (SI)
-pdf-si-description = Assess annotation migration feasibility when a published OA PDF is found, and download supplementary materials (SI) from Figshare, Europe PMC, and major publisher pages.
+pdf-si-heading = Published PDF smart replacement
+pdf-si-description = Assess annotation migration feasibility when a legal published OA PDF is found for a preprint or accepted manuscript.
+supplementary-engine-heading = Supplementary Material (SI) Download Engine
+supplementary-engine-description = 4-layer API-first discovery: reads local links, NCBI PMC / Springer Nature / Elsevier static CDNs, then searches Figshare / Zenodo / Dryad / Europe PMC (auto-unpacking ZIPs), falling back to publisher HTML only when needed, with strict PDF/ZIP binary verification.
+supplementary-max-files-label = Max supplementary files per item (1–20):
+supplementary-include-datasets =
+    .label = Also download related repository datasets / source data (Dryad / Zenodo / Figshare, tagged related-dataset)
 published-pdf-mode-label = Published PDF replacement strategy:
 published-pdf-mode-side-by-side = Attach side-by-side (preserves original preprint and annotations · recommended)
 published-pdf-mode-replace-clean = Auto-replace if unannotated (falls back to side-by-side when annotated)

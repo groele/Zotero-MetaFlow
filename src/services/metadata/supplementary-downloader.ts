@@ -1,11 +1,17 @@
-import type { SupplementaryFileCandidate, SupplementaryFileFilter } from "./supplementary-patterns";
+import type { SupplementaryFileCandidate, SupplementaryFileFilter, SupplementaryKind } from "./supplementary-patterns";
 import { parseResponseJSON, requestGET, requestServiceGET } from "../network/http";
 import { downloadAndAttachSupplementary, SUPPLEMENTARY_BROWSER_UA } from "./supplementary-attach";
 import {
-  deriveFilename,
+  discoverFromDryadSearch,
+  discoverFromEuropePmcZip,
+  discoverFromFigshareSearch,
+  discoverFromZenodoSearch,
+  probeElsevierCdnByPii,
+} from "./supplementary-mirrors";
+import {
+  extractElsevierPii,
   extractRepositoryRefsFromText,
   extractSupplementaryLinksFromHTML,
-  guessMimeType,
   isSafeHttpUrl,
   matchesSupplementaryFilter,
 } from "./supplementary-patterns";
@@ -17,17 +23,34 @@ import {
 } from "./supplementary-sources";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
-export type { SupplementaryFileCandidate, SupplementaryFileFilter };
+export type { SupplementaryFileCandidate, SupplementaryFileFilter, SupplementaryKind };
 export { downloadAndAttachSupplementary, extractSupplementaryLinksFromHTML };
 
 export interface SupplementaryDiscoveryDiagnostics {
   candidates: SupplementaryFileCandidate[];
   triedSources: string[];
+  failedSources: string[];
+  blockedSources: string[];
   blockedReason?: string;
+  relatedDatasetCount: number;
+  totalDiscovered: number;
 }
 
 const ZENODO_DOI_RE = /^10\.5281\/zenodo\.(\d+)$/i;
 const FIGSHARE_DOI_RE = /^10\.6084\/m9\.figshare\.(\d+)/i;
+const SOURCE_PRIORITY: Record<string, number> = {
+  "springer-cdn": 1,
+  "elsevier-cdn": 1,
+  "plos-direct": 1,
+  "pmc-jats": 1,
+  "publisher-html": 2,
+  "local-pdf-link": 2,
+  "europepmc": 3,
+  "crossref-relation": 4,
+  "figshare": 5,
+  "zenodo": 5,
+  "dryad": 6,
+};
 
 function resolveFinalUrl(res: any, fallbackUrl: string): string {
   const fromResp = typeof res?.responseURL === "string" && res.responseURL ? res.responseURL : "";
@@ -36,7 +59,10 @@ function resolveFinalUrl(res: any, fallbackUrl: string): string {
   return isSafeHttpUrl(candidate) ? candidate : fallbackUrl;
 }
 
-async function resolveCrossRefInfo(doi: string, signal?: AbortSignal): Promise<{ publisherUrl?: string; supplementDOIs: string[] }> {
+async function resolveCrossRefInfo(
+  doi: string,
+  signal?: AbortSignal,
+): Promise<{ publisherUrl?: string; supplementDOIs: string[]; error?: string }> {
   try {
     const url = `https://api.crossref.org/works/${encodeURIComponent(doi)}`;
     const res = await requestServiceGET("crossref-si", url, { timeout: 10_000 }, signal);
@@ -64,93 +90,12 @@ async function resolveCrossRefInfo(doi: string, signal?: AbortSignal): Promise<{
       supplementDOIs,
     };
   }
-  catch {
-    return { supplementDOIs: [] };
-  }
-}
-
-async function discoverFromEuropePmcZip(
-  doi: string,
-  knownPmcId: string | undefined,
-  filter: SupplementaryFileFilter,
-  signal?: AbortSignal,
-): Promise<SupplementaryFileCandidate[]> {
-  if (filter === "pdf-only")
-    return [];
-  try {
-    const searchUrl = `https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:%22${encodeURIComponent(doi)}%22&format=json&resultType=core`;
-    const res = await requestServiceGET("epmc-si", searchUrl, { timeout: 8_000 }, signal);
-    const data = parseResponseJSON<{ resultList?: { result?: Array<{ pmcid?: string; hasSuppl?: string }> } }>(res);
-    const entry = data?.resultList?.result?.[0];
-    const pmcid = entry?.pmcid?.trim() || knownPmcId;
-    if (!pmcid || entry?.hasSuppl !== "Y")
-      return [];
-    return [{
-      url: `https://www.ebi.ac.uk/europepmc/webservices/rest/${encodeURIComponent(pmcid)}/supplementaryFiles`,
-      filename: `${pmcid}_supplementary.zip`,
-      source: "europepmc",
-      contentType: "application/zip",
-    }];
-  }
-  catch {
-    return [];
-  }
-}
-
-function figshareMatchesDoi(detail: { doi?: string; title?: string; description?: string; references?: string[] } | undefined, doi: string): boolean {
-  if (!detail)
-    return false;
-  const target = doi.toLowerCase();
-  if (detail.doi && detail.doi.toLowerCase().includes(target))
-    return true;
-  if (Array.isArray(detail.references) && detail.references.some(ref => String(ref || "").toLowerCase().includes(target)))
-    return true;
-  if (detail.description && detail.description.toLowerCase().includes(target))
-    return true;
-  if (detail.title && detail.title.toLowerCase().includes(target))
-    return true;
-  return false;
-}
-
-async function discoverFromFigshareSearch(doi: string, filter: SupplementaryFileFilter, signal?: AbortSignal): Promise<SupplementaryFileCandidate[]> {
-  try {
-    const url = `https://api.figshare.com/v2/articles?search_for=${encodeURIComponent(`"${doi}"`)}&page_size=4`;
-    const res = await requestServiceGET("figshare-si", url, { timeout: 10_000 }, signal);
-    const articles = parseResponseJSON<Array<{ id?: number; doi?: string }>>(res);
-    if (!Array.isArray(articles) || !articles.length)
-      return [];
-
-    const out: SupplementaryFileCandidate[] = [];
-    for (const article of articles.slice(0, 3)) {
-      if (signal?.aborted || !article?.id)
-        continue;
-      const detailRes = await requestServiceGET("figshare-si-detail", `https://api.figshare.com/v2/articles/${article.id}`, { timeout: 10_000 }, signal);
-      const detail = parseResponseJSON<{
-        doi?: string;
-        title?: string;
-        description?: string;
-        references?: string[];
-        files?: Array<{ download_url?: string; name?: string; mimetype?: string }>;
-      }>(detailRes);
-      if (!figshareMatchesDoi(detail, doi) && !(article.doi && article.doi.toLowerCase().includes(doi.toLowerCase())))
-        continue;
-      for (const file of detail?.files || []) {
-        const dl = file?.download_url?.trim();
-        const name = file?.name?.trim() || deriveFilename(dl || "", out.length + 1);
-        if (!dl || !isSafeHttpUrl(dl) || !matchesSupplementaryFilter(dl, name, filter))
-          continue;
-        out.push({
-          url: dl,
-          filename: name,
-          source: "figshare",
-          contentType: file.mimetype || guessMimeType(name),
-        });
-      }
-    }
-    return out;
-  }
-  catch {
-    return [];
+  catch (error: any) {
+    const status = Number(error?.status || error?.xmlhttp?.status || 0);
+    return {
+      supplementDOIs: [],
+      error: status === 404 ? undefined : status ? `crossref: HTTP ${status}` : `crossref: ${error instanceof Error ? error.message : String(error)}`,
+    };
   }
 }
 
@@ -158,7 +103,7 @@ async function scrapePublisherPage(
   targetUrl: string,
   filter: SupplementaryFileFilter,
   signal?: AbortSignal,
-): Promise<{ candidates: SupplementaryFileCandidate[]; blockedReason?: string }> {
+): Promise<{ candidates: SupplementaryFileCandidate[]; blockedReason?: string; error?: string }> {
   try {
     const res = await requestGET(targetUrl, {
       responseType: "text",
@@ -174,7 +119,11 @@ async function scrapePublisherPage(
       return { candidates: [] };
     if (/<title[^>]*>\s*(?:client challenge|just a moment|attention required|access denied)/i.test(html))
       return { candidates: [], blockedReason: `Publisher anti-bot challenge (${new URL(finalUrl).hostname})` };
-    return { candidates: extractSupplementaryLinksFromHTML(html, finalUrl, filter, "publisher-html") };
+    return {
+      candidates: extractSupplementaryLinksFromHTML(html, finalUrl, filter, "publisher-html")
+        .slice(0, 25)
+        .map(c => ({ ...c, kind: "supplementary" as const })),
+    };
   }
   catch (error: any) {
     const status = Number(error?.status || error?.xmlhttp?.status || 0);
@@ -185,8 +134,9 @@ async function scrapePublisherPage(
     catch {
       // keep fallback host
     }
-    const blockedReason = status ? `HTTP ${status} (${host})` : error instanceof Error ? error.message : String(error);
-    return { candidates: [], blockedReason };
+    if (status === 401 || status === 403 || status === 429)
+      return { candidates: [], blockedReason: `HTTP ${status} (${host})` };
+    return { candidates: [], error: status ? `publisher-html: HTTP ${status} (${host})` : `publisher-html: ${error instanceof Error ? error.message : String(error)}` };
   }
 }
 
@@ -196,117 +146,165 @@ export async function discoverSupplementaryWithDiagnostics(input: {
   localText?: string;
   filter: SupplementaryFileFilter;
   allowPublisherScrape: boolean;
-  maxFiles: number;
+  includeRelatedDatasets?: boolean;
+  maxFiles?: number;
 }, signal?: AbortSignal): Promise<SupplementaryDiscoveryDiagnostics> {
   const cleanDoi = input.doi ? normalizeDOI(input.doi) : undefined;
-  const collected: SupplementaryFileCandidate[] = [];
+  const includeDatasets = input.includeRelatedDatasets === true;
+  const allFound: SupplementaryFileCandidate[] = [];
   const seenUrls = new Set<string>();
   const triedSources: string[] = [];
+  const failedSources: string[] = [];
+  const blockedSources: string[] = [];
   let blockedReason: string | undefined;
 
   const pushUnique = (items: SupplementaryFileCandidate[]) => {
     for (const item of items) {
-      if (collected.length >= input.maxFiles)
-        break;
       if (seenUrls.has(item.url))
         continue;
       seenUrls.add(item.url);
-      collected.push(item);
+      allFound.push({ ...item, kind: item.kind || "supplementary" });
     }
   };
+  const recordError = (err?: string) => {
+    if (err)
+      failedSources.push(err);
+  };
 
-  // Layer 1: Direct SI URLs and Zenodo/Figshare IDs already present in item Extra / abstract / local PDF text.
+  // Layer 1: Direct SI URLs and Zenodo/Figshare IDs already present in local item text.
   if (input.localText && !signal?.aborted) {
     const refs = extractRepositoryRefsFromText(input.localText);
     if (refs.directUrls.length || refs.zenodoIds.length || refs.figshareIds.length)
       triedSources.push("local-refs");
     pushUnique(refs.directUrls.filter(c => matchesSupplementaryFilter(c.url, c.filename, input.filter)));
-    for (const zId of refs.zenodoIds.slice(0, 2)) {
-      if (collected.length >= input.maxFiles || signal?.aborted)
+    for (const zId of refs.zenodoIds.slice(0, 3)) {
+      if (signal?.aborted)
         break;
-      pushUnique(await discoverFromZenodoId(zId, input.filter, signal));
+      const r = await discoverFromZenodoId(zId, input.filter, signal);
+      pushUnique(r.candidates);
+      recordError(r.error);
     }
-    for (const fId of refs.figshareIds.slice(0, 2)) {
-      if (collected.length >= input.maxFiles || signal?.aborted)
+    for (const fId of refs.figshareIds.slice(0, 3)) {
+      if (signal?.aborted)
         break;
-      pushUnique(await discoverFromFigshareId(fId, input.filter, signal));
+      const r = await discoverFromFigshareId(fId, input.filter, signal);
+      pushUnique(r.candidates);
+      recordError(r.error);
     }
   }
 
-  // Layer 2: Official NCBI PMC JATS XML + direct Springer Nature ESM CDN probe (zero bot challenge!).
+  // Layer 2: Official zero-WAF APIs & static CDNs in parallel (never truncated before dedup).
   let knownPmcId: string | undefined;
-  if (collected.length === 0 && cleanDoi && !signal?.aborted) {
-    triedSources.push("ncbi-pmc", "springer-cdn");
-    const [ncbi, springerDirect] = await Promise.all([
+  let crossrefPublisherUrl: string | undefined;
+  if (cleanDoi && !signal?.aborted) {
+    triedSources.push("ncbi-pmc", "springer-cdn", "crossref");
+    const [ncbi, springerDirect, crossref] = await Promise.all([
       discoverFromNcbiPmcJats(cleanDoi, input.filter, signal),
-      probeSpringerCdnDirect(cleanDoi, input.filter, input.maxFiles, signal),
+      probeSpringerCdnDirect(cleanDoi, input.filter, 6, signal),
+      resolveCrossRefInfo(cleanDoi, signal),
     ]);
     knownPmcId = ncbi.pmcid;
+    crossrefPublisherUrl = crossref.publisherUrl;
     pushUnique(ncbi.candidates);
-    pushUnique(springerDirect);
-  }
+    pushUnique(springerDirect.candidates);
+    recordError(ncbi.error);
+    recordError(springerDirect.error);
+    recordError(crossref.error);
 
-  // Layer 3: Publisher HTML page (use encodeURI so "/" in DOI is preserved for doi.org!).
-  const candidateUrls: string[] = [];
-  if (input.landingUrl && isSafeHttpUrl(input.landingUrl))
-    candidateUrls.push(input.landingUrl);
-  if (cleanDoi) {
-    const doiUrl = `https://doi.org/${encodeURI(cleanDoi)}`;
-    if (!candidateUrls.includes(doiUrl))
-      candidateUrls.push(doiUrl);
-  }
-  if (collected.length === 0 && input.allowPublisherScrape && candidateUrls.length && !signal?.aborted) {
-    triedSources.push("publisher-html");
-    for (const url of candidateUrls) {
-      if (signal?.aborted || collected.length > 0)
+    const pii = extractElsevierPii(crossrefPublisherUrl || "")
+      || extractElsevierPii(input.landingUrl || "")
+      || extractElsevierPii(input.localText || "");
+    if (pii && !signal?.aborted) {
+      triedSources.push("elsevier-cdn");
+      const els = await probeElsevierCdnByPii(pii, input.filter, 6, signal);
+      pushUnique(els.candidates);
+      recordError(els.error);
+    }
+
+    for (const suppDoi of crossref.supplementDOIs.slice(0, 4)) {
+      if (signal?.aborted)
         break;
-      const scraped = await scrapePublisherPage(url, input.filter, signal);
-      if (scraped.candidates.length)
-        pushUnique(scraped.candidates);
-      else if (scraped.blockedReason && !blockedReason)
-        blockedReason = scraped.blockedReason;
+      const zenodoMatch = suppDoi.match(ZENODO_DOI_RE);
+      if (zenodoMatch) {
+        const r = await discoverFromZenodoId(zenodoMatch[1], input.filter, signal);
+        pushUnique(r.candidates.map(c => ({ ...c, source: "crossref-relation" as const })));
+        recordError(r.error);
+        continue;
+      }
+      const figshareMatch = suppDoi.match(FIGSHARE_DOI_RE);
+      if (figshareMatch) {
+        const r = await discoverFromFigshareId(figshareMatch[1], input.filter, signal);
+        pushUnique(r.candidates.map(c => ({ ...c, source: "crossref-relation" as const })));
+        recordError(r.error);
+        continue;
+      }
+      const r = await discoverFromFigshareSearch(suppDoi, input.filter, signal);
+      pushUnique(r.candidates.map(c => ({ ...c, source: "crossref-relation" as const })));
+      recordError(r.error);
     }
   }
 
-  // Layer 4: CrossRef relations (Zenodo/Figshare/canonical URL), Figshare DOI search, and Europe PMC ZIP.
-  if (collected.length === 0 && cleanDoi && !signal?.aborted) {
-    triedSources.push("crossref", "figshare", "europepmc");
-    const [crossref, figshare, epmcZip] = await Promise.all([
-      resolveCrossRefInfo(cleanDoi, signal),
+  // Layer 3: Zero-WAF open repository mirrors in parallel.
+  if (cleanDoi && !signal?.aborted) {
+    triedSources.push("figshare", "zenodo", "dryad", "europepmc");
+    const [figshare, zenodo, dryad, epmcZip] = await Promise.all([
       discoverFromFigshareSearch(cleanDoi, input.filter, signal),
-      discoverFromEuropePmcZip(cleanDoi, knownPmcId, input.filter, signal),
+      discoverFromZenodoSearch(cleanDoi, input.filter, signal),
+      discoverFromDryadSearch(cleanDoi, input.filter, signal),
+      discoverFromEuropePmcZip(cleanDoi, knownPmcId, signal),
     ]);
-    pushUnique(figshare);
-    pushUnique(epmcZip);
-
-    if (collected.length === 0 && input.allowPublisherScrape && crossref.publisherUrl && !candidateUrls.includes(crossref.publisherUrl) && !signal?.aborted) {
-      const scraped = await scrapePublisherPage(crossref.publisherUrl, input.filter, signal);
-      if (scraped.candidates.length)
-        pushUnique(scraped.candidates);
-      else if (scraped.blockedReason && !blockedReason)
-        blockedReason = scraped.blockedReason;
+    for (const r of [figshare, zenodo, dryad, epmcZip]) {
+      pushUnique(r.candidates);
+      recordError(r.error);
     }
+  }
 
-    if (collected.length === 0 && crossref.supplementDOIs.length && !signal?.aborted) {
-      for (const suppDoi of crossref.supplementDOIs.slice(0, 3)) {
-        if (signal?.aborted || collected.length >= input.maxFiles)
+  // Layer 4: Publisher HTML discovery (runs whenever allowPublisherScrape is enabled).
+  if (input.allowPublisherScrape && !signal?.aborted) {
+    const candidateUrls: string[] = [];
+    for (const u of [input.landingUrl, crossrefPublisherUrl, cleanDoi ? `https://doi.org/${encodeURI(cleanDoi)}` : undefined]) {
+      if (u && isSafeHttpUrl(u) && !candidateUrls.includes(u))
+        candidateUrls.push(u);
+    }
+    if (candidateUrls.length) {
+      triedSources.push("publisher-html");
+      for (const url of candidateUrls) {
+        if (signal?.aborted)
           break;
-        const zenodoMatch = suppDoi.match(ZENODO_DOI_RE);
-        if (zenodoMatch) {
-          pushUnique((await discoverFromZenodoId(zenodoMatch[1], input.filter, signal)).map(c => ({ ...c, source: "crossref-relation" as const })));
-          continue;
+        const scraped = await scrapePublisherPage(url, input.filter, signal);
+        if (scraped.candidates.length) {
+          pushUnique(scraped.candidates);
+          break;
         }
-        const figshareMatch = suppDoi.match(FIGSHARE_DOI_RE);
-        if (figshareMatch) {
-          pushUnique((await discoverFromFigshareId(figshareMatch[1], input.filter, signal)).map(c => ({ ...c, source: "crossref-relation" as const })));
-          continue;
+        if (scraped.blockedReason) {
+          blockedSources.push(scraped.blockedReason);
+          if (!blockedReason)
+            blockedReason = scraped.blockedReason;
         }
-        pushUnique((await discoverFromFigshareSearch(suppDoi, input.filter, signal)).map(c => ({ ...c, source: "crossref-relation" as const })));
+        recordError(scraped.error);
       }
     }
   }
 
-  return { candidates: collected, triedSources, blockedReason };
+  allFound.sort((a, b) => {
+    const kindOrder = (a.kind === "related-dataset" ? 1 : 0) - (b.kind === "related-dataset" ? 1 : 0);
+    if (kindOrder !== 0)
+      return kindOrder;
+    return (SOURCE_PRIORITY[a.source] ?? 9) - (SOURCE_PRIORITY[b.source] ?? 9);
+  });
+
+  const relatedDatasetCount = allFound.filter(c => c.kind === "related-dataset").length;
+  const filtered = includeDatasets ? allFound : allFound.filter(c => c.kind !== "related-dataset");
+
+  return {
+    candidates: filtered,
+    triedSources: [...new Set(triedSources)],
+    failedSources: [...new Set(failedSources)],
+    blockedSources: [...new Set(blockedSources)],
+    blockedReason,
+    relatedDatasetCount,
+    totalDiscovered: filtered.length,
+  };
 }
 
 export async function discoverSupplementaryFiles(input: {
@@ -315,7 +313,8 @@ export async function discoverSupplementaryFiles(input: {
   localText?: string;
   filter: SupplementaryFileFilter;
   allowPublisherScrape: boolean;
-  maxFiles: number;
+  includeRelatedDatasets?: boolean;
+  maxFiles?: number;
 }, signal?: AbortSignal): Promise<SupplementaryFileCandidate[]> {
   const result = await discoverSupplementaryWithDiagnostics(input, signal);
   return result.candidates;

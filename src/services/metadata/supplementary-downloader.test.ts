@@ -7,8 +7,10 @@ import {
   extractSupplementaryLinksFromHTML,
 } from "./supplementary-downloader";
 import {
+  buildElsevierCdnProbeCandidates,
   buildPlosDirectUrl,
   buildSpringerEsmProbeCandidates,
+  extractElsevierPii,
   extractRepositoryRefsFromText,
   looksLikeHtmlErrorPage,
 } from "./supplementary-patterns";
@@ -189,7 +191,7 @@ describe("supplementary material downloader", () => {
       referrer: "https://www.nature.com/articles/test",
     }, "[SI] test_MOESM1_ESM.pdf");
 
-    expect(ok).toEqual({ ok: true });
+    expect(ok).toEqual({ ok: true, attachedCount: 1, skippedCount: 0 });
     expect(importFromFile).toHaveBeenCalledTimes(1);
     expect(addTag).toHaveBeenCalledWith("supplementary", 0);
     expect(writtenFiles).toHaveLength(1);
@@ -203,5 +205,116 @@ describe("supplementary material downloader", () => {
     }, "[SI] blocked.pdf");
     expect(blocked.ok).toBe(false);
     expect(looksLikeHtmlErrorPage(new Uint8Array(htmlBytes), "application/pdf", "blocked.pdf")).toBe(true);
+    const jsonErr = new TextEncoder().encode(`{"error":"forbidden"}${" ".repeat(20)}`);
+    expect(looksLikeHtmlErrorPage(jsonErr, "application/octet-stream", "paper_si.pdf")).toBe(true);
+    expect(looksLikeHtmlErrorPage(jsonErr, "application/octet-stream", "PMC123_supplementary.zip")).toBe(true);
+  });
+
+  it("extracts Elsevier PII from CrossRef URL and probes ars.els-cdn.com without touching blocked HTML", async () => {
+    expect(extractElsevierPii("https://linkinghub.elsevier.com/retrieve/pii/S0009261423001234")).toBe("S0009261423001234");
+    const probes = buildElsevierCdnProbeCandidates("S0009261423001234", "pdf-only", 2);
+    expect(probes.map(p => p.filename)).toEqual([
+      "1-s2.0-S0009261423001234-mmc1.pdf",
+      "1-s2.0-S0009261423001234-mmc2.pdf",
+    ]);
+
+    const scraped: string[] = [];
+    vi.stubGlobal("Zotero", {
+      HTTP: {
+        request: vi.fn(async (method: string, url: string) => {
+          if (url.includes("api.crossref.org/works/")) {
+            return {
+              status: 200,
+              responseText: JSON.stringify({
+                message: { URL: "https://linkinghub.elsevier.com/retrieve/pii/S0009261423001234" },
+              }),
+            };
+          }
+          if (method === "HEAD" && url.endsWith("1-s2.0-S0009261423001234-mmc1.pdf")) {
+            return { status: 200, getResponseHeader: (): string => "application/pdf" };
+          }
+          if (url.includes("doi.org") || url.includes("elsevier.com"))
+            scraped.push(url);
+          return { status: 404, responseText: "{}", getResponseHeader: (): string => "" };
+        }),
+      },
+    });
+
+    const diag = await discoverSupplementaryWithDiagnostics({
+      doi: "10.1016/j.cplett.2023.140001",
+      filter: "pdf-only",
+      allowPublisherScrape: false,
+      maxFiles: 3,
+    });
+    expect(diag.candidates).toHaveLength(1);
+    expect(diag.candidates[0].source).toBe("elsevier-cdn");
+    expect(diag.candidates[0].url).toBe("https://ars.els-cdn.com/content/image/1-s2.0-S0009261423001234-mmc1.pdf");
+    expect(scraped).toEqual([]);
+  });
+
+  it("discovers SI across Zenodo, Dryad, and publisher HTML when budget remains", async () => {
+    vi.stubGlobal("Zotero", {
+      HTTP: {
+        request: vi.fn(async (_method: string, url: string) => {
+          if (url.includes("zenodo.org/api/records?q=")) {
+            return {
+              status: 200,
+              responseText: JSON.stringify({
+                hits: {
+                  hits: [{
+                    metadata: { related_identifiers: [{ identifier: "10.1021/acs.nanolett.2024.0001", relation: "isSupplementTo" }] },
+                    files: [{ key: "SI_Figures.pdf", links: { self: "https://zenodo.org/api/records/111/files/SI_Figures.pdf/content" } }],
+                  }],
+                },
+              }),
+            };
+          }
+          if (url.includes("datadryad.org/api/v2/search")) {
+            return {
+              status: 200,
+              responseText: JSON.stringify({
+                _embedded: {
+                  "stash:datasets": [{
+                    relatedWorks: [{ identifier: "10.1021/acs.nanolett.2024.0001", relationship: "primary_article" }],
+                    _links: { "stash:version": { href: "/api/v2/versions/999" } },
+                  }],
+                },
+              }),
+            };
+          }
+          if (url === "https://datadryad.org/api/v2/versions/999/files") {
+            return {
+              status: 200,
+              responseText: JSON.stringify({
+                _embedded: {
+                  "stash:files": [{
+                    path: "Table_S1.csv",
+                    mimeType: "text/csv",
+                    _links: { "stash:download": { href: "/api/v2/files/555/download" } },
+                  }],
+                },
+              }),
+            };
+          }
+          if (url.includes("doi.org")) {
+            return {
+              status: 200,
+              responseURL: "https://pubs.acs.org/doi/10.1021/acs.nanolett.2024.0001",
+              responseText: `<a href="/doi/suppl/10.1021/acs.nanolett.2024.0001/suppl_file/nl2024_si_001.pdf">Supporting Information</a>`,
+            };
+          }
+          return { status: 404, responseText: "{}" };
+        }),
+      },
+    });
+
+    const diag = await discoverSupplementaryWithDiagnostics({
+      doi: "10.1021/acs.nanolett.2024.0001",
+      filter: "all",
+      allowPublisherScrape: true,
+      includeRelatedDatasets: true,
+    });
+    expect(diag.candidates.map(c => c.source)).toEqual(["publisher-html", "zenodo", "dryad"]);
+    expect(diag.candidates.map(c => c.filename)).toEqual(["nl2024_si_001.pdf", "SI_Figures.pdf", "Table_S1.csv"]);
   });
 });

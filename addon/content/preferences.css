@@ -1667,7 +1667,8 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 #metaref groupbox[data-task="rules"] > .metaref-choice-grid,
-#metaref #metaref-timeline-settings > .metaref-choice-grid {
+#metaref #metaref-timeline-settings > .metaref-choice-grid,
+#metaref #metaref-supplementary-engine-settings > .metaref-choice-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }

@@ -43,6 +43,7 @@ export const DEFAULT_PREFS: Partial<PluginPrefsMap> = {
   "preprint.pdfReplacement.createMigrationNote": true,
   "supplementary.download.pdfOnly": false,
   "supplementary.download.allowPublisherPage": true,
+  "supplementary.download.includeRelatedDatasets": false,
   "supplementary.download.maxFiles": 5,
   "menu.tool-audit-attachment-hygiene": true,
   "menu.tool-replace-published-pdf": true,

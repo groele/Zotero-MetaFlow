@@ -46,6 +46,7 @@ declare namespace _ZoteroTypes {
       "preprint.pdfReplacement.createMigrationNote": boolean;
       "supplementary.download.pdfOnly": boolean;
       "supplementary.download.allowPublisherPage": boolean;
+      "supplementary.download.includeRelatedDatasets": boolean;
       "supplementary.download.maxFiles": number;
       "menu.tool-audit-attachment-hygiene": boolean;
       "menu.tool-replace-published-pdf": boolean;

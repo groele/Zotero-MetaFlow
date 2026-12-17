@@ -1,6 +1,5 @@
 import type { SupplementaryFileCandidate, SupplementaryFileFilter } from "./supplementary-patterns";
 import { parseResponseJSON, requestGET, requestHEAD, requestServiceGET } from "../network/http";
-import { SUPPLEMENTARY_BROWSER_UA } from "./supplementary-attach";
 import {
   buildPlosDirectUrl,
   buildSpringerEsmProbeCandidates,
@@ -10,21 +9,32 @@ import {
   isSafeHttpUrl,
   matchesSupplementaryFilter,
 } from "./supplementary-patterns";
+import { SUPPLEMENTARY_BROWSER_UA } from "./supplementary-transfer";
 
 const JATS_SUPPL_BLOCK_RE = /<supplementary-material\b[^>]*>[\s\S]*?<\/supplementary-material>/gi;
 const JATS_HREF_RE = /xlink:href=["']([^"']+)["']/gi;
 const SPRINGER_DOI_PREFIX_RE = /^10\.(?:1038|1007|1186)\//;
 
+export interface SourceDiscoveryResult {
+  candidates: SupplementaryFileCandidate[];
+  error?: string;
+}
+
+function formatSourceError(prefix: string, error: any): string {
+  const status = Number(error?.status || error?.xmlhttp?.status || 0);
+  return status ? `${prefix}: HTTP ${status}` : `${prefix}: ${error instanceof Error ? error.message : String(error)}`;
+}
+
 export async function discoverFromZenodoId(
   recordId: string,
   filter: SupplementaryFileFilter,
   signal?: AbortSignal,
-): Promise<SupplementaryFileCandidate[]> {
+): Promise<SourceDiscoveryResult> {
   try {
     const res = await requestServiceGET("zenodo-si", `https://zenodo.org/api/records/${encodeURIComponent(recordId)}`, { timeout: 12_000 }, signal);
     const data = parseResponseJSON<{ files?: Array<{ key?: string; links?: { self?: string; download?: string } }> }>(res);
     const out: SupplementaryFileCandidate[] = [];
-    for (const file of data?.files || []) {
+    for (const file of (data?.files || []).slice(0, 25)) {
       const dl = (file?.links?.self || file?.links?.download || "").trim();
       const name = file?.key?.trim() || deriveFilename(dl, out.length + 1);
       if (!dl || !isSafeHttpUrl(dl) || !matchesSupplementaryFilter(dl, name, filter))
@@ -33,13 +43,14 @@ export async function discoverFromZenodoId(
         url: dl,
         filename: name,
         source: "zenodo",
+        kind: "supplementary",
         contentType: guessMimeType(name),
       });
     }
-    return out;
+    return { candidates: out };
   }
-  catch {
-    return [];
+  catch (error) {
+    return { candidates: [], error: formatSourceError("zenodo-id", error) };
   }
 }
 
@@ -47,12 +58,12 @@ export async function discoverFromFigshareId(
   articleId: string,
   filter: SupplementaryFileFilter,
   signal?: AbortSignal,
-): Promise<SupplementaryFileCandidate[]> {
+): Promise<SourceDiscoveryResult> {
   try {
     const res = await requestServiceGET("figshare-si-detail", `https://api.figshare.com/v2/articles/${encodeURIComponent(articleId)}`, { timeout: 12_000 }, signal);
     const detail = parseResponseJSON<{ files?: Array<{ download_url?: string; name?: string; mimetype?: string }> }>(res);
     const out: SupplementaryFileCandidate[] = [];
-    for (const file of detail?.files || []) {
+    for (const file of (detail?.files || []).slice(0, 25)) {
       const dl = file?.download_url?.trim();
       const name = file?.name?.trim() || deriveFilename(dl || "", out.length + 1);
       if (!dl || !isSafeHttpUrl(dl) || !matchesSupplementaryFilter(dl, name, filter))
@@ -61,26 +72,27 @@ export async function discoverFromFigshareId(
         url: dl,
         filename: name,
         source: "figshare",
+        kind: "supplementary",
         contentType: file.mimetype || guessMimeType(name),
       });
     }
-    return out;
+    return { candidates: out };
   }
-  catch {
-    return [];
+  catch (error) {
+    return { candidates: [], error: formatSourceError("figshare-id", error) };
   }
 }
 
-export async function resolvePmcIdViaNcbi(doi: string, signal?: AbortSignal): Promise<string | undefined> {
+export async function resolvePmcIdViaNcbi(doi: string, signal?: AbortSignal): Promise<{ pmcid?: string; error?: string }> {
   try {
     const url = `https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/?ids=${encodeURIComponent(doi)}&format=json`;
     const res = await requestServiceGET("ncbi-idconv", url, { timeout: 10_000 }, signal);
     const data = parseResponseJSON<{ records?: Array<{ pmcid?: string }> }>(res);
     const pmcid = data?.records?.[0]?.pmcid?.trim();
-    return pmcid && /^PMC\d+$/i.test(pmcid) ? pmcid.toUpperCase() : undefined;
+    return { pmcid: pmcid && /^PMC\d+$/i.test(pmcid) ? pmcid.toUpperCase() : undefined };
   }
-  catch {
-    return undefined;
+  catch (error) {
+    return { error: formatSourceError("ncbi-idconv", error) };
   }
 }
 
@@ -102,10 +114,10 @@ export async function discoverFromNcbiPmcJats(
   doi: string,
   filter: SupplementaryFileFilter,
   signal?: AbortSignal,
-): Promise<{ pmcid?: string; candidates: SupplementaryFileCandidate[] }> {
-  const pmcid = await resolvePmcIdViaNcbi(doi, signal);
+): Promise<{ pmcid?: string; candidates: SupplementaryFileCandidate[]; error?: string }> {
+  const { pmcid, error: idError } = await resolvePmcIdViaNcbi(doi, signal);
   if (!pmcid || signal?.aborted)
-    return { pmcid, candidates: [] };
+    return { pmcid, candidates: [], error: idError };
 
   try {
     const xmlUrl = `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=${encodeURIComponent(pmcid)}`;
@@ -118,7 +130,7 @@ export async function discoverFromNcbiPmcJats(
     const hrefs = extractJatsSupplementaryHrefs(xml);
     const out: SupplementaryFileCandidate[] = [];
 
-    for (const href of hrefs) {
+    for (const href of hrefs.slice(0, 25)) {
       if (SPRINGER_DOI_PREFIX_RE.test(doi)) {
         const esmUrl = buildSpringerEsmUrl(doi, href);
         if (matchesSupplementaryFilter(esmUrl, href, filter)) {
@@ -126,6 +138,7 @@ export async function discoverFromNcbiPmcJats(
             url: esmUrl,
             filename: href,
             source: "springer-cdn",
+            kind: "supplementary",
             contentType: guessMimeType(href),
             referrer: "https://www.nature.com/",
           });
@@ -135,7 +148,7 @@ export async function discoverFromNcbiPmcJats(
 
       const plos = buildPlosDirectUrl(doi, href);
       if (plos && matchesSupplementaryFilter(plos.url, plos.filename, filter)) {
-        out.push(plos);
+        out.push({ ...plos, kind: "supplementary" });
         continue;
       }
 
@@ -145,6 +158,7 @@ export async function discoverFromNcbiPmcJats(
           url: href,
           filename: name,
           source: "pmc-jats",
+          kind: "supplementary",
           contentType: guessMimeType(name),
         });
       }
@@ -152,24 +166,24 @@ export async function discoverFromNcbiPmcJats(
 
     return { pmcid, candidates: out };
   }
-  catch {
-    return { pmcid, candidates: [] };
+  catch (error) {
+    return { pmcid, candidates: [], error: formatSourceError("ncbi-pmc", error) };
   }
 }
 
 export async function probeSpringerCdnDirect(
   doi: string,
   filter: SupplementaryFileFilter,
-  maxFiles: number,
+  maxProbes: number,
   signal?: AbortSignal,
-): Promise<SupplementaryFileCandidate[]> {
-  const probes = buildSpringerEsmProbeCandidates(doi, Math.min(maxFiles, 4));
+): Promise<SourceDiscoveryResult> {
+  const probes = buildSpringerEsmProbeCandidates(doi, Math.min(maxProbes, 6));
   if (!probes.length)
-    return [];
+    return { candidates: [] };
 
   const confirmed: SupplementaryFileCandidate[] = [];
   for (const probe of probes) {
-    if (signal?.aborted || confirmed.length >= maxFiles)
+    if (signal?.aborted)
       break;
     if (!matchesSupplementaryFilter(probe.url, probe.filename, filter))
       continue;
@@ -184,11 +198,7 @@ export async function probeSpringerCdnDirect(
       const status = Number(res?.status || 0);
       const ct = String((res as any)?.getResponseHeader?.("Content-Type") || "").toLowerCase();
       if (status >= 200 && status < 300 && !ct.includes("text/html")) {
-        confirmed.push(probe);
-      }
-      else if (confirmed.length === 0) {
-        // If MOESM1 does not exist at this deterministic filename, stop early.
-        break;
+        confirmed.push({ ...probe, kind: "supplementary" });
       }
       else {
         break;
@@ -198,5 +208,5 @@ export async function probeSpringerCdnDirect(
       break;
     }
   }
-  return confirmed;
+  return { candidates: confirmed };
 }

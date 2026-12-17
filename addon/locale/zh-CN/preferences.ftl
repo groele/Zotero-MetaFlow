@@ -920,8 +920,13 @@ duplicates-hygiene-check-untitled =
 duplicates-hygiene-add-tags =
     .label = 为检出的问题条目自动添加分类标签（MetaFlow:BrokenAttachment 等）
 
-pdf-si-heading = 正式版 PDF 智能替换与补充材料（SI）获取
-pdf-si-description = 发现正式发表版合法 PDF 时评估原有批注迁移可行性；支持通过 Figshare / Europe PMC 与主流出版商页面一键获取补充材料（SI）。
+pdf-si-heading = 正式版 PDF 智能替换
+pdf-si-description = 发现预印本或接收稿对应的正式发表版合法 OA PDF 时，评估原有批注迁移可行性并按策略替换或并存。
+supplementary-engine-heading = 补充材料（SI）下载引擎
+supplementary-engine-description = 采用 API 与静态 CDN 优先的 4 层下载策略：先读取本地链接与 NCBI PMC / Springer Nature / Elsevier 静态 CDN，再反查 Figshare / Zenodo / Dryad / Europe PMC（自动解压 ZIP）开放镜像，仅在无结果时回退抓取出版商网页，并执行 PDF/ZIP 魔数校验。
+supplementary-max-files-label = 单篇条目最多下载补充材料数量（1–20）：
+supplementary-include-datasets =
+    .label = 同时下载关联仓储数据集与源数据（Dryad / Zenodo / Figshare，单独标记 related-dataset）
 published-pdf-mode-label = 正式版 PDF 替换策略：
 published-pdf-mode-side-by-side = 并列挂载正式版（100% 保留原有预印本与批注 · 推荐）
 published-pdf-mode-replace-clean = 无批注时自动替换（有批注时自动降级为并列挂载）

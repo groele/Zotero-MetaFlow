@@ -1,12 +1,26 @@
 import type { SupplementaryFileFilter } from "../../../services/metadata/supplementary-downloader";
 import { resolveZoteroHost } from "../../../kernel/host-globals";
 import { defineRule } from "../../../services/lint/rule-base";
+import { collectExistingAttachmentHashes } from "../../../services/metadata/supplementary-attach";
 import {
   discoverSupplementaryWithDiagnostics,
   downloadAndAttachSupplementary,
 } from "../../../services/metadata/supplementary-downloader";
 import { getPref, readIntPref } from "../../../services/preferences/prefs";
 import { getString } from "../../../utils/locale";
+
+const SI_ATTACHMENT_TITLE_RE = /^\s*\[(?:si|data|suppl(?:ementary)?)\]|suppl(?:ement(?:ary)?)?|supporting[\s_-]+info/i;
+
+function isSupplementaryAttachment(att: any): boolean {
+  const title = String(att?.getField?.("title") || "");
+  if (SI_ATTACHMENT_TITLE_RE.test(title))
+    return true;
+  const tags = typeof att?.getTags === "function" ? att.getTags() : [];
+  return Array.isArray(tags) && tags.some((t: any) => {
+    const name = String(t?.tag || t || "").toLowerCase();
+    return name === "supplementary" || name === "related-dataset";
+  });
+}
 
 async function collectLocalItemText(item: Zotero.Item): Promise<string> {
   const parts: string[] = [
@@ -16,16 +30,32 @@ async function collectLocalItemText(item: Zotero.Item): Promise<string> {
   const zotero = resolveZoteroHost();
   const io = (globalThis as any).IOUtils;
   if (typeof zotero?.Fulltext?.getItemCacheFile === "function" && io?.exists && io?.read) {
-    for (const attID of (item.getAttachments?.() || []).slice(0, 3)) {
+    const mainPdfs: any[] = [];
+    const otherPdfs: any[] = [];
+    for (const attID of item.getAttachments?.() || []) {
       try {
         const att = await zotero.Items.getAsync(attID);
-        if (!att || att.deleted || att.attachmentContentType !== "application/pdf")
+        if (!att || att.deleted || (att as any).inTrash || att.attachmentContentType !== "application/pdf")
           continue;
+        if (isSupplementaryAttachment(att))
+          otherPdfs.push(att);
+        else
+          mainPdfs.push(att);
+      }
+      catch {
+        // Non-fatal
+      }
+    }
+    let readCount = 0;
+    for (const att of [...mainPdfs, ...otherPdfs]) {
+      if (readCount >= 3)
+        break;
+      try {
         const cachePath = zotero.Fulltext.getItemCacheFile(att)?.path;
         if (cachePath && await io.exists(cachePath)) {
-          const bytes: Uint8Array = await io.read(cachePath, { maxBytes: 48_000 });
+          const bytes: Uint8Array = await io.read(cachePath, { maxBytes: 32_000 });
           parts.push(new TextDecoder("utf-8", { fatal: false }).decode(bytes));
-          break;
+          readCount++;
         }
       }
       catch {
@@ -52,26 +82,39 @@ export const ToolDownloadSupplementary = defineRule({
 
     const filter: SupplementaryFileFilter = getPref("supplementary.download.pdfOnly" as any, false) === true ? "pdf-only" : "all";
     const allowPublisherScrape = getPref("supplementary.download.allowPublisherPage" as any, true) !== false;
+    const includeRelatedDatasets = getPref("supplementary.download.includeRelatedDatasets" as any, false) === true;
     const maxFiles = readIntPref("supplementary.download.maxFiles" as any, 5, 1, 20);
 
-    const { candidates, triedSources, blockedReason } = await discoverSupplementaryWithDiagnostics({
+    const {
+      candidates,
+      triedSources,
+      failedSources,
+      blockedReason,
+      relatedDatasetCount,
+    } = await discoverSupplementaryWithDiagnostics({
       doi,
       landingUrl,
       localText,
       filter,
       allowPublisherScrape,
-      maxFiles,
+      includeRelatedDatasets,
     }, signal);
 
     if (signal?.aborted)
       return;
 
     if (!candidates.length) {
+      const diagNotes: string[] = [];
+      if (failedSources.length)
+        diagNotes.push(`failed: ${failedSources.slice(0, 3).join("; ")}`);
+      if (!includeRelatedDatasets && relatedDatasetCount > 0)
+        diagNotes.push(`${relatedDatasetCount} related dataset(s) excluded by setting`);
+      const suffix = diagNotes.length ? ` [${diagNotes.join("; ")}]` : "";
       report({
-        level: blockedReason ? "warning" : "info",
+        level: blockedReason || failedSources.length ? "warning" : "info",
         message: blockedReason
-          ? getString("si-report-blocked" as any, { args: { reason: blockedReason } })
-          : getString("si-report-none" as any, { args: { sources: triedSources.join(", ") || "none" } }),
+          ? `${getString("si-report-blocked" as any, { args: { reason: blockedReason } })}${suffix}`
+          : `${getString("si-report-none" as any, { args: { sources: triedSources.join(", ") || "none" } })}${suffix}`,
       });
       return;
     }
@@ -82,54 +125,93 @@ export const ToolDownloadSupplementary = defineRule({
       if (att && !att.deleted && !(att as any).inTrash)
         existingTitles.add(String(att.getField?.("title") || "").toLowerCase());
     }
+    const hashAudit = await collectExistingAttachmentHashes(item);
 
     let downloaded = 0;
     let skipped = 0;
+    let zipTruncated = 0;
+    let zipOversizedSkipped = 0;
+    let remainingCandidates = 0;
+    let cancelled = false;
     const failures: string[] = [];
+    const usedSources = new Set<string>();
 
-    for (const candidate of candidates) {
-      if (signal?.aborted)
+    for (let idx = 0; idx < candidates.length; idx++) {
+      if (signal?.aborted) {
+        cancelled = true;
         break;
-      const title = `[SI] ${candidate.filename}`;
-      const lowerName = candidate.filename.toLowerCase();
-      if (
-        existingTitles.has(title.toLowerCase())
-        || existingTitles.has(`[suppl] ${lowerName}`)
-        || existingTitles.has(lowerName)
-      ) {
-        skipped++;
-        continue;
       }
-
-      const outcome = await downloadAndAttachSupplementary(item, candidate, title, signal);
+      if (downloaded >= maxFiles) {
+        remainingCandidates = candidates.length - idx;
+        break;
+      }
+      const candidate = candidates[idx];
+      const prefix = candidate.kind === "related-dataset" ? "[Data]" : "[SI]";
+      const title = `${prefix} ${candidate.filename}`;
+      const outcome = await downloadAndAttachSupplementary(item, candidate, title, signal, {
+        filter,
+        maxFiles: Math.max(1, maxFiles - downloaded),
+        existingTitles,
+        existingHashes: hashAudit.hashes,
+      });
       if (outcome.ok) {
-        downloaded++;
-        existingTitles.add(title.toLowerCase());
+        downloaded += outcome.attachedCount;
+        skipped += outcome.skippedCount;
+        zipTruncated += outcome.truncatedCount || 0;
+        zipOversizedSkipped += outcome.oversizedSkippedCount || 0;
+        if (outcome.attachedCount > 0)
+          usedSources.add(candidate.source);
+        if (outcome.partialError)
+          failures.push(`${candidate.filename}: ${outcome.partialError}`);
+        if (outcome.cancelled)
+          cancelled = true;
       }
       else {
+        if (outcome.cancelled)
+          cancelled = true;
         failures.push(`${candidate.filename}: ${outcome.reason}`);
       }
     }
 
+    const notes: string[] = [];
+    if (remainingCandidates > 0)
+      notes.push(`${remainingCandidates} remaining candidates not imported (limit ${maxFiles})`);
+    if (zipTruncated > 0)
+      notes.push(`${zipTruncated} more in ZIP skipped by limit`);
+    if (zipOversizedSkipped > 0)
+      notes.push(`${zipOversizedSkipped} in ZIP skipped over size limit`);
+    if (!includeRelatedDatasets && relatedDatasetCount > 0)
+      notes.push(`${relatedDatasetCount} related dataset(s) excluded by setting`);
+    if (failedSources.length)
+      notes.push(`source errors: ${failedSources.slice(0, 2).join("; ")}`);
+    if (!hashAudit.subtleAvailable || hashAudit.skippedCount > 0)
+      notes.push(`hash dedup partial (${hashAudit.skippedCount} unchecked)`);
+    if (cancelled)
+      notes.push("cancelled");
+    const suffix = notes.length ? ` [${notes.join("; ")}]` : "";
+    const sourceLabel = [...usedSources].join(", ") || candidates[0].source;
+    const failureSummary = failures.slice(0, 3).join("; ");
+
     if (downloaded > 0 || skipped > 0) {
+      const baseMsg = failures.length
+        ? getString("si-report-attached-partial" as any, {
+            args: { downloaded, skipped, failed: failures.length, reason: failureSummary },
+          })
+        : getString("si-report-attached" as any, {
+            args: { downloaded, skipped, source: sourceLabel },
+          });
       report({
-        level: failures.length ? "warning" : "info",
-        message: failures.length
-          ? getString("si-report-attached-partial" as any, {
-              args: { downloaded, skipped, failed: failures.length, reason: failures[0] },
-            })
-          : getString("si-report-attached" as any, {
-              args: { downloaded, skipped, source: candidates[0].source },
-            }),
+        level: failures.length || remainingCandidates > 0 || zipTruncated > 0 || zipOversizedSkipped > 0 || failedSources.length || cancelled || hashAudit.skippedCount > 0 ? "warning" : "info",
+        message: `${baseMsg}${suffix}`,
       });
       return;
     }
 
     report({
       level: "warning",
-      message: getString("si-report-download-failed" as any, {
-        args: { count: candidates.length, source: candidates[0].source, reason: failures[0] || "unknown" },
-      }),
+      message: `${getString("si-report-download-failed" as any, {
+        args: { count: candidates.length, source: sourceLabel, reason: failureSummary || "unknown" },
+      })}${suffix}`,
     });
   },
 });

@@ -1831,12 +1831,6 @@
         preference="workflow.replacePublishedPdfOnUpdate"
         native="true"
       />
-      <checkbox
-        id="metaref-supplementary-on-update"
-        data-l10n-id="workflow-download-supplementary-on-update"
-        preference="workflow.downloadSupplementaryOnUpdate"
-        native="true"
-      />
       <hbox align="center">
         <label
           control="metaref-published-pdf-mode"
@@ -1861,18 +1855,6 @@
         id="metaref-published-pdf-migration-note"
         data-l10n-id="published-pdf-migration-note"
         preference="preprint.pdfReplacement.createMigrationNote"
-        native="true"
-      />
-      <checkbox
-        id="metaref-supplementary-pdf-only"
-        data-l10n-id="supplementary-pdf-only"
-        preference="supplementary.download.pdfOnly"
-        native="true"
-      />
-      <checkbox
-        id="metaref-supplementary-allow-publisher"
-        data-l10n-id="supplementary-allow-publisher"
-        preference="supplementary.download.allowPublisherPage"
         native="true"
       />
     </groupbox>
@@ -2009,6 +1991,55 @@
       />
     </groupbox>
   </vbox>
+
+  <groupbox id="metaref-supplementary-engine-settings" data-task="online">
+    <label><html:h2 data-l10n-id="supplementary-engine-heading" /></label>
+    <description
+      data-l10n-id="supplementary-engine-description"
+      class="metaref-pref-description"
+    />
+    <checkbox
+      id="metaref-supplementary-on-update"
+      data-l10n-id="workflow-download-supplementary-on-update"
+      preference="workflow.downloadSupplementaryOnUpdate"
+      native="true"
+    />
+    <checkbox
+      id="metaref-supplementary-pdf-only"
+      data-l10n-id="supplementary-pdf-only"
+      preference="supplementary.download.pdfOnly"
+      native="true"
+    />
+    <checkbox
+      id="metaref-supplementary-allow-publisher"
+      data-l10n-id="supplementary-allow-publisher"
+      preference="supplementary.download.allowPublisherPage"
+      native="true"
+    />
+    <checkbox
+      id="metaref-supplementary-include-datasets"
+      data-l10n-id="supplementary-include-datasets"
+      preference="supplementary.download.includeRelatedDatasets"
+      native="true"
+    />
+    <hbox align="center" class="metaref-inline-field-row">
+      <label
+        id="metaref-supplementary-max-files-label"
+        control="metaref-supplementary-max-files"
+        data-l10n-id="supplementary-max-files-label"
+      />
+      <html:input
+        id="metaref-supplementary-max-files"
+        type="number"
+        min="1"
+        max="20"
+        step="1"
+        style="width: 84px"
+        aria-labelledby="metaref-supplementary-max-files-label"
+        preference="supplementary.download.maxFiles"
+      />
+    </hbox>
+  </groupbox>
 
   <groupbox id="metaref-duplicate-settings" data-task="duplicates">
     <label><html:h2 data-l10n-id="duplicates-heading" /></label>
