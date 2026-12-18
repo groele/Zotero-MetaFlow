@@ -66,7 +66,7 @@ menu-show-profile-directory = 打开 Zotero 配置目录
 
 journal-rankings-heading = 评价与指标
 journal-insights-cycle-label = 投稿周期中位数
-journal-insights-cycle-value = { $median } 天（n={ $count }）
+journal-insights-cycle-value = { $median } 天
 journal-insights-cycle-tooltip = 本库去重有效样本 { $count } / { $total } 篇 · 四分位区间 Q1–Q3：{ $q1 }–{ $q3 } 天
 journal-indexing-heading = 学科与收录
 journal-rankings-empty = 暂无已保存的评级。点击右侧 MetaFlow 图标可补全期刊信息。

@@ -66,7 +66,7 @@ menu-show-profile-directory = Open the Zotero profile directory
 
 journal-rankings-heading = Evaluation & metrics
 journal-insights-cycle-label = Review cycle median
-journal-insights-cycle-value = { $median } d (n={ $count })
+journal-insights-cycle-value = { $median } d
 journal-insights-cycle-tooltip = { $count } / { $total } valid deduplicated samples · IQR Q1–Q3: { $q1 }–{ $q3 } d
 journal-indexing-heading = Disciplines & indexing
 journal-rankings-empty = No saved rankings. Click the MetaFlow sidebar icon to complete journal information.

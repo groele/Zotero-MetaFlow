@@ -35,13 +35,19 @@ export async function appendJournalCycleSummary(
   }
   const dt = doc.createElementNS(HTML_NS, "dt");
   dt.textContent = getString("journal-insights-cycle-label" as any);
-  dt.setAttribute("style", "margin:0;font-size:13px;color:var(--fill-secondary);");
+  dt.setAttribute("style", "margin:0;font-size:13px;color:var(--fill-secondary);align-self:baseline;");
   const dd = doc.createElementNS(HTML_NS, "dd");
   dd.setAttribute("data-journal-cycle-median", "true");
-  dd.textContent = getString("journal-insights-cycle-value" as any, { args: { median: String(cycle.median), count: cycle.n } });
-  dd.setAttribute("style", "margin:0;min-width:0;font-size:14px;font-weight:600;white-space:pre-wrap;text-align:right;color:var(--accent-blue, #2563eb);");
+  dd.setAttribute("style", "margin:0;min-width:0;display:flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums;");
+  const val = doc.createElementNS(HTML_NS, "span");
+  val.textContent = getString("journal-insights-cycle-value" as any, { args: { median: String(cycle.median) } });
+  val.setAttribute("style", "font-size:14px;font-weight:600;color:var(--accent-blue, #2563eb);");
+  const pill = doc.createElementNS(HTML_NS, "span");
+  pill.textContent = `n=${cycle.n}`;
+  pill.setAttribute("style", "font-size:11px;font-weight:550;color:var(--fill-secondary);background:color-mix(in srgb, var(--fill-quinary) 75%, transparent);padding:1px 6px;border-radius:999px;line-height:1.4;");
+  dd.append(pill, val);
   dd.setAttribute("title", getString("journal-insights-cycle-tooltip" as any, {
     args: { count: cycle.n, total: cycle.total, q1: String(cycle.q1 ?? "—"), q3: String(cycle.q3 ?? "—") },
   }));
-  dl.append(dt, dd);
+  dl.prepend(dt, dd);
 }
