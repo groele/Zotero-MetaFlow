@@ -49,6 +49,7 @@ export const DEFAULT_PREFS: Partial<PluginPrefsMap> = {
   "menu.tool-replace-published-pdf": true,
   "menu.tool-download-supplementary": true,
   "timeline.showInPane": true,
+  "timeline.showStats": true,
   "timeline.showColumn": false,
   "timeline.autoExtractOnAdded": false,
   "timeline.onlineEnrichment": true,

@@ -1,0 +1,85 @@
+import { observeHostPrefs } from "../../kernel/pref-service";
+import { getPref } from "../../services/preferences/prefs";
+import { isSubsystemEnabled } from "../../services/preferences/subsystems";
+import { t } from "../../services/publication-timeline/timeline-view";
+import { selectedLibraryIDs } from "../../utils/selection";
+import { mountDashboard } from "./timeline-dashboard";
+
+export function bindStatisticsTab(win: Window) {
+  const doc = win.document;
+  const tabs = win.Zotero_Tabs;
+  let current: { id: string; container: HTMLElement } | undefined;
+  let button: HTMLElement | undefined;
+  let timer: number | undefined;
+  let attempts = 0;
+  const allowed = () => isSubsystemEnabled("timeline") && getPref("timeline.showStats" as any, true) !== false;
+  function open() {
+    if (!allowed())
+      return;
+    const pane = win.ZoteroPane;
+    const item = pane.getSelectedItems()?.[0];
+    const parent = item?.parentItem || item;
+    const library = parent?.libraryID || selectedLibraryIDs(pane)[0] || Zotero.Libraries.userLibraryID;
+    const journal = parent?.itemType === "journalArticle" ? String(parent.getField("publicationTitle") || "") : "";
+    if (current?.container.isConnected) {
+      tabs.select(current.id);
+      return;
+    }
+    const tab = tabs.add({
+      type: "metaflow-statistics",
+      title: t("panel"),
+      select: true,
+      data: {},
+      onClose: () => {
+        if (current?.id === tab.id)
+          current = undefined;
+      },
+    });
+    current = tab;
+    const host = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
+    host.id = "metaflow-statistics-page";
+    host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
+    tab.container.style.overflow = "hidden";
+    tab.container.append(host);
+    mountDashboard(host, win, library, journal);
+  }
+  function remove() {
+    win.clearTimeout?.(timer);
+    button?.remove();
+    button = undefined;
+    if (current?.container.isConnected)
+      tabs.close(current.id);
+    current = undefined;
+  }
+  function sync() {
+    if (!allowed()) {
+      remove();
+      return;
+    }
+    const bar = doc.getElementById?.("zotero-item-toolbar") || doc.getElementById?.("zotero-items-toolbar") || doc.getElementById?.("zotero-tb");
+    if (!bar) {
+      if (attempts++ < 5 && win.setTimeout)
+        timer = win.setTimeout(sync, 400);
+      return;
+    }
+    if (button?.isConnected || doc.getElementById("metaflow-statistics-button"))
+      return;
+    const btn = (doc as any).createXULElement("toolbarbutton") as HTMLElement;
+    btn.id = "metaflow-statistics-button";
+    btn.className = "zotero-tb-button toolbarbutton-1 chromeclass-toolbar-additional";
+    btn.setAttribute("tooltiptext", `Zotero MetaFlow · ${t("panel")}`);
+    btn.setAttribute("aria-label", t("panel"));
+    btn.setAttribute("image", `${rootURI}content/icons/timeline-statistics.svg`);
+    btn.style.cssText = "cursor:pointer;min-width:28px;width:28px;height:28px;padding:4px;margin-inline:2px";
+    btn.addEventListener("command", open);
+    const before = [...bar.children].find(el => el.localName === "toolbarspring" || (el.localName === "spacer" && Number(el.getAttribute("flex")) > 0) || el.id.startsWith("zotero-tb-search") || el.classList.contains("search-box"));
+    bar.insertBefore(btn, before || null);
+    button = btn;
+  }
+  const stop = observeHostPrefs(["timeline.showStats", "subsystem.timeline"], sync);
+  sync();
+  return () => {
+    stop();
+    remove();
+  };
+}

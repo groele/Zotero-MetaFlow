@@ -52,7 +52,7 @@ function matchesExactDoi(raw: string | undefined, targetDoi: string): boolean {
 }
 
 function classifyFigshareRecord(
-  detail: { doi?: string; title?: string; description?: string; defined_type_name?: string; references?: string[] } | undefined,
+  detail: { resource_doi?: string; doi?: string; title?: string; description?: string; defined_type_name?: string; references?: string[] } | undefined,
   articleDoi: string | undefined,
   doi: string,
 ): SupplementaryKind | null {
@@ -61,8 +61,16 @@ function classifyFigshareRecord(
     return null;
 
   const metaText = `${detail?.title || ""} ${detail?.description || ""}`;
+  const parent = detail?.resource_doi;
+  if (parent && !matchesExactDoi(parent, doi) && !matchesExactDoi(detail?.doi, doi))
+    return null;
+  const child = normalizeDOI(detail?.doi || articleDoi || "")?.toLowerCase() || "";
+  const exactChild = /^10\.1021\//.test(doi) && child.startsWith(doi.toLowerCase())
+    && /^\.s\d{3,}(?:\.v\d+)?$/.test(child.slice(doi.length));
+  if (exactChild)
+    return "supplementary";
   const isDirectDoi = matchesExactDoi(articleDoi, doi) || matchesExactDoi(detail?.doi, doi);
-  const isRefDoi = Boolean(Array.isArray(detail?.references) && detail.references.some(ref => matchesExactDoi(ref, doi)));
+  const isRefDoi = matchesExactDoi(parent, doi) || Boolean(Array.isArray(detail?.references) && detail.references.some(ref => matchesExactDoi(ref, doi)));
   if (!isDirectDoi && !isRefDoi)
     return null;
 
@@ -79,19 +87,37 @@ export async function discoverFromFigshareSearch(
   signal?: AbortSignal,
 ): Promise<SourceDiscoveryResult> {
   try {
-    const url = `https://api.figshare.com/v2/articles?search_for=${encodeURIComponent(`"${doi}"`)}&page_size=4`;
-    const res = await requestServiceGET("figshare-si", url, { timeout: 10_000 }, signal);
-    const articles = parseResponseJSON<Array<{ id?: number; doi?: string }>>(res);
-    if (!Array.isArray(articles) || !articles.length)
-      return { candidates: [] };
-
+    const articles = new Map<number, string | undefined>();
+    const errors: string[] = [];
+    const acs = /^10\.1021\//.test(doi);
+    const filters = [`resource_doi=${encodeURIComponent(doi)}`, `doi=${encodeURIComponent(doi)}`];
+    if (acs && !/\.s\d{3,}$/i.test(doi))
+      filters.push(`doi=${encodeURIComponent(`${doi}.s001`)}`);
+    await Promise.all(filters.map(async (query) => {
+      try {
+        const res = await requestServiceGET("figshare-si", `https://api.figshare.com/v2/articles?${query}&page_size=20`, { timeout: 10_000 }, signal);
+        const list = parseResponseJSON<Array<{ id: number; doi?: string }>>(res);
+        if (Array.isArray(list)) {
+          for (const article of list) {
+            if (Number.isSafeInteger(article?.id) && article.id > 0)
+              articles.set(article.id, article.doi);
+          }
+        }
+      }
+      catch (error) {
+        errors.push(formatMirrorError("figshare", error));
+      }
+    }));
     const out: SupplementaryFileCandidate[] = [];
-    for (const article of articles.slice(0, 3)) {
-      if (signal?.aborted || !article?.id)
-        continue;
+    const ids = [...articles.keys()].sort((a, b) => a - b).slice(0, 20);
+    const load = async (id: number) => {
+      if (signal?.aborted)
+        return;
+      const article = { id, doi: articles.get(id) };
       const detailRes = await requestServiceGET("figshare-si-detail", `https://api.figshare.com/v2/articles/${article.id}`, { timeout: 10_000 }, signal);
       const detail = parseResponseJSON<{
         doi?: string;
+        resource_doi?: string;
         title?: string;
         description?: string;
         defined_type_name?: string;
@@ -100,7 +126,7 @@ export async function discoverFromFigshareSearch(
       }>(detailRes);
       const kind = classifyFigshareRecord(detail, article.doi, doi);
       if (!kind)
-        continue;
+        return;
       for (const file of (detail?.files || []).slice(0, 25)) {
         const dl = file?.download_url?.trim();
         const name = file?.name?.trim() || deriveFilename(dl || "", out.length + 1);
@@ -114,8 +140,14 @@ export async function discoverFromFigshareSearch(
           contentType: file.mimetype || guessMimeType(name),
         });
       }
+    };
+    for (let i = 0; i < ids.length && !signal?.aborted; i += 4) {
+      await Promise.all(ids.slice(i, i + 4).map(id => load(id).catch((error) => {
+        errors.push(formatMirrorError("figshare-detail", error));
+      })));
     }
-    return { candidates: out };
+    out.sort((a, b) => a.filename.localeCompare(b.filename));
+    return { candidates: out, error: errors.find(Boolean) };
   }
   catch (error) {
     const msg = formatMirrorError("figshare", error);

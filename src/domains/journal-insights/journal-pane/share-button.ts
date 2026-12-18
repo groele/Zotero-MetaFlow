@@ -1,6 +1,7 @@
 import type { BatchResult } from "../../../services/lint/runner";
 import { shareJournalCard, showNativeNotice } from "../../../services/journals/journal-card-share";
 import { hasEnabledJournalMetrics } from "../../../services/journals/journal-permissions";
+import { visibleTimelineRows } from "../../../services/publication-timeline/timeline-view";
 import { getString } from "../../../utils/locale";
 
 import { createCheckSvgIcon, createRefreshSvgIcon, createShareSvgIcon } from "./icons";
@@ -139,6 +140,7 @@ export function setupShareButton(
         sciRanking: data.sciRanking,
         rows: data.rows,
         matchBases: data.matchBases,
+        timeline: visibleTimelineRows(shareBtn.closest("[data-card-item-id]")),
         issn: data.issn,
       });
       if (!shareBtn.isConnected)

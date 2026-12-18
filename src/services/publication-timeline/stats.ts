@@ -35,7 +35,7 @@ export interface TimelineAuditCsvRow {
   excludeReason: string;
 }
 
-function quantile(sorted: readonly number[], p: number): number | null {
+export function quantile(sorted: readonly number[], p: number): number | null {
   if (!sorted.length)
     return null;
   const pos = (sorted.length - 1) * p;
@@ -46,12 +46,19 @@ function quantile(sorted: readonly number[], p: number): number | null {
   return sorted[base];
 }
 
-function deduplicateEntries(entries: readonly StoredTimelineEntry[]): StoredTimelineEntry[] {
+export function deduplicateEntries(entries: readonly StoredTimelineEntry[]): StoredTimelineEntry[] {
   const seen = new Set<string>();
   const out: StoredTimelineEntry[] = [];
-  for (const entry of entries) {
+  const rank = (entry: StoredTimelineEntry) => {
+    const view = resolveTimelineView(entry);
+    return Number(!excluded(view)) * 8 + Number(view.hasManualOverride) * 4
+      + Number(!!view.published) + Number(!!view.online) + Number(!!view.revisions.length);
+  };
+  const ordered = entries.map(entry => ({ entry, score: rank(entry) }))
+    .sort((a, b) => b.score - a.score || (b.entry.auto?.extractedAt || 0) - (a.entry.auto?.extractedAt || 0));
+  for (const { entry } of ordered) {
     const dedupKey = entry.doi?.trim()
-      ? `doi:${entry.doi.trim().toLowerCase()}`
+      ? `doi:${entry.doi.trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")}`
       : `item:${entry.libraryID}:${entry.itemKey}`;
     if (seen.has(dedupKey))
       continue;
@@ -59,6 +66,16 @@ function deduplicateEntries(entries: readonly StoredTimelineEntry[]): StoredTime
     out.push(entry);
   }
   return out;
+}
+
+export function excluded(view: ReturnType<typeof resolveTimelineView>) {
+  if (view.metrics.hasDateInversion)
+    return "inverted-order";
+  if (view.entry.auto?.status === "doi-mismatch")
+    return "doi-mismatch";
+  if (view.effectiveStatus === "needs-review" || (view.hasCandidateConflict && !view.hasManualOverride))
+    return "needs-review";
+  return view.metrics.receivedToAcceptedDays === null ? view.effectiveStatus : "";
 }
 
 export function computeJournalCycleStats(
@@ -73,18 +90,18 @@ export function computeJournalCycleStats(
     const journal = (entry.journalTitle || "Unknown Journal").trim();
     const axisDate = yearAxis === "received"
       ? view.received?.date
-      : (view.published?.date || view.online?.date || view.accepted?.date);
+      : (view.published?.date || view.online?.date);
     const year = axisDate ? axisDate.slice(0, 4) : "Unknown";
     const groupKey = `${journal}||${year}`;
     const bucket = groups.get(groupKey) ?? { journal, year, total: 0, days: [], excluded: {} };
     bucket.total++;
 
     const span = view.metrics.receivedToAcceptedDays;
-    if (span !== null && !view.metrics.hasDateInversion && view.effectiveStatus !== "doi-mismatch") {
+    if (span !== null && !excluded(view)) {
       bucket.days.push(span);
     }
     else {
-      const reason = view.metrics.hasDateInversion ? "inverted-order" : view.effectiveStatus;
+      const reason = excluded(view);
       bucket.excluded[reason] = (bucket.excluded[reason] || 0) + 1;
     }
     groups.set(groupKey, bucket);
@@ -112,7 +129,7 @@ export function computeJournalCycleStats(
 }
 
 function escapeCsvCell(value: string): string {
-  const safe = value.replace(/\r?\n/g, " ");
+  const safe = (/^\s*[=+@-]/.test(value) ? `'${value}` : value).replace(/\r?\n/g, " ");
   if (/[",]/.test(safe))
     return `"${safe.replace(/"/g, "\"\"")}"`;
   return safe;
@@ -141,9 +158,7 @@ export function buildTimelineAuditCSV(entries: readonly StoredTimelineEntry[]): 
   const lines = [headers.join(",")];
   for (const entry of unique) {
     const view = resolveTimelineView(entry);
-    const excludeReason = view.metrics.receivedToAcceptedDays !== null && !view.metrics.hasDateInversion
-      ? ""
-      : (view.metrics.hasDateInversion ? "inverted-order" : view.effectiveStatus);
+    const excludeReason = excluded(view);
     const row: TimelineAuditCsvRow = {
       itemKey: entry.itemKey,
       doi: entry.doi || "",

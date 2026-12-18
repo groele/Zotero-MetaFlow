@@ -145,7 +145,7 @@ export const CorrectAttachmentRoles = defineRule({
               continue;
             const renameOk = await (att as any).renameAttachmentFile(newFilename);
             signal?.throwIfAborted();
-            if (renameOk) {
+            if (renameOk === true) {
               changed = true;
               renamedAnyFile = true;
             }

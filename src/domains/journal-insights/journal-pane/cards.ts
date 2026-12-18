@@ -163,6 +163,9 @@ async function renderInsightsCard(
     storeCachedJournalCardTemplate(doc, cardCacheKey, container);
   }
 
+  const timelineCard = renderReadOnlyTimelineCard(doc, item);
+  if (timelineCard)
+    container.append(timelineCard);
   const actionGroup = container.querySelector<HTMLElement>("[data-journal-actions='true']");
   if (actionGroup) {
     actionGroup.replaceChildren();
@@ -330,8 +333,5 @@ function buildJournalCardTemplate(
     indexSection.append(sources);
   if (hasIndexResults)
     container.append(indexSection);
-  const timelineCard = renderReadOnlyTimelineCard(doc, item);
-  if (timelineCard)
-    container.append(timelineCard);
   return container;
 }

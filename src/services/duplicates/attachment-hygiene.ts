@@ -99,31 +99,32 @@ export async function computeBytesSha256Hex(bytes: Uint8Array): Promise<string> 
     const digest = await subtle.digest("SHA-256", view.buffer);
     return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
   }
-  // Lightweight deterministic fallback hash if WebCrypto is unavailable in a test sandbox
-  let h1 = 0x811C9DC5;
-  let h2 = 0x01000193;
-  for (let i = 0; i < bytes.length; i++) {
-    h1 = Math.imul(h1 ^ bytes[i], 0x01000193) >>> 0;
-    h2 = Math.imul(h2 ^ bytes[i], 0x85EBCA6B) >>> 0;
-  }
-  return `${bytes.length.toString(16)}-${h1.toString(16).padStart(8, "0")}${h2.toString(16).padStart(8, "0")}`;
+  throw new Error("SHA-256 unavailable");
 }
 
-export async function readLocalFileAuditMeta(filePath: string): Promise<{ exists: boolean; fileSize?: number; sha256?: string }> {
+export async function readLocalFileAuditMeta(filePath: string, hash = true): Promise<{
+  exists: boolean;
+  fileSize?: number;
+  sha256?: string;
+  unverified?: boolean;
+}> {
+  const io = (globalThis as any).IOUtils;
   try {
-    const io = (globalThis as any).IOUtils;
-    if (io?.exists) {
-      const exists = await io.exists(filePath);
-      if (!exists)
-        return { exists: false };
-      const stat = io.stat ? await io.stat(filePath) : undefined;
-      const bytes: Uint8Array = await io.read(filePath);
-      const sha256 = await computeBytesSha256Hex(bytes);
-      return { exists: true, fileSize: stat?.size ?? bytes.byteLength, sha256 };
-    }
-    return { exists: false };
+    if (!await io.exists(filePath))
+      return { exists: false };
+    if (!hash)
+      return { exists: true };
+    const fileSize = (await io.stat?.(filePath))?.size;
+    if (fileSize === 0)
+      return { exists: true, unverified: true };
+    const sha256 = io.computeHexDigest
+      ? await io.computeHexDigest(filePath, "sha256")
+      : await computeBytesSha256Hex(await io.read(filePath));
+    if (/^[a-f0-9]{64}$/.test(sha256))
+      return { exists: true, fileSize, sha256 };
   }
   catch {
-    return { exists: false };
+    // An access failure is neither proof of loss nor evidence of duplication.
   }
+  return { exists: true, unverified: true };
 }

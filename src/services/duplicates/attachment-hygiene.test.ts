@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   analyzeItemAttachmentHygiene,
   computeBytesSha256Hex,
   isUntitledIncompleteItem,
+  readLocalFileAuditMeta,
 } from "./attachment-hygiene";
 
 describe("attachment-hygiene (offline duplicate PDF, broken links, incomplete items)", () => {
@@ -68,5 +69,21 @@ describe("attachment-hygiene (offline duplicate PDF, broken links, incomplete it
     const h3 = await computeBytesSha256Hex(new TextEncoder().encode("different-bytes"));
     expect(h1).toBe(h2);
     expect(h1).not.toBe(h3);
+  });
+});
+
+describe("native attachment verification", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it("distinguishes missing files from denied reads and avoids unnecessary hashing", async () => {
+    const computeHexDigest = vi.fn().mockRejectedValueOnce(new Error("denied")).mockResolvedValue("a".repeat(64));
+    vi.stubGlobal("IOUtils", { exists: async (path: string) => path !== "missing", computeHexDigest });
+    expect(await readLocalFileAuditMeta("missing")).toEqual({ exists: false });
+    expect(await readLocalFileAuditMeta("exists", false)).toEqual({ exists: true });
+    expect(computeHexDigest).not.toHaveBeenCalled();
+    expect(await readLocalFileAuditMeta("denied")).toMatchObject({ unverified: true });
+    expect(await readLocalFileAuditMeta("ok")).toMatchObject({ sha256: "a".repeat(64) });
+    expect(computeHexDigest).toHaveBeenLastCalledWith("ok", "sha256");
   });
 });

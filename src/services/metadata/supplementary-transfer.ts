@@ -55,7 +55,8 @@ export async function downloadBytesWithSizeCap(
   const clearTimer = typeof (globalThis as any).clearTimeout === "function"
     ? (globalThis as any).clearTimeout.bind(globalThis)
     : (typeof mainWin?.clearTimeout === "function" ? mainWin.clearTimeout.bind(mainWin) : undefined);
-  const useStreamFetch = Boolean(fetchFn) && (preferStreamingFetch || Boolean(mainWin));
+  const nativeFile = /^https:\/\/api\.figshare\.com\/v2\/file\/download\/\d+$/.test(url) && !!headCheck.contentLength;
+  const useStreamFetch = !nativeFile && Boolean(fetchFn) && (preferStreamingFetch || Boolean(mainWin));
 
   if (useStreamFetch && fetchFn) {
     const ctrl = typeof AbortCtrl === "function" ? new AbortCtrl() : undefined;
@@ -86,7 +87,7 @@ export async function downloadBytesWithSizeCap(
           const { done, value } = await reader.read();
           if (done)
             break;
-          if (value instanceof Uint8Array) {
+          if (ArrayBuffer.isView(value)) {
             total += value.byteLength;
             if (total > maxBytes) {
               ctrl?.abort();
@@ -98,7 +99,7 @@ export async function downloadBytesWithSizeCap(
               }
               return { ok: false, reason: `Download exceeded ${Math.round(maxBytes / (1024 * 1024))} MiB limit while streaming` };
             }
-            chunks.push(value);
+            chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
           }
         }
         const merged = new Uint8Array(total);

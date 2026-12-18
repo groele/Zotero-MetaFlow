@@ -77,7 +77,7 @@ export const ToolDownloadSupplementary = defineRule({
     const landingUrl = String(item.getField("url") || "").trim();
     const localText = await collectLocalItemText(item);
     if (!doi && !landingUrl && !localText) {
-      report({ level: "info", message: getString("si-report-missing-id" as any) });
+      report({ level: "warning", message: getString("si-report-missing-id" as any) });
       return;
     }
 
@@ -112,7 +112,7 @@ export const ToolDownloadSupplementary = defineRule({
         diagNotes.push(getString("si-note-related-excluded" as any, { args: { count: relatedDatasetCount } }));
       const suffix = diagNotes.length ? ` [${diagNotes.join("; ")}]` : "";
       report({
-        level: blockedReason || failedSources.length ? "warning" : "info",
+        level: "warning",
         message: blockedReason
           ? `${getString("si-report-blocked" as any, { args: { reason: blockedReason } })}${suffix}`
           : `${getString("si-report-none" as any, { args: { sources: triedSources.join(", ") || "none" } })}${suffix}`,
@@ -172,6 +172,8 @@ export const ToolDownloadSupplementary = defineRule({
           cancelled = true;
         failures.push(`${candidate.filename}: ${outcome.reason}`);
       }
+      if (cancelled)
+        break;
     }
 
     const notes: string[] = [];
@@ -203,9 +205,10 @@ export const ToolDownloadSupplementary = defineRule({
         : getString("si-report-attached" as any, {
             args: { downloaded, skipped, source: sourceLabel },
           });
+      const summary = !downloaded && !failures.length ? getString("si-existing" as any, { args: { count: skipped } }) : baseMsg;
       report({
         level: failures.length || remainingCandidates > 0 || zipTruncated > 0 || zipOversizedSkipped > 0 || failedSources.length || cancelled || hashAudit.skippedCount > 0 ? "warning" : "info",
-        message: `${baseMsg}${suffix}`,
+        message: `${summary}${suffix}`,
       });
       return;
     }

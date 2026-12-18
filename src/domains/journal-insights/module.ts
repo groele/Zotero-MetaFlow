@@ -93,7 +93,7 @@ export class JournalInsightsDomainModule implements DomainModule {
           registerExtraColumns();
           void refreshJournalPane().catch(error => logger.error("Failed to refresh pane after timeline pref change:", error));
         }
-        else if (key === "timeline.showInPane") {
+        else if (key === "timeline.showInPane" || key === "timeline.showStats") {
           void refreshJournalPane().catch(error => logger.error("Failed to refresh pane after timeline visibility change:", error));
         }
       }),

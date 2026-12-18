@@ -14,8 +14,10 @@ import { registerPrefs, unregisterPrefsWindows } from "./preference";
 import { RichTextToolBar } from "./rich-text";
 import { onShortcuts } from "./shortcut-actions";
 import { registerShortcuts } from "./shortcuts";
+import { bindStatisticsTab } from "./statistics-tab";
 
 interface WindowBinding {
+  closeStatistics?: () => void;
   closed: boolean;
   readyPromise: Promise<void>;
 }
@@ -114,6 +116,7 @@ export class WorkspaceUiDomainModule implements DomainModule {
     this.shortcutCleanups.delete(win);
     this.toolbars.delete(win);
     await cleanupResources([
+      () => binding?.closeStatistics?.(),
       () => shortcuts?.(),
       () => toolbar?.clean(),
       () => unregisterMainWindowLocale(win),
@@ -176,6 +179,9 @@ export class WorkspaceUiDomainModule implements DomainModule {
     const toolbar = new RichTextToolBar(win);
     toolbar.init();
     this.toolbars.set(win, toolbar);
+    const binding = this.windowBindings.get(win);
+    if (binding && win.document && win.Zotero_Tabs)
+      binding.closeStatistics = bindStatisticsTab(win);
     placeTLDRBeforeExtra(win.document);
   }
 }

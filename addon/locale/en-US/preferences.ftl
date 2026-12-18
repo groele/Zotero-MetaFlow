@@ -918,11 +918,11 @@ creator-format-preview-pinyin-tag = Pinyin
 creator-format-preview-cjk-tag = CJK
 
 duplicates-hygiene-heading = Offline attachment hygiene, role recognition & naming
-duplicates-hygiene-description = Detect identical duplicate PDFs via offline SHA-256 hashing (keeping the most-annotated primary copy), broken local links, and untitled incomplete items, plus customizable manuscript/SI/snapshot classification, renaming, title prefixes, and tags.
+duplicates-hygiene-description = Checks only produce a report. Settings control the proposals. Select and apply changes in the sidebar. Linked files are never renamed.
 duplicates-hygiene-check-dupes =
     .label = Detect duplicate attachments with identical SHA-256 file hashes
 duplicates-hygiene-trash-dupes =
-    .label = Automatically move redundant duplicate attachments to Trash (keeps annotated primary)
+    .label = Offer moving duplicates to trash. Protect annotations, notes and linked files.
 duplicates-hygiene-check-broken =
     .label = Flag broken local attachment links with missing files
 duplicates-hygiene-check-untitled =
@@ -1065,3 +1065,6 @@ creator-disambig-report = Disambiguated creators (format: { $format }, source: {
 oa-grants-report = Enriched Open Access and funding metadata ({ $summary })
 compliance-report-missing = Submission compliance [{ $profile }] missing required fields: { $fields }
 tag-governance-report = Normalized tags (removed noise: { $removed }, merged synonyms: { $merged }, formatted: { $normalized })
+
+timeline-show-stats =
+    .label = Show the journal statistics tab button in the toolbar

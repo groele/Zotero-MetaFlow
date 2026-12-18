@@ -13,6 +13,7 @@ export interface JournalCardData {
   sciRanking?: { key: string; labelID: string; value: string };
   rows: { label: string; value: string; matched?: boolean }[];
   matchBases: string[];
+  timeline?: { label: string; value: string }[];
   issn?: string;
 }
 

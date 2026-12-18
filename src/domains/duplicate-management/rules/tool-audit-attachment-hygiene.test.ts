@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyAudit } from "../../../services/duplicates/attachment-audit";
 import { ToolAuditAttachmentHygiene } from "./tool-audit-attachment-hygiene";
 
 const prefStore = new Map<string, unknown>();
@@ -37,6 +38,7 @@ function createMockAttachment(opts: {
   const renameAttachmentFile = vi.fn(async () => true);
   const saveTx = vi.fn(async () => {});
   return {
+    parentItemID: 1,
     id: opts.id,
     key: `ATT${opts.id}`,
     deleted: false,
@@ -141,8 +143,15 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
       debug: () => {},
     } as any);
 
+    expect(attMain.renameAttachmentFile).not.toHaveBeenCalled();
+    expect(attMain.getField("title")).toBe("已提交版本");
+    expect(attSi.saveTx).not.toHaveBeenCalled();
+    expect(parentSaveTx).not.toHaveBeenCalled();
+    const rows = reports[0].audit;
+    const keys = new Set<string>(rows.flatMap((row: any) => row.changes.map((c: any) => `${row.id}:${c.kind}`)));
+    expect(await applyAudit(item, rows, keys)).toEqual([]);
     expect(attMain.getField("title")).toBe("[正文] Ferroelectric switching");
-    expect(attMain.renameAttachmentFile).toHaveBeenCalledWith("Ma_2024_Main.pdf");
+    expect(attMain.renameAttachmentFile).not.toHaveBeenCalled();
     expect(attMain.getTagsSet()).toEqual(["正文", "PDF"]);
 
     expect(attSi.getField("title")).toBe("[支撑材料] Supporting Information");
@@ -154,9 +163,9 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
     expect(attSnap.getTagsSet()).toEqual(["快照", "HTML"]);
 
     expect([...parentTags]).toEqual(expect.arrayContaining(["正文", "PDF", "支撑材料", "XLSX", "快照", "HTML"]));
-    expect(parentSaveTx).toHaveBeenCalledTimes(1);
+    expect(parentSaveTx).toHaveBeenCalled();
     expect(reports).toHaveLength(1);
-    expect(reports[0].code).toBe("attachment-renamed-irreversible");
+    expect(reports[0].audit).toHaveLength(3);
   });
 
   it("respects renameFiles=false and addRoleTags=false when disabled in settings", async () => {
@@ -197,7 +206,8 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
       debug: () => {},
     } as any);
 
-    expect(attMain.getField("title")).toBe("[正文] Sample Paper");
+    expect(attMain.getField("title")).toBe("Full Text PDF");
+    expect(reports[0].audit[0].changes).toEqual([{ kind: "title", values: ["[正文] Sample Paper"] }]);
     expect(attMain.renameAttachmentFile).not.toHaveBeenCalled();
     expect(attMain.getTagsSet()).toEqual([]);
     expect(item.addTag).not.toHaveBeenCalled();

@@ -17,6 +17,30 @@ import {
 import { redrawItemValues } from "../../../utils/item-value-refresh";
 import { getString } from "../../../utils/locale";
 
+function timelineReport(view: ReturnType<typeof resolveTimelineView>) {
+  const parts: string[] = [];
+  const add = (key: string, date?: string) => {
+    if (date)
+      parts.push([getString((`timeline-pane-${key}`) as any), date].join(" "));
+  };
+  add("received", view.received?.date);
+  for (const revision of view.revisions)
+    add("revised", revision.date);
+  add("accepted", view.accepted?.date);
+  add("online", view.online?.date);
+  add("published", view.published?.date);
+  const days = view.metrics.receivedToAcceptedDays;
+  if (days !== null && days >= 0)
+    parts.push(getString((view.hasManualOverride ? "timeline-pane-summary-manual" : "timeline-pane-summary") as any, { args: { days } }));
+  const conflict = view.hasCandidateConflict || view.metrics.hasDateInversion || ["needs-review", "doi-mismatch"].includes(view.effectiveStatus);
+  if (conflict)
+    parts.push(getString("timeline-pane-conflict" as any));
+  return {
+    level: conflict || !parts.length ? "warning" as const : "info" as const,
+    message: parts.length ? parts.join(" · ") : getString("timeline-pane-empty" as any, { args: { status: view.effectiveStatus } }),
+  };
+}
+
 function createConcurrencyLimiter(limit: number) {
   let active = 0;
   const waiters: Array<() => void> = [];
@@ -85,7 +109,13 @@ export const ToolExtractPublicationTimeline = defineRule({
       if (selection.kind === "none") {
         if (onlineEnabled && doi && !signal?.aborted) {
           const online = await fetchOnlineTimelineDates(doi, signal);
-          if (online.received || online.accepted || online.online || online.published) {
+          if (signal?.aborted)
+            return;
+          if (online.unavailable || !(online.received || online.accepted || online.online || online.published || online.revisions?.length)) {
+            report({ level: "warning", message: getString(online.unavailable ? "quick-network" as any : "quick-empty" as any) });
+            return;
+          }
+          if (online.revisions?.length || online.received || online.accepted || online.online || online.published) {
             const metrics = computeTimelineMetrics({
               received: online.received,
               revisions: online.revisions ?? [],
@@ -116,10 +146,7 @@ export const ToolExtractPublicationTimeline = defineRule({
             await redrawItemValues([item.id]);
             await journalPort?.refreshPane([item.id]);
             const view = resolveTimelineView(saved);
-            const cycle = view.metrics.receivedToAcceptedDays !== null
-              ? `${view.metrics.receivedToAcceptedDays}d`
-              : view.effectiveStatus;
-            report({ level: "info", message: getString("timeline-report-extracted" as any, { args: { status: view.effectiveStatus, cycle } }) });
+            report(timelineReport(view));
             return;
           }
         }
@@ -133,7 +160,7 @@ export const ToolExtractPublicationTimeline = defineRule({
         });
         await flushTimelineStore();
         await journalPort?.refreshPane([item.id]);
-        report({ level: "info", message: getString("timeline-report-no-pdf" as any) });
+        report({ level: "warning", message: getString("timeline-report-no-pdf" as any) });
         return;
       }
 
@@ -157,19 +184,14 @@ export const ToolExtractPublicationTimeline = defineRule({
 
       if (
         existing?.auto?.fingerprint === fingerprint
+        && (existing.doi || "") === doi
         && existing.auto.parserVersion === TIMELINE_PARSER_VERSION
         && existing.auto.status !== "read-error"
         && !(onlineEnabled && doi && (existing.auto.status === "unmatched" || existing.auto.status === "partial"))
       ) {
         const view = resolveTimelineView(existing);
         await journalPort?.refreshPane([item.id]);
-        const cycle = view.metrics.receivedToAcceptedDays !== null
-          ? `${view.metrics.receivedToAcceptedDays}d`
-          : view.effectiveStatus;
-        report({
-          level: view.effectiveStatus === "needs-review" || view.effectiveStatus === "doi-mismatch" ? "warning" : "info",
-          message: getString("timeline-report-extracted" as any, { args: { status: view.effectiveStatus, cycle } }),
-        });
+        report(timelineReport(view));
         return;
       }
 
@@ -210,8 +232,21 @@ export const ToolExtractPublicationTimeline = defineRule({
       }
 
       // Online enrichment via CrossRef assertions & publication dates when local PDF misses milestones.
-      if (onlineEnabled && doi && (!parsed.received || !parsed.accepted || !parsed.online || !parsed.published) && !signal?.aborted) {
+      if (parsed.status !== "doi-mismatch" && onlineEnabled && doi && (!parsed.received || !parsed.accepted || !parsed.online || !parsed.published) && !signal?.aborted) {
         const online = await fetchOnlineTimelineDates(doi, signal);
+        if (signal?.aborted)
+          return;
+        if (online.unavailable) {
+          report({ level: "warning", message: getString("quick-network" as any) });
+          if (existing?.auto?.fingerprint === fingerprint && existing.doi === doi)
+            return;
+        }
+        const conflict = (["received", "accepted", "online", "published"] as const).some(key =>
+          parsed[key]?.date && online[key]?.date && parsed[key]?.date !== online[key]?.date);
+        if (conflict) {
+          parsed = { ...parsed, status: "needs-review", issues: [...parsed.issues, "crossref-date-conflict"] };
+          report({ level: "warning", message: getString("quick-conflict" as any) });
+        }
         if (online.received && !parsed.received)
           parsed = { ...parsed, received: online.received };
         if (online.revisions?.length && parsed.revisions.length === 0)
@@ -222,7 +257,7 @@ export const ToolExtractPublicationTimeline = defineRule({
           parsed = { ...parsed, online: online.online };
         if (online.published && !parsed.published)
           parsed = { ...parsed, published: online.published };
-        const nextStatus = parsed.received && parsed.accepted
+        const nextStatus = parsed.received && parsed.accepted && parsed.status !== "needs-review"
           ? "complete"
           : (parsed.status === "unmatched" && (parsed.received || parsed.accepted || parsed.online || parsed.published))
               ? "partial"
@@ -240,6 +275,10 @@ export const ToolExtractPublicationTimeline = defineRule({
         };
       }
 
+      if (signal?.aborted)
+        return;
+      if (parsed.metrics.hasDateInversion)
+        parsed = { ...parsed, status: "needs-review" };
       const saved = saveAutoTimelineResult({
         libraryID: item.libraryID,
         itemKey: item.key,
@@ -256,13 +295,7 @@ export const ToolExtractPublicationTimeline = defineRule({
       await journalPort?.refreshPane([item.id]);
 
       const view = resolveTimelineView(saved);
-      const cycle = view.metrics.receivedToAcceptedDays !== null
-        ? `${view.metrics.receivedToAcceptedDays}d`
-        : view.effectiveStatus;
-      report({
-        level: view.effectiveStatus === "needs-review" || view.effectiveStatus === "doi-mismatch" ? "warning" : "info",
-        message: getString("timeline-report-extracted" as any, { args: { status: view.effectiveStatus, cycle } }),
-      });
+      report(timelineReport(view));
     });
   },
 });

@@ -982,7 +982,7 @@ describe("settings panel layout and validation in Zotero", function () {
       assert.equal(pane.dataset.activeTab, task);
       assert.isAbove(visible[0].getBoundingClientRect().height, 0, task);
       const body = visible[0].querySelector(":scope > .metaref-card-body, :scope > groupbox")!;
-      const style = win.getComputedStyle(body);
+      const style = win.getComputedStyle(body)!;
       assert.equal(style.paddingInlineStart, "16px", task);
       assert.equal(style.paddingInlineEnd, "16px", task);
       if (task === "online") {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderReadOnlyTimelineCard } from "../../services/publication-timeline/pane-card";
-import { createQuickActionChips } from "./actions-pane-chips";
+import { clearQuickReports, createQuickActionChips } from "./actions-pane-chips";
 
 vi.mock("../../utils/locale", () => ({
   getString: (key: string) => key,
@@ -24,6 +24,7 @@ function makeFakeDoc() {
     const children: any[] = [];
     const listeners = new Map<string, Array<() => void>>();
     const node: any = {
+      ownerDocument: { createElementNS: (_ns: string, name: string) => makeNode(name) },
       tagName: tag.toUpperCase(),
       className: "",
       dataset: {} as Record<string, string>,
@@ -51,6 +52,7 @@ function makeFakeDoc() {
 
 describe("sidebar quick-action chips and unextracted timeline prompt card", () => {
   afterEach(() => {
+    clearQuickReports();
     prefValues.clear();
     vi.unstubAllGlobals();
   });
@@ -111,5 +113,40 @@ describe("sidebar quick-action chips and unextracted timeline prompt card", () =
       getAttachments: () => [],
     } as any;
     expect(renderReadOnlyTimelineCard(doc, bareBook)).toBeNull();
+  });
+
+  it.each([0, 1, 2])("dispatches chip %i once and exposes the actual report", async (index) => {
+    const item = { id: 72 } as Zotero.Item;
+    const runBatch = vi.fn(() => ({ processed: 1, records: [
+      { itemID: 72, level: "warning", message: "first" },
+      { itemID: 13, level: "info", message: "foreign" },
+      { itemID: 72, level: "info", message: "last" },
+    ] }));
+    vi.stubGlobal("addon", { kernel: { ports: { get: () => ({ runBatch }) } } });
+    const onStatus = vi.fn();
+    const onFinished = vi.fn();
+    const row = createQuickActionChips(makeFakeDoc(), { item, disabled: false, onStatus, onFinished })!;
+    const button = row.children[index] as HTMLButtonElement;
+    button.click();
+    button.click();
+    await vi.waitFor(() => expect(onFinished).toHaveBeenCalledOnce());
+    expect(runBatch).toHaveBeenCalledExactlyOnceWith(button.getAttribute("data-rule-id"), [item]);
+    expect(onStatus).toHaveBeenLastCalledWith({ level: "warning", message: "first\nlast" });
+    expect(button.disabled).toBe(false);
+  });
+
+  it.each([
+    [undefined, "error"],
+    [{ cancelled: true }, "warning"],
+    [{ failed: 1, records: [{ level: "info", message: "partial" }] }, "error"],
+    [{ processed: 0 }, "warning"],
+  ])("does not claim success for %j", async (result, level) => {
+    vi.stubGlobal("addon", { hooks: { onLintInBatch: () => result } });
+    const onStatus = vi.fn();
+    const onFinished = vi.fn();
+    const row = createQuickActionChips(makeFakeDoc(), { item: { id: 1 } as Zotero.Item, disabled: false, onStatus, onFinished })!;
+    (row.children[0] as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(onFinished).toHaveBeenCalledOnce());
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ level }));
   });
 });

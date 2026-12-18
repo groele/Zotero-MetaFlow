@@ -4,6 +4,7 @@ import { parseResponseJSON, requestServiceGET } from "../network/http";
 import { parseTimelineDate } from "./dates";
 
 export interface OnlineTimelineDates {
+  unavailable?: boolean;
   received?: TimelineEventEvidence;
   revisions?: TimelineEventEvidence[];
   accepted?: TimelineEventEvidence;
@@ -20,7 +21,7 @@ function datePartsToIso(parts?: number[][]): string | undefined {
     return undefined;
   if (y < 1800 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31)
     return undefined;
-  return `${String(y).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  return parseTimelineDate([y, m, d].join("-"))?.iso;
 }
 
 function buildOnlineEvidence(kind: TimelineEventKind, iso: string, label: string): TimelineEventEvidence {
@@ -66,12 +67,15 @@ export async function fetchOnlineTimelineDates(
     const data = parseResponseJSON<{
       message?: {
         "assertion"?: Array<{ name?: string; label?: string; value?: string }>;
+        "accepted"?: { "date-parts"?: number[][] };
         "published-online"?: { "date-parts"?: number[][] };
         "published-print"?: { "date-parts"?: number[][] };
         "published"?: { "date-parts"?: number[][] };
       };
     }>(res);
     const msg = data?.message;
+    if (!msg)
+      return { unavailable: true };
     const out: OnlineTimelineDates = {};
     const revisions: TimelineEventEvidence[] = [];
 
@@ -80,7 +84,7 @@ export async function fetchOnlineTimelineDates(
       const rawVal = String(assertion?.value || "").trim();
       if (!name || !rawVal)
         continue;
-      const kind = parseAssertionKind(name);
+      const kind = parseAssertionKind(name) ?? parseAssertionKind(String(assertion.label || ""));
       if (!kind)
         continue;
       const parsed = parseTimelineDate(rawVal);
@@ -102,6 +106,9 @@ export async function fetchOnlineTimelineDates(
     if (revisions.length > 0)
       out.revisions = revisions;
 
+    const acceptedIso = datePartsToIso(msg?.accepted?.["date-parts"]);
+    if (acceptedIso && !out.accepted)
+      out.accepted = buildOnlineEvidence("accepted", acceptedIso, "CrossRef accepted");
     const onlineIso = datePartsToIso(msg?.["published-online"]?.["date-parts"]);
     const printIso = datePartsToIso(msg?.["published-print"]?.["date-parts"]) || datePartsToIso(msg?.published?.["date-parts"]);
 
@@ -113,6 +120,6 @@ export async function fetchOnlineTimelineDates(
     return out;
   }
   catch {
-    return {};
+    return { unavailable: true };
   }
 }

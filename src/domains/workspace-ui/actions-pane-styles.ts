@@ -232,7 +232,7 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
     .metaref-actions-status-card[data-level="info"] .metaref-status-dot { background: #16A34A; }
     .metaref-actions-status-card[data-level="warning"] .metaref-status-dot { background: #D97706; }
     .metaref-actions-status-card[data-level="error"] .metaref-status-dot { background: #DC2626; }
-    .metaref-status-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .metaref-status-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; user-select: text; }
     .metaref-actions-status-card[data-level="warning"] .metaref-status-text,
     .metaref-actions-status-card[data-level="error"] .metaref-status-text { color: var(--accent-orange, #D97706); }
     .metaref-action-chevron { width: 13px; height: 13px; flex: 0 0 13px; display: block; color: var(--fill-secondary); opacity: 0.5; transition: transform 0.15s ease, opacity 0.15s ease; }

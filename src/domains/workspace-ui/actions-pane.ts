@@ -9,7 +9,7 @@ import { isTrashedItem, isWritableItem } from "../../services/transactions/item-
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { getLocaleID, getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
-import { ACTIONS_PANE_OBSERVED_PREFS, createQuickActionChips } from "./actions-pane-chips";
+import { ACTIONS_PANE_OBSERVED_PREFS, clearQuickReports, createQuickActionChips } from "./actions-pane-chips";
 import { clearExpandedDefects, createActionsDrawerElements, readLintDefects, resolvePostActionStatus } from "./actions-pane-drawer";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
 import { interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
@@ -32,7 +32,7 @@ const MAX_STATUS_ENTRIES = 64;
 
 const logger = createLogger("actions-pane");
 const refreshers = new Map<HTMLElement, () => Promise<void>>();
-const activeActions = new Map<number, ActionKind>();
+const activeActions = new Map<number, ActionKind | "quick">();
 const statusMessages = new Map<number, ActionStatus>();
 
 function resolveIdleStatus(item: Zotero.Item, editable: boolean): ActionStatus {
@@ -107,7 +107,6 @@ async function runSidebarAction(kind: ActionKind, item: Zotero.Item): Promise<vo
   const hostZotero = resolveZoteroHost();
   if (hostAddon?.data?.alive === false || activeActions.has(item.id))
     return;
-
   const target = hostZotero?.Items?.get?.(item.id) || item;
   if (!supportsActionsPane(target) || !canEditItem(target)) {
     await refreshActionsPane([item.id]);
@@ -165,11 +164,9 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
     body.replaceChildren();
     return;
   }
-
   const wrap = doc.createElementNS(XHTML_NS, "div");
   wrap.className = "metaref-actions-pane-wrap";
   wrap.setAttribute("data-item-id", String(item.id));
-
   const editable = canEditItem(item);
   const busy = activeActions.has(item.id);
   const disabled = busy || !editable;
@@ -195,7 +192,6 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
       onRun: () => { void runSidebarAction("update", item); },
     }),
   );
-
   const statusInfo = statusMessages.get(item.id) || resolveIdleStatus(item, editable);
   const statusAction = statusInfo.recommendedAction || "check";
   const defects = editable ? (statusInfo.defects ?? readLintDefects(item)) : [];
@@ -218,16 +214,25 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
       await refreshActionsPane([item.id]);
     },
   });
-
   const quickChips = createQuickActionChips(doc, {
     item,
     disabled,
+    tryStart: () => {
+      if (activeActions.has(item.id) || !canEditItem(item) || !supportsActionsPane(item) || resolveAddonHost()?.data?.alive === false)
+        return false;
+      activeActions.set(item.id, "quick");
+      return true;
+    },
     onStatus: (s) => {
-      setStatusMessage(item.id, s);
+      if (activeActions.get(item.id) !== "quick")
+        return;
       if (s.level === "running")
         void refreshActionsPane([item.id]);
     },
-    onFinished: () => { void refreshActionsPane([item.id]); },
+    onFinished: () => {
+      activeActions.delete(item.id);
+      void refreshActionsPane([item.id]);
+    },
   });
   wrap.append(grid, statusCard, ...drawerElements, ...(quickChips ? [quickChips] : []));
   body.replaceChildren(wrap);
@@ -243,7 +248,6 @@ export function registerActionsPane() {
     return;
 
   ensureActionsPaneSidenavOrder(hostZotero, hostAddon.data.config.addonID);
-
   const baseURI = typeof rootURI === "string" ? rootURI : "";
   const icon = `${baseURI}content/icons/metaref-actions.svg`;
   const headingL10nID = getLocaleID("actions-pane-heading") || "metaref-actions-pane-heading";
@@ -341,6 +345,7 @@ export function unregisterActionsPane() {
   sectionID = undefined;
   refreshers.clear();
   activeActions.clear();
+  clearQuickReports();
   statusMessages.clear();
   const hostZotero = resolveZoteroHost() as typeof Zotero | undefined;
   cleanupResourcesSync([

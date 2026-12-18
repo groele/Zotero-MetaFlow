@@ -46,6 +46,7 @@ pref("menu.tool-audit-attachment-hygiene", true);
 pref("menu.tool-replace-published-pdf", true);
 pref("menu.tool-download-supplementary", true);
 pref("timeline.showInPane", true);
+pref("timeline.showStats", true);
 pref("timeline.showColumn", false);
 pref("timeline.autoExtractOnAdded", false);
 pref("timeline.onlineEnrichment", true);

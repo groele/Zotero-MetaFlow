@@ -35,8 +35,9 @@ export async function renderCardCanvas(doc: Document, data: JournalCardData): Pr
       { title: getString("journal-indexing-heading" as any), rows: [
         ...data.sciRanking ? [{ label: getString(data.sciRanking.labelID as any), value: data.sciRanking.value }] : [],
         ...data.rows,
-        ...data.matchBases.map(value => ({ label: getString("journal-share-basis" as any), value })),
+        ...data.matchBases.map(value => ({ label: getString("journal-share-basis" as any), value: value.replace(/^(?:匹配依据|Match basis)\s*[·:：]\s*/i, "") })),
       ] },
+      { title: getString("timeline-pane-heading" as any), rows: data.timeline ?? [] },
     ].filter(group => group.rows.length);
     ctx.font = `14px ${font}`;
     const columns = groups.map(group => ({ ...group, rows: group.rows.map(row => ({

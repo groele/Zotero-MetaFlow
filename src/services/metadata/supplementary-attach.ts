@@ -224,7 +224,11 @@ export async function downloadAndAttachVerifiedFile(
     if (req.referrer)
       headers.Referer = req.referrer;
 
-    const dl = await downloadBytesWithSizeCap(req.url, maxBytes, headers, signal);
+    const fileID = /^https:\/\/(?:ndownloader\.figshare\.com\/files|(?:acs\.)?figshare\.com\/ndownloader\/files)\/(\d+)\/?$/i.exec(req.url)?.[1];
+    let dl = await downloadBytesWithSizeCap(req.url, maxBytes, headers, signal);
+    if (fileID && !signal?.aborted && (!dl.ok || looksLikeHtmlErrorPage(dl.bytes, dl.contentType, req.filename))) {
+      dl = await downloadBytesWithSizeCap(`https://api.figshare.com/v2/file/download/${fileID}`, maxBytes, {}, signal);
+    }
     if (!dl.ok)
       return dl;
     if (looksLikeHtmlErrorPage(dl.bytes, dl.contentType, req.filename))

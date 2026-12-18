@@ -1,0 +1,58 @@
+import type { StoredTimelineEntry } from "./store";
+import { describe, expect, it } from "vitest";
+import { dashboardData, summarize } from "./dashboard-data";
+import { buildTimelineAuditCSV } from "./stats";
+
+function fixture(key: string, received: string, accepted: string, journal = "ACS Nano"): StoredTimelineEntry {
+  return {
+    libraryID: 1,
+    key,
+    itemKey: key,
+    journalTitle: journal,
+    itemType: "journalArticle",
+    doi: `10.1234/${key}`,
+    manual: { received, accepted, published: "2025-01-01", updatedAt: 1 },
+  };
+}
+
+describe("publication statistics tab", () => {
+  it("scopes by library and journal, normalizes DOI and prefers the usable duplicate", () => {
+    const valid = fixture("a", "2024-01-01", "2024-01-31");
+    const data = dashboardData([
+      { ...fixture("b", "", ""), doi: "https://doi.org/10.1234/A" },
+      valid,
+      { ...valid, libraryID: 2 },
+      fixture("c", "2024-01-01", "2024-01-01", "ACS  NANO"),
+      fixture("d", "2024-01-01", "", "Nature"),
+    ], 1, "acs nano", "2025", true);
+    expect(data.records).toBe(4);
+    expect(data.unique).toBe(3);
+    expect(data.cycle).toMatchObject({ n: 2, median: 15, min: 0, max: 30, average: 15, q1: 7.5, q3: 22.5 });
+    expect(data.comparison).toHaveLength(2);
+    expect(data.overall).toMatchObject({ total: 3, n: 2, median: 15 });
+    expect(data.years).toEqual(["2025"]);
+    expect(data.distribution[0].count).toBe(2);
+  });
+
+  it("keeps missing and inverted dates outside valid counts, even when zero valid samples remain", () => {
+    const data = dashboardData([fixture("b", "2024-01-01", ""), fixture("c", "2024-05-01", "2024-04-01")], 1);
+    expect(data.missing).toBe(1);
+    expect(data.invalid).toBe(1);
+    expect(data.cycle.median).toBeNull();
+    expect(summarize([null, -1, 0]).n).toBe(1);
+    expect(buildTimelineAuditCSV(data.rows.map(r => r.entry))).toContain("inverted-order");
+  });
+
+  it("supports recent multi-year range filters alongside single-year selection", () => {
+    const items = [
+      fixture("y2026", "2026-01-01", "2026-01-31"),
+      fixture("y2025", "2025-01-01", "2025-02-20"),
+      fixture("y2023", "2023-01-01", "2023-04-01"),
+      fixture("y2020", "2020-01-01", "2020-05-01"),
+    ];
+    expect(dashboardData(items, 1, "", "recent:1").rows).toHaveLength(1);
+    expect(dashboardData(items, 1, "", "recent:2").rows).toHaveLength(2);
+    expect(dashboardData(items, 1, "", "recent:5").rows).toHaveLength(3);
+    expect(dashboardData(items, 1, "", "2023").rows).toHaveLength(1);
+  });
+});

@@ -42,18 +42,34 @@ function isWritable(item: Zotero.Item): boolean {
     && (typeof item.isEditable !== "function" || item.isEditable());
 }
 
-export async function runAttachmentRoleGovernance(
+export interface AuditRow {
+  id: number;
+  filename: string;
+  title: string;
+  role: string;
+  linked: boolean;
+  duplicateOf?: number;
+  digest?: string;
+  changes: AuditChange[];
+}
+
+export interface AuditChange {
+  kind: "rename" | "title" | "tags" | "parent" | "trash";
+  values: string[];
+}
+
+export async function planAttachmentRoles(
   item: Zotero.Item,
   candidates: readonly AttachmentAuditCandidate[],
   attachmentItems: ReadonlyMap<number, Zotero.Item>,
-  trashedIds: ReadonlySet<number>,
+  rows: Map<number, AuditRow>,
   config: AttachmentHygieneRoleConfig,
   signal?: AbortSignal,
-): Promise<{ processed: number; renamed: number; titled: number; tagged: number; parentDirty: boolean }> {
+): Promise<void> {
   const parentMeta = extractParentItemMetadata(item);
-  const liveCandidates = candidates.filter(c => c.linkMode !== 3 && c.exists && !trashedIds.has(c.id));
+  const liveCandidates = candidates.filter(c => c.linkMode !== 3 && c.exists);
   if (liveCandidates.length === 0)
-    return { processed: 0, renamed: 0, titled: 0, tagged: 0, parentDirty: false };
+    return;
 
   const preliminary: Array<{
     cand: AttachmentAuditCandidate;
@@ -78,12 +94,6 @@ export async function runAttachmentRoleGovernance(
   let mainIndex = 0;
   let supplementIndex = 0;
   let snapshotIndex = 0;
-  let processed = 0;
-  let renamed = 0;
-  let titled = 0;
-  let tagged = 0;
-  let parentDirty = false;
-
   for (const entry of preliminary) {
     signal?.throwIfAborted();
     if (!isWritable(item) || !isWritable(entry.att))
@@ -101,7 +111,8 @@ export async function runAttachmentRoleGovernance(
     if (classification.role === "other")
       continue;
 
-    processed++;
+    const row = rows.get(entry.cand.id)!;
+    row.role = classification.role;
     let roleIndex = 1;
     if (classification.role === "main_pdf")
       roleIndex = ++mainIndex;
@@ -110,82 +121,24 @@ export async function runAttachmentRoleGovernance(
     else if (classification.role === "snapshot")
       roleIndex = ++snapshotIndex;
 
-    let attDirty = false;
-
-    if (config.renameFiles && typeof (entry.att as any).renameAttachmentFile === "function") {
-      const nextFilename = formatHygieneFilename(
-        parentMeta,
-        classification.role,
-        roleIndex,
-        config.filenameTemplate,
-        entry.filename,
-      );
-      if (nextFilename && nextFilename !== entry.filename) {
-        try {
-          const ok = await (entry.att as any).renameAttachmentFile(nextFilename);
-          signal?.throwIfAborted();
-          if (ok) {
-            renamed++;
-            attDirty = true;
-          }
-        }
-        catch {
-          // Ignore file-system rename errors for individual attachments
-        }
-      }
+    if (config.renameFiles && !row.linked && typeof entry.att.renameAttachmentFile === "function") {
+      const name = formatHygieneFilename(parentMeta, classification.role, roleIndex, config.filenameTemplate, entry.filename);
+      if (name && name !== entry.filename)
+        row.changes.push({ kind: "rename", values: [name] });
     }
-
-    if (config.syncTitlePrefix && typeof entry.att.setField === "function") {
-      const currentTitle = String(entry.att.getField?.("title") || "");
-      const nextTitle = formatHygieneAttachmentTitle(
-        currentTitle,
-        parentMeta.title || "",
-        classification.role,
-        roleIndex,
-        {
-          mainLabel: config.mainLabel,
-          supplementLabel: config.supplementLabel,
-          snapshotLabel: config.snapshotLabel,
-        },
-      );
-      if (nextTitle && nextTitle !== currentTitle) {
-        entry.att.setField("title", nextTitle);
-        titled++;
-        attDirty = true;
-      }
+    if (config.syncTitlePrefix) {
+      const title = formatHygieneAttachmentTitle(row.title, parentMeta.title || "", classification.role, roleIndex, config);
+      if (title && title !== row.title)
+        row.changes.push({ kind: "title", values: [title] });
     }
-
-    const formatTag = detectAttachmentFormatTag(entry.filename, entry.cand.contentType);
-    const tags = resolveHygieneTags(classification.role, formatTag, config);
-    if (tags.length > 0) {
-      let addedHere = false;
-      if (config.tagTarget === "attachment" || config.tagTarget === "both") {
-        for (const tag of tags) {
-          if (!entry.att.hasTag?.(tag)) {
-            entry.att.addTag?.(tag);
-            attDirty = true;
-            addedHere = true;
-          }
-        }
-      }
-      if (config.tagTarget === "parent" || config.tagTarget === "both") {
-        for (const tag of tags) {
-          if (!item.hasTag?.(tag)) {
-            item.addTag?.(tag);
-            parentDirty = true;
-            addedHere = true;
-          }
-        }
-      }
-      if (addedHere)
-        tagged++;
-    }
-
-    if (attDirty && typeof entry.att.saveTx === "function") {
-      await entry.att.saveTx({ skipSelect: true });
-      signal?.throwIfAborted();
+    const tags = resolveHygieneTags(classification.role, detectAttachmentFormatTag(entry.filename, entry.cand.contentType), config);
+    for (const kind of ["tags", "parent"] as const) {
+      if (config.tagTarget !== "both" && config.tagTarget !== (kind === "parent" ? "parent" : "attachment"))
+        continue;
+      const target = kind === "parent" ? item : entry.att;
+      const values = tags.filter(tag => !target.hasTag?.(tag));
+      if (values.length)
+        row.changes.push({ kind, values });
     }
   }
-
-  return { processed, renamed, titled, tagged, parentDirty };
 }

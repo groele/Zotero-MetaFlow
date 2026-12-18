@@ -52,6 +52,7 @@ declare namespace _ZoteroTypes {
       "menu.tool-replace-published-pdf": boolean;
       "menu.tool-download-supplementary": boolean;
       "timeline.showInPane": boolean;
+      "timeline.showStats": boolean;
       "timeline.showColumn": boolean;
       "timeline.autoExtractOnAdded": boolean;
       "timeline.onlineEnrichment": boolean;

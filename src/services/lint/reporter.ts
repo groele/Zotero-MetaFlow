@@ -20,6 +20,7 @@ export interface FieldChange {
 }
 
 export interface ReportInfo {
+  audit?: import("../duplicates/attachment-hygiene-runner").AuditRow[];
   code?: string;
   level?: "info" | "warning" | "error";
   label?: string;

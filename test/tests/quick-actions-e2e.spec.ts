@@ -45,6 +45,7 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
 
   before(function () {
     setTestPref("lint.onAdded", false);
+    setTestPref("timeline.onlineEnrichment", false);
     setTestPref("workflow.showActionsPane", true);
     setTestPref("workflow.actionsPane.showQuickChips", true);
     setTestPref("workflow.actionsPane.chip.supplementary", true);
@@ -53,6 +54,7 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     setTestPref("subsystem.enrichment", true);
     setTestPref("subsystem.timeline", true);
     setTestPref("subsystem.duplicates", true);
+    setTestPref("duplicates.hygiene.classifyRoles.mainLabel", "Main");
     setTestPref("duplicates.hygiene.classifyRoles", true);
     setTestPref("duplicates.hygiene.classifyRoles.syncTitlePrefix", true);
     setTestPref("duplicates.hygiene.classifyRoles.renameFiles", true);
@@ -61,7 +63,7 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
   });
 
   after(async function () {
-    for (const item of created)
+    for (const item of created.reverse())
       await item.eraseTx();
     for (const [full, val] of savedPrefs.entries()) {
       if (val === undefined)
@@ -105,21 +107,47 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     const body = section.querySelector("[data-type='body']") as HTMLElement;
 
     const getChip = (ruleId: string) => body.querySelector<HTMLButtonElement>(`.metaref-quick-chip[data-rule-id="${ruleId}"]`);
-    const getStatusText = () => body.querySelector<HTMLElement>("[data-actions-status='true']")?.textContent?.trim() || "";
+    const getStatusText = () => body.querySelector<HTMLElement>(".metaref-chip-report[open] [role=status]")?.textContent?.trim() || "";
 
     assert.isNotNull(getChip("tool-download-supplementary"), "SI chip visible");
     assert.isNotNull(getChip("tool-extract-publication-timeline"), "Timeline chip visible");
     assert.isNotNull(getChip("tool-audit-attachment-hygiene"), "Hygiene chip visible");
 
+    const waitForReady = async () => {
+      for (let i = 0; i < 200; i++) {
+        if (getChip("tool-download-supplementary")?.disabled === false && !body.querySelector("[data-level=running]"))
+          return;
+        await Zotero.Promise.delay(50);
+      }
+      assert.fail(getStatusText());
+    };
+
     // 1. Click Attachment Audit chip -> verifies title prefix, disk rename, tag, and status update
+    const originalName = mainAtt.attachmentFilename;
     getChip("tool-audit-attachment-hygiene")!.click();
+    await Zotero.Promise.delay(150);
+    await waitForReady();
+    assert.equal(mainAtt.attachmentFilename, originalName);
+    assert.equal(mainAtt.getField("title"), "已提交版本");
+    const choices = body.querySelectorAll<HTMLInputElement>(".mf-choice input");
+    assert.isAtLeast(choices.length, 3, getStatusText());
+    for (const box of choices) {
+      assert.isFalse(box.checked);
+      box.click();
+    }
+    body.querySelector<HTMLButtonElement>(".mf-apply")!.click();
     for (let i = 0; i < 120; i++) {
       const refreshed = await Zotero.Items.getAsync(mainAtt.id);
+      if (!refreshed)
+        throw new Error("Fixture item missing");
       if (String(refreshed.getField("title") || "").startsWith("["))
         break;
       await Zotero.Promise.delay(50);
     }
+    await waitForReady();
     const auditedAtt = await Zotero.Items.getAsync(mainAtt.id);
+    if (!auditedAtt)
+      throw new Error("Fixture item missing");
     assert.include(String(auditedAtt.getField("title")), "Ferroelectric switching in bilayer WSe2");
     assert.include(String((auditedAtt as any).attachmentFilename || ""), "Main.pdf", "local PDF file renamed on disk");
     assert.isAbove(auditedAtt.getTags().length, 0, "attachment role tag added");
@@ -135,9 +163,20 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
         break;
       await Zotero.Promise.delay(50);
     }
+    await waitForReady();
     const timelineEntry = plugin.api.timeline.getEntry(item.libraryID, item.key);
     assert.isDefined(timelineEntry, "timeline record persisted");
-    assert.isNotEmpty(getStatusText(), "status card displays timeline feedback");
+    assert.include(getStatusText(), "2024-01-10");
+    assert.include(getStatusText(), "2024-03-20");
+    const journal = win.document.querySelector<HTMLElement>(`[data-card-item-id='${item.id}']`);
+    const history = journal?.querySelector<HTMLDetailsElement>("details[data-metaflow-timeline-card=true]");
+    assert.isOk(history, "current journal timeline mounted even after template reuse");
+    assert.isFalse(history!.open);
+    history!.querySelector("summary")!.click();
+    assert.isTrue(history!.open);
+    assert.include(history!.querySelector(".mf-events")!.textContent || "", "2024-03-20");
+    history!.querySelector("summary")!.click();
+    assert.isFalse(history!.open);
 
     // 3. Click Supplementary Material chip (using addon HTTP transport hook for deterministic offline E2E)
     const siPdfBytes = makeMinimalPdfWithText("Supplementary Information Figure S1");
@@ -170,14 +209,26 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
       getChip("tool-download-supplementary")!.click();
       for (let i = 0; i < 160; i++) {
         const refreshedItem = await Zotero.Items.getAsync(item.id);
+        if (!refreshedItem)
+          throw new Error("Fixture item missing");
         if (refreshedItem.getAttachments().length > beforeAttCount)
           break;
         await Zotero.Promise.delay(50);
       }
+      await waitForReady();
       const afterItem = await Zotero.Items.getAsync(item.id);
+      if (!afterItem)
+        throw new Error("Fixture item missing");
       const siStatus = getStatusText();
       assert.isAbove(afterItem.getAttachments().length, beforeAttCount, `SI PDF downloaded and attached to item (status: ${siStatus})`);
       assert.isNotEmpty(siStatus, "status card displays SI download feedback");
+      assert.lengthOf(body.querySelectorAll(".metaref-chip-report"), 3);
+      assert.isNotNull(body.querySelector("[data-report-id=tool-extract-publication-timeline]"));
+      getChip("tool-download-supplementary")!.click();
+      await Zotero.Promise.delay(100);
+      await waitForReady();
+      assert.equal(item.getAttachments().length, beforeAttCount + 1, getStatusText());
+      assert.match(getStatusText(), /already present|已有/);
     }
     finally {
       restoreHttp?.();

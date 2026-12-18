@@ -267,8 +267,9 @@ export async function discoverSupplementaryWithDiagnostics(input: {
     }
   }
 
-  // Layer 4: Publisher HTML discovery (runs whenever allowPublisherScrape is enabled).
-  if (input.allowPublisherScrape && !signal?.aborted) {
+  // Avoid a redundant publisher request when ACS supplied a matching public deposit.
+  const acsFound = /^10\.1021\//.test(cleanDoi || "") && allFound.some(c => c.source === "figshare" && c.kind === "supplementary");
+  if (!acsFound && input.allowPublisherScrape && !signal?.aborted) {
     const candidateUrls: string[] = [];
     for (const u of [input.landingUrl, crossrefPublisherUrl, cleanDoi ? `https://doi.org/${encodeURI(cleanDoi)}` : undefined]) {
       if (u && isSafeHttpUrl(u) && !candidateUrls.includes(u))
