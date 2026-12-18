@@ -162,7 +162,7 @@ export function renderAuditSection(
     let offset = 0;
     const more = () => {
       for (const row of matched.slice(offset, offset + 50)) {
-        const itemWrap = add(list, "div", "sample-item");
+        const itemWrap = add(list, "div", row.invalid ? "sample-item is-invalid" : "sample-item");
         const line = add(itemWrap, "div", "sample");
 
         const idCol = add(line, "div", "sample-main");
@@ -185,8 +185,28 @@ export function renderAuditSection(
           const reasonKey = row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.includes("crossref-date-conflict") ? "reason-conflict" : "reason-review";
           badge.title = t(reasonKey);
         }
+        if (row.invalid && !timelineReadOnly() && row.view.received?.date && row.view.accepted?.date && !row.view.metrics.hasDateInversion) {
+          const okBtn = button(rightCol, "confirm", async () => {
+            setManualTimelineOverride(libraryID, row.entry.itemKey, {
+              received: row.view.received?.date || "",
+              revisions: row.view.revisions.map(r => r.date || "").filter(Boolean),
+              accepted: row.view.accepted?.date || "",
+              online: row.view.online?.date || "",
+              published: row.view.published?.date || "",
+            });
+            await flushTimelineStore();
+            const item = Zotero.Items.getByLibraryAndKey?.(libraryID, row.entry.itemKey);
+            if (item && !item.deleted) {
+              await redrawItemValues([item.id]);
+              await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([item.id]);
+            }
+            await onUpdated?.();
+          });
+          okBtn.classList.add("mini-btn", "is-primary");
+        }
         const evBtn = add(rightCol, "button", "mini-btn", t("inspect"));
         evBtn.type = "button";
+        evBtn.setAttribute("aria-expanded", "false");
         const locBtn = add(rightCol, "button", "mini-btn is-primary", t("locateItem"));
         locBtn.type = "button";
 
@@ -195,8 +215,10 @@ export function renderAuditSection(
           if (drawer) {
             drawer.remove();
             drawer = null;
+            evBtn.setAttribute("aria-expanded", "false");
             return;
           }
+          evBtn.setAttribute("aria-expanded", "true");
           drawer = add(itemWrap, "div", "evidence-drawer");
           if (row.invalid) {
             const reasonKey = row.reason === "inverted-order"
@@ -259,7 +281,16 @@ export function renderAuditSection(
               }
               await onUpdated?.();
             };
-            button(bar, "save", () => applyManual(false)).classList.add("mini-btn", "is-primary");
+            const saveBtn = button(bar, "save", () => applyManual(false));
+            saveBtn.classList.add("mini-btn", "is-primary");
+            for (const inp of inputs) {
+              inp.addEventListener("keydown", (e: Event) => {
+                if ((e as KeyboardEvent).key === "Enter") {
+                  e.preventDefault();
+                  saveBtn.click();
+                }
+              });
+            }
             if (row.view.hasManualOverride)
               button(bar, "undo", () => applyManual(true)).classList.add("mini-btn");
           }

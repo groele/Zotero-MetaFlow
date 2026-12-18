@@ -1,3 +1,4 @@
+import { resolveAddonHost } from "../../kernel/host-globals";
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
@@ -13,16 +14,23 @@ export function bindStatisticsTab(win: Window) {
   let timer: number | undefined;
   let attempts = 0;
   const allowed = () => isSubsystemEnabled("timeline") && getPref("timeline.showStats" as any, true) !== false;
-  function open() {
+  function open(target?: { libraryID: number; journal: string }) {
     if (!allowed())
       return;
     const pane = win.ZoteroPane;
     const item = pane.getSelectedItems()?.[0];
     const parent = item?.parentItem || item;
-    const library = parent?.libraryID || selectedLibraryIDs(pane)[0] || Zotero.Libraries.userLibraryID;
-    const journal = parent?.itemType === "journalArticle" ? String(parent.getField("publicationTitle") || "") : "";
+    const library = target?.libraryID ?? parent?.libraryID ?? selectedLibraryIDs(pane)[0] ?? Zotero.Libraries.userLibraryID;
+    const journal = target ? target.journal : (parent?.itemType === "journalArticle" ? String(parent.getField("publicationTitle") || "") : "");
     if (current?.container.isConnected) {
       tabs.select(current.id);
+      if (target) {
+        const host = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
+        host.id = "metaflow-statistics-page";
+        host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
+        current.container.replaceChildren(host);
+        mountDashboard(host, win, library, journal);
+      }
       return;
     }
     const tab = tabs.add({
@@ -71,14 +79,20 @@ export function bindStatisticsTab(win: Window) {
     btn.setAttribute("aria-label", t("panel"));
     btn.setAttribute("image", `${rootURI}content/icons/timeline-statistics.svg`);
     btn.style.cssText = "cursor:pointer;min-width:28px;width:28px;height:28px;padding:4px;margin-inline:2px";
-    btn.addEventListener("command", open);
+    btn.addEventListener("command", () => open());
     const before = [...bar.children].find(el => el.localName === "toolbarspring" || (el.localName === "spacer" && Number(el.getAttribute("flex")) > 0) || el.id.startsWith("zotero-tb-search") || el.classList.contains("search-box"));
     bar.insertBefore(btn, before || null);
     button = btn;
   }
   const stop = observeHostPrefs(["timeline.showStats", "subsystem.timeline"], sync);
+  const stopBus = resolveAddonHost()?.kernel?.bus?.on("timeline:open-stats", (payload: { libraryID: number; journal: string; window?: Window }) => {
+    if (payload.window && payload.window !== win)
+      return;
+    open({ libraryID: payload.libraryID, journal: payload.journal });
+  });
   sync();
   return () => {
+    stopBus?.();
     stop();
     remove();
   };

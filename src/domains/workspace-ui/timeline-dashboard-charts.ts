@@ -238,11 +238,17 @@ export function renderRevisionAndSources(
   parent: HTMLElement,
   rounds: readonly { rounds: string; count: number; median: number | null }[],
   sources: readonly { key: string; count: number }[],
+  onSelectRound?: (rounds: string) => void,
 ) {
   const maxCount = Math.max(1, ...rounds.map(r => r.count));
   const list = add(parent, "div", "rev-list");
   for (const r of rounds) {
-    const row = add(list, "div", "line");
+    const clickable = Boolean(onSelectRound && r.count > 0);
+    const row = add(list, clickable ? "button" : "div", clickable ? "line rev-btn" : "line");
+    if (clickable) {
+      (row as HTMLButtonElement).type = "button";
+      row.onclick = () => onSelectRound?.(r.rounds);
+    }
     add(row, "span", "", `${r.rounds} ${t("roundUnit")}`);
     add(add(row, "div", "track"), "div", "bar").style.width = `${Math.round((r.count / maxCount) * 100)}%`;
     const val = add(row, "strong", "", String(r.count));
@@ -275,44 +281,69 @@ export function renderJournalCompare(
   selectedKey: string,
   onPick: (key: string) => void,
 ) {
-  const valid = items
-    .filter(g => g.n > 0 && g.median !== null)
-    .sort((a, b) => (a.median ?? Infinity) - (b.median ?? Infinity) || b.n - a.n);
+  const valid = items.filter(g => g.n > 0 && g.median !== null);
   if (!valid.length) {
     add(parent, "div", "empty-state", t("none"));
     return;
   }
+  type CmpSort = "name" | "median" | "firstMedian" | "totalMedian";
+  let sortBy: CmpSort = "median";
+  let asc = true;
   const scaleMax = Math.max(1, ...valid.map(g => g.q3 ?? g.median ?? 0));
   const head = add(parent, "div", "cmp-head");
-  add(head, "span", "", t("sort-name"));
+  const sortBtns = new Map<CmpSort, HTMLButtonElement>();
+  const addSortCol = (key: CmpSort, labelKey: string, tipKey?: string) => {
+    const b = add(head, "button", "cmp-sort", t(labelKey));
+    b.type = "button";
+    if (tipKey) b.title = t(tipKey);
+    b.onclick = () => { asc = sortBy === key ? !asc : true; sortBy = key; drawRows(); };
+    sortBtns.set(key, b);
+  };
+  addSortCol("name", "sort-name");
   add(head, "span", "", `${t("quartiles")} · ${t("median")}`);
-  add(head, "span", "", t("median"));
-  add(head, "span", "", t("compactFirst")).title=t("first");
-  add(head, "span", "", t("compactTotal")).title=t("total");
-
+  addSortCol("median", "median");
+  addSortCol("firstMedian", "compactFirst", "first");
+  addSortCol("totalMedian", "compactTotal", "total");
   const list = add(parent, "div", "cmp-list");
-  for (const g of valid) {
-    const title = g.name === "?" ? t("unknown") : names.get(g.name) || g.name;
-    const row = add(list, "button", g.name === selectedKey ? "cmp-row is-active" : "cmp-row");
-    row.type = "button";
-    row.onclick = () => onPick(g.name);
-    const nameWrap = add(row, "span", "cmp-name");
-    add(nameWrap, "strong", "", title);
-    add(nameWrap, "span", "n-meta", `n=${g.n}/${g.total}`);
-
-    const track = add(row, "span", "cmp-track");
-    const q1 = ((g.q1 ?? g.median!) / scaleMax) * 100;
-    const q3 = ((g.q3 ?? g.median!) / scaleMax) * 100;
-    const med = (g.median! / scaleMax) * 100;
-    const band = add(track, "span", "cmp-band");
-    band.style.left = `${Math.max(0, q1)}%`;
-    band.style.width = `${Math.max(2, q3 - q1)}%`;
-    const dot = add(track, "span", "cmp-dot");
-    dot.style.left = `${Math.max(0, Math.min(100, med))}%`;
-    track.title = `Q1 ${g.q1 ?? "—"} · Med ${g.median} · Q3 ${g.q3 ?? "—"} ${t("unit")}`;
-
-    add(row, "span", "cmp-num is-accent", `${g.median} ${t("unit")}`);
-    add(row, "span", "cmp-num", g.firstMedian === null ? "—" : `${g.firstMedian} ${t("unit")}`);
-    add(row, "span", "cmp-num", g.totalMedian === null ? "—" : `${g.totalMedian} ${t("unit")}`);
-  }
+  const drawRows = () => {
+    for (const [k, b] of sortBtns)
+      b.dataset.direction = sortBy === k ? (asc ? " ↑" : " ↓") : "";
+    const ordered = [...valid].sort((a, b) => {
+      if (sortBy === "name") {
+        const an = a.name === "?" ? t("unknown") : names.get(a.name) || a.name;
+        const bn = b.name === "?" ? t("unknown") : names.get(b.name) || b.name;
+        return asc ? an.localeCompare(bn) : bn.localeCompare(an);
+      }
+      const av = a[sortBy];
+      const bv = b[sortBy];
+      if (av === null && bv === null) return 0;
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return (asc ? av - bv : bv - av) || b.n - a.n;
+    });
+    list.replaceChildren();
+    for (const g of ordered) {
+      const title = g.name === "?" ? t("unknown") : names.get(g.name) || g.name;
+      const row = add(list, "button", g.name === selectedKey ? "cmp-row is-active" : "cmp-row");
+      row.type = "button";
+      row.onclick = () => onPick(g.name);
+      const nameWrap = add(row, "span", "cmp-name");
+      add(nameWrap, "strong", "", title);
+      add(nameWrap, "span", "n-meta", `n=${g.n}/${g.total}`);
+      const track = add(row, "span", "cmp-track");
+      const q1 = ((g.q1 ?? g.median!) / scaleMax) * 100;
+      const q3 = ((g.q3 ?? g.median!) / scaleMax) * 100;
+      const med = (g.median! / scaleMax) * 100;
+      const band = add(track, "span", "cmp-band");
+      band.style.left = `${Math.max(0, q1)}%`;
+      band.style.width = `${Math.max(2, q3 - q1)}%`;
+      const dot = add(track, "span", "cmp-dot");
+      dot.style.left = `${Math.max(0, Math.min(100, med))}%`;
+      track.title = `Q1 ${g.q1 ?? "—"} · Med ${g.median} · Q3 ${g.q3 ?? "—"} ${t("unit")}`;
+      add(row, "span", "cmp-num is-accent", `${g.median} ${t("unit")}`);
+      add(row, "span", "cmp-num", g.firstMedian === null ? "—" : `${g.firstMedian} ${t("unit")}`);
+      add(row, "span", "cmp-num", g.totalMedian === null ? "—" : `${g.totalMedian} ${t("unit")}`);
+    }
+  };
+  drawRows();
 }

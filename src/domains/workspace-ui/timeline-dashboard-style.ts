@@ -63,7 +63,12 @@ export const dashboardStyle = `
 main{max-width:1680px;margin:auto;padding:0 22px 34px;font-variant-numeric:tabular-nums}
 header,.filters,.tools,.line,.card-head,.audit-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header,.line,.card-head{justify-content:space-between}
-header{min-height:58px;padding:10px 0;gap:12px;border-bottom:1px solid var(--rule)}
+header{
+  position:sticky;top:0;z-index:30;min-height:58px;padding:10px 0;gap:12px;
+  border-bottom:1px solid var(--rule);
+  background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(10px);
+}
 .identity{display:flex;flex-direction:row;align-items:center;gap:9px}
 .identity h1{font-size:17px;line-height:1.25;margin:0;font-weight:720;letter-spacing:-.01em}
 .mark{display:grid;place-items:center;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-hover));width:27px;height:27px;color:#fff;box-shadow:0 2px 6px color-mix(in srgb,var(--accent) 32%,transparent)}
@@ -101,6 +106,7 @@ button:disabled{opacity:.48;cursor:default;pointer-events:none}
 .tools button,.exports summary{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:580;padding:6px 10px;border-radius:7px;white-space:nowrap}
 .tools button{border-color:transparent;background:none;color:var(--muted)}
 .tools button:hover{background:var(--surface-2);border-color:transparent;color:var(--text)}
+.tools button.is-copied{color:var(--ok);background:var(--ok-soft)}
 .exports{position:relative;z-index:20}
 .exports summary{
   background:var(--accent);color:#fff;border:1px solid transparent;cursor:pointer;list-style:none;
@@ -142,10 +148,10 @@ button:disabled{opacity:.48;cursor:default;pointer-events:none}
 .card-head{margin-bottom:13px}
 .card-head-left{display:flex;align-items:center;gap:8px;min-width:0}
 
-.kpi{display:grid;grid-template-columns:1.35fr 1fr 1.05fr 1fr;gap:0;padding:15px 0;order:-6}
-.metric{position:relative;padding:2px 18px;display:flex;flex-direction:column;justify-content:center;gap:5px;border-left:1px solid var(--rule)}
-.metric:first-child{border-left:0}
-.metric:first-child::before{content:"";position:absolute;left:0;top:4px;bottom:4px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.kpi{display:grid;grid-template-columns:1.35fr 1fr 1.05fr 1fr;gap:0;padding:0;overflow:hidden;order:-6}
+.metric{position:relative;padding:15px 18px;display:flex;flex-direction:column;justify-content:center;gap:5px;border-left:1px solid var(--rule)}
+.metric:first-child{border-left:0;background:linear-gradient(95deg,color-mix(in srgb,var(--tint) 70%,transparent),transparent 78%)}
+.metric:first-child::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
 .metric-val{white-space:nowrap;display:flex;align-items:baseline;gap:5px}
 .metric-val b{font-size:24px;line-height:1.15;font-weight:720;letter-spacing:-.025em}
 .metric:first-child .metric-val b{color:var(--accent)}
@@ -160,8 +166,12 @@ button:disabled{opacity:.48;cursor:default;pointer-events:none}
   background:linear-gradient(95deg,var(--tint) 0%,var(--paper) 46%);
   border:1px solid var(--tint-border);border-radius:12px;padding:11px 16px;box-shadow:var(--shadow-sm);
 }
-.forecast-title{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--accent);white-space:nowrap}
-.fc-item{display:flex;flex-direction:column;gap:2px;padding-left:14px;border-left:1px solid var(--tint-border)}
+.forecast-title{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--accent);white-space:nowrap;flex-wrap:wrap}
+.forecast-date{padding:2px 7px;font-size:11.5px;font-weight:600;border-radius:6px;background:var(--paper);border:1px solid var(--tint-border);color:var(--text);cursor:pointer}
+.fc-item{position:relative;display:flex;flex-direction:column;gap:2px;padding-left:16px;border-left:1px solid var(--tint-border)}
+.fc-item::before{content:"";position:absolute;left:-4px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--paper)}
+.fc-item:nth-child(3)::before{background:var(--accent-3)}
+.fc-item:nth-child(4)::before{background:var(--accent-2)}
 .fc-item span{font-size:11px;color:var(--muted)}
 .fc-item strong{font-size:13.5px;font-weight:700;color:var(--text)}
 

@@ -836,6 +836,7 @@ export type FluentMessageId =
   | 'quick-compare'
   | 'quick-compareHint'
   | 'quick-compareNote'
+  | 'quick-confirm'
   | 'quick-conflict'
   | 'quick-copied'
   | 'quick-copy'

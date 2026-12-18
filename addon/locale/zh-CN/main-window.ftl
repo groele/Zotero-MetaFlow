@@ -343,3 +343,4 @@ quick-reason-inverted = 日期顺序倒置，请核对后保存
 quick-reason-doi = PDF 中的 DOI 与条目不符，请核对日期后保存
 quick-reason-conflict = PDF 与在线日期存在差异，请核对后保存
 quick-reason-review = 存在待复核项，请核对日期后保存
+quick-confirm = 确认

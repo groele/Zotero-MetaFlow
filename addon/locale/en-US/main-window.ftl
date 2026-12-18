@@ -343,3 +343,4 @@ quick-reason-inverted = Dates are out of order. Edit and save to verify.
 quick-reason-doi = PDF DOI does not match item. Verify dates and save.
 quick-reason-conflict = PDF and online dates differ. Verify and save.
 quick-reason-review = Review needed. Verify dates and save.
+quick-confirm = Confirm

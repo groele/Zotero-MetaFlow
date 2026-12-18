@@ -4,7 +4,7 @@ import { submissionBars, type Rows } from "./submission-patterns";
 import { analysisStyle } from "./analysis-style";
 import type { StoredTimelineEntry } from "../../services/publication-timeline/store";
 import type { AuditFilter } from "./timeline-dashboard-records";
-import { computeForecast, dashboardData, journalKey, matchesYearFilter } from "../../services/publication-timeline/dashboard-data";
+import { addDaysISO, computeForecast, dashboardData, journalKey, matchesYearFilter } from "../../services/publication-timeline/dashboard-data";
 import { buildTimelineAuditCSV } from "../../services/publication-timeline/stats";
 import { getAllTimelineEntriesSync, loadTimelineStore, timelineReadOnly } from "../../services/publication-timeline/store";
 import { add, button, t } from "../../services/publication-timeline/timeline-view";
@@ -19,6 +19,8 @@ const ICONS = {
   copy: "M5.5 5.5h7v8h-7zM3.5 10.5v-7h7",
   warn: "M8 2.2 14.2 13H1.8L8 2.2ZM8 6.2v3.3M8 11.4h.01",
   calendar: "M3 4.5h10v9H3zM5.5 2.5v3M10.5 2.5v3M3 7.5h10",
+  doc: "M4 2h5.5L13 5.5V14H4zM9.5 2v3.5H13",
+  img: "M2.5 3.5h11v9h-11zM5.5 6.5a.8.8 0 1 0 0 .01M3 11l3-3 2.5 2.5 2-2 2.5 2.5",
 };
 export function mountDashboard(host: HTMLElement, owner: Window, libraryID: number, journal: string) {
   const doc = owner.document;
@@ -34,6 +36,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   let viewMode: ViewMode = "overview";
   let auditFilter: AuditFilter = "all";
   let generation = 0;
+  let forecastDate = "";
   const picks = new Set<string>();
   let filtered:Rows=[];
 
@@ -65,6 +68,8 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     else if (owner.navigator?.clipboard?.writeText)
       await owner.navigator.clipboard.writeText(lines);
     status.textContent = `${t("copied")} · ${title}`;
+    copyBtn.classList.add("is-copied");
+    owner.setTimeout(() => copyBtn.classList.remove("is-copied"), 1500);
   });
   copyBtn.prepend(icon(doc, ICONS.copy));
   const refreshBtn = button(tools, "shortRefresh", refresh);
@@ -90,8 +95,10 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     }
   });
   download.prepend(icon(doc, ICONS.download));
-  button(menu,"report",()=>exportReport(owner,root,currentName.textContent+" · "+axis.selectedOptions[0]?.textContent+" · "+years.selectedOptions[0]?.textContent,viewMode==="compare"?t("pickHint"):insight(model)));
-  const imageBtn=button(menu,"imageSummary",()=>saveSummaryImage(owner,model,currentName.textContent||t("all"),axis.selectedOptions[0].textContent+" · "+years.selectedOptions[0].textContent));
+  const reportBtn = button(menu, "report", () => exportReport(owner, root, `${currentName.textContent} · ${axis.selectedOptions[0]?.textContent} · ${years.selectedOptions[0]?.textContent}`, viewMode === "compare" ? t("pickHint") : insight(model)));
+  reportBtn.prepend(icon(doc, ICONS.doc));
+  const imageBtn = button(menu, "imageSummary", () => saveSummaryImage(owner, model, currentName.textContent || t("all"), `${axis.selectedOptions[0].textContent} · ${years.selectedOptions[0].textContent}`));
+  imageBtn.prepend(icon(doc, ICONS.img));
   const split = add(root, "div", "split");
   const updateList = journalBrowser(split, (key) => {
     subset=undefined;selected = key;
@@ -116,10 +123,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   for (const [mode, key] of [["overview", "tabOverview"], ["compare", "tabCompare"], ["audit", "tabAudit"]] as const) {
     const btn = add(viewTabs, "button", "view-tab", t(key));
     btn.type = "button";
-    btn.onclick = () => {
-      subset=undefined;viewMode = mode;
-      render(false);
-    };
+    btn.onclick = () => { subset = undefined; viewMode = mode; render(false); };
     tabBtns.set(mode, btn);
   }
   const ctxBottom = add(contextBar, "div", "context-bottom");
@@ -135,16 +139,11 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   for (const [val, key] of presetDefs) {
     const btn = add(presets, "button", "year-preset", t(key));
     btn.type = "button";
-    btn.onclick = () => {
-      subset=undefined;years.value = val;
-      render(false);
-    };
+    btn.onclick = () => { subset = undefined; years.value = val; render(false); };
     presetButtons.set(val, btn);
   }
   const body = add(right, "div", "layout");
-  const option = (select: HTMLSelectElement, key: string, text: string) => {
-    add(select, "option", "", text).value = key;
-  };
+  const option = (select: HTMLSelectElement, key: string, text: string) => { add(select, "option", "", text).value = key; };
   option(axis, "received", t("axisReceived"));
   option(axis, "published", t("axisPublished"));
   function card(key: string, wide = false, note = "") {
@@ -241,25 +240,22 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
         add(val, "span", "muted", " / ");
         add(val, "b", "denominator", String(rows.length));
       }
-      if (key === "coverage" && covPct !== null)
-        add(add(block, "div", "kpi-bar"), "div", "kpi-bar-fill").style.width = `${Math.min(100, covPct)}%`;
-      else if (sub)
-        add(block, "span", "metric-sub", sub);
+      if (key === "coverage" && covPct !== null) add(add(block, "div", "kpi-bar"), "div", "kpi-bar-fill").style.width = `${Math.min(100, covPct)}%`;
+      else if (sub) add(block, "span", "metric-sub", sub);
     }
     const stageMap = new Map(model.stages);
-    const forecast = computeForecast(cycle, stageMap.get("first")?.median ?? null, stageMap.get("total")?.median ?? null);
+    const baseDate = forecastDate ? new Date(`${forecastDate}T00:00:00Z`) : new Date();
+    const forecast = computeForecast(cycle, stageMap.get("first")?.median ?? null, stageMap.get("total")?.median ?? null, Number.isFinite(+baseDate) ? baseDate : new Date());
     if (forecast && cycle.n >= 10) {
       const fc = add(body, "div", "wide forecast-bar");
-      add(fc, "div", "forecast-title").append(icon(doc, ICONS.calendar), doc.createTextNode(t("forecast")));
-      const fcRows: ReadonlyArray<[string, string]> = [
-        ["forecastFirst", forecast.firstRevision || "—"],
-        ["forecastAccept", forecast.acceptedFast && forecast.acceptedSlow ? `${forecast.acceptedFast} ~ ${forecast.acceptedSlow}` : forecast.acceptedMedian],
-        ["forecastPub", forecast.published || "—"],
-      ];
-      for (const [k, v] of fcRows) {
+      const fcTitle = add(fc, "div", "forecast-title");
+      fcTitle.append(icon(doc, ICONS.calendar), doc.createTextNode(t("forecast")));
+      const fcInput = add(fcTitle, "input", "forecast-date");
+      fcInput.type = "date"; fcInput.value = forecastDate || addDaysISO(new Date(), 0);
+      fcInput.onchange = () => { forecastDate = fcInput.value; render(false); };
+      for (const [k, v] of [["forecastFirst", forecast.firstRevision || "—"], ["forecastAccept", forecast.acceptedFast && forecast.acceptedSlow ? `${forecast.acceptedFast} ~ ${forecast.acceptedSlow}` : forecast.acceptedMedian], ["forecastPub", forecast.published || "—"]] as const) {
         const item = add(fc, "div", "fc-item");
-        add(item, "span", "", t(k));
-        add(item, "strong", "", v);
+        add(item, "span", "", t(k)); add(item, "strong", "", v);
       }
     }
     const stagesCard = card("stageSummary", false, t("medianN"));
@@ -314,7 +310,10 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       tile.onclick = () => { auditFilter = target; viewMode = "audit"; render(false); host.scrollTo(0, 0); };
     }
     const revCard = card("revisions");
-    renderRevisionAndSources(revCard, model.revisionRounds, model.sources);
+    renderRevisionAndSources(revCard, model.revisionRounds, model.sources, (rounds) => {
+      const matched = rows.filter(r => !r.invalid && (rounds === "3+" ? r.view.revisions.length >= 3 : r.view.revisions.length === Number(rounds)));
+      if (matched.length) drill(matched, `${rounds} ${t("roundUnit")}`);
+    });
     const note=add(body,"details","wide method");
     add(note,"summary","",t("dataNote"));
     add(note,"p","muted",t("scope")+" "+insight(model));
@@ -343,6 +342,13 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       selected = "";
     render(false);
   }
+  root.addEventListener("keydown", (e: Event) => {
+    const ke = e as KeyboardEvent;
+    if (ke.key !== "/" || ke.ctrlKey || ke.metaKey || ke.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName))
+      return;
+    const input = root.querySelector<HTMLInputElement>(viewMode === "audit" ? ".sample-search" : ".find-journal");
+    if (input) { ke.preventDefault(); input.focus(); input.select(); }
+  });
   axis.onchange = () => {subset=undefined;render(true);};
   years.onchange = () => {subset=undefined;render(false);};
   void refresh().catch(() => {
