@@ -57,7 +57,7 @@ export function timeline(body: HTMLElement, heading: HTMLElement, item: Zotero.I
     add(row, "span", "mf-gap", gap === null ? "—" : gap < 0 ? "⚠" : getString("timeline-pane-days" as any, { args: { days: gap } }));
     row.title = event.snippet || t(event.source);
   }
-  if (view.hasCandidateConflict || view.metrics.hasDateInversion || ["needs-review", "doi-mismatch"].includes(view.effectiveStatus))
+  if (view.metrics.hasDateInversion || ["needs-review", "doi-mismatch"].includes(view.effectiveStatus))
     add(body, "div", "mf-note", label("conflict"));
   const evidence = add(body, "details", "mf-evidence");
   add(evidence, "summary", "", t("evidence"));

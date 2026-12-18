@@ -1,5 +1,6 @@
 import type { StoredTimelineEntry } from "./store";
 import { diffCalendarDays } from "./dates";
+import { journalPublishers } from "./publishers";
 import { deduplicateEntries, excluded, quantile } from "./stats";
 import { resolveTimelineView } from "./store";
 
@@ -102,17 +103,18 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
   const years = [...new Set(unique.map(r => r.year))].sort().reverse();
   const numericYears = years.map(Number).filter(Number.isFinite);
   const latestYear = numericYears.length ? Math.max(...numericYears) : null;
-  const byJournal = unique.filter(r => !journal || r.journal === journal);
+  const publisherByJournal = journalPublishers(unique);
+  const byJournal = unique.filter(r => !journal || r.journal === journal || publisherByJournal.get(r.journal) === journal);
   const rows = byJournal.filter(r => matchesYearFilter(r.year, year, latestYear));
   const usable = rows.filter(r => !r.invalid);
-  const months = Array<number>(12).fill(0);
-  const weekdays = Array<number>(7).fill(0);
+  const months = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const weekdays = [0, 0, 0, 0, 0, 0, 0];
   let dated = 0;
   for (const { view } of usable) {
     const iso = view.received?.date;
     if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso))
       continue;
-    const date = new Date(iso + "T00:00:00Z");
+    const date = new Date(`${iso}T00:00:00Z`);
     if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== iso)
       continue;
     months[date.getUTCMonth()]++;
@@ -140,6 +142,18 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
   const journals = new Map(unique.map(r => [r.journal, r.entry.journalTitle?.trim() || "?"]));
   const trends = group(byJournal, "year").sort((a, b) => b.name.localeCompare(a.name));
   const period = unique.filter(r => matchesYearFilter(r.year, year, latestYear));
+  const buckets = new Map<string, typeof period>();
+  for (const row of period) {
+    const key = publisherByJournal.get(row.journal)!;
+    const bucket = buckets.get(key) ?? [];
+    bucket.push(row);
+    buckets.set(key, bucket);
+  }
+  const publisherStats = [...buckets].map(([name, list]) => ({
+    name,
+    total: list.length,
+    ...summarize(list.map(r => r.span)),
+  }));
   const overall = { ...summarize(period.map(r => r.span)), total: period.length };
   const comparison = group(period, "journal")
     .sort((a, b) => b.n - a.n || b.total - a.total || a.name.localeCompare(b.name));
@@ -176,6 +190,8 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
     years,
     latestYear,
     overall,
+    publisherStats,
+    publisherByJournal,
     journals,
     trends,
     period,

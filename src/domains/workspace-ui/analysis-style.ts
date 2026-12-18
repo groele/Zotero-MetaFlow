@@ -189,7 +189,17 @@ export const analysisStyle = `
 .sort-col::after{content:attr(data-direction)}
 .col-count{display:flex;align-items:center;justify-content:end;gap:2px}
 .journal-list{overflow:auto;min-height:0;flex:1;padding:0;position:relative;scrollbar-width:thin}
+.publisher-nav{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.publisher-nav[hidden]{display:none}
 .journal-item{position:relative}
+.journal-item.publisher-row .journal-row{background:color-mix(in srgb,var(--publisher-color) 8%,var(--paper));padding-inline-start:30px}
+.journal-item.publisher-row .journal-name{font-weight:660;border-inline-start:3px solid var(--publisher-color);padding-inline-start:7px}
+.journal-item.publisher-row .journal-row:hover{background:color-mix(in srgb,var(--publisher-color) 15%,var(--paper))}
+.journal-item.publisher-child .journal-row{padding-inline-start:40px}
+.publisher-child .fav{left:13px}
+.publisher-row .publisher-toggle{position:absolute;left:3px;top:50%;transform:translateY(-50%);width:25px;height:29px;padding:0;border:0;background:transparent;color:inherit;font-size:15px}
+.publisher-row .publisher-toggle:hover{background:var(--surface-2)}
+.publisher-nav button:focus-visible,.publisher-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .journal-item+.journal-item::before{position:absolute;content:"";left:25px;right:15px;height:1px;background:var(--rule);opacity:.6;pointer-events:none}
 .journal-item .journal-row{width:100%;min-height:43px;line-height:1.4;background:transparent}
 .journal-item .journal-row:hover{background:var(--surface-2)}

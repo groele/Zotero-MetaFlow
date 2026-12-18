@@ -5,6 +5,9 @@ import { parseTimelineDate } from "./dates";
 
 export interface OnlineTimelineDates {
   unavailable?: boolean;
+  publisher?: string;
+  issn?: string;
+  candidates?: TimelineEventEvidence[];
   received?: TimelineEventEvidence;
   revisions?: TimelineEventEvidence[];
   accepted?: TimelineEventEvidence;
@@ -66,6 +69,9 @@ export async function fetchOnlineTimelineDates(
     );
     const data = parseResponseJSON<{
       message?: {
+        "DOI"?: string;
+        "publisher"?: string;
+        "ISSN"?: string[];
         "assertion"?: Array<{ name?: string; label?: string; value?: string }>;
         "accepted"?: { "date-parts"?: number[][] };
         "published-online"?: { "date-parts"?: number[][] };
@@ -74,9 +80,14 @@ export async function fetchOnlineTimelineDates(
       };
     }>(res);
     const msg = data?.message;
-    if (!msg)
+    if (!msg || (msg.DOI && normalizeDOI(msg.DOI)?.toLowerCase() !== cleanDoi.toLowerCase()))
       return { unavailable: true };
-    const out: OnlineTimelineDates = {};
+    const candidates: TimelineEventEvidence[] = [];
+    const out: OnlineTimelineDates = {
+      candidates,
+      publisher: typeof msg.publisher === "string" ? msg.publisher.trim() : undefined,
+      issn: Array.isArray(msg.ISSN) ? msg.ISSN.filter(v => typeof v === "string").join(" ") : undefined,
+    };
     const revisions: TimelineEventEvidence[] = [];
 
     for (const assertion of msg?.assertion || []) {
@@ -91,6 +102,7 @@ export async function fetchOnlineTimelineDates(
       if (!parsed?.iso)
         continue;
       const ev = buildOnlineEvidence(kind, parsed.iso, `CrossRef assertion (${name})`);
+      candidates.push(ev);
       if (kind === "revision")
         revisions.push(ev);
       else if (kind === "received" && !out.received)
@@ -107,15 +119,24 @@ export async function fetchOnlineTimelineDates(
       out.revisions = revisions;
 
     const acceptedIso = datePartsToIso(msg?.accepted?.["date-parts"]);
-    if (acceptedIso && !out.accepted)
-      out.accepted = buildOnlineEvidence("accepted", acceptedIso, "CrossRef accepted");
+    if (acceptedIso) {
+      const event = buildOnlineEvidence("accepted", acceptedIso, "CrossRef accepted");
+      candidates.push(event);
+      out.accepted ??= event;
+    }
     const onlineIso = datePartsToIso(msg?.["published-online"]?.["date-parts"]);
     const printIso = datePartsToIso(msg?.["published-print"]?.["date-parts"]) || datePartsToIso(msg?.published?.["date-parts"]);
 
-    if (onlineIso && !out.online)
-      out.online = buildOnlineEvidence("online", onlineIso, "CrossRef published-online");
-    if (printIso && !out.published)
-      out.published = buildOnlineEvidence("published", printIso, "CrossRef published");
+    if (onlineIso) {
+      const event = buildOnlineEvidence("online", onlineIso, "CrossRef published-online");
+      candidates.push(event);
+      out.online ??= event;
+    }
+    if (printIso) {
+      const event = buildOnlineEvidence("published", printIso, "CrossRef published");
+      candidates.push(event);
+      out.published ??= event;
+    }
 
     return out;
   }

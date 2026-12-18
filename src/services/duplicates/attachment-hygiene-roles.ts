@@ -274,7 +274,7 @@ export function formatHygieneAttachmentTitle(
 ): string {
   const extra = [labels.mainLabel, labels.supplementLabel, labels.snapshotLabel];
   const cleanOriginal = stripExistingRolePrefix(originalTitle, extra);
-  const cleanParent = stripExistingRolePrefix(parentTitle, extra);
+  const cleanParent = stripExistingRolePrefix(parentTitle.replace(/<\/?(?:sub|sup|i|b|em|strong|span)\b[^>]*>/gi, ""), extra);
 
   if (role === "main_pdf") {
     const base = cleanParent || cleanOriginal || "PDF";

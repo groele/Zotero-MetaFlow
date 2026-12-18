@@ -27,6 +27,7 @@ export interface TimelineMetrics {
 }
 
 export interface ParsedTimelineResult {
+  candidates?: TimelineEventEvidence[];
   status: "complete" | "partial" | "needs-review" | "unmatched" | "doi-mismatch";
   received?: TimelineEventEvidence;
   revisions: TimelineEventEvidence[];
@@ -273,6 +274,7 @@ export function parsePublicationTimelineText(input: {
 
   return {
     status,
+    candidates: collected,
     received,
     revisions,
     accepted,

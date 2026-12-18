@@ -931,7 +931,9 @@ creator-format-preview-pinyin-tag = Pinyin
 creator-format-preview-cjk-tag = CJK
 
 duplicates-hygiene-heading = Offline attachment hygiene, role recognition & naming
-duplicates-hygiene-description = Checks only produce a report. Settings control the proposals. Select and apply changes in the sidebar. Linked files are never renamed.
+duplicates-hygiene-description = Automatic mode uses the settings below for titles, tags and filenames. Linked files are never renamed. Uncertain matches are skipped. Trashing duplicates is available only in preview mode.
+duplicates-hygiene-auto-apply =
+    .label = Apply changes automatically during checks (turn off to preview and select)
 duplicates-hygiene-check-dupes =
     .label = Detect duplicate attachments with identical SHA-256 file hashes
 duplicates-hygiene-trash-dupes =
@@ -1082,5 +1084,7 @@ oa-grants-report = Enriched Open Access and funding metadata ({ $summary })
 compliance-report-missing = Submission compliance [{ $profile }] missing required fields: { $fields }
 tag-governance-report = Normalized tags (removed noise: { $removed }, merged synonyms: { $merged }, formatted: { $normalized })
 
+timeline-publisher-groups =
+    .label = Enable publisher grouping in timeline analytics
 timeline-show-stats =
     .label = Show the journal statistics tab button in the toolbar

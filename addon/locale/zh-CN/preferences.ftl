@@ -931,7 +931,9 @@ creator-format-preview-pinyin-tag = 中文拼音
 creator-format-preview-cjk-tag = 中文汉字
 
 duplicates-hygiene-heading = 附件体检、类型识别与规范整理（离线）
-duplicates-hygiene-description = 体检仅生成报告。以下开关决定可供勾选的建议，在侧栏应用所选修改后才会写入。外部链接文件不会重命名。
+duplicates-hygiene-description = 自动模式按下方设置整理标题、标签和文件名。外链文件不改名，无法确定的附件自动跳过。回收重复附件仅在预览模式中可选。
+duplicates-hygiene-auto-apply =
+    .label = 体检时自动应用整理结果（关闭后可预览并勾选）
 duplicates-hygiene-check-dupes =
     .label = 按文件内容 SHA-256 哈希检测同条目重复附件
 duplicates-hygiene-trash-dupes =
@@ -1082,5 +1084,7 @@ oa-grants-report = 已补全开放获取与资助信息（{ $summary }）
 compliance-report-missing = 投稿合规检查 [{ $profile }] 缺失必填字段：{ $fields }
 tag-governance-report = 已清洗规范标签（清理噪音 { $removed } 个，合并同义词 { $merged } 个，统一格式 { $normalized } 个）
 
+timeline-publisher-groups =
+    .label = 允许在出版历程分析中按出版集团浏览
 timeline-show-stats =
     .label = 在顶部工具栏显示期刊周期统计标签页入口

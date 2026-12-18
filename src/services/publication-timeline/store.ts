@@ -1,79 +1,16 @@
-import { decodeTimelineDocument, fileStamp } from "./timeline-document";
-import type { ParsedTimelineResult, TimelineEventEvidence, TimelineMetrics } from "./parser";
+import type { ParsedTimelineResult, TimelineEventEvidence } from "./parser";
+import type { ManualTimelineOverride, ResolvedTimelineView, StoredTimelineEntry, TimelineAutoRecord, TimelineRecordStatus } from "./timeline-types";
 import {
   ensureMetaFlowCacheDirectory,
   metaflowCacheDirectory,
   PUBLICATION_TIMELINE_FILE,
 } from "../storage/cache-paths";
 import { computeTimelineMetrics } from "./parser";
+import { mergeTimeline } from "./priority";
+import { backupLegacyTimeline, decodeTimelineDocument, encodeTimelineDocument, fileStamp } from "./timeline-document";
 
-export const TIMELINE_PARSER_VERSION = "1.0.0";
-
-export type TimelineRecordStatus
-  = | "complete"
-    | "partial"
-    | "needs-review"
-    | "no-pdf"
-    | "no-readable-text"
-    | "encrypted-pdf"
-    | "ambiguous-main-pdf"
-    | "doi-mismatch"
-    | "unmatched"
-    | "read-error";
-
-export interface ManualTimelineOverride {
-  received?: string;
-  revisions?: string[];
-  accepted?: string;
-  online?: string;
-  published?: string;
-  updatedAt: number;
-  previousAutoSnapshot?: {
-    received?: string;
-    accepted?: string;
-    published?: string;
-  };
-}
-
-export interface TimelineAutoRecord {
-  libraryID: number;
-  itemKey: string;
-  attachmentKey?: string;
-  fingerprint?: string;
-  parserVersion: string;
-  status: TimelineRecordStatus;
-  extractedAt: number;
-  received?: TimelineEventEvidence;
-  revisions: TimelineEventEvidence[];
-  accepted?: TimelineEventEvidence;
-  online?: TimelineEventEvidence;
-  published?: TimelineEventEvidence;
-  issues: string[];
-}
-
-export interface StoredTimelineEntry {
-  key: string;
-  libraryID: number;
-  itemKey: string;
-  journalTitle?: string;
-  doi?: string;
-  itemType?: string;
-  auto?: TimelineAutoRecord;
-  manual?: ManualTimelineOverride;
-}
-
-export interface ResolvedTimelineView {
-  entry: StoredTimelineEntry;
-  effectiveStatus: TimelineRecordStatus;
-  received?: TimelineEventEvidence;
-  revisions: TimelineEventEvidence[];
-  accepted?: TimelineEventEvidence;
-  online?: TimelineEventEvidence;
-  published?: TimelineEventEvidence;
-  hasManualOverride: boolean;
-  hasCandidateConflict: boolean;
-  metrics: TimelineMetrics;
-}
+export const TIMELINE_PARSER_VERSION = "2.0.0";
+export type { ManualTimelineOverride, ResolvedTimelineView, StoredTimelineEntry, TimelineAutoRecord, TimelineRecordStatus } from "./timeline-types";
 
 const memoryEntries = new Map<string, StoredTimelineEntry>();
 let loadedFromDisk = false;
@@ -99,8 +36,10 @@ let loading: Promise<void> | undefined;
 let readOnly = false;
 let epoch = 0;
 let stamp = "";
-export function timelineReadOnly() { return readOnly; }
-
+let legacy = false;
+export function timelineReadOnly() {
+  return readOnly;
+}
 function checkWritable() {
   if (readOnly || (loadedPath && loadedPath !== resolveTimelineStorageFilePath()))
     throw new Error("Timeline storage is protected");
@@ -118,6 +57,7 @@ export async function loadTimelineStore(): Promise<void> {
   loadedFromDisk = true;
   readOnly = false;
   stamp = "";
+  legacy = false;
   const token = ++epoch;
   const io = (globalThis as any).IOUtils;
   loading = (async () => {
@@ -129,11 +69,12 @@ export async function loadTimelineStore(): Promise<void> {
     if (epoch !== token)
       return;
     stamp = initial;
+    legacy = (parsed.version ?? parsed.schemaVersion) === 1;
     for (const [key, entry] of records) {
       const pending = memoryEntries.get(key);
-      memoryEntries.set(key, pending ? { ...entry, ...pending, auto: pending.auto ?? entry.auto,
-        manual: pending.manual ?? entry.manual, journalTitle: pending.journalTitle ?? entry.journalTitle,
-        doi: pending.doi ?? entry.doi, itemType: pending.itemType ?? entry.itemType } : entry);
+      memoryEntries.set(key, pending
+        ? { ...entry, ...pending, auto: pending.auto ?? entry.auto, manual: pending.manual ?? entry.manual, journalTitle: pending.journalTitle ?? entry.journalTitle, doi: pending.doi ?? entry.doi, itemType: pending.itemType ?? entry.itemType }
+        : entry);
     }
   })().catch(() => {
     if (epoch === token)
@@ -158,13 +99,7 @@ export async function flushTimelineStore(): Promise<void> {
   if (filePath !== loadedPath)
     throw new Error("Timeline path changed");
   const token = epoch;
-  const payload = {
-    version: 1,
-    schemaVersion: 1,
-    entries: Object.fromEntries(memoryEntries.entries()),
-  };
-  const snapshot = JSON.stringify(payload);
-  decodeTimelineDocument(JSON.parse(snapshot));
+  const snapshot = encodeTimelineDocument(memoryEntries);
   dirty = false;
   const nextWrite = writeQueue.catch(() => {}).then(async () => {
     if (token !== epoch || filePath !== resolveTimelineStorageFilePath())
@@ -174,15 +109,24 @@ export async function flushTimelineStore(): Promise<void> {
       await ensureMetaFlowCacheDirectory(dir);
     const changed = stamp !== await fileStamp(filePath);
     if (token !== epoch || changed) {
-      if (token === epoch) readOnly = true;
+      if (token === epoch)
+        readOnly = true;
       throw new Error("Timeline file changed externally");
+    }
+    if (legacy) {
+      await backupLegacyTimeline(filePath);
+      if (token !== epoch || filePath !== resolveTimelineStorageFilePath() || stamp !== await fileStamp(filePath))
+        throw new Error("Timeline changed during backup");
     }
     if (typeof io.writeJSON === "function")
       await io.writeJSON(filePath, JSON.parse(snapshot), { tmpPath: `${filePath}.tmp` });
     else
       await io.writeUTF8(filePath, snapshot, { tmpPath: `${filePath}.tmp` });
     const saved = await fileStamp(filePath);
-    if (token === epoch) stamp = saved;
+    if (token === epoch) {
+      stamp = saved;
+      legacy = false;
+    }
   }).catch((error) => {
     if (epoch === token)
       dirty = true;
@@ -201,6 +145,7 @@ export function saveAutoTimelineResult(input: {
   libraryID: number;
   itemKey: string;
   journalTitle?: string;
+  publishing?: { issn?: string; publisher?: string };
   doi?: string;
   itemType?: string;
   attachmentKey?: string;
@@ -230,6 +175,7 @@ export function saveAutoTimelineResult(input: {
     key,
     libraryID: input.libraryID,
     itemKey: input.itemKey,
+    publishing: input.publishing ?? (input.doi === existing?.doi && input.journalTitle === existing?.journalTitle ? existing?.publishing : undefined),
     journalTitle: input.journalTitle ?? existing?.journalTitle,
     doi: input.doi ?? existing?.doi,
     itemType: input.itemType ?? existing?.itemType,
@@ -262,6 +208,7 @@ export function setManualTimelineOverride(
     key,
     libraryID,
     itemKey,
+    publishing: existing?.publishing,
     journalTitle: existing?.journalTitle,
     doi: existing?.doi,
     itemType: existing?.itemType,
@@ -283,7 +230,6 @@ export function undoManualTimelineOverride(libraryID: number, itemKey: string): 
   dirty = true;
   return next;
 }
-
 /** Clears cached automatic extractions while strictly preserving manual user confirmations. */
 export function clearAutoTimelineCache(): { clearedAuto: number; preservedManual: number } {
   checkWritable();
@@ -314,21 +260,22 @@ export function resetTimelineMemoryForTests(): void {
   loadedPath = null;
   dirty = false;
 }
-
 function manualEvidence(kind: TimelineEventEvidence["kind"], date: string): TimelineEventEvidence {
   return { kind, date, rawDate: date, rawLabel: "Manual", snippet: "", source: "manual" };
 }
 export function resolveTimelineView(entry: StoredTimelineEntry): ResolvedTimelineView {
   const m = entry.manual;
   const a = entry.auto;
-  const received = m?.received ? manualEvidence("received", m.received) : a?.received;
-  const revisions = m?.revisions
-    ? m.revisions.map(d => manualEvidence("revision", d))
-    : (a?.revisions ?? []);
-  const accepted = m?.accepted ? manualEvidence("accepted", m.accepted) : a?.accepted;
-  const online = m?.online ? manualEvidence("online", m.online) : a?.online;
-  const published = m?.published ? manualEvidence("published", m.published) : a?.published;
-
+  const resolved = !m && a && a.status !== "needs-review"
+    ? a
+    : mergeTimeline(undefined, {
+        received: m?.received ? manualEvidence("received", m.received) : a?.received,
+        revisions: m?.revisions ? m.revisions.map(d => manualEvidence("revision", d)) : a?.revisions,
+        accepted: m?.accepted ? manualEvidence("accepted", m.accepted) : a?.accepted,
+        online: m?.online ? manualEvidence("online", m.online) : a?.online,
+        published: m?.published ? manualEvidence("published", m.published) : a?.published,
+      });
+  const { received, revisions, accepted, online, published } = resolved;
   const hasManualOverride = Boolean(m);
   const hasCandidateConflict = Boolean(
     m && a && (
@@ -337,12 +284,8 @@ export function resolveTimelineView(entry: StoredTimelineEntry): ResolvedTimelin
       || (m.published && a.published?.date && m.published !== a.published.date)
     ),
   );
-
   const metrics = computeTimelineMetrics({ received, revisions, accepted, online, published });
-  const effectiveStatus: TimelineRecordStatus = hasManualOverride && received?.date && accepted?.date && !metrics.hasDateInversion
-    ? "complete"
-    : (a?.status ?? (received?.date || accepted?.date ? "partial" : "unmatched"));
-
+  const effectiveStatus: TimelineRecordStatus = metrics.hasDateInversion ? "needs-review" : resolved.status;
   return {
     entry,
     effectiveStatus,

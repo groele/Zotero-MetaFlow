@@ -37,6 +37,7 @@ declare namespace _ZoteroTypes {
       "menu.tool-normalize-tags": boolean;
       "menu.tool-audit-integrity-risks": boolean;
       "menu.tool-enrich-oa-grants": boolean;
+      "duplicates.hygiene.autoApply": boolean;
       "duplicates.hygiene.checkDuplicateFiles": boolean;
       "duplicates.hygiene.trashRedundantFiles": boolean;
       "duplicates.hygiene.checkBrokenLinks": boolean;
@@ -53,6 +54,7 @@ declare namespace _ZoteroTypes {
       "menu.tool-download-supplementary": boolean;
       "timeline.showInPane": boolean;
       "timeline.showStats": boolean;
+      "timeline.publisherGroups": boolean;
       "timeline.showColumn": boolean;
       "timeline.autoExtractOnAdded": boolean;
       "timeline.onlineEnrichment": boolean;

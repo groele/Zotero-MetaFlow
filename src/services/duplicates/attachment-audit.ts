@@ -18,7 +18,7 @@ function resolveLocalizedLabel(key: string, fallback: string): string {
   return val && !val.endsWith(key) ? val : fallback;
 }
 
-export async function scanAttachments(item: Zotero.Item, signal?: AbortSignal) {
+export async function scanAttachments(item: Zotero.Item, signal?: AbortSignal, preview = true) {
   const rows = new Map<number, AuditRow>();
   const checkDupes = getPref("duplicates.hygiene.checkDuplicateFiles" as any, true) !== false;
   const autoTrashDupes = getPref("duplicates.hygiene.trashRedundantFiles" as any, false) === true;
@@ -146,12 +146,32 @@ export async function scanAttachments(item: Zotero.Item, signal?: AbortSignal) {
   const audit = [...rows.values()];
   const count = audit.reduce((n, row) => n + row.changes.length, 0);
   const warning = messages.length > 0;
-  if (count || !messages.length)
+  if (preview && (count || !messages.length))
     messages.push(getString("quick-preview" as any, { args: { count, files: rows.size - Number(rows.has(item.id)) } }));
   return { audit, message: messages.join("\n"), level: warning ? "warning" as const : "info" as const };
 }
 
-export async function applyAudit(item: Zotero.Item, previous: AuditRow[], selected: Set<string>, signal?: AbortSignal) {
+export async function auditAttachments(item: Zotero.Item, signal?: AbortSignal) {
+  if (!getPref("duplicates.hygiene.autoApply", true))
+    return scanAttachments(item, signal);
+  const result = await scanAttachments(item, signal, false);
+  const keys = new Set(result.audit.flatMap(row => row.changes
+    .filter(change => change.kind !== "trash")
+    .map(change => `${row.id}:${change.kind}`)));
+  let count = 0;
+  const errors = keys.size ? await applyAudit(item, result.audit, keys, signal, () => count++) : [];
+  const summary = getString("quick-automated" as any, { args: {
+    files: result.audit.filter(row => row.id !== item.id).length,
+    count,
+  } });
+  return {
+    level: errors.length ? "warning" as const : result.level,
+    message: [summary, result.message, ...errors].filter(Boolean).join("\n"),
+    audit: result.audit.map(row => ({ ...row, changes: [] })),
+  };
+}
+
+export async function applyAudit(item: Zotero.Item, previous: AuditRow[], selected: Set<string>, signal?: AbortSignal, onApplied?: () => void) {
   const fresh = await scanAttachments(item, signal);
   const outcomes: string[] = [];
   for (const row of previous) {
@@ -168,6 +188,13 @@ export async function applyAudit(item: Zotero.Item, previous: AuditRow[], select
     }
     for (const change of changes) {
       signal?.throwIfAborted();
+      if (!isWritableItem(item) || !isWritableItem(att) || (att.id !== item.id && att.parentItemID !== item.id)
+        || (onApplied && !getPref("duplicates.hygiene.autoApply", true))
+        || (change.kind === "title" && String(att.getField("title") || "") !== row.title)
+        || (change.kind === "rename" && (att.attachmentLinkMode === 2 || att.attachmentFilename !== row.filename))) {
+        outcomes.push(`${row.filename} · ${getString("quick-stale" as any)}`);
+        break;
+      }
       const target = change.kind === "parent" ? item : att;
       try {
         if (change.kind === "rename") {
@@ -191,6 +218,7 @@ export async function applyAudit(item: Zotero.Item, previous: AuditRow[], select
           }
           await target.saveTx({ skipSelect: true });
         }
+        onApplied?.();
       }
       catch {
         await target.reload(["primaryData", "itemData", "tags"], true).catch(() => {});

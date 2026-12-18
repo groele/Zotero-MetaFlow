@@ -3,11 +3,11 @@ import type { AttachmentHygieneRoleConfig } from "./attachment-hygiene-roles";
 import { extractParentItemMetadata } from "../metadata/attachment-role-policy";
 import {
   classifyHygieneAttachment,
-  loadAttachmentHygieneRoleConfig,
   detectAttachmentFormatTag,
   formatHygieneAttachmentTitle,
   formatHygieneFilename,
   isPdfAttachment,
+  loadAttachmentHygieneRoleConfig,
   resolveHygieneTags,
 } from "./attachment-hygiene-roles";
 
@@ -116,8 +116,10 @@ export async function planAttachmentRoles(
     return { entry, classification, rank, conflict };
   });
   const mains = ranked.filter(r => r.classification.role === "main_pdf" && !r.conflict);
+  const copySuffix = (name: string) => Number(/(?:_\d+| \(\d+\)|[ _-]copy)\.pdf$/i.test(name));
   mains.sort((a, b) => b.rank - a.rank
     || b.entry.cand.annotationCount - a.entry.cand.annotationCount
+    || copySuffix(a.entry.filename) - copySuffix(b.entry.filename)
     || Number(a.entry.cand.linkMode === 2) - Number(b.entry.cand.linkMode === 2)
     || a.entry.cand.id - b.entry.cand.id);
   for (const candidate of ranked) {
@@ -183,8 +185,7 @@ export async function identifyPdfRoles(item: Zotero.Item, files: Zotero.Item[], 
     const title = String(att.getField?.("title") || "");
     items.set(att.id, att);
     rows.set(att.id, { id: att.id, title, filename, linked: linkMode === 2, changes: [], role: "other" });
-    candidates.push({ id: att.id, title, contentType, linkMode, exists: true,
-      annotationCount: att.getAnnotations?.()?.length || 0, dateModifiedMs: 0 });
+    candidates.push({ id: att.id, title, contentType, linkMode, exists: true, annotationCount: att.getAnnotations?.()?.length || 0, dateModifiedMs: 0 });
   }
   if (candidates.length)
     await planAttachmentRoles(item, candidates, items, rows, loadAttachmentHygieneRoleConfig(), signal, true);

@@ -1,4 +1,4 @@
-import { scanAttachments } from "../../../services/duplicates/attachment-audit";
+import { auditAttachments } from "../../../services/duplicates/attachment-audit";
 import { defineRule } from "../../../services/lint/rule-base";
 
 export const ToolAuditAttachmentHygiene = defineRule({
@@ -6,6 +6,6 @@ export const ToolAuditAttachmentHygiene = defineRule({
   category: "tool",
   scope: "item",
   async apply({ item, signal, report }) {
-    report(await scanAttachments(item, signal));
+    report(await auditAttachments(item, signal));
   },
 });

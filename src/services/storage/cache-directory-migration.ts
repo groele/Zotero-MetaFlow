@@ -2,6 +2,7 @@ import { windowsFileAttributes } from "../host/windows-file-attributes";
 import { flushJournalRankingIndex, resetJournalRankingIndex } from "../journals/journal-ranking-index";
 import { setPref } from "../preferences/prefs";
 import { flushTimelineStore, resetTimelineMemoryForTests } from "../publication-timeline/store";
+import { decodeTimelineDocument } from "../publication-timeline/timeline-document";
 import { appendCacheAuditEvent, flushCacheAudit, resetCacheAuditSession } from "./cache-audit";
 import { cacheMutation } from "./cache-mutation";
 import {
@@ -24,7 +25,7 @@ const formats = [
   [JOURNAL_RANKINGS_FILE, "entries", 1, 32],
   [OPERATION_HISTORY_FILE, "runs", 1, 4],
   [CACHE_AUDIT_FILE, "events", 1, 1],
-  [PUBLICATION_TIMELINE_FILE, "entries", 1, 32],
+  [PUBLICATION_TIMELINE_FILE, "entries", 2, 32],
 ] as const;
 
 export type CacheDirectoryFailure = "unsafe-path" | "destination-conflict" | "source-protected" | "flush-failed" | "io-error";
@@ -88,6 +89,14 @@ async function fingerprint(path: string, format: typeof formats[number]) {
     : Array.isArray(rows);
   if (!Number.isInteger(data?.version) || data.version < 1 || data.version > version || !validRows)
     throw new CacheDirectoryError("source-protected");
+  if (name === PUBLICATION_TIMELINE_FILE) {
+    try {
+      decodeTimelineDocument(data);
+    }
+    catch {
+      throw new CacheDirectoryError("source-protected");
+    }
+  }
   return IOUtils.computeHexDigest(path, "sha256");
 }
 

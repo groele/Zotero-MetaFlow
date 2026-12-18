@@ -6,12 +6,12 @@ import {
   flushTimelineStore,
   getAllTimelineEntriesSync,
   loadTimelineStore,
-  timelineReadOnly,
   resetTimelineMemoryForTests,
   resolveTimelineStorageFilePath,
   resolveTimelineView,
   saveAutoTimelineResult,
   setManualTimelineOverride,
+  timelineReadOnly,
   undoManualTimelineOverride,
 } from "./store";
 
@@ -88,15 +88,19 @@ describe("publication-timeline 3-layer store & journal stats", () => {
   function mockDisk(readJSON: () => Promise<unknown>) {
     vi.stubGlobal("PathUtils", { join: (...parts: string[]) => parts.join("/") });
     vi.stubGlobal("Zotero", { Profile: { dir: "/profile" } });
-    const io = { exists: async () => true, readJSON: vi.fn(readJSON), writeJSON: vi.fn() };
+    const io = {
+      exists: async (path: string) => !path.endsWith(".bak"),
+      readJSON: vi.fn(readJSON),
+      writeJSON: vi.fn(),
+      stat: async () => ({ type: "regular", size: 42, lastModified: 1 }),
+      copy: vi.fn(async () => {}),
+      computeHexDigest: vi.fn(async (_path: string) => "abc"),
+    };
     vi.stubGlobal("IOUtils", io);
     return io;
   }
 
-  it.each([null, { version: 2, entries: {} }, { version: 1, entries: [] },
-    { version: 1, entries: { "1:A": { libraryID: 2, itemKey: "A", key: "1:A" } } },
-    { version: 1, entries: { "1:A": { libraryID: 1, itemKey: "A", key: "1:A", manual: { updatedAt: 1, received: "2025-02-29" } } } },
-  ])("protects invalid or future cache documents", async (doc) => {
+  it.each([null, { version: 2, entries: {} }, { version: 1, entries: [] }, { version: 1, entries: { "1:A": { libraryID: 2, itemKey: "A", key: "1:A" } } }, { version: 1, entries: { "1:A": { libraryID: 1, itemKey: "A", key: "1:A", manual: { updatedAt: 1, received: "2025-02-29" } } } }])("protects invalid or future cache documents", async (doc) => {
     const io = mockDisk(async () => doc);
     await loadTimelineStore();
     expect(timelineReadOnly()).toBe(true);
@@ -105,14 +109,19 @@ describe("publication-timeline 3-layer store & journal stats", () => {
     expect(io.writeJSON).not.toHaveBeenCalled();
   });
   it("never overwrites an unreadable file on a pending flush", async () => {
-    const io = mockDisk(async () => { throw new Error("read error"); });
+    const io = mockDisk(async () => {
+      throw new Error("read error");
+    });
     saveAutoTimelineResult({ libraryID: 1, itemKey: "B", status: "partial" });
     await expect(flushTimelineStore()).rejects.toThrow();
     expect(io.writeJSON).not.toHaveBeenCalled();
   });
   it("joins concurrent loads and retries failed writes without losing manual edits", async () => {
     const io = mockDisk(async () => ({ version: 1, entries: { "1:A": {
-      key: "1:A", libraryID: 1, itemKey: "A", manual: { updatedAt: 2, received: "2024-02-29" },
+      key: "1:A",
+      libraryID: 1,
+      itemKey: "A",
+      manual: { updatedAt: 2, received: "2024-02-29" },
     } } }));
     await Promise.all([loadTimelineStore(), loadTimelineStore()]);
     expect(io.readJSON).toHaveBeenCalledTimes(1);
@@ -121,6 +130,25 @@ describe("publication-timeline 3-layer store & journal stats", () => {
     await expect(flushTimelineStore()).rejects.toThrow();
     await flushTimelineStore();
     expect(io.writeJSON.mock.calls[1][1].entries["1:A"].manual.received).toBe("2024-02-29");
+  });
+
+  it("blocks migration when the v1 backup cannot be verified", async () => {
+    const io = mockDisk(async () => ({ version: 1, entries: {} }));
+    io.computeHexDigest.mockImplementation(async path => path.endsWith(".bak") ? "bad" : "abc");
+    await loadTimelineStore();
+    saveAutoTimelineResult({ libraryID: 1, itemKey: "B", status: "partial" });
+    await expect(flushTimelineStore()).rejects.toThrow("backup verification");
+    expect(io.copy).toHaveBeenCalledWith(expect.any(String), expect.stringContaining(".v1-abc.bak"), { noOverwrite: true });
+    expect(io.writeJSON).not.toHaveBeenCalled();
+  });
+
+  it("detects external edits even at identical size and modification time", async () => {
+    const io = mockDisk(async () => ({ version: 1, entries: {} }));
+    await loadTimelineStore();
+    io.computeHexDigest.mockResolvedValue("changed");
+    saveAutoTimelineResult({ libraryID: 1, itemKey: "B", status: "partial" });
+    await expect(flushTimelineStore()).rejects.toThrow("changed externally");
+    expect(io.writeJSON).not.toHaveBeenCalled();
   });
 
   it("preserves external edits made after the initial read", async () => {
@@ -158,7 +186,8 @@ describe("publication-timeline 3-layer store & journal stats", () => {
     const saved = written.get("/custom-metaflow-cache/publication-timeline.json");
     expect(saved).toBeDefined();
     expect(saved?.tmpPath).toBe("/custom-metaflow-cache/publication-timeline.json.tmp");
-    expect(saved?.data.version).toBe(1);
+    expect(saved?.data.version).toBe(2);
+    expect(saved?.data.recordCount).toBe(1);
 
     resetTimelineMemoryForTests();
     await loadTimelineStore();

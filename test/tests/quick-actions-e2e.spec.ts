@@ -123,19 +123,11 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     };
 
     // 1. Click Attachment Audit chip -> verifies title prefix, disk rename, tag, and status update
-    const originalName = mainAtt.attachmentFilename;
+    setTestPref("duplicates.hygiene.autoApply", true);
     getChip("tool-audit-attachment-hygiene")!.click();
     await Zotero.Promise.delay(150);
     await waitForReady();
-    assert.equal(mainAtt.attachmentFilename, originalName);
-    assert.equal(mainAtt.getField("title"), "已提交版本");
-    const choices = body.querySelectorAll<HTMLInputElement>(".mf-choice input");
-    assert.isAtLeast(choices.length, 3, getStatusText());
-    for (const box of choices) {
-      assert.isFalse(box.checked);
-      box.click();
-    }
-    body.querySelector<HTMLButtonElement>(".mf-apply")!.click();
+    assert.isNull(body.querySelector(".mf-apply"), "automatic audit requires no approval");
     for (let i = 0; i < 120; i++) {
       const refreshed = await Zotero.Items.getAsync(mainAtt.id);
       if (!refreshed)

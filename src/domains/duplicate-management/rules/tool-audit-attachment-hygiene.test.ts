@@ -1,6 +1,6 @@
-import { identifyPdfRoles } from "../../../services/duplicates/attachment-hygiene-runner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyAudit } from "../../../services/duplicates/attachment-audit";
+import { identifyPdfRoles } from "../../../services/duplicates/attachment-hygiene-runner";
 import { ToolAuditAttachmentHygiene } from "./tool-audit-attachment-hygiene";
 
 const prefStore = new Map<string, unknown>();
@@ -69,14 +69,23 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
     const title = "Twist-angle-controlled built-in field reversal enables photodetection";
     const item: any = { getField: (k: string) => k === "title" ? title : k === "DOI" ? "10.1234/abc" : "" };
     const files = [1, 2, 3].map(id => createMockAttachment({
-      id, filename: id + ".pdf", contentType: "application/pdf", filePath: id + ".pdf",
-      title, linkMode: id === 1 ? 2 : 0,
+      id,
+      filename: `${id}.pdf`,
+      contentType: "application/pdf",
+      filePath: `${id}.pdf`,
+      title,
+      linkMode: id === 1 ? 2 : 0,
     }));
     vi.stubGlobal("Zotero", { PDFWorker: { getFullText: async (id: number) =>
-      ({ text: title + " DOI: 10.1234/" + (id === 3 ? "xyz" : "abc") }) } });
+      ({ text: `${title} DOI: 10.1234/${id === 3 ? "xyz" : "abc"}` }) } });
     try {
       const roles = await identifyPdfRoles(item, files as any);
       expect([...roles.values()].map(r => r.role)).toEqual(["alternate", "main_pdf", "foreign"]);
+      files[0].attachmentFilename = "paper.pdf";
+      files[1].attachmentFilename = "paper_1.pdf";
+      const copies = await identifyPdfRoles(item, files as any);
+      expect(copies.get(1)?.role).toBe("main_pdf");
+      expect(copies.get(2)?.role).toBe("alternate");
       expect(files.every(f => !f.saveTx.mock.calls.length && !f.renameAttachmentFile.mock.calls.length)).toBe(true);
     }
     finally {
@@ -92,6 +101,7 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
   it("classifies manuscript, SI, and snapshot with customizable labels, optional rename, and tag target", async () => {
     prefStore.set("duplicates.hygiene.classifyRoles", true);
     prefStore.set("duplicates.hygiene.classifyRoles.syncTitlePrefix", true);
+    prefStore.set("duplicates.hygiene.autoApply", false);
     prefStore.set("duplicates.hygiene.classifyRoles.renameFiles", true);
     prefStore.set("duplicates.hygiene.classifyRoles.filenameTemplate", "{author}_{year}_{role}");
     prefStore.set("duplicates.hygiene.classifyRoles.addRoleTags", true);
@@ -212,7 +222,7 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
       deleted: false,
       isEditable: () => true,
       getAttachments: () => [201],
-      getField: (f: string) => (f === "title" ? "Sample Paper" : ""),
+      getField: (f: string) => (f === "title" ? "Sample WSe<sub>2</sub>" : ""),
       getCreators: () => [{ lastName: "Chen" }],
       hasTag: () => false,
       addTag: vi.fn(),
@@ -226,8 +236,16 @@ describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging"
       debug: () => {},
     } as any);
 
-    expect(attMain.getField("title")).toBe("Full Text PDF");
-    expect(reports[0].audit[0].changes).toEqual([{ kind: "title", values: ["[正文] Sample Paper"] }]);
+    expect(attMain.saveTx).not.toHaveBeenCalled();
+    expect(reports[0].message).toContain("quick-stale");
+    attMain.parentItemID = item.id;
+    await ToolAuditAttachmentHygiene.apply({
+      item,
+      report: (entry: any) => reports.push(entry),
+      debug: () => {},
+    } as any);
+    expect(attMain.getField("title")).toBe("[正文] Sample WSe2");
+    expect(reports[1].audit[0].changes).toEqual([]);
     expect(attMain.renameAttachmentFile).not.toHaveBeenCalled();
     expect(attMain.getTagsSet()).toEqual([]);
     expect(item.addTag).not.toHaveBeenCalled();
