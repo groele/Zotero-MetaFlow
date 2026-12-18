@@ -265,11 +265,14 @@ export function encodeTimelineCycleColumnValue(
   if (fallbackFormat === "hide")
     return "";
   const onlineSpan = diffCalendarDays(view.received?.date, view.online?.date);
-  const fallback = onlineSpan !== null && onlineSpan >= 0
+  const pubFallback = onlineSpan !== null && onlineSpan >= 0
     ? onlineSpan
     : view.metrics.receivedToPublishedDays;
-  return fallback !== null && fallback >= 0
-    ? `${journalNumericSortValue(String(fallback))}::pub`
+  if (pubFallback !== null && pubFallback >= 0)
+    return `${journalNumericSortValue(String(pubFallback))}::pub`;
+  const issueSpan = diffCalendarDays(view.online?.date, view.published?.date);
+  return issueSpan !== null && issueSpan > 0
+    ? `${journalNumericSortValue(String(issueSpan))}::issue`
     : "";
 }
 
@@ -296,20 +299,23 @@ export function registerTimelineColumn() {
     renderCell: (_index: number, value: string, column: { className: string }, _first: boolean, doc: Document) => {
       const cell = doc.createElementNS("http://www.w3.org/1999/xhtml", "span") as HTMLSpanElement;
       cell.className = `cell ${column.className}`;
-      const isFallback = value.endsWith("::pub");
-      const num = journalNumericDisplayValue(isFallback ? value.slice(0, -5) : value);
+      const isPubFallback = value.endsWith("::pub");
+      const isIssueFallback = value.endsWith("::issue");
+      const raw = isPubFallback ? value.slice(0, -5) : isIssueFallback ? value.slice(0, -7) : value;
+      const num = journalNumericDisplayValue(raw);
       if (!num)
         return cell;
-      if (isFallback) {
+      if (isPubFallback || isIssueFallback) {
         const display = formatTimelineFallbackDays(num);
         if (!display)
           return cell;
         cell.textContent = display;
         if (getPref("timeline.fallbackColumnMuted", true) !== false)
           cell.style.color = "var(--fill-secondary)";
-        cell.title = String(Zotero.locale || "").startsWith("zh")
-          ? "收稿至网络首发/出版（缺接收日期）"
-          : "Received to online/published (no accepted date)";
+        const zh = String(Zotero.locale || "").startsWith("zh");
+        cell.title = isIssueFallback
+          ? (zh ? "网络首发至正式出版（缺收稿与接收日期）" : "Online to published issue (no received/accepted date)")
+          : (zh ? "收稿至网络首发/出版（缺接收日期）" : "Received to online/published (no accepted date)");
         return cell;
       }
       cell.textContent = `${num} d`;

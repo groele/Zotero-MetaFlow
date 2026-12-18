@@ -5,7 +5,7 @@ import { dashboardData, journalKey, matchesYearFilter } from "../../services/pub
 import { publishers, withLocalIssn } from "../../services/publication-timeline/publishers";
 import { getAllTimelineEntriesSync, loadTimelineStore, timelineReadOnly } from "../../services/publication-timeline/store";
 import { add, button, t } from "../../services/publication-timeline/timeline-view";
-import { saveSummaryImage } from "./analysis-export";
+import { copySummaryImage } from "./analysis-export";
 import { analysisStyle } from "./analysis-style";
 import { dashboardTools, ICONS } from "./dashboard-tools";
 import { comparison, exportReport, insight } from "./journal-analysis";
@@ -158,8 +158,11 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       viewMode === "compare" ? t("pickHint") : insight(model),
     ));
   reportBtn.prepend(icon(doc, ICONS.doc));
-  const imageBtn = button(menu, "imageSummary", () =>
-    saveSummaryImage(owner, model, currentName.textContent || t("all"), `${axis.selectedOptions[0].textContent} · ${years.selectedOptions[0].textContent}`));
+  const imageBtn = button(menu, "imageSummary", async () => {
+    const ok = await copySummaryImage(owner, model, currentName.textContent || t("all"), `${axis.selectedOptions[0].textContent} · ${years.selectedOptions[0].textContent}`);
+    if (ok)
+      status.textContent = `${t("copied")} · ${t("imageSummary")}`;
+  });
   imageBtn.prepend(icon(doc, ICONS.img));
   const body = add(right, "div", "layout");
   const option = (select: HTMLSelectElement, key: string, text: string) => {

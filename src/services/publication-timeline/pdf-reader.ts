@@ -23,7 +23,7 @@ export async function computeAttachmentFingerprint(attachment: Zotero.Item, file
   return `${key}:${modified}`;
 }
 
-const TAIL_BYTES = 28_000;
+const TAIL_BYTES = 48_000;
 
 async function readFulltextTail(attachment: Zotero.Item, signal?: AbortSignal): Promise<string | undefined> {
   try {

@@ -48,9 +48,18 @@ describe("encodeTimelineCycleColumnValue", () => {
     expect(journalNumericDisplayValue(fallback.slice(0, -5))).toBe("61");
   });
 
-  it("returns empty string on missing received date or date inversion", () => {
+  it("falls back to online-to-published days when both received and accepted are absent", () => {
+    const issueFallback = encodeTimelineCycleColumnValue(makeEntry({ online: "2018-03-19", published: "2018-04-24" }));
+    expect(issueFallback.endsWith("::issue")).toBe(true);
+    expect(journalNumericDisplayValue(issueFallback.slice(0, -7))).toBe("36");
+    expect(encodeTimelineCycleColumnValue(makeEntry({ online: "2018-03-19", published: "2018-04-24" }), "hide")).toBe("");
+    expect(encodeTimelineCycleColumnValue(makeEntry({ online: "2024-09-05", published: "2024-09-05" }))).toBe("");
+  });
+
+  it("returns empty string on missing pair or date inversion", () => {
     expect(encodeTimelineCycleColumnValue(makeEntry({ online: "2024-09-05" }))).toBe("");
     expect(encodeTimelineCycleColumnValue(makeEntry({ received: "2024-09-05", online: "2024-05-29" }))).toBe("");
+    expect(encodeTimelineCycleColumnValue(makeEntry({ online: "2018-04-24", published: "2018-03-19" }))).toBe("");
   });
 
   it("supports customizable fallback display formats and hide mode", () => {

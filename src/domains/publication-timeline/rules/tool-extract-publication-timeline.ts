@@ -239,13 +239,12 @@ export const ToolExtractPublicationTimeline = defineRule({
           ? { text: readRes.tailText, source: readRes.source }
           : await readAttachmentTailText(att, signal);
         if (tail && !signal?.aborted) {
+          // Front pages already verified expectedDOI; omit it here because back-matter contains reference DOIs.
           const tailParsed = parsePublicationTimelineText({
             text: tail.text,
-            expectedDOI: doi || undefined,
             source: tail.source,
           });
-          if (tailParsed.status !== "doi-mismatch")
-            parsed = mergeTimeline(parsed, tailParsed);
+          parsed = mergeTimeline(parsed, tailParsed);
         }
       }
 

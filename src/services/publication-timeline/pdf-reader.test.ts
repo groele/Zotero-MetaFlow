@@ -9,7 +9,7 @@ describe("readAttachmentTailText", () => {
   });
 
   it("reads the true tail of large Zotero fulltext cache files via byte offset", async () => {
-    const tailText = "Author Information\nReceived: January 10, 2022\nAccepted: March 25, 2022\n";
+    const tailText = "References\n1. Foo et al. DOI: 10.1038/s41586-020-00001-0\nAuthor Information\nReceived: January 10, 2022\nAccepted: March 25, 2022\n";
     const read = vi.fn().mockResolvedValue(new TextEncoder().encode(tailText));
     vi.stubGlobal("Zotero", {
       Fulltext: { getItemCacheFile: () => ({ path: "/cache/fulltext.txt" }) },
@@ -21,11 +21,15 @@ describe("readAttachmentTailText", () => {
     });
 
     const tail = await readAttachmentTailText({ id: 7 } as any);
-    expect(read).toHaveBeenCalledWith("/cache/fulltext.txt", { offset: 120_000 - 28_000, maxBytes: 28_000 });
+    expect(read).toHaveBeenCalledWith("/cache/fulltext.txt", { offset: 120_000 - 48_000, maxBytes: 48_000 });
     expect(tail?.source).toBe("fulltext");
     expect(tail?.text).toContain("Received: January 10, 2022");
 
-    const front = parsePublicationTimelineText({ text: "ACS Nano\nPublished: April 5, 2022", source: "pdf" });
+    const front = parsePublicationTimelineText({
+      text: "ACS Nano\nDOI: 10.1021/acsnano.2c00001\nPublished: April 5, 2022",
+      expectedDOI: "10.1021/acsnano.2c00001",
+      source: "pdf",
+    });
     const back = parsePublicationTimelineText({ text: tail!.text, source: tail!.source });
     const merged = mergeTimeline(front, back);
     expect(merged.status).toBe("complete");
