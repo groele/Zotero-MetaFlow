@@ -1,25 +1,81 @@
 # Zotero MetaFlow
 
-**面向 Zotero 10–12 的学术文献元数据治理、期刊画像与投稿周期分析插件。**
+**面向 Zotero 10–12 的学术文献元数据治理、期刊学术画像与投稿周期分析平台。**
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.9.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.0.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1111%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1114%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
-> **v18.9.0 最新变更**：修复 ACS Nano 等期刊 PDF 末页收稿/接收日期漏提取问题，支持按需扫描 PDF 真实尾部并与首页日期合并；结合 v18.8.2 的 90 天 / 64 MiB 缓存升级、网络首发天数纳入分析、自定义列表显示形式与统一窗口栏图标。
+> **v19.0.0 里程碑大版本**：全面确立「投稿周期分析看板 + 期刊学术画像 + 侧栏操作工作台 + 附件/SI 治理 + 五层零网络微内核」五大核心原创模块；内置双栏 PDF 历史块配对与 120 KB 文末隔离扫描引擎、一键复制 2x 高清概览图、三级投稿周期列兜底与 90 天 / 64 MiB 高容量缓存体系。
 
-[下载安装](#installation) · [双核流水线](#pipelines) · [核心能力](#features) · [快速上手](#quick-start) · [架构与安全](#architecture) · [开发与验证](#development) · [常见问题](#faq) · [系列插件](#series) · [致谢与许可](#license)
+[核心原创模块](#original-modules) · [双核流水线](#pipelines) · [完整功能矩阵](#features) · [快速上手](#quick-start) · [下载安装](#installation) · [架构与安全](#architecture) · [开发与验证](#development) · [常见问题](#faq) · [系列插件](#series) · [致谢与许可](#license)
 
 ---
 
 ## 为什么选择 Zotero MetaFlow
 
-从数据库、预印本站点或浏览器剪藏导入的文献往往伴随大小写混乱、化学式上下标丢失、作者姓名倒置、缺少期刊分区与标准缩写、多 PDF 命名混乱以及重复条目等问题。
+学术研究者在日常文献管理中，不仅面临导入条目大小写混乱、化学式损坏、作者姓名不规范、重复条目堆积等基础清洗难题，更缺少**直接在本地 Zotero 文献库内完成期刊投稿周期量化分析、学术诚信风险预警、补充材料治理与规范化体检**的一体化工具。
 
-Zotero MetaFlow 将 **80 项治理规则**、**30 项架构守卫**、**离线 ISO 4 期刊缩写引擎**、**投稿周期分析看板**、**期刊学术画像**、**全库原生无损去重**与**附件体检治理**整合进统一工作流，帮助研究者持续维护干净、可信、可检索的个人文献库。
+Zotero MetaFlow 基于原生 Zotero 10–12 现代架构重塑，将 **6 大可独立开关的子系统**、**80 项治理规则**与 **30 项架构守卫**收敛于统一微内核，让文献库从「被动存储」升级为「可量化、可溯源、可辅助投稿决策的个人学术知识底座」。
+
+---
+
+<a id="original-modules"></a>
+
+## 核心原创模块
+
+以下五大模块为 Zotero MetaFlow 围绕真实科研场景从零设计并持续演进的核心原创能力：
+
+### 1. 投稿周期分析看板与出版历程提取引擎（Publication Timeline）
+
+围绕「选刊投稿前最关心审稿有多快」的真实痛点，MetaFlow 构建了从 PDF 底层日期挖掘到交互式统计决策的完整闭环：
+
+- **全栈多源日期挖掘与智能合并**：
+  - 按 **人工校正 > PDF 首页 > PDF 文末尾部扫描 > 全文索引 > Crossref 断言 > 常规日期** 的严格优先级融合「收稿（Received）、多轮返修（Revised）、接收（Accepted）、网络首发（Online）、正式出版（Published）」五大里程碑。
+  - **120 KB 文末扫描与引文隔离**：按需读取 PDF 真实尾部，优先在 `References` 标题之前定位 `Author Information` / `Notes` 中的历史日期，避免百篇参考文献截断或引文标题误触发冲突。
+  - **双栏历史表自动配对**：自动识别 ACS 等出版社 PDF 经 PDF.js 提取后标签与日期分列排布的双栏块，防止 `Published` 误吞收稿日期；原生支持 IEEE、RSC、APS、Nature、Elsevier、Wiley 等多出版社句式与连字符/点分隔日期。
+  - **可溯源与人工校准**：每条记录均保留来源与原文片段，支持在侧栏或审计页直接人工校正、撤销，以及强制重新提取。
+- **交互式投稿周期分析看板（独立窗口标签页）**：
+  - 从 Zotero 主工具栏或期刊侧栏「投稿周期中位数」一键进入，采用明亮清爽的数据可视化界面。
+  - 支持**按出版集团 / 按期刊**双模式分层浏览（按 DOI 自动去重统计），集成**周期分布直方图与箱线图、审稿/见刊阶段拆解、自定义投稿日期的进度预测、投稿月份与星期分布、年度趋势折线图、多刊区间对比、样本核查与批量强制重提**。
+  - 支持**一键复制 2x 高清概览 PNG 到剪贴板**、Markdown 摘要复制、HTML 报告导出与带 UTF-8 BOM 的审计 CSV 导出。
+- **主列表可排序「投稿周期（天）」列**：
+  - 优先展示精确的收稿至接收天数（如 `42 d`）；对不公布接收日期的期刊自动回退展示收稿至网络首发/出版天数，或网络首发至正式出版天数（默认 `153 d*` 浅色显示，可在设置中自由切换为 `153 d*`、`~153 d`、`153 d` 或隐藏），全量保持数值排序，且收稿至网络首发/出版数据自动纳入周期中位数与统计看板。
+
+### 2. 期刊学术画像与学术诚信核验（Journal Insights）
+
+在条目右侧栏构建轻量、高信息密度的期刊决策卡片，无需切出 Zotero 即可评估文献发表载体质量：
+
+- **投稿周期直达入口**：首行展示本库该期刊的**投稿周期中位数**，点击即刻跳转至对应期刊的分析看板。
+- **离线 + 在线双轨评价指标**：内置 **ESI 学科**与 **Nature Index** 离线期刊数据库（零网络毫秒级匹配），结合 EasyScholar 展示 JCR 分区、中科院分区、影响因子（IF）与 CCF 推荐等级。
+- **学术诚信与可复现性预警**：自动识别并高亮展示 Crossref **撤稿（Retraction）、关注声明（Expression of Concern）与更正公告**，并按需接入 FORRT FLoRA 查询重复研究与可复现性状态。
+- **一键分享期刊指标卡片**：支持静默复制高清 PNG 指标卡片到剪贴板，或弹出预览框保存/复制纯文本。
+
+### 3. 元数据健康度列与侧栏操作工作台（Meta Health & Actions Pane）
+
+将高频治理动作前置到日常阅读流中，做到「选中即见健康状态，一点即完成修复」：
+
+- **$O(1)$ 主列表元数据健康度列**：在文献列表中直接以语义色标区分撤稿、错误、警告、建议与健康条目，快速筛查问题文献。
+- **右侧元数据操作面板**：聚合「检查并修复（离线）」「更新元数据（联网）」双主入口，附带可展开的**缺陷诊断抽屉**（逐条展示缺失字段与单点击修）和**单条目一键撤销**。
+- **三枚快捷执行芯片**：内置「补充材料」「出版历程」「附件体检」快捷芯片，执行后就地展开结构化结果抽屉，无需切换视图。
+
+### 4. 附件体检与补充材料（SI）治理（Attachment Hygiene & SI）
+
+针对化学、材料、生医等学科常见的多 PDF 混杂痛点，提供安全可控的附件工作流：
+
+- **离线角色识别与安全重命名**：自动区分**主论文 PDF** 与**补充材料（SI）**，按自定义模板安全重命名本地存储文件并规范条目树标题（支持自动应用或预览确认；严格遵循不回收附件、不改名外链的安全红线）。
+- **开放补充材料自动获取**：按 DOI 自动检索并下载 Figshare 等开放平台的补充材料并关联至当前条目，自动隔离无关数据集与风险压缩包。
+
+### 5. 五层微内核架构与高容量分层缓存治理（Microkernel & Cache Governance）
+
+面向 Zotero 10–12 长期演进打造的工程底座，确保功能丰富却稳定克制：
+
+- **五层单向微内核**：`Bootstrap → Microkernel → Shared Services & Host ACL → Isolated Domains / Workflows → Pure Bridges`，领域间仅通过 Port 与 EventBus 通信，全部宿主适配收敛于 `src/services/host/`。
+- **30 项自动化架构守卫**：编译期强制校验单文件 360 行上限、严格 TypeScript 配置、废弃 Gecko API 零残留、中英文 Fluent 键严格对称、设置页 16px/40px 网格规范、标准规则零网络围栏与确定性 XPI 哈希。
+- **90 天 / 64 MiB 分层缓存与凭据脱敏**：默认 90 天缓存周期（可按天自定义至 3650 天）、64 MiB / 10000 条高容量缓存与 500 条持久化操作历史；含 API Key 的请求经由特权匿名通道绕过宿主明文日志，自定义缓存目录严格禁止指向 Zotero `DataDirectory` 与 `storage/`。
 
 ---
 
@@ -27,52 +83,27 @@ Zotero MetaFlow 将 **80 项治理规则**、**30 项架构守卫**、**离线 I
 
 ## 双核流水线：离线治理与在线增强严格解耦
 
-MetaFlow 将全部操作拆分为两条互不交叉的独立流水线，所有能力均在设置页提供独立开关，绝不静默发起未授权网络请求。
+MetaFlow 将全部能力划分为两条互不交叉的流水线，所有子系统与规则均可在设置页独立开关，绝不静默发起未授权网络请求。
 
-| 流水线           | 触发入口              | 网络策略                             | 核心职责                                                                                                                                                                   |
-| :--------------- | :-------------------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **本地离线治理** | 检查并修复元数据      | **100% 零网络**，断网/飞行模式可用   | 标题大小写与化学式保护、作者姓名与拼音规范、摘要清理、DOI/ISSN/页码标准化、ISO 4 离线期刊缩写、附件角色识别与重命名、原生无损去重                                          |
-| **在线学术增强** | 更新元数据 / 快捷工具 | **集中收敛**，显式触发，凭据脱敏传输 | Crossref / OpenAlex / Semantic Scholar 多源元数据补全、EasyScholar 期刊分区与 IF、arXiv/bioRxiv 预印本转正、网页快照复活、TL;DR 提炼、编辑公告与可复现性核验、补充材料获取 |
+| 流水线           | 触发入口              | 网络策略                             | 核心职责                                                                                                                                                                  |
+| :--------------- | :-------------------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **本地离线治理** | 检查并修复元数据      | **100% 零网络**，断网/飞行模式可用   | 标题大小写与化学式保护、作者姓名与拼音规范、摘要清理、DOI/ISSN/页码标准化、ISO 4 离线期刊缩写、ESI/Nature Index 离线匹配、附件角色识别与重命名、原生无损去重              |
+| **在线学术增强** | 更新元数据 / 快捷工具 | **集中收敛**，显式触发，凭据脱敏传输 | Crossref / OpenAlex / Semantic Scholar / DataCite / Europe PMC 多源补全、EasyScholar 期刊分区与 IF、预印本转正、网页快照复活、TL;DR 提炼、编辑公告与可复现性核验、SI 获取 |
 
 ---
 
 <a id="features"></a>
 
-## 核心能力
+## 完整基础治理能力
 
-### 1. 元数据规范化与 ISO 4 离线缩写
+除上述五大核心原创模块外，MetaFlow 同时提供完备的文献库基础治理套件：
 
-- **80 项治理规则**：覆盖标题 Sentence Case / Title Case、化学式与基因符号保护（如 CO₂、MoS₂、mRNA、pH）、摘要断行修复、作者姓名形态（完整姓名 / 首字母缩写）与防覆盖保护、URL 追踪参数清理、ISSN/ISBN 校验及无损批量转换条目类型。
-- **离线 ISO 4 引擎**：内置 JabRef 期刊缩写库与 LTWA 词根推导引擎，无网环境亦可规范期刊全称与缩写。
-- **可视化审查与撤销**：报告窗口提供修改前后 Diff 对比、单字段撤销与批量回滚。
-
-### 2. 投稿周期分析看板与出版历程提取
-
-- **多源历程提取与合并**：按人工校正 > 正文首页 > 全文索引 > Crossref > 常规日期的优先级提取收稿、返修、接收、网络首发与正式出版日期，并支持在证据抽屉中溯源与人工校准。
-- **分析看板**：从 Zotero 主工具栏或期刊侧栏「投稿周期中位数」直达。支持按**出版集团**或**期刊**分层浏览（按 DOI 去重统计）、周期分布直方图与箱线图、阶段拆解、投稿进度预测、年度趋势、多刊对比及样本核查导出。
-- **主列表周期列**：精确显示收稿至接收天数（如 `42 d`）；对不公布接收日期的期刊（如部分 Wiley 期刊），自动回退展示收稿至网络首发/出版天数（默认 `153 d*`，可在设置中切换为 `~153 d`、`153 d` 或隐藏），支持统一数值排序并自动纳入数据分析服务。
-
-### 3. 期刊学术画像（Journal Insights 侧栏）
-
-- 在条目右侧栏展示 JCR 分区、中科院分区、影响因子、CCF 评级、ESI 学科与 Nature Index 收录标识。
-- 首行展示本库该期刊的**投稿周期中位数**，点击直接跳转对应期刊分析看板。
-- 自动识别并展示 Crossref 撤稿、关注声明与更正公告，支持一键刷新与指标卡片分享。
-
-### 4. 预印本转正、网页快照复活与学术增强
-
-- **预印本转正**：识别 arXiv / bioRxiv / medRxiv 预印本，支持「原位升级」或「新建关联」转正为正式发表文献，完整保留 PDF 批注、笔记与标签。
-- **网页快照复活**：解析网页 URL 与 HTML 元数据，将残缺网页条目升级为规范学术论文；支持 `HTTP Last-Modified` 缺失日期补全。
-- **TL;DR 与可复现性核验**：按需提取 Semantic Scholar 核心论点（写入子笔记与自定义列），以及基于 FORRT FLoRA 的重复研究/可复现性状态查询。
-
-### 5. 全库原生无损去重
-
-- 深度集成至 Zotero 原生「重复条目」视图，支持一键批量合并全库重复组。
-- 可按最早添加、最新添加、最近修改或元数据最完整策略自动择优主条目，完整继承所有附件、笔记、标签与文集归属，支持原生撤销。
-
-### 6. 附件体检与补充材料（SI）治理
-
-- 自动识别主论文与补充材料（SI），按自定义模板安全重命名本地文件并规范条目树标题（支持自动应用或预览确认，不回收附件、不改名外链）。
-- 支持按 DOI 查找与获取 Figshare 等开放补充材料。
+- **80 项元数据规范化规则**：覆盖标题 Sentence Case / Title Case、化学式与基因符号保护（如 CO₂、MoS₂、mRNA、pH）、摘要断行修复、作者姓名形态与防覆盖保护、URL 追踪参数清理、ISSN/ISBN 校验、投稿合规预设方案（GB/T 7714、IEEE/ACM、Nature/Science、APA 7、Vancouver）与无损批量转换条目类型。
+- **离线 ISO 4 期刊缩写引擎**：内置 JabRef 期刊缩写库与 LTWA 词根推导引擎，无网环境即可规范期刊全称与标准缩写。
+- **预印本转正与网页快照复活**：自动识别 arXiv / bioRxiv / medRxiv 预印本并支持「原位升级」或「新建关联」转正为正式发表文献，完整保留 PDF 批注、笔记与标签；可将残缺网页剪藏升级为规范学术条目。
+- **Semantic Scholar TL;DR**：按需提炼单句核心论点并写入子笔记与自定义列。
+- **全库原生无损去重**：集成至 Zotero 原生「重复条目」视图，支持按最早添加、最新添加、最近修改或元数据最完整策略一键批量合并全库重复组，完整继承附件、笔记、标签与文集归属并支持原生撤销。
+- **可视化 Diff 审查与批量回滚**：支持修改前后逐字段对比、单字段撤销与整批回滚。
 
 ---
 
@@ -80,10 +111,10 @@ MetaFlow 将全部操作拆分为两条互不交叉的独立流水线，所有�
 
 ## 快速上手
 
-1. **查看期刊画像与周期**：在文献库中选中任意期刊论文，右侧「Zotero MetaFlow 期刊索引」即时展示分区、IF 与投稿周期中位数；点击中位数或主工具栏图标即可打开投稿周期分析看板。
+1. **查看期刊画像与投稿周期**：选中任意期刊论文，右侧「Zotero MetaFlow 期刊索引」即时展示分区、IF 与投稿周期中位数；点击中位数或主工具栏图标即可打开投稿周期分析看板。
 2. **离线一键清洗**：选中单篇或多篇文献，右键选择 **Zotero MetaFlow → 检查并修复元数据**（100% 离线）。
 3. **联网补全增强**：右键选择 **Zotero MetaFlow → 更新元数据**，按设置页勾选的来源补齐元数据、指标、TL;DR 或转正预印本。
-4. **提取出版历程与体检附件**：在右侧「Zotero MetaFlow 元数据操作」面板点击对应快捷按钮即可执行并展开结果抽屉。
+4. **提取出版历程与体检附件**：在右侧「Zotero MetaFlow 元数据操作」面板点击对应快捷芯片即可执行并展开结果抽屉。
 5. **全库批量去重**：切换至左侧「重复条目」分类，点击顶部合并按钮一键无损整理。
 
 ---
@@ -92,7 +123,7 @@ MetaFlow 将全部操作拆分为两条互不交叉的独立流水线，所有�
 
 ## 下载安装与自动更新
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.9.2/zotero-metaflow.xpi)**（请勿下载 Source code ZIP）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.0.0/zotero-metaflow.xpi)**（请勿下载 Source code ZIP）。
 2. 在 Zotero 中打开 **工具 → 插件（Tools → Plugins）**。
 3. 点击右上角齿轮图标，选择 **Install Add-on From File…** 并选取下载的 `.xpi` 文件。
 4. 插件内置更新源（[update.json](update.json)），后续发布新版本时 Zotero 将自动提示更新。
@@ -101,32 +132,28 @@ MetaFlow 将全部操作拆分为两条互不交叉的独立流水线，所有�
 
 <a id="architecture"></a>
 
-## 架构与安全保障
-
-- **五层单向微内核架构**：`Bootstrap → Microkernel → Shared Services & Host ACL → Isolated Domains / Workflows → Pure Bridges`，跨领域零直接耦合，所有宿主补丁收敛于 `src/services/host/`。
-- **30 项架构守卫**：自动化校验单文件 360 行上限、纯 TypeScript 源码、严格编译配置、废弃 Gecko API 零残留、中英文 Fluent 键严格对称、设置页 16px/40px 网格规范、确定性 XPI 打包与版本全链路零漂移。
-- **凭据脱敏与安全围栏**：含 API Key 的请求经由特权匿名通道（`credential-request.ts`）绕过宿主明文日志；自定义缓存目录严格拦截 Zotero `DataDirectory` 与 `storage/`；写操作前后强制校验可编辑与非回收站状态。
-
----
-
-<a id="development"></a>
-
-## 运行环境与开发验证
+## 运行环境与安全边界
 
 | 项目         | 说明                                                                                              |
 | :----------- | :------------------------------------------------------------------------------------------------ |
 | **宿主兼容** | 声明兼容 **Zotero 10.0 – 12.***（基于 Zotero 10 开发完善，前瞻适配 Zotero 11 / 12 与 Gecko 153+） |
 | **操作系统** | Windows 10/11、macOS、Linux                                                                       |
-| **源码版本** | **v18.9.2** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
-| **开发依赖** | Node.js 22+ · pnpm 12.3.4                                                                         |
+| **当前版本** | **v19.0.0** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
+| **开发工具** | Node.js 22+ · pnpm 12.3.4 · TypeScript 6 · esbuild（生产包 `minify: false` 保持可审计）           |
+
+---
+
+<a id="development"></a>
+
+## 本地构建与验证
 
 ```bash
 pnpm install              # 安装依赖
 pnpm build                # 类型检查 + 生产打包 + 生成确定性 XPI 与哈希 + 30 项架构守卫
-pnpm test:unit            # 运行 1107 项 Vitest 单元测试
+pnpm test:unit            # 运行 1114 项 Vitest 单元测试
 pnpm run guard            # 运行 30 项架构守卫
 pnpm run smoke:host       # 校验真实 Zotero omni.ja 宿主契约
-pnpm run smoke:launch     # 无头隔离启动 Zotero 冒烟验证
+pnpm run audit:dist       # 审计 XPI 产物与依赖边界
 ```
 
 ---
@@ -142,9 +169,15 @@ pnpm run smoke:launch     # 无头隔离启动 Zotero 冒烟验证
 </details>
 
 <details>
-<summary><b>为什么部分文献在列表中显示 <code>153 d*</code> 而不是普通天数？</b></summary>
+<summary><b>为什么部分文献在投稿周期列显示 <code>153 d*</code> 而不是普通天数？</b></summary>
 
-部分期刊（如 Wiley 旗下部分期刊）不公开「接收日期」，仅提供「收稿」与「网络首发/正式出版」日期。带 `*` 后缀的浅色天数表示收稿至网络首发/出版的周期天数，可参与周期中位数、分布与对比分析；你可以在 **设置 → Zotero MetaFlow → 投稿与出版历程** 中自定义列表显示形式（`153 d*`、`~153 d`、`153 d` 或不显示）。
+部分期刊不公开「接收日期」，仅提供「收稿」与「网络首发/正式出版」日期（或仅提供「网络首发」与「正式出版」日期）。带 `*` 后缀的浅色天数表示兜底周期天数，鼠标悬停可查看具体口径说明；你可以在 **设置 → Zotero MetaFlow → 投稿与出版历程** 中自定义显示形式（`153 d*`、`~153 d`、`153 d` 或不显示）以及是否浅色展示。
+</details>
+
+<details>
+<summary><b>为什么更新插件后，此前漏提取日期的 ACS Nano 等 PDF 点击「重新提取」即可识别？</b></summary>
+
+v19.0.0 内置 120 KB 文末扫描、参考文献隔离与双栏历史块自动配对引擎，且手动点击侧栏「重新提取」或审计页「批量重新提取」会直接穿透旧缓存重新解析并同步刷新主列表列。
 </details>
 
 <details>
@@ -178,10 +211,10 @@ Zotero MetaFlow 可独立使用，也可与 Zotero Flow 系列其他插件协同
 
 ## 致谢与许可
 
-本项目在规则引擎、期刊缩写、指标展示、去重合并、预印本转正、TL;DR 提取与附件治理等方面受到以下优秀开源项目启发：
+本项目最初基于 [northword/zotero-format-metadata](https://github.com/northword/zotero-format-metadata) 演进而来，在基础规则、期刊缩写、指标展示、去重合并、预印本转正、TL;DR 提取与附件治理等方面也受到以下优秀开源社区项目的启发：
 
 - [northword/zotero-format-metadata](https://github.com/northword/zotero-format-metadata) · [zoushucai/zotero-journalabbr](https://github.com/zoushucai/zotero-journalabbr) · [redleafnew/zotero-updateifsE](https://github.com/redleafnew/zotero-updateifsE) · [ChenglongMa/zoplicate](https://github.com/ChenglongMa/zoplicate) · [AllanChain/zotero-arxiv-workflow](https://github.com/AllanChain/zotero-arxiv-workflow) · [syt2/Zotero-TLDR](https://github.com/syt2/Zotero-TLDR) · [Lyz-623/ZotAssets](https://github.com/Lyz-623/ZotAssets) · [JabRef](https://github.com/JabRef/abbrv.jabref.org) & [abbreviso](https://github.com/marcocorvi/abbreviso)
 
-完整致谢与第三方数据许可边界请参阅 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) 与 [THIRD_PARTY.md](THIRD_PARTY.md)。
+完整上游版权声明与第三方数据许可边界请参阅 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)、[NOTICE](NOTICE) 与 [THIRD_PARTY.md](THIRD_PARTY.md)。
 
 本项目遵循 **[AGPL-3.0-or-later](LICENSE)** 开源协议。Zotero 为 Corporation for Digital Scholarship 的注册商标，本项目为独立开发与维护的社区插件。
