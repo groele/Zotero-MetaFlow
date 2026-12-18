@@ -53,21 +53,31 @@ function renderTimelineStatsBox(statsEl: HTMLElement | null) {
 export function setupTimelineSettings(pane: Element) {
   const listen = preferenceListeners(pane);
   const showColumn = pane.querySelector<HTMLInputElement & { checked?: boolean }>("#metaref-timeline-show-column");
-  const fallbackSelect = pane.querySelector<HTMLSelectElement & { disabled: boolean }>("#metaref-timeline-fallback-format");
+  const fallbackRow = pane.querySelector<HTMLElement>("#metaref-timeline-fallback-format-row");
+  const fallbackSelect = pane.querySelector<HTMLSelectElement & { disabled: boolean; value?: string }>("#metaref-timeline-fallback-format");
   const fallbackMuted = pane.querySelector<HTMLInputElement & { disabled: boolean }>("#metaref-timeline-fallback-muted");
   const syncFallbackState = () => {
     if (!showColumn)
       return;
     const enabled = Boolean(showColumn.checked || showColumn.getAttribute("checked") === "true");
+    const formatValue = fallbackSelect?.value ?? fallbackSelect?.getAttribute("value") ?? "";
+    const mutedDisabled = !enabled || formatValue === "hide";
     if (fallbackSelect)
       fallbackSelect.disabled = !enabled;
-    if (fallbackMuted)
-      fallbackMuted.disabled = !enabled;
+    fallbackRow?.classList.toggle("is-disabled", !enabled);
+    if (fallbackMuted) {
+      fallbackMuted.disabled = mutedDisabled;
+      fallbackMuted.classList.toggle("is-disabled", mutedDisabled);
+    }
   };
   syncFallbackState();
   if (showColumn) {
     listen(showColumn, "command", syncFallbackState);
     listen(showColumn, "change", syncFallbackState);
+  }
+  if (fallbackSelect) {
+    listen(fallbackSelect, "command", syncFallbackState);
+    listen(fallbackSelect, "change", syncFallbackState);
   }
   listen(pane, "metaref-preferences-synced", syncFallbackState);
   const clearBtn = pane.querySelector<HTMLButtonElement>("#metaref-timeline-clear-cache");
@@ -126,7 +136,7 @@ export function setupTimelineSettings(pane: Element) {
           picker.defaultString = `MetaFlow-Timeline-${new Date().toISOString().slice(0, 10)}.csv`;
           const rv = await picker.show();
           if ((rv === picker.returnOK || rv === picker.returnReplace) && picker.file) {
-            await resolveZoteroHost()?.File?.putContentsAsync?.(picker.file, csv);
+            await resolveZoteroHost()?.File?.putContentsAsync?.(picker.file, `\uFEFF${csv}`);
             if (statusEl) {
               statusEl.textContent = getString("timeline-status-exported" as any, {
                 args: { records: entries.length, groups: stats.length },

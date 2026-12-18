@@ -1,5 +1,6 @@
 import type { TimelineEventEvidence } from "./parser";
 import { resolveAddonHost } from "../../kernel/host-globals";
+import { redrawItemValues } from "../../utils/item-value-refresh";
 import { getString } from "../../utils/locale";
 import { diffCalendarDays, parseTimelineDate } from "./dates";
 import { flushTimelineStore, getTimelineEntrySync, resolveTimelineView, setManualTimelineOverride, undoManualTimelineOverride } from "./store";
@@ -23,7 +24,12 @@ export function button(parent: Element, key: string, fn: () => void | Promise<vo
       await fn();
     }
     catch {
-      btn.textContent = t("failed");
+      btn.title = t("failed");
+      const last = btn.lastChild;
+      if (last && last.nodeType === 3)
+        last.nodeValue = t("failed");
+      else if (!btn.children.length)
+        btn.textContent = t("failed");
     }
     finally {
       btn.disabled = false;
@@ -42,9 +48,26 @@ export function timeline(body: HTMLElement, heading: HTMLElement, item: Zotero.I
   if (!events.length)
     return false;
   const days = view.metrics.receivedToAcceptedDays;
-  if (days !== null && days >= 0 && !view.metrics.hasDateInversion) {
-    const badge = add(heading, "span", "mf-duration", getString("timeline-pane-days" as any, { args: { days } }));
-    badge.title = getString("timeline-pane-summary" as any, { args: { days } });
+  if (!view.metrics.hasDateInversion) {
+    if (days !== null && days >= 0) {
+      const badge = add(heading, "span", "mf-duration", getString("timeline-pane-days" as any, { args: { days } }));
+      badge.title = getString("timeline-pane-summary" as any, { args: { days } });
+    }
+    else {
+      const onlineSpan = diffCalendarDays(view.received?.date, view.online?.date);
+      const pubFallback = onlineSpan !== null && onlineSpan >= 0 ? onlineSpan : view.metrics.receivedToPublishedDays;
+      const issueSpan = diffCalendarDays(view.online?.date, view.published?.date);
+      const fallbackDays = pubFallback !== null && pubFallback >= 0
+        ? pubFallback
+        : (issueSpan !== null && issueSpan > 0 ? issueSpan : null);
+      if (fallbackDays !== null) {
+        const badge = add(heading, "span", "mf-duration", `${getString("timeline-pane-days" as any, { args: { days: fallbackDays } })}*`);
+        const zh = typeof Zotero !== "undefined" && String(Zotero.locale || "").startsWith("zh");
+        badge.title = pubFallback !== null && pubFallback >= 0
+          ? (zh ? "收稿至网络首发/出版（缺接收日期）" : "Received to online/published (no accepted date)")
+          : (zh ? "网络首发至正式出版（缺收稿与接收日期）" : "Online to published issue (no received/accepted date)");
+      }
+    }
   }
   const list = add(body, "div", "mf-events");
   for (const [index, event] of events.entries()) {
@@ -95,6 +118,7 @@ export function timeline(body: HTMLElement, heading: HTMLElement, item: Zotero.I
     else
       setManualTimelineOverride(item.libraryID, item.key, { received, revisions, accepted, online, published });
     await flushTimelineStore();
+    await redrawItemValues([item.id]);
     const host = resolveAddonHost();
     await host?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([item.id]);
     heading.querySelector(".mf-duration")?.remove();

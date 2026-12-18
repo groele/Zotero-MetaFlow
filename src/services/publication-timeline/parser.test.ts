@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { selectMainPdfAttachment } from "./attachment-selector";
 import { diffCalendarDays, parseTimelineDate } from "./dates";
-import { parsePublicationTimelineText } from "./parser";
+import { extractBackMatterOutsideReferences, parsePublicationTimelineText } from "./parser";
 
 describe("publication-timeline dates, parser, and attachment selector", () => {
   it("passes the Materials Today Nano regression sample (92 days, revised form separated)", () => {
@@ -97,5 +97,55 @@ describe("publication-timeline dates, parser, and attachment selector", () => {
     expect(res.online?.date).toBe("2024-09-05");
     expect(res.metrics.receivedToAcceptedDays).toBeNull();
     expect(res.metrics.receivedToPublishedDays).toBe(99);
+  });
+
+  it("pairs 2-column ACS history blocks extracted column-by-column without misassigning Published", () => {
+    const columnarAcs = [
+      "AUTHOR INFORMATION",
+      "History",
+      "Received:",
+      "Revised:",
+      "Accepted:",
+      "Published:",
+      "January 12, 2022",
+      "February 20, 2022",
+      "March 28, 2022",
+      "April 5, 2022",
+    ].join("\n");
+    const res = parsePublicationTimelineText({ text: columnarAcs });
+    expect(res.status).toBe("complete");
+    expect(res.received?.date).toBe("2022-01-12");
+    expect(res.revisions.map(r => r.date)).toEqual(["2022-02-20"]);
+    expect(res.accepted?.date).toBe("2022-03-28");
+    expect(res.published?.date).toBe("2022-04-05");
+    expect(res.metrics.receivedToAcceptedDays).toBe(75);
+  });
+
+  it("parses IEEE, RSC, APS phrasing, hyphenated/dotted dates, and prioritizes pre-References back-matter", () => {
+    expect(parseTimelineDate("17-Apr-2023")?.iso).toBe("2023-04-17");
+    expect(parseTimelineDate("17.04.2023")?.iso).toBe("2023-04-17");
+    expect(parseTimelineDate("03.04.2023")?.issue).toBe("ambiguous-date");
+
+    const ieee = parsePublicationTimelineText({
+      text: "Manuscript received 15-Jan-2024; revised 12-Mar-2024; accepted for publication 02-Apr-2024. Date of publication 10-Apr-2024.",
+    });
+    expect(ieee.status).toBe("complete");
+    expect(ieee.received?.date).toBe("2024-01-15");
+    expect(ieee.revisions.map(r => r.date)).toEqual(["2024-03-12"]);
+    expect(ieee.accepted?.date).toBe("2024-04-02");
+    expect(ieee.published?.date).toBe("2024-04-10");
+
+    const rsc = parsePublicationTimelineText({
+      text: "Received on 10th Jan 2024, Accepted on 15th Mar 2024, First published on 28th Mar 2024",
+    });
+    expect(rsc.online?.date).toBe("2024-03-28");
+
+    const longBibliography = `${"1. Cited paper title Submitted 1 January 2019 in journal.\n".repeat(250)}Colophon footer\n`;
+    const tailWithRefs = `AUTHOR INFORMATION\nReceived: May 10, 2024\nAccepted: August 20, 2024\n\nREFERENCES\n${longBibliography}`;
+    const focused = extractBackMatterOutsideReferences(tailWithRefs);
+    const parsedFocused = parsePublicationTimelineText({ text: focused });
+    expect(parsedFocused.status).toBe("complete");
+    expect(parsedFocused.received?.date).toBe("2024-05-10");
+    expect(parsedFocused.accepted?.date).toBe("2024-08-20");
   });
 });

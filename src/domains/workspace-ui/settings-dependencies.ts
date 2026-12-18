@@ -196,6 +196,7 @@ export function setupDependencies(pane: Element) {
     "supplementary.download.includeRelatedDatasets",
     "supplementary.download.maxFiles",
     "timeline.concurrency",
+    "timeline.fallbackColumnFormat",
   ];
   const keys = [...new Set([...controls.map(key), ...manualPrefKeys])];
   observeHostPrefs(keys, syncPreferences, signal);

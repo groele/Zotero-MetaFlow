@@ -23,11 +23,16 @@ export async function computeAttachmentFingerprint(attachment: Zotero.Item, file
   return `${key}:${modified}`;
 }
 
-const TAIL_BYTES = 48_000;
+const TAIL_BYTES = 120_000;
+
+function resolveFulltextService() {
+  const host = resolveZoteroHost() as any;
+  return host?.Fulltext ?? host?.FullText;
+}
 
 async function readFulltextTail(attachment: Zotero.Item, signal?: AbortSignal): Promise<string | undefined> {
   try {
-    const fulltext = resolveZoteroHost()?.Fulltext;
+    const fulltext = resolveFulltextService();
     const io = (globalThis as any).IOUtils;
     if (typeof fulltext?.getItemCacheFile !== "function" || !io?.exists || !io?.read)
       return undefined;
@@ -36,7 +41,7 @@ async function readFulltextTail(attachment: Zotero.Item, signal?: AbortSignal): 
       return undefined;
     const stat = typeof io.stat === "function" ? await io.stat(cachePath).catch(() => null) : null;
     const size = typeof stat?.size === "number" && stat.size > 0 ? stat.size : 0;
-    const readOpts = size > TAIL_BYTES ? { offset: size - TAIL_BYTES, maxBytes: TAIL_BYTES } : { maxBytes: 128_000 };
+    const readOpts = size > TAIL_BYTES ? { offset: size - TAIL_BYTES, maxBytes: TAIL_BYTES } : { maxBytes: 256_000 };
     const bytes: Uint8Array = await io.read(cachePath, readOpts);
     if (signal?.aborted)
       return undefined;
@@ -114,9 +119,9 @@ export async function readAttachmentTimelineText(
       return { kind: "encrypted-pdf" };
   }
 
-  // 2. Fallback to Zotero Fulltext cache file (front 28KB + true tail 28KB)
+  // 2. Fallback to Zotero Fulltext cache file (front 28KB + true tail 120KB)
   try {
-    const fulltext = resolveZoteroHost()?.Fulltext;
+    const fulltext = resolveFulltextService();
     const io = (globalThis as any).IOUtils;
     if (typeof fulltext?.getItemCacheFile === "function" && io?.exists && io?.read) {
       const cacheFile = fulltext.getItemCacheFile(attachment);

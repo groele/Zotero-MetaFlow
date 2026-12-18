@@ -195,8 +195,10 @@ export function renderAuditSection(
 
         add(idCol, "span", "journal-inline", row.entry.journalTitle || t("unknown"));
         add(line, "span", "muted", row.entry.journalTitle || t("unknown"));
-        const endDate = row.view.accepted?.date || row.view.online?.date || row.view.published?.date || "—";
-        add(line, "span", "sample-dates", [row.view.received?.date || "—", endDate].join(" → "));
+        const hasOnlyPubPair = !row.view.received?.date && !row.view.accepted?.date && Boolean(row.view.online?.date && row.view.published?.date);
+        const startDate = hasOnlyPubPair ? row.view.online!.date! : (row.view.received?.date || "—");
+        const endDate = hasOnlyPubPair ? row.view.published!.date! : (row.view.accepted?.date || row.view.online?.date || row.view.published?.date || "—");
+        add(line, "span", "sample-dates", `${startDate} → ${endDate}`);
 
         const rightCol = add(line, "div", "sample-actions");
         const isFallbackSpan = !row.invalid && row.span !== null && row.view.metrics.receivedToAcceptedDays === null;

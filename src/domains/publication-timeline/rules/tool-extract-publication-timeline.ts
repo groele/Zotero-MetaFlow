@@ -5,7 +5,7 @@ import { defineRule } from "../../../services/lint/rule-base";
 import { getPref, readIntPref } from "../../../services/preferences/prefs";
 import { eligibleMainPdf, selectMainPdfAttachment } from "../../../services/publication-timeline/attachment-selector";
 import { fetchOnlineTimelineDates } from "../../../services/publication-timeline/online-dates";
-import { parsePublicationTimelineText } from "../../../services/publication-timeline/parser";
+import { extractBackMatterOutsideReferences, parsePublicationTimelineText } from "../../../services/publication-timeline/parser";
 import { computeAttachmentFingerprint, readAttachmentTailText, readAttachmentTimelineText } from "../../../services/publication-timeline/pdf-reader";
 import { mergeTimeline } from "../../../services/publication-timeline/priority";
 import {
@@ -170,6 +170,7 @@ export const ToolExtractPublicationTimeline = defineRule({
           status: "no-pdf",
         });
         await flushTimelineStore();
+        await redrawItemValues([item.id]);
         await journalPort?.refreshPane([item.id]);
         report({ level: "warning", message: getString("timeline-report-no-pdf" as any) });
         return;
@@ -185,6 +186,7 @@ export const ToolExtractPublicationTimeline = defineRule({
           status: "ambiguous-main-pdf",
         });
         await flushTimelineStore();
+        await redrawItemValues([item.id]);
         await journalPort?.refreshPane([item.id]);
         report({ level: "warning", message: getString("timeline-report-ambiguous" as any, { args: { count: selection.candidates.length } }) });
         return;
@@ -192,9 +194,11 @@ export const ToolExtractPublicationTimeline = defineRule({
 
       const att = byKey.get(selection.attachment.key)!;
       const fingerprint = await computeAttachmentFingerprint(att, selection.attachment.filePath);
+      const canUseCache = Boolean((options as any)?.automatic) && !(options as any)?.force;
 
       if (
-        existing?.auto?.fingerprint === fingerprint
+        canUseCache
+        && existing?.auto?.fingerprint === fingerprint
         && (existing.doi || "") === doi
         && existing.auto.parserVersion === TIMELINE_PARSER_VERSION
         && !["read-error", "needs-review", "doi-mismatch"].includes(existing.auto.status)
@@ -222,6 +226,7 @@ export const ToolExtractPublicationTimeline = defineRule({
           status: readRes.kind,
         });
         await flushTimelineStore();
+        await redrawItemValues([item.id]);
         await journalPort?.refreshPane([item.id]);
         report({ level: "warning", message: getString("timeline-report-read-issue" as any, { args: { kind: readRes.kind } }) });
         return;
@@ -239,11 +244,18 @@ export const ToolExtractPublicationTimeline = defineRule({
           ? { text: readRes.tailText, source: readRes.source }
           : await readAttachmentTailText(att, signal);
         if (tail && !signal?.aborted) {
-          // Front pages already verified expectedDOI; omit it here because back-matter contains reference DOIs.
-          const tailParsed = parsePublicationTimelineText({
-            text: tail.text,
+          // Front pages already verified expectedDOI; omit it here and prioritize back-matter outside References.
+          const focusedTail = extractBackMatterOutsideReferences(tail.text);
+          let tailParsed = parsePublicationTimelineText({
+            text: focusedTail,
             source: tail.source,
           });
+          if (focusedTail !== tail.text && !tailParsed.received && !tailParsed.accepted) {
+            tailParsed = parsePublicationTimelineText({
+              text: tail.text,
+              source: tail.source,
+            });
+          }
           parsed = mergeTimeline(parsed, tailParsed);
         }
       }

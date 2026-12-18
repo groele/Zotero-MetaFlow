@@ -12,16 +12,16 @@ describe("readAttachmentTailText", () => {
     const tailText = "References\n1. Foo et al. DOI: 10.1038/s41586-020-00001-0\nAuthor Information\nReceived: January 10, 2022\nAccepted: March 25, 2022\n";
     const read = vi.fn().mockResolvedValue(new TextEncoder().encode(tailText));
     vi.stubGlobal("Zotero", {
-      Fulltext: { getItemCacheFile: () => ({ path: "/cache/fulltext.txt" }) },
+      FullText: { getItemCacheFile: () => ({ path: "/cache/fulltext.txt" }) },
     });
     vi.stubGlobal("IOUtils", {
       exists: vi.fn().mockResolvedValue(true),
-      stat: vi.fn().mockResolvedValue({ size: 120_000 }),
+      stat: vi.fn().mockResolvedValue({ size: 240_000 }),
       read,
     });
 
     const tail = await readAttachmentTailText({ id: 7 } as any);
-    expect(read).toHaveBeenCalledWith("/cache/fulltext.txt", { offset: 120_000 - 48_000, maxBytes: 48_000 });
+    expect(read).toHaveBeenCalledWith("/cache/fulltext.txt", { offset: 240_000 - 120_000, maxBytes: 120_000 });
     expect(tail?.source).toBe("fulltext");
     expect(tail?.text).toContain("Received: January 10, 2022");
 

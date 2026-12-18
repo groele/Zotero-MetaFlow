@@ -43,20 +43,20 @@ describe("publication statistics tab", () => {
     expect(buildTimelineAuditCSV(data.rows.map(r => r.entry))).toContain("inverted-order");
   });
 
-  it("includes received-to-online/published entries in analytics when accepted date is absent", () => {
-    const onlineOnly: StoredTimelineEntry = {
+  it("includes received-to-online/published entries in analytics when accepted date is absent, preferring online over later print issue", () => {
+    const onlineAndPrint: StoredTimelineEntry = {
       libraryID: 1,
       key: "wiley-1",
       itemKey: "wiley-1",
       journalTitle: "Small",
       itemType: "journalArticle",
       doi: "10.1002/smll.202404346",
-      manual: { received: "2024-05-29", online: "2024-09-05", updatedAt: 1 },
+      manual: { received: "2024-05-29", online: "2024-09-05", published: "2024-12-15", updatedAt: 1 },
     };
-    const data = dashboardData([onlineOnly], 1, "small");
+    const data = dashboardData([onlineAndPrint], 1, "small");
     expect(data.cycle).toMatchObject({ n: 1, median: 99 });
     expect(data.missing).toBe(0);
-    expect(journalCycleSummary([onlineOnly], 1, "Small")).toMatchObject({ n: 1, total: 1, median: 99 });
+    expect(journalCycleSummary([onlineAndPrint], 1, "Small")).toMatchObject({ n: 1, total: 1, median: 99 });
   });
 
   it("supports recent multi-year range filters alongside single-year selection", () => {

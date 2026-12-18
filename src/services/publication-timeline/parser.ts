@@ -39,31 +39,83 @@ export interface ParsedTimelineResult {
 }
 
 // Use Unicode escapes for CJK date units so autocorrect never mutates regex quantifiers inside string literals.
-const DATE_CAPTURE = String.raw`\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{4}\s*\u5E74\s*\d{1,2}\s*\u6708(?:\s*\d{1,2}\s*\u65E5?)?|\d{1,2}(?:st|nd|rd|th)?\s+[a-z]{3,9}\.?,?\s+\d{4}|[a-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{4}\s+[a-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?|\d{1,2}[/-]\d{1,2}[/-]\d{4}|[a-z]{3,9}\.?\s+\d{4}|\d{4}[-/]\d{1,2}`;
+const DATE_CAPTURE = String.raw`\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{4}\s*\u5E74\s*\d{1,2}\s*\u6708(?:\s*\d{1,2}\s*\u65E5?)?|\d{1,2}(?:st|nd|rd|th)?(?:\s+|-)[a-z]{3,9}\.?,?(?:\s+|-)\d{4}|[a-z]{3,9}\.?(?:\s+|-)\d{1,2}(?:st|nd|rd|th)?,?(?:\s+|-)\d{4}|\d{4}(?:\s+|-)[a-z]{3,9}\.?(?:\s+|-)\d{1,2}(?:st|nd|rd|th)?|\d{1,2}[./-]\d{1,2}[./-]\d{4}|[a-z]{3,9}\.?\s+\d{4}|\d{4}[-/]\d{1,2}`;
 
 // Ordered carefully: more specific phrases (e.g. "Received in revised form", "Available online") come before generic ones.
 const EVENT_PATTERNS: ReadonlyArray<{ kind: TimelineEventKind; re: RegExp }> = [
   {
     kind: "revision",
-    re: new RegExp(`(Received\\s+in\\s+revised\\s+form|Revised(?:\\s+manuscript)?(?:\\s+received)?|Revision\\s+received|修回日期|修订日期|修改稿收到日期)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
+    re: new RegExp(`((?:Received\\s+in\\s+revised\\s+form|Revised(?:\\s+manuscript)?(?:\\s+received)?|Manuscript\\s+revised|Revision\\s+received|Date\\s+revised|修回日期|修订日期|修改稿收到日期)(?:\\s+on)?)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
   },
   {
     kind: "received",
-    re: new RegExp(`(?<!in\\s+revised\\s+form\\s*)(Received(?:\\s+date)?|Submitted|收稿日期|投稿日期)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
+    re: new RegExp(`(?<!in\\s+revised\\s+form\\s*)((?:Manuscript\\s+received|Date\\s+received|Received(?:\\s+date)?|Submitted|收稿日期|投稿日期)(?:\\s+on)?)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
   },
   {
     kind: "accepted",
-    re: new RegExp(`(Accepted(?!\\s+(?:manuscript|version|article|author))|录用日期|接收日期)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
+    re: new RegExp(`((?:Accepted\\s+for\\s+publication|Date\\s+(?:of\\s+acceptance|accepted)|Accepted(?!\\s+(?:manuscript|version|article|author))|录用日期|接收日期)(?:\\s+on)?)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
   },
   {
     kind: "online",
-    re: new RegExp(`(Available\\s+online|First\\s+published\\s+online|Published\\s+online|Online\\s+first|网络首发(?:日期)?)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
+    re: new RegExp(`((?:Available\\s+online|First\\s+published(?:\\s+online)?|Published\\s+online|Online\\s+first|Epub(?:\\s+ahead\\s+of\\s+print)?|网络首发(?:日期)?)(?:\\s+on)?)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
   },
   {
     kind: "published",
-    re: new RegExp(`(Published(?!\\s+online)|Publication\\s+date|出版日期|发表日期)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
+    re: new RegExp(`((?:Date\\s+of\\s+publication|Issue\\s+publication\\s+date|Publication\\s+date|Published(?!\\s+online)|出版日期|发表日期)(?:\\s+on)?)\\s*(?:[:：]\\s*)?(${DATE_CAPTURE})`, "gi"),
   },
 ];
+
+const STANDALONE_LABEL_RE = /^(?:Manuscript\s+received|Date\s+received|Received(?:\s+in\s+revised\s+form|\s+date)?|Submitted|Revised(?:\s+manuscript)?(?:\s+received)?|Manuscript\s+revised|Revision\s+received|Date\s+revised|Accepted(?:\s+for\s+publication)?|Date\s+(?:of\s+acceptance|accepted)|Available\s+online|First\s+published(?:\s+online)?|Published(?:\s+online)?|Online\s+first|Date\s+of\s+publication|Issue\s+publication\s+date|Publication\s+date|收稿日期|投稿日期|修回日期|修订日期|修改稿收到日期|录用日期|接收日期|网络首发(?:日期)?|出版日期|发表日期)\s*[:：]?$/i;
+
+/** Pairs 2-column PDF history tables extracted column-by-column (e.g. ACS Received/Accepted/Published stacked above their dates). */
+function pairColumnarTimelineBlock(text: string): string {
+  const lines = text.split("\n");
+  const nonEmpty: Array<{ idx: number; trimmed: string }> = [];
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed)
+      nonEmpty.push({ idx: i, trimmed });
+  }
+  let p = 0;
+  while (p < nonEmpty.length) {
+    if (!STANDALONE_LABEL_RE.test(nonEmpty[p].trimmed)) {
+      p++;
+      continue;
+    }
+    let labelCount = 1;
+    while (labelCount < 5 && p + labelCount < nonEmpty.length && STANDALONE_LABEL_RE.test(nonEmpty[p + labelCount].trimmed))
+      labelCount++;
+    if (labelCount >= 2 && p + labelCount * 2 <= nonEmpty.length) {
+      const dateSlice = nonEmpty.slice(p + labelCount, p + labelCount * 2);
+      const validDates = dateSlice.every(d => d.trimmed.length <= 36 && Boolean(parseTimelineDate(d.trimmed)?.iso));
+      if (validDates) {
+        for (let k = 0; k < labelCount; k++) {
+          const cleanLabel = nonEmpty[p + k].trimmed.replace(/\s*[:：]?$/, ":");
+          lines[nonEmpty[p + k].idx] = `${cleanLabel} ${dateSlice[k].trimmed}`;
+          lines[dateSlice[k].idx] = "";
+        }
+        p += labelCount * 2;
+        continue;
+      }
+    }
+    p += labelCount;
+  }
+  return lines.join("\n");
+}
+
+const TAIL_REF_HEADING_RE = /\n\s*(?:references|bibliography|literature\s+cited|参考文献)\s*\n/gi;
+
+/** Extracts the back-matter slice preceding the final References/Bibliography heading so cited titles cannot pollute milestones. */
+export function extractBackMatterOutsideReferences(tailText: string): string {
+  TAIL_REF_HEADING_RE.lastIndex = 0;
+  let lastMatch: RegExpExecArray | null = null;
+  for (const m of tailText.matchAll(TAIL_REF_HEADING_RE))
+    lastMatch = m;
+  if (!lastMatch || lastMatch.index === undefined)
+    return tailText;
+  const beforeRefs = tailText.slice(0, lastMatch.index).trim();
+  return beforeRefs.length >= 20 ? beforeRefs : tailText;
+}
 
 const IDENTITY_DOI_RE = /\b(10\.\d{4,9}\/[^\s"'<>)\]]+)/g;
 const REF_HEADING_RE = /\n\s*(?:references|bibliography|参考文献)\s*\n/i;
@@ -170,11 +222,12 @@ export function parsePublicationTimelineText(input: {
     }
   }
 
-  // Normalize line wraps & non-breaking spaces without merging paragraph breaks
-  const normalized = input.text
-    .replace(/\u00A0/g, " ")
-    .replace(/\r\n?/g, "\n")
-    .replace(/([A-Z,;:])\n([A-Z0-9])/gi, "$1 $2");
+  // Pair columnar history tables first, then normalize line wraps & non-breaking spaces without merging paragraph breaks
+  const normalized = pairColumnarTimelineBlock(
+    input.text
+      .replace(/\u00A0/g, " ")
+      .replace(/\r\n?/g, "\n"),
+  ).replace(/([A-Z,;:])[ \t]*\n[ \t]*([A-Z0-9])/gi, "$1 $2");
 
   const matchedRanges: Array<[number, number]> = [];
   const overlaps = (start: number, end: number) =>

@@ -73,32 +73,32 @@ export function parseTimelineDate(rawInput: string): ParsedCalendarDate | null {
   if (/^\d{4}\s*年\s*\d{1,2}\s*月$/.test(raw))
     return { raw, issue: "partial-date" };
 
-  // 4. Day Month Year (e.g., 17 April 2023, 6 Feb. 2014, 27 August 2013)
-  const dmy = raw.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})$/);
+  // 4. Day Month Year (e.g., 17 April 2023, 6 Feb. 2014, 17-Apr-2023)
+  const dmy = raw.match(/^(\d{1,2})(?:st|nd|rd|th)?(?:\s+|-|\/)([A-Za-z]{3,9})\.?,?(?:\s+|-|\/)(\d{4})$/);
   if (dmy) {
     const month = MONTH_MAP[dmy[2].toLowerCase()];
     if (month)
       return finalizeDate(raw, Number(dmy[3]), month, Number(dmy[1]));
   }
 
-  // 5. Month Day, Year (e.g., April 17, 2023, Jul 11 2023)
-  const mdy = raw.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/);
+  // 5. Month Day, Year (e.g., April 17, 2023, Jul 11 2023, Apr-17-2023)
+  const mdy = raw.match(/^([A-Za-z]{3,9})\.?(?:\s+|-)(\d{1,2})(?:st|nd|rd|th)?,?(?:\s+|-)(\d{4})$/);
   if (mdy) {
     const month = MONTH_MAP[mdy[1].toLowerCase()];
     if (month)
       return finalizeDate(raw, Number(mdy[3]), month, Number(mdy[2]));
   }
 
-  // 6. Year Month Day (e.g., 2023 April 17)
-  const ymdWord = raw.match(/^(\d{4})\s+([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?$/);
+  // 6. Year Month Day (e.g., 2023 April 17, 2023-Apr-17)
+  const ymdWord = raw.match(/^(\d{4})(?:\s+|-)([A-Za-z]{3,9})\.?(?:\s+|-)(\d{1,2})(?:st|nd|rd|th)?$/);
   if (ymdWord) {
     const month = MONTH_MAP[ymdWord[2].toLowerCase()];
     if (month)
       return finalizeDate(raw, Number(ymdWord[1]), month, Number(ymdWord[3]));
   }
 
-  // 7. Ambiguous numeric slash/dash dates like 03/04/2025 or 04-03-2025
-  const slashNumeric = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  // 7. Numeric slash/dash/dot dates like 03/04/2025, 04-03-2025, or 17.04.2023
+  const slashNumeric = raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
   if (slashNumeric) {
     const a = Number(slashNumeric[1]);
     const b = Number(slashNumeric[2]);

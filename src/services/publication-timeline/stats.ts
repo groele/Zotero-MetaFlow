@@ -1,4 +1,5 @@
 import type { StoredTimelineEntry } from "./store";
+import { diffCalendarDays } from "./dates";
 import { resolveTimelineView } from "./store";
 
 export type TimelineYearAxis = "received" | "published";
@@ -73,6 +74,9 @@ export function effectiveCycleDays(view: ReturnType<typeof resolveTimelineView>)
     return null;
   if (view.metrics.receivedToAcceptedDays !== null)
     return view.metrics.receivedToAcceptedDays;
+  const onlineSpan = diffCalendarDays(view.received?.date, view.online?.date);
+  if (onlineSpan !== null && onlineSpan >= 0)
+    return onlineSpan;
   return view.metrics.receivedToPublishedDays;
 }
 

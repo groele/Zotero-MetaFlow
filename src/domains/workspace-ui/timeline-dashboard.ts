@@ -243,7 +243,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       const batch = button(auditCard, "extractBatch", async () => {
         const items = filtered.map(r => Zotero.Items.getByLibraryAndKey(libraryID, r.entry.itemKey)).filter((x): x is Zotero.Item => !!x && !x.deleted);
         if (items.length)
-          await addon.hooks.onLintInBatch("tool-extract-publication-timeline", items, { automatic: true });
+          await addon.hooks.onLintInBatch("tool-extract-publication-timeline", items, { automatic: true, force: true } as any);
         await refresh();
       });
       renderAuditSection(
