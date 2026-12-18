@@ -5,28 +5,11 @@ import { flushTimelineStore, setManualTimelineOverride, timelineReadOnly, undoMa
 import { add, button, t } from "../../services/publication-timeline/timeline-view";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { getString } from "../../utils/locale";
+import { compareSampleValues, matchesSample, sampleTerms } from "./sample-query";
 
 export type AuditFilter = "all" | "valid" | "missing" | "invalid" | "manual" | "long";
 type AuditSort = "days" | "date";
 type Row = ReturnType<typeof dashboardData>["rows"][number];
-
-const titleCache = new Map<string, string>();
-
-function lookupTitle(libraryID: number, itemKey: string): string {
-  const cacheKey = `${libraryID}:${itemKey}`;
-  const cached = titleCache.get(cacheKey);
-  if (cached !== undefined)
-    return cached;
-  try {
-    const item = Zotero.Items.getByLibraryAndKey?.(libraryID, itemKey);
-    const title = item && !item.deleted ? String(item.getField("title") || "").trim() : "";
-    titleCache.set(cacheKey, title);
-    return title;
-  }
-  catch {
-    return "";
-  }
-}
 
 export function renderAuditSection(
   parent: HTMLElement,
@@ -38,6 +21,24 @@ export function renderAuditSection(
   onMatch: (rows: Row[]) => void,
   onUpdated?: () => void | Promise<void>,
 ) {
+  const titleCache = new Map<string, string>();
+
+  function lookupTitle(libraryID: number, itemKey: string): string {
+    const cacheKey = `${libraryID}:${itemKey}`;
+    const cached = titleCache.get(cacheKey);
+    if (cached !== undefined)
+      return cached;
+    try {
+      const item = Zotero.Items.getByLibraryAndKey?.(libraryID, itemKey);
+      const title = item && !item.deleted ? String(item.getField("title") || "").trim() : "";
+      titleCache.set(cacheKey, title);
+      return title;
+    }
+    catch {
+      return "";
+    }
+  }
+
   let filter: AuditFilter = initialFilter;
   let sortKey: AuditSort = "days";
   let asc = false;
@@ -47,7 +48,7 @@ export function renderAuditSection(
   add(left, "h2", "", t("samples"));
   const matchCount = add(left, "span", "pill-count", String(rows.length));
 
-  parent.querySelectorAll(":scope > button").forEach((btn:Element)=>head.append(btn));
+  parent.querySelectorAll(":scope > button").forEach((btn: Element) => head.append(btn));
   const controls = add(parent, "div", "audit-controls");
   const sortWrap = add(controls, "div", "year-presets");
   const sortBtns = new Map<AuditSort, HTMLButtonElement>();
@@ -68,6 +69,16 @@ export function renderAuditSection(
 
   const filterBar = add(parent, "div", "audit-filters");
   controls.prepend(search);
+  matchCount.setAttribute("role", "status");
+  const reset = add(controls, "button", "audit-chip", t("auditReset"));
+  reset.type = "button";
+  reset.onclick = () => {
+    search.value = "";
+    filter = "all";
+    onFilterChange(filter);
+    renderList();
+    search.focus();
+  };
   const counts: Record<AuditFilter, number> = {
     all: rows.length,
     valid: rows.filter(r => r.span !== null).length,
@@ -107,7 +118,7 @@ export function renderAuditSection(
   const list = add(parent, "div", "audit-list");
   const daysText = (v: number | null) => v === null ? "—" : `${v} ${t("unit")}`;
 
-  function matchesFilter(r: Row): boolean {
+  function matchesFilter(r: Row, filter: AuditFilter): boolean {
     if (filter === "valid")
       return r.span !== null;
     if (filter === "missing")
@@ -132,30 +143,37 @@ export function renderAuditSection(
     }
 
     list.replaceChildren();
-    const query = search.value.trim().toLowerCase();
-    const matched = rows
-      .filter(matchesFilter)
-      .filter((r) => {
-        if (!query)
-          return true;
-        const title = lookupTitle(libraryID, r.entry.itemKey);
-        return [title, r.entry.doi, r.journal, r.entry.itemKey].join(" ").toLowerCase().includes(query);
-      })
-      .sort((a, b) => {
-        if (sortKey === "days") {
-          const av = a.span ?? -1;
-          const bv = b.span ?? -1;
-          return asc ? av - bv : bv - av;
-        }
-        const ad = a.view.received?.date || a.view.published?.date || "";
-        const bd = b.view.received?.date || b.view.published?.date || "";
-        return asc ? ad.localeCompare(bd) : bd.localeCompare(ad);
-      });
+    list.scrollTop = 0;
+    const terms = sampleTerms(search.value);
+    const results = terms.length
+      ? rows.filter(r => matchesSample(terms, [
+          lookupTitle(libraryID, r.entry.itemKey),
+          r.entry.doi,
+          r.journal,
+          r.entry.journalTitle,
+          r.entry.itemKey,
+        ]))
+      : rows;
+    reset.disabled = !search.value && filter === "all";
+    for (const [key, label] of filterDefs) {
+      const chip = filterBtns.get(key);
+      if (!chip)
+        continue;
+      const count = terms.length ? results.filter(r => matchesFilter(r, key)).length : counts[key];
+      chip.textContent = t(label);
+      add(chip, "span", "audit-count", String(count));
+      chip.disabled = !count && key !== filter && key !== "all";
+    }
+    const date = (r: Row) => r.view.received?.date || r.view.published?.date || null;
+    const matched = results.filter(r => matchesFilter(r, filter))
+      .sort((a, b) => sortKey === "days"
+        ? compareSampleValues(a.span, b.span, asc)
+        : compareSampleValues(date(a), date(b), asc));
 
     onMatch(matched);
     matchCount.textContent = `${matched.length} / ${rows.length}`;
     if (!matched.length) {
-      add(list, "div", "empty-state", t(rows.length ? "noMatch" : "none"));
+      add(list, "div", "empty-state", t(rows.length ? "auditEmpty" : "none"));
       return;
     }
 
@@ -175,12 +193,12 @@ export function renderAuditSection(
           add(subRow, "span", "tag-rev", `R${row.view.revisions.length}`);
         add(subRow, "span", "tag-src", t(row.source));
 
-        add(idCol,"span","journal-inline",row.entry.journalTitle||t("unknown"));
+        add(idCol, "span", "journal-inline", row.entry.journalTitle || t("unknown"));
         add(line, "span", "muted", row.entry.journalTitle || t("unknown"));
         add(line, "span", "sample-dates", [row.view.received?.date || "—", row.view.accepted?.date || "—"].join(" → "));
 
         const rightCol = add(line, "div", "sample-actions");
-        const badge = add(rightCol, "span", row.invalid ? "sample-badge is-pending" : "sample-badge", row.invalid ? t("pending") : daysText(row.span));
+        const badge = add(rightCol, "span", row.invalid ? "sample-badge is-pending" : row.span === null ? "sample-badge is-missing" : "sample-badge", row.invalid ? t("pending") : row.span === null ? t("auditMissing") : daysText(row.span));
         if (row.invalid) {
           const reasonKey = row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.includes("crossref-date-conflict") ? "reason-conflict" : "reason-review";
           badge.title = t(reasonKey);

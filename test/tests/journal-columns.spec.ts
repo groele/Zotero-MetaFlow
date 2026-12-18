@@ -141,7 +141,8 @@ describe("complete journal metric columns", function () {
       await plugin.hooks.onLintInBatch(["tool-update-easyscholar", "tool-query-esi", "tool-query-nature-index"], [item]);
       assert.equal(requests, 0);
       assert.equal(item.getField("extra"), snapshot);
-      assert.isTrue(section.hidden);
+      // Column registration precedes asynchronous data loading and pane refresh.
+      await wait(() => section.hidden);
     }
     finally {
       Zotero.HTTP.request = request;

@@ -279,7 +279,7 @@ export function setupWorkflowSettings(pane: Element) {
   moveChoice("metadata.updateJournalInfo", update);
 
   // (8) 更新后出版历程提取、格式整理与查重
-  choice("update-timeline", "workflow.extractTimelineOnUpdate", false, update);
+  moveChoice("workflow.extractTimelineOnUpdate", update);
   choice("update-format", "workflow.formatAfterUpdate", true, update);
   choice("update-duplicates", "workflow.reviewDuplicatesOnUpdate", false, update);
 

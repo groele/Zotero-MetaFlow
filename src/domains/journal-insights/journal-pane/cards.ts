@@ -14,10 +14,11 @@ import {
   supportsRankings,
   supportsSection,
 } from "../../../services/metadata/preprint-status";
-import { appendJournalCycleSummary } from "./cycle-summary";
+import { renderReadOnlyTimelineCard } from "../../../services/publication-timeline/pane-card";
 import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
+import { appendJournalCycleSummary } from "./cycle-summary";
 import {
   computeJournalCardCacheKey,
   getCachedJournalCardClone,
@@ -167,6 +168,9 @@ async function renderInsightsCard(
     Boolean(addon.data.alive && options.renders.get(body) === token && isJournalPaneItemCurrent(body, item)));
   if (!addon.data.alive || options.renders.get(body) !== token || !isJournalPaneItemCurrent(body, item))
     return;
+  const history = renderReadOnlyTimelineCard(doc, item);
+  if (history)
+    container.append(history);
   const actionGroup = container.querySelector<HTMLElement>("[data-journal-actions='true']");
   if (actionGroup) {
     actionGroup.replaceChildren();
