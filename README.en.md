@@ -4,12 +4,12 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.8.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.9.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1107%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1111%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
-> **What's New in v18.8.2**: Refreshed the publication timeline dashboard and publisher/journal sidebar with a bright, airy visual system; removed the embedded timeline card from the Journal Insights item pane; added configurable received-to-online/published day fallback (`153 d*` by default) in the item tree column, total-cycle stats, and audit view when a journal omits an accepted date.
+> **What's New in v18.9.0**: Added on-demand PDF tail scanning (trailing 28 KB of fulltext cache or PDF tail) and front/back milestone merging so journals placing Received/Accepted dates in back-matter (such as ACS Nano) extract complete review cycles cleanly.
 
 [Installation](#installation) · [Dual Pipelines](#pipelines) · [Core Features](#features) · [Quick Start](#quick-start) · [Architecture & Safety](#architecture) · [Development](#development) · [FAQ](#faq) · [Flow Series](#series) · [Credits & License](#license)
 
@@ -92,7 +92,7 @@ Every feature is routed into one of two isolated pipelines with independent pref
 
 ## Installation & Auto-Update
 
-1. Download the latest release **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.8.2/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) (do not download Source code ZIP).
+1. Download the latest release **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.9.0/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) (do not download Source code ZIP).
 2. In Zotero, open **Tools → Plugins**.
 3. Click the gear icon and choose **Install Add-on From File…**, then select the downloaded `.xpi`.
 4. Automatic update checks are configured via [update.json](update.json).
@@ -117,7 +117,7 @@ Every feature is routed into one of two isolated pipelines with independent pref
 | :-------------- | :----------------------------------------------------------------------------------------------------- |
 | **Zotero Host** | Declared **10.0 – 12.*** (developed on Zotero 10, forward-compatible with Zotero 11 / 12 & Gecko 153+) |
 | **Platforms**   | Windows 10/11, macOS, Linux                                                                            |
-| **Version**     | **v18.8.2** · See [Current Status & Verification Matrix](docs/CURRENT-STATUS.md)                       |
+| **Version**     | **v18.9.0** · See [Current Status & Verification Matrix](docs/CURRENT-STATUS.md)                       |
 | **Toolchain**   | Node.js 22+ · pnpm 12.3.4                                                                              |
 
 ```bash

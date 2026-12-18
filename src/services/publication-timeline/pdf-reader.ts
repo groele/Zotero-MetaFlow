@@ -23,6 +23,62 @@ export async function computeAttachmentFingerprint(attachment: Zotero.Item, file
   return `${key}:${modified}`;
 }
 
+const TAIL_BYTES = 28_000;
+
+async function readFulltextTail(attachment: Zotero.Item, signal?: AbortSignal): Promise<string | undefined> {
+  try {
+    const fulltext = resolveZoteroHost()?.Fulltext;
+    const io = (globalThis as any).IOUtils;
+    if (typeof fulltext?.getItemCacheFile !== "function" || !io?.exists || !io?.read)
+      return undefined;
+    const cachePath = fulltext.getItemCacheFile(attachment)?.path;
+    if (!cachePath || !(await io.exists(cachePath)))
+      return undefined;
+    const stat = typeof io.stat === "function" ? await io.stat(cachePath).catch(() => null) : null;
+    const size = typeof stat?.size === "number" && stat.size > 0 ? stat.size : 0;
+    const readOpts = size > TAIL_BYTES ? { offset: size - TAIL_BYTES, maxBytes: TAIL_BYTES } : { maxBytes: 128_000 };
+    const bytes: Uint8Array = await io.read(cachePath, readOpts);
+    if (signal?.aborted)
+      return undefined;
+    const decoded = new TextDecoder().decode(bytes);
+    return decoded.length > TAIL_BYTES ? decoded.slice(-TAIL_BYTES) : decoded;
+  }
+  catch {
+    return undefined;
+  }
+}
+
+/** Reads the trailing text of a PDF on demand when front pages lack Received/Accepted dates (e.g. ACS back-matter). */
+export async function readAttachmentTailText(
+  attachment: Zotero.Item,
+  signal?: AbortSignal,
+): Promise<{ text: string; source: "pdf" | "fulltext" } | undefined> {
+  if (signal?.aborted)
+    return undefined;
+  const cachedTail = await readFulltextTail(attachment, signal);
+  if (cachedTail && cachedTail.trim().length >= 30)
+    return { text: cachedTail, source: "fulltext" };
+  try {
+    const worker = resolveZoteroHost()?.PDFWorker;
+    if (typeof worker?.getFullText === "function") {
+      const result = await worker.getFullText(attachment.id);
+      if (signal?.aborted)
+        return undefined;
+      const text = typeof result === "string"
+        ? result
+        : typeof result?.text === "string"
+          ? result.text
+          : "";
+      if (text.trim().length >= 30)
+        return { text: text.slice(-TAIL_BYTES), source: "pdf" };
+    }
+  }
+  catch {
+    // Ignore tail extraction errors; caller retains front-page evidence.
+  }
+  return undefined;
+}
+
 export async function readAttachmentTimelineText(
   attachment: Zotero.Item,
   signal?: AbortSignal,
@@ -58,7 +114,7 @@ export async function readAttachmentTimelineText(
       return { kind: "encrypted-pdf" };
   }
 
-  // 2. Fallback to Zotero Fulltext cache file (front 32KB + optional tail 12KB)
+  // 2. Fallback to Zotero Fulltext cache file (front 28KB + true tail 28KB)
   try {
     const fulltext = resolveZoteroHost()?.Fulltext;
     const io = (globalThis as any).IOUtils;
@@ -73,7 +129,8 @@ export async function readAttachmentTimelineText(
         if (decoded.trim().length < 30)
           return { kind: "no-readable-text" };
         const frontText = decoded.slice(0, 28_000);
-        const tailText = decoded.length > 28_000 ? decoded.slice(-12_000) : undefined;
+        const tailText = await readFulltextTail(attachment, signal)
+          ?? (decoded.length > 28_000 ? decoded.slice(-12_000) : undefined);
         return {
           kind: "ok",
           frontText,

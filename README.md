@@ -4,12 +4,12 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.8.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.9.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1107%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1111%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
-> **v18.8.2 最新变更**：全面升级投稿周期分析看板与期刊/出版集团侧栏视觉；移除右侧期刊索引面板底部的内嵌历程卡片，保持指标区简洁；修复缺少接收日期但已有网络首发/正式出版日期的文献在列表周期列、全周期统计与样本核查中不显示天数的问题。
+> **v18.9.0 最新变更**：修复 ACS Nano 等期刊 PDF 末页收稿/接收日期漏提取问题，支持按需扫描 PDF 真实尾部并与首页日期合并；结合 v18.8.2 的 90 天 / 64 MiB 缓存升级、网络首发天数纳入分析、自定义列表显示形式与统一窗口栏图标。
 
 [下载安装](#installation) · [双核流水线](#pipelines) · [核心能力](#features) · [快速上手](#quick-start) · [架构与安全](#architecture) · [开发与验证](#development) · [常见问题](#faq) · [系列插件](#series) · [致谢与许可](#license)
 
@@ -92,7 +92,7 @@ MetaFlow 将全部操作拆分为两条互不交叉的独立流水线，所有�
 
 ## 下载安装与自动更新
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.8.2/zotero-metaflow.xpi)**（请勿下载 Source code ZIP）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.9.0/zotero-metaflow.xpi)**（请勿下载 Source code ZIP）。
 2. 在 Zotero 中打开 **工具 → 插件（Tools → Plugins）**。
 3. 点击右上角齿轮图标，选择 **Install Add-on From File…** 并选取下载的 `.xpi` 文件。
 4. 插件内置更新源（[update.json](update.json)），后续发布新版本时 Zotero 将自动提示更新。
@@ -117,7 +117,7 @@ MetaFlow 将全部操作拆分为两条互不交叉的独立流水线，所有�
 | :----------- | :------------------------------------------------------------------------------------------------ |
 | **宿主兼容** | 声明兼容 **Zotero 10.0 – 12.***（基于 Zotero 10 开发完善，前瞻适配 Zotero 11 / 12 与 Gecko 153+） |
 | **操作系统** | Windows 10/11、macOS、Linux                                                                       |
-| **源码版本** | **v18.8.2** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
+| **源码版本** | **v18.9.0** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
 | **开发依赖** | Node.js 22+ · pnpm 12.3.4                                                                         |
 
 ```bash

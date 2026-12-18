@@ -9,7 +9,7 @@ import { computeTimelineMetrics } from "./parser";
 import { mergeTimeline } from "./priority";
 import { backupLegacyTimeline, decodeTimelineDocument, encodeTimelineDocument, fileStamp } from "./timeline-document";
 
-export const TIMELINE_PARSER_VERSION = "2.0.0";
+export const TIMELINE_PARSER_VERSION = "2.1.0";
 export type { ManualTimelineOverride, ResolvedTimelineView, StoredTimelineEntry, TimelineAutoRecord, TimelineRecordStatus } from "./timeline-types";
 
 const memoryEntries = new Map<string, StoredTimelineEntry>();

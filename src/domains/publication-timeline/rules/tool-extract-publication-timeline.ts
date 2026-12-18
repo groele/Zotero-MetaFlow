@@ -6,7 +6,7 @@ import { getPref, readIntPref } from "../../../services/preferences/prefs";
 import { eligibleMainPdf, selectMainPdfAttachment } from "../../../services/publication-timeline/attachment-selector";
 import { fetchOnlineTimelineDates } from "../../../services/publication-timeline/online-dates";
 import { parsePublicationTimelineText } from "../../../services/publication-timeline/parser";
-import { computeAttachmentFingerprint, readAttachmentTimelineText } from "../../../services/publication-timeline/pdf-reader";
+import { computeAttachmentFingerprint, readAttachmentTailText, readAttachmentTimelineText } from "../../../services/publication-timeline/pdf-reader";
 import { mergeTimeline } from "../../../services/publication-timeline/priority";
 import {
   flushTimelineStore,
@@ -234,12 +234,19 @@ export const ToolExtractPublicationTimeline = defineRule({
         source: readRes.source,
       });
 
-      if (parsed.status === "unmatched" && readRes.tailText) {
-        parsed = parsePublicationTimelineText({
-          text: readRes.tailText,
-          expectedDOI: doi || undefined,
-          source: readRes.source,
-        });
+      if (parsed.status !== "doi-mismatch" && (!parsed.received || !parsed.accepted) && !signal?.aborted) {
+        const tail = readRes.tailText
+          ? { text: readRes.tailText, source: readRes.source }
+          : await readAttachmentTailText(att, signal);
+        if (tail && !signal?.aborted) {
+          const tailParsed = parsePublicationTimelineText({
+            text: tail.text,
+            expectedDOI: doi || undefined,
+            source: tail.source,
+          });
+          if (tailParsed.status !== "doi-mismatch")
+            parsed = mergeTimeline(parsed, tailParsed);
+        }
       }
 
       const local = mergeTimeline(parsed);
