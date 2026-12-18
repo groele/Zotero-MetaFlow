@@ -233,6 +233,15 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
           return;
         }
         if (group) {
+          if (selected === key && !query) {
+            if (expanded.has(key))
+              expanded.delete(key);
+            else
+              expanded.add(key);
+            save();
+            redraw(false);
+            return;
+          }
           expanded.add(key);
           save();
         }
@@ -281,18 +290,21 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
         const key = g.name;
         const open = !!query || expanded.has(key);
         const holder = row(key, groupName(key), g.n, g.total, g.median);
-        const toggle = add(holder, "button", "publisher-toggle", open ? "▾" : "▸");
+        const toggle = add(holder, "button", "publisher-toggle");
         toggle.type = "button";
+        toggle.append(icon(panel.ownerDocument!, "M6 4l4 4-4 4", "toggle-icon"));
         toggle.setAttribute("aria-label", `${t("publisherToggle")} · ${groupName(key)}`);
         toggle.setAttribute("aria-expanded", String(open));
         toggle.disabled = !!query;
-        toggle.onclick = () => {
+        toggle.onclick = (e) => {
+          e.stopPropagation();
           if (open)
             expanded.delete(key);
           else expanded.add(key);
           save();
           redraw(false);
-          list.querySelector<HTMLButtonElement>(`[data-journal="${key}"] + .publisher-toggle`)?.focus({ preventScroll: true });
+          if ((e as MouseEvent).detail === 0)
+            list.querySelector<HTMLButtonElement>(`[data-journal="${key}"] + .publisher-toggle`)?.focus({ preventScroll: true });
         };
         if (open) {
           for (const child of buckets.get(key)!) row(child.name, title(child.name), child.n, child.total, child.median);
@@ -318,11 +330,19 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
   };
   list.onkeydown = (e) => {
     const key = (e as KeyboardEvent).key;
+    const current = e.target as HTMLElement;
+    const group = current.closest(".journal-item");
+    if ((key === "ArrowRight" || key === "ArrowLeft") && group?.classList.contains("publisher-row")) {
+      const toggle = group.querySelector<HTMLButtonElement>(".publisher-toggle");
+      if (toggle && !toggle.disabled && toggle.getAttribute("aria-expanded") !== String(key === "ArrowRight")) {
+        e.preventDefault();
+        toggle.click();
+      }
+      return;
+    }
     if (key !== "ArrowDown" && key !== "ArrowUp")
       return;
     e.preventDefault();
-    const current = e.target as HTMLElement;
-    const group = current.closest(".journal-item");
     (key === "ArrowDown" ? group?.nextElementSibling : group?.previousElementSibling)?.querySelector<HTMLElement>("[data-journal]")?.focus();
   };
   return (data: Model, key: string, comparing = false) => {

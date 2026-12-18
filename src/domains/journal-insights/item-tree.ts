@@ -9,6 +9,7 @@ import { readJournalRankingValues } from "../../services/journals/journal-rankin
 import { extractTLDRFromItem } from "../../services/metadata/tool-update-metadata/tldr";
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
+import { diffCalendarDays } from "../../services/publication-timeline/dates";
 import { getTimelineEntrySync, resolveTimelineView } from "../../services/publication-timeline/store";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { getString } from "../../utils/locale";
@@ -233,6 +234,45 @@ export function registerEasyScholarColumns() {
 
 let timelineColumnID: string | undefined;
 
+export type TimelineFallbackFormat = "asterisk" | "tilde" | "plain" | "hide";
+
+export function readTimelineFallbackFormat(): TimelineFallbackFormat {
+  const value = String(getPref("timeline.fallbackColumnFormat", "asterisk") || "asterisk");
+  return value === "tilde" || value === "plain" || value === "hide" ? value : "asterisk";
+}
+
+export function formatTimelineFallbackDays(num: string, format: TimelineFallbackFormat = readTimelineFallbackFormat()): string {
+  if (!num || format === "hide")
+    return "";
+  if (format === "tilde")
+    return `~${num} d`;
+  if (format === "plain")
+    return `${num} d`;
+  return `${num} d*`;
+}
+
+export function encodeTimelineCycleColumnValue(
+  entry: ReturnType<typeof getTimelineEntrySync>,
+  fallbackFormat: TimelineFallbackFormat = "asterisk",
+): string {
+  if (!entry)
+    return "";
+  const view = resolveTimelineView(entry);
+  if (view.metrics.hasDateInversion)
+    return "";
+  if (view.metrics.receivedToAcceptedDays !== null)
+    return journalNumericSortValue(String(view.metrics.receivedToAcceptedDays));
+  if (fallbackFormat === "hide")
+    return "";
+  const onlineSpan = diffCalendarDays(view.received?.date, view.online?.date);
+  const fallback = onlineSpan !== null && onlineSpan >= 0
+    ? onlineSpan
+    : view.metrics.receivedToPublishedDays;
+  return fallback !== null && fallback >= 0
+    ? `${journalNumericSortValue(String(fallback))}::pub`
+    : "";
+}
+
 export function registerTimelineColumn() {
   if (!addon?.data?.alive || !Zotero.ItemTreeManager)
     return;
@@ -251,17 +291,28 @@ export function registerTimelineColumn() {
     dataProvider: (item: Zotero.Item) => {
       if (!addon.data.alive || !isSubsystemEnabled("timeline") || !item?.isRegularItem?.())
         return "";
-      const entry = getTimelineEntrySync(item.libraryID, item.key);
-      if (!entry)
-        return "";
-      const days = resolveTimelineView(entry).metrics.receivedToAcceptedDays;
-      return days === null ? "" : journalNumericSortValue(String(days));
+      return encodeTimelineCycleColumnValue(getTimelineEntrySync(item.libraryID, item.key), readTimelineFallbackFormat());
     },
     renderCell: (_index: number, value: string, column: { className: string }, _first: boolean, doc: Document) => {
       const cell = doc.createElementNS("http://www.w3.org/1999/xhtml", "span") as HTMLSpanElement;
       cell.className = `cell ${column.className}`;
-      const num = journalNumericDisplayValue(value);
-      cell.textContent = num ? `${num} d` : "";
+      const isFallback = value.endsWith("::pub");
+      const num = journalNumericDisplayValue(isFallback ? value.slice(0, -5) : value);
+      if (!num)
+        return cell;
+      if (isFallback) {
+        const display = formatTimelineFallbackDays(num);
+        if (!display)
+          return cell;
+        cell.textContent = display;
+        if (getPref("timeline.fallbackColumnMuted", true) !== false)
+          cell.style.color = "var(--fill-secondary)";
+        cell.title = String(Zotero.locale || "").startsWith("zh")
+          ? "收稿至网络首发/出版（缺接收日期）"
+          : "Received to online/published (no accepted date)";
+        return cell;
+      }
+      cell.textContent = `${num} d`;
       return cell;
     },
     pluginID: addon.data.config.addonID,

@@ -1,29 +1,29 @@
 import { readIntPref } from "../preferences/prefs";
 
-export const SERVICE_CACHE_TTL = 72 * 60 * 60_000;
-export const SERVICE_CACHE_LIMIT = 1024;
-export const SERVICE_CACHE_MEMORY_LIMIT = 512;
-export const SERVICE_CACHE_BYTES = 8 * 1024 * 1024;
+export const SERVICE_CACHE_TTL = 90 * 24 * 60 * 60_000;
+export const SERVICE_CACHE_LIMIT = 10_000;
+export const SERVICE_CACHE_MEMORY_LIMIT = 2048;
+export const SERVICE_CACHE_BYTES = 64 * 1024 * 1024;
 export const SERVICE_CACHE_ENTRY_BYTES = 512 * 1024;
 export const PUBLIC_CACHE_TTL = 5 * 60_000;
 export const PUBLIC_CACHE_LIMIT = 128;
 export const PUBLIC_CACHE_BYTES = 4 * 1024 * 1024;
-export const SERVICE_MEMORY_BYTES = 16 * 1024 * 1024;
+export const SERVICE_MEMORY_BYTES = 64 * 1024 * 1024;
 
-export function easyScholarCacheHours(): number {
-  return readIntPref("cache.easyScholarHours", 72, 1, 720);
+export function easyScholarCacheDays(): number {
+  return readIntPref("cache.easyScholarDays", 90, 1, 3650);
 }
 
-export function semanticScholarCacheHours(): number {
-  return readIntPref("cache.semanticScholarHours", 24, 1, 720);
+export function semanticScholarCacheDays(): number {
+  return readIntPref("cache.semanticScholarDays", 90, 1, 3650);
 }
 
 export function serviceCacheMaxMiB(): number {
-  return readIntPref("cache.maxMiB", 8, 1, 64);
+  return readIntPref("cache.maxMiB", 64, 1, 512);
 }
 
 export function serviceCacheLimit(): number {
-  return readIntPref("cache.maxEntries", SERVICE_CACHE_LIMIT, 64, 10_000);
+  return readIntPref("cache.maxEntries", SERVICE_CACHE_LIMIT, 64, 100_000);
 }
 
 export function serviceCacheBytes(): number {
@@ -58,9 +58,9 @@ export function serviceCacheTTL(namespace: string): number {
     || namespace === "datacite"
     || namespace === "europepmc"
     || namespace === "flora"
-    ? easyScholarCacheHours() * 60 * 60_000
+    ? easyScholarCacheDays() * 24 * 60 * 60_000
     : namespace === "semantic-scholar"
-      ? semanticScholarCacheHours() * 60 * 60_000
+      ? semanticScholarCacheDays() * 24 * 60 * 60_000
       : PUBLIC_CACHE_TTL;
 }
 

@@ -52,6 +52,24 @@ function renderTimelineStatsBox(statsEl: HTMLElement | null) {
 
 export function setupTimelineSettings(pane: Element) {
   const listen = preferenceListeners(pane);
+  const showColumn = pane.querySelector<HTMLInputElement & { checked?: boolean }>("#metaref-timeline-show-column");
+  const fallbackSelect = pane.querySelector<HTMLSelectElement & { disabled: boolean }>("#metaref-timeline-fallback-format");
+  const fallbackMuted = pane.querySelector<HTMLInputElement & { disabled: boolean }>("#metaref-timeline-fallback-muted");
+  const syncFallbackState = () => {
+    if (!showColumn)
+      return;
+    const enabled = Boolean(showColumn.checked || showColumn.getAttribute("checked") === "true");
+    if (fallbackSelect)
+      fallbackSelect.disabled = !enabled;
+    if (fallbackMuted)
+      fallbackMuted.disabled = !enabled;
+  };
+  syncFallbackState();
+  if (showColumn) {
+    listen(showColumn, "command", syncFallbackState);
+    listen(showColumn, "change", syncFallbackState);
+  }
+  listen(pane, "metaref-preferences-synced", syncFallbackState);
   const clearBtn = pane.querySelector<HTMLButtonElement>("#metaref-timeline-clear-cache");
   const exportBtn = pane.querySelector<HTMLButtonElement>("#metaref-timeline-export-csv");
   const statusEl = pane.querySelector<HTMLElement>("#metaref-timeline-status");
@@ -59,9 +77,12 @@ export function setupTimelineSettings(pane: Element) {
 
   void loadTimelineStore().then(() => {
     if (timelineReadOnly()) {
-      if (statusEl) statusEl.textContent = getString("quick-cacheProtected" as any);
-      if (clearBtn) clearBtn.disabled = true;
-      if (exportBtn) exportBtn.disabled = true;
+      if (statusEl)
+        statusEl.textContent = getString("quick-cacheProtected" as any);
+      if (clearBtn)
+        clearBtn.disabled = true;
+      if (exportBtn)
+        exportBtn.disabled = true;
       return;
     }
     if (pane.isConnected)
@@ -71,7 +92,8 @@ export function setupTimelineSettings(pane: Element) {
   if (clearBtn) {
     const onClear = async () => {
       await loadTimelineStore();
-      if (timelineReadOnly()) return;
+      if (timelineReadOnly())
+        return;
       const { clearedAuto, preservedManual } = clearAutoTimelineCache();
       await flushTimelineStore();
       renderTimelineStatsBox(statsEl);

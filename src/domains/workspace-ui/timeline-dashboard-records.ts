@@ -195,10 +195,15 @@ export function renderAuditSection(
 
         add(idCol, "span", "journal-inline", row.entry.journalTitle || t("unknown"));
         add(line, "span", "muted", row.entry.journalTitle || t("unknown"));
-        add(line, "span", "sample-dates", [row.view.received?.date || "—", row.view.accepted?.date || "—"].join(" → "));
+        const endDate = row.view.accepted?.date || row.view.online?.date || row.view.published?.date || "—";
+        add(line, "span", "sample-dates", [row.view.received?.date || "—", endDate].join(" → "));
 
         const rightCol = add(line, "div", "sample-actions");
-        const badge = add(rightCol, "span", row.invalid ? "sample-badge is-pending" : row.span === null ? "sample-badge is-missing" : "sample-badge", row.invalid ? t("pending") : row.span === null ? t("auditMissing") : daysText(row.span));
+        const isFallbackSpan = !row.invalid && row.span !== null && row.view.metrics.receivedToAcceptedDays === null;
+        const badgeText = row.invalid ? t("pending") : row.span === null ? t("auditMissing") : isFallbackSpan ? `${daysText(row.span)}*` : daysText(row.span);
+        const badge = add(rightCol, "span", row.invalid ? "sample-badge is-pending" : row.span === null ? "sample-badge is-missing" : "sample-badge", badgeText);
+        if (isFallbackSpan)
+          badge.title = String(Zotero.locale || "").startsWith("zh") ? "收稿至网络首发/出版（缺接收日期）" : "Received to online/published (no accepted date)";
         if (row.invalid) {
           const reasonKey = row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.includes("crossref-date-conflict") ? "reason-conflict" : "reason-review";
           badge.title = t(reasonKey);

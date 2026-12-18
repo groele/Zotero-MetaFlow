@@ -1,9 +1,9 @@
 import type { StoredTimelineEntry } from "./store";
 import { describe, expect, it } from "vitest";
-import { computeForecast, dashboardData, summarize } from "./dashboard-data";
+import { computeForecast, dashboardData, journalCycleSummary, summarize } from "./dashboard-data";
 import { buildTimelineAuditCSV } from "./stats";
 
-function fixture(key: string, received: string, accepted: string, journal = "ACS Nano"): StoredTimelineEntry {
+function fixture(key: string, received: string, accepted: string, journal = "ACS Nano", published = "2025-01-01"): StoredTimelineEntry {
   return {
     libraryID: 1,
     key,
@@ -11,7 +11,7 @@ function fixture(key: string, received: string, accepted: string, journal = "ACS
     journalTitle: journal,
     itemType: "journalArticle",
     doi: `10.1234/${key}`,
-    manual: { received, accepted, published: "2025-01-01", updatedAt: 1 },
+    manual: { received, accepted, published, updatedAt: 1 },
   };
 }
 
@@ -23,7 +23,7 @@ describe("publication statistics tab", () => {
       valid,
       { ...valid, libraryID: 2 },
       fixture("c", "2024-01-01", "2024-01-01", "ACS  NANO"),
-      fixture("d", "2024-01-01", "", "Nature"),
+      fixture("d", "", "", "Nature"),
     ], 1, "acs nano", "2025", true);
     expect(data.records).toBe(4);
     expect(data.unique).toBe(3);
@@ -35,12 +35,28 @@ describe("publication statistics tab", () => {
   });
 
   it("keeps missing and inverted dates outside valid counts, even when zero valid samples remain", () => {
-    const data = dashboardData([fixture("b", "2024-01-01", ""), fixture("c", "2024-05-01", "2024-04-01")], 1);
+    const data = dashboardData([fixture("b", "2024-01-01", "", "ACS Nano", ""), fixture("c", "2024-05-01", "2024-04-01")], 1);
     expect(data.missing).toBe(1);
     expect(data.invalid).toBe(1);
     expect(data.cycle.median).toBeNull();
     expect(summarize([null, -1, 0]).n).toBe(1);
     expect(buildTimelineAuditCSV(data.rows.map(r => r.entry))).toContain("inverted-order");
+  });
+
+  it("includes received-to-online/published entries in analytics when accepted date is absent", () => {
+    const onlineOnly: StoredTimelineEntry = {
+      libraryID: 1,
+      key: "wiley-1",
+      itemKey: "wiley-1",
+      journalTitle: "Small",
+      itemType: "journalArticle",
+      doi: "10.1002/smll.202404346",
+      manual: { received: "2024-05-29", online: "2024-09-05", updatedAt: 1 },
+    };
+    const data = dashboardData([onlineOnly], 1, "small");
+    expect(data.cycle).toMatchObject({ n: 1, median: 99 });
+    expect(data.missing).toBe(0);
+    expect(journalCycleSummary([onlineOnly], 1, "Small")).toMatchObject({ n: 1, total: 1, median: 99 });
   });
 
   it("supports recent multi-year range filters alongside single-year selection", () => {
@@ -71,8 +87,10 @@ describe("publication statistics tab", () => {
 
 it("counts received dates without acceptance and keeps Sunday last in UTC", () => {
   const { calendar } = dashboardData([
-    fixture("a", "2024-02-29", ""), fixture("b", "2024-03-03", "2024-04-10"),
-    fixture("c", "", "2024-03-01"), fixture("d", "2024-02-30", ""),
+    fixture("a", "2024-02-29", ""),
+    fixture("b", "2024-03-03", "2024-04-10"),
+    fixture("c", "", "2024-03-01"),
+    fixture("d", "2024-02-30", ""),
   ], 1);
   expect(calendar.weekdays).toEqual([0, 0, 0, 1, 0, 0, 1]);
   expect(calendar.months.slice(1, 3)).toEqual([1, 1]);

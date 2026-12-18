@@ -1,15 +1,15 @@
 import { readIntPref } from "../preferences/prefs";
 
-export const RUNTIME_HISTORY_LIMIT = 200;
-export const RUNTIME_HISTORY_TTL = 30 * 24 * 60 * 60 * 1000;
-export const RUNTIME_HISTORY_BYTES = 2 * 1024 * 1024;
+export const RUNTIME_HISTORY_LIMIT = 500;
+export const RUNTIME_HISTORY_TTL = 90 * 24 * 60 * 60 * 1000;
+export const RUNTIME_HISTORY_BYTES = 8 * 1024 * 1024;
 
 export function runtimeHistoryDays(): number {
-  return readIntPref("cache.historyDays", 30, 1, 365);
+  return readIntPref("cache.historyDays", 90, 1, 3650);
 }
 
 export function runtimeHistoryLimit(): number {
-  return readIntPref("cache.historyLimit", RUNTIME_HISTORY_LIMIT, 20, 2000);
+  return readIntPref("cache.historyLimit", RUNTIME_HISTORY_LIMIT, 20, 5000);
 }
 
 export function runtimeHistoryTTL(): number {

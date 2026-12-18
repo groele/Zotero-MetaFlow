@@ -93,6 +93,9 @@ export class JournalInsightsDomainModule implements DomainModule {
           registerExtraColumns();
           void refreshJournalPane().catch(error => logger.error("Failed to refresh pane after timeline pref change:", error));
         }
+        else if (key === "timeline.fallbackColumnFormat" || key === "timeline.fallbackColumnMuted") {
+          void redrawItemValues().catch(error => logger.error("Failed to redraw item values after timeline format change:", error));
+        }
         else if (key === "timeline.showInPane" || key === "timeline.showStats") {
           void refreshJournalPane().catch(error => logger.error("Failed to refresh pane after timeline visibility change:", error));
         }

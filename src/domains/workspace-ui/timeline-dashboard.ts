@@ -10,7 +10,7 @@ import { analysisStyle } from "./analysis-style";
 import { dashboardTools, ICONS } from "./dashboard-tools";
 import { comparison, exportReport, insight } from "./journal-analysis";
 import { journalBrowser } from "./journal-browser";
-import { icon, renderJournalCompare, renderTrendChart } from "./timeline-dashboard-charts";
+import { icon, renderJournalCompare, renderTrendChart, svgEl } from "./timeline-dashboard-charts";
 import { renderAuditSection } from "./timeline-dashboard-records";
 import { dashboardStyle } from "./timeline-dashboard-style";
 import { renderOverview } from "./timeline-overview";
@@ -50,7 +50,15 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   const days = (v: number | null) => (v === null ? "—" : `${fmt(v)} ${t("unit")}`);
   const header = add(root, "header", "");
   const identity = add(header, "div", "identity");
-  add(identity, "span", "mark").append(icon(doc, "M2 13V8m4 5V3m4 10V6m4 7V1"));
+  const mark = add(identity, "span", "mark");
+  const markSvg = svgEl(doc, "svg", { "viewBox": "0 0 20 20", "width": "20", "height": "20", "class": "mark-svg", "aria-hidden": "true" });
+  markSvg.append(
+    svgEl(doc, "rect", { x: "2", y: "10", width: "4", height: "8", rx: "1.5", fill: "#7956ef" }),
+    svgEl(doc, "rect", { x: "8", y: "7", width: "4", height: "11", rx: "1.5", fill: "#3478fa" }),
+    svgEl(doc, "rect", { x: "14", y: "3", width: "4", height: "15", rx: "1.5", fill: "#09b8d2" }),
+    svgEl(doc, "path", { "d": "m2 6 4-4 3 1", "fill": "none", "stroke": "#ed609c", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }),
+  );
+  mark.append(markSvg);
   add(identity, "h1", "", t("panel"));
   const status = add(identity, "div", "status-bar", t("running"));
   const { tools, copyBtn, menu, download } = dashboardTools({

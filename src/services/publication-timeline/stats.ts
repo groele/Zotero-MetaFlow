@@ -68,6 +68,14 @@ export function deduplicateEntries(entries: readonly StoredTimelineEntry[]): Sto
   return out;
 }
 
+export function effectiveCycleDays(view: ReturnType<typeof resolveTimelineView>): number | null {
+  if (view.metrics.hasDateInversion)
+    return null;
+  if (view.metrics.receivedToAcceptedDays !== null)
+    return view.metrics.receivedToAcceptedDays;
+  return view.metrics.receivedToPublishedDays;
+}
+
 export function excluded(view: ReturnType<typeof resolveTimelineView>) {
   if (view.metrics.hasDateInversion)
     return "inverted-order";
@@ -75,7 +83,7 @@ export function excluded(view: ReturnType<typeof resolveTimelineView>) {
     return "doi-mismatch";
   if (view.effectiveStatus === "needs-review" || (view.hasCandidateConflict && !view.hasManualOverride))
     return "needs-review";
-  return view.metrics.receivedToAcceptedDays === null ? view.effectiveStatus : "";
+  return effectiveCycleDays(view) === null ? view.effectiveStatus : "";
 }
 
 export function computeJournalCycleStats(
@@ -96,7 +104,7 @@ export function computeJournalCycleStats(
     const bucket = groups.get(groupKey) ?? { journal, year, total: 0, days: [], excluded: {} };
     bucket.total++;
 
-    const span = view.metrics.receivedToAcceptedDays;
+    const span = effectiveCycleDays(view);
     if (span !== null && !excluded(view)) {
       bucket.days.push(span);
     }

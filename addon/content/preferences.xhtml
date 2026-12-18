@@ -338,32 +338,32 @@
       <html:div class="metaref-cache-policy-grid">
         <hbox class="metaref-cache-policy-item" align="center">
           <label
-            id="metaref-cache-easyscholar-hours-label"
-            data-l10n-id="cache-easyscholar-hours"
+            id="metaref-cache-easyscholar-days-label"
+            data-l10n-id="cache-easyscholar-days"
           />
           <html:input
-            id="metaref-cache-easyscholar-hours"
+            id="metaref-cache-easyscholar-days"
             type="number"
             min="1"
-            max="720"
+            max="3650"
             step="1"
-            preference="cache.easyScholarHours"
-            aria-labelledby="metaref-cache-easyscholar-hours-label"
+            preference="cache.easyScholarDays"
+            aria-labelledby="metaref-cache-easyscholar-days-label"
           />
         </hbox>
         <hbox class="metaref-cache-policy-item" align="center">
           <label
-            id="metaref-cache-semanticscholar-hours-label"
-            data-l10n-id="cache-semanticscholar-hours"
+            id="metaref-cache-semanticscholar-days-label"
+            data-l10n-id="cache-semanticscholar-days"
           />
           <html:input
-            id="metaref-cache-semanticscholar-hours"
+            id="metaref-cache-semanticscholar-days"
             type="number"
             min="1"
-            max="720"
+            max="3650"
             step="1"
-            preference="cache.semanticScholarHours"
-            aria-labelledby="metaref-cache-semanticscholar-hours-label"
+            preference="cache.semanticScholarDays"
+            aria-labelledby="metaref-cache-semanticscholar-days-label"
           />
         </hbox>
         <hbox class="metaref-cache-policy-item" align="center">
@@ -375,7 +375,7 @@
             id="metaref-cache-history-days"
             type="number"
             min="1"
-            max="365"
+            max="3650"
             step="1"
             preference="cache.historyDays"
             aria-labelledby="metaref-cache-history-days-label"
@@ -390,7 +390,7 @@
             id="metaref-cache-history-limit"
             type="number"
             min="20"
-            max="2000"
+            max="5000"
             step="10"
             preference="cache.historyLimit"
             aria-labelledby="metaref-cache-history-limit-label"
@@ -405,7 +405,7 @@
             id="metaref-cache-max-mib"
             type="number"
             min="1"
-            max="64"
+            max="512"
             step="1"
             preference="cache.maxMiB"
             aria-labelledby="metaref-cache-max-mib-label"
@@ -420,7 +420,7 @@
             id="metaref-cache-max-entries"
             type="number"
             min="64"
-            max="10000"
+            max="100000"
             step="64"
             preference="cache.maxEntries"
             aria-labelledby="metaref-cache-max-entries-label"
@@ -2458,6 +2458,44 @@
       id="metaref-timeline-show-column"
       data-l10n-id="timeline-show-column"
       preference="timeline.showColumn"
+      native="true"
+    />
+    <hbox
+      id="metaref-timeline-fallback-format-row"
+      class="indented-pref"
+      align="center"
+    >
+      <label
+        control="metaref-timeline-fallback-format"
+        data-l10n-id="timeline-fallback-format-label"
+      />
+      <menulist
+        id="metaref-timeline-fallback-format"
+        preference="timeline.fallbackColumnFormat"
+        native="true"
+      >
+        <menupopup>
+          <menuitem
+            value="asterisk"
+            data-l10n-id="timeline-fallback-format-asterisk"
+          />
+          <menuitem
+            value="tilde"
+            data-l10n-id="timeline-fallback-format-tilde"
+          />
+          <menuitem
+            value="plain"
+            data-l10n-id="timeline-fallback-format-plain"
+          />
+          <menuitem value="hide" data-l10n-id="timeline-fallback-format-hide" />
+        </menupopup>
+      </menulist>
+    </hbox>
+    <checkbox
+      id="metaref-timeline-fallback-muted"
+      class="indented-pref"
+      data-l10n-id="timeline-fallback-muted"
+      preference="timeline.fallbackColumnMuted"
       native="true"
     />
     <checkbox

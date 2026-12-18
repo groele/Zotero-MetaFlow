@@ -1,7 +1,7 @@
 import type { StoredTimelineEntry } from "./store";
 import { diffCalendarDays } from "./dates";
 import { journalPublishers } from "./publishers";
-import { deduplicateEntries, excluded, quantile } from "./stats";
+import { deduplicateEntries, effectiveCycleDays, excluded, quantile } from "./stats";
 import { resolveTimelineView } from "./store";
 
 export const journalKey = (title?: string) => (title || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
@@ -70,7 +70,7 @@ export function journalCycleSummary(entries: readonly StoredTimelineEntry[], lib
   const unique = deduplicateEntries(raw);
   const spans = unique.map((entry) => {
     const view = resolveTimelineView(entry);
-    return excluded(view) ? null : view.metrics.receivedToAcceptedDays;
+    return excluded(view) ? null : effectiveCycleDays(view);
   });
   const stat = summarize(spans);
   return { n: stat.n, total: unique.length, median: stat.median, q1: stat.q1, q3: stat.q3 };
@@ -93,7 +93,7 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
       year: axis?.slice(0, 4) || "?",
       invalid,
       reason,
-      span: reason ? null : view.metrics.receivedToAcceptedDays,
+      span: reason ? null : effectiveCycleDays(view),
       firstDays: invalid ? null : diffCalendarDays(view.received?.date, view.revisions[0]?.date),
       totalDays: invalid ? null : view.metrics.receivedToPublishedDays,
       source: primarySource as "manual" | "pdf" | "fulltext" | "online",

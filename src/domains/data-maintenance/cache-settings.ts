@@ -11,8 +11,8 @@ import {
 } from "../../services/storage/cache-paths";
 import { RUNTIME_HISTORY_BYTES, runtimeHistoryDays, runtimeHistoryLimit } from "../../services/storage/runtime-data-policy";
 import {
-  easyScholarCacheHours,
-  semanticScholarCacheHours,
+  easyScholarCacheDays,
+  semanticScholarCacheDays,
   serviceCacheLimit,
   serviceCacheMaxMiB,
 } from "../../services/storage/service-cache-policy";
@@ -26,8 +26,8 @@ const refreshTokens = new WeakMap<Element, number>();
 interface CacheNumericSpec {
   id: string;
   key:
-    | "cache.easyScholarHours"
-    | "cache.semanticScholarHours"
+    | "cache.easyScholarDays"
+    | "cache.semanticScholarDays"
     | "cache.historyDays"
     | "cache.historyLimit"
     | "cache.maxMiB"
@@ -38,12 +38,12 @@ interface CacheNumericSpec {
 }
 
 const CACHE_NUMERIC_SPECS: readonly CacheNumericSpec[] = [
-  { id: "metaref-cache-easyscholar-hours", key: "cache.easyScholarHours", min: 1, max: 720, get: easyScholarCacheHours },
-  { id: "metaref-cache-semanticscholar-hours", key: "cache.semanticScholarHours", min: 1, max: 720, get: semanticScholarCacheHours },
-  { id: "metaref-cache-history-days", key: "cache.historyDays", min: 1, max: 365, get: runtimeHistoryDays },
-  { id: "metaref-cache-history-limit", key: "cache.historyLimit", min: 20, max: 2000, get: runtimeHistoryLimit },
-  { id: "metaref-cache-max-mib", key: "cache.maxMiB", min: 1, max: 64, get: serviceCacheMaxMiB },
-  { id: "metaref-cache-max-entries", key: "cache.maxEntries", min: 64, max: 10000, get: serviceCacheLimit },
+  { id: "metaref-cache-easyscholar-days", key: "cache.easyScholarDays", min: 1, max: 3650, get: easyScholarCacheDays },
+  { id: "metaref-cache-semanticscholar-days", key: "cache.semanticScholarDays", min: 1, max: 3650, get: semanticScholarCacheDays },
+  { id: "metaref-cache-history-days", key: "cache.historyDays", min: 1, max: 3650, get: runtimeHistoryDays },
+  { id: "metaref-cache-history-limit", key: "cache.historyLimit", min: 20, max: 5000, get: runtimeHistoryLimit },
+  { id: "metaref-cache-max-mib", key: "cache.maxMiB", min: 1, max: 512, get: serviceCacheMaxMiB },
+  { id: "metaref-cache-max-entries", key: "cache.maxEntries", min: 64, max: 100000, get: serviceCacheLimit },
 ];
 
 export function syncCachePathDisplay(pane: Element) {

@@ -56,6 +56,8 @@ declare namespace _ZoteroTypes {
       "timeline.showStats": boolean;
       "timeline.publisherGroups": boolean;
       "timeline.showColumn": boolean;
+      "timeline.fallbackColumnFormat": string;
+      "timeline.fallbackColumnMuted": boolean;
       "timeline.autoExtractOnAdded": boolean;
       "timeline.onlineEnrichment": boolean;
       "timeline.concurrency": number;
@@ -341,8 +343,8 @@ declare namespace _ZoteroTypes {
       "duplicates.hygiene.classifyRoles.snapshotLabel": string;
       "duplicates.hygiene.classifyRoles.customSupplementKeywords": string;
       "cache.customDirectory": string;
-      "cache.easyScholarHours": number;
-      "cache.semanticScholarHours": number;
+      "cache.easyScholarDays": number;
+      "cache.semanticScholarDays": number;
       "cache.historyDays": number;
       "cache.historyLimit": number;
       "cache.maxMiB": number;

@@ -11,9 +11,38 @@ export function bindStatisticsTab(win: Window) {
   const tabs = win.Zotero_Tabs;
   let current: { id: string; container: HTMLElement } | undefined;
   let button: HTMLElement | undefined;
+  let tabStyle: HTMLStyleElement | undefined;
   let timer: number | undefined;
   let attempts = 0;
+  const iconUrl = `${rootURI}content/icons/timeline-statistics.svg`;
   const allowed = () => isSubsystemEnabled("timeline") && getPref("timeline.showStats" as any, true) !== false;
+  function ensureTabIconStyle(tabID?: string) {
+    let style = (tabStyle?.isConnected ? tabStyle : doc.getElementById("metaflow-statistics-tab-style")) as HTMLStyleElement | null;
+    if (!style) {
+      style = doc.createElementNS("http://www.w3.org/1999/xhtml", "style") as HTMLStyleElement;
+      style.id = "metaflow-statistics-tab-style";
+      (doc.head || doc.documentElement)?.append(style);
+      tabStyle = style;
+    }
+    const idSel = tabID ? `.tab[data-id="${CSS.escape ? CSS.escape(tabID) : tabID.replace(/"/g, "\\\"")}"]` : "";
+    const selectors = [
+      idSel && `${idSel} .tab-icon.icon-css`,
+      idSel && `${idSel} .tab-icon`,
+      `tab[type="metaflow-statistics"] .tab-icon`,
+      `.tab[type="metaflow-statistics"] .tab-icon`,
+    ].filter(Boolean).join(",\n");
+    style.textContent = `
+      ${selectors} {
+        background: url("${iconUrl}") no-repeat center / 16px 16px !important;
+        list-style-image: url("${iconUrl}") !important;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
+        -moz-context-properties: none !important;
+        width: 16px !important;
+        height: 16px !important;
+      }
+    `;
+  }
   function open(target?: { libraryID: number; journal: string }) {
     if (!allowed())
       return;
@@ -44,6 +73,7 @@ export function bindStatisticsTab(win: Window) {
       },
     });
     current = tab;
+    ensureTabIconStyle(tab.id);
     const host = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
     host.id = "metaflow-statistics-page";
     host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
@@ -55,6 +85,8 @@ export function bindStatisticsTab(win: Window) {
     win.clearTimeout?.(timer);
     button?.remove();
     button = undefined;
+    tabStyle?.remove();
+    tabStyle = undefined;
     if (current?.container.isConnected)
       tabs.close(current.id);
     current = undefined;
@@ -72,12 +104,13 @@ export function bindStatisticsTab(win: Window) {
     }
     if (button?.isConnected || doc.getElementById("metaflow-statistics-button"))
       return;
+    ensureTabIconStyle();
     const btn = (doc as any).createXULElement("toolbarbutton") as HTMLElement;
     btn.id = "metaflow-statistics-button";
     btn.className = "zotero-tb-button toolbarbutton-1 chromeclass-toolbar-additional";
     btn.setAttribute("tooltiptext", `Zotero MetaFlow · ${t("panel")}`);
     btn.setAttribute("aria-label", t("panel"));
-    btn.setAttribute("image", `${rootURI}content/icons/timeline-statistics.svg`);
+    btn.setAttribute("image", iconUrl);
     btn.style.cssText = "cursor:pointer;min-width:28px;width:28px;height:28px;padding:4px;margin-inline:2px";
     btn.addEventListener("command", () => open());
     const before = [...bar.children].find(el => el.localName === "toolbarspring" || (el.localName === "spacer" && Number(el.getAttribute("flex")) > 0) || el.id.startsWith("zotero-tb-search") || el.classList.contains("search-box"));

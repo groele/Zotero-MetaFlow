@@ -72,7 +72,7 @@ describe("authenticated service response cache", () => {
     await fetch();
     await flushServiceCache();
     expect(JSON.stringify([...files.values()])).not.toContain("test-secret");
-    await vi.advanceTimersByTimeAsync(23 * 60 * 60_000);
+    await vi.advanceTimersByTimeAsync((90 * 24 - 1) * 60 * 60_000);
     clearRequestCache();
     resetServiceCacheSession();
     await fetch();
@@ -203,12 +203,12 @@ describe("authenticated service response cache", () => {
     }
     finally { write.mockRestore(); }
   });
-  it("keeps journal data for 72 hours while paper data expires after 24 hours", async () => {
+  it("keeps journal data for 90 days by default before expiring", async () => {
     request.mockResolvedValue(response({ code: 200, data: { officialRank: { all: { sciif: "8.4" } } } } as any));
     const journal = () => requestServiceGET("easyscholar", "https://example.test/journal?publicationName=Nature");
     await journal();
     await flushServiceCache();
-    await vi.advanceTimersByTimeAsync(71 * 60 * 60_000);
+    await vi.advanceTimersByTimeAsync((90 * 24 - 1) * 60 * 60_000);
     clearRequestCache();
     resetServiceCacheSession();
     await journal();
@@ -246,6 +246,10 @@ describe("authenticated service response cache", () => {
   });
 
   it("shortens old version-two paper deadlines without extending old results", async () => {
+    (Zotero as any).Prefs = {
+      get: (key: string) => key.endsWith("cache.semanticScholarDays") ? 1 : undefined,
+    };
+    vi.stubGlobal("addon", { data: { config: { prefsPrefix: "extensions.zotero.metaflow" } } });
     await fetch();
     await flushServiceCache();
     const snapshot = files.values().next().value;
@@ -268,6 +272,10 @@ describe("authenticated service response cache", () => {
   });
 
   it("bounds the serialized durable cache by bytes as well as count", async () => {
+    (Zotero as any).Prefs = {
+      get: (key: string) => key.endsWith("cache.maxMiB") ? 8 : undefined,
+    };
+    vi.stubGlobal("addon", { data: { config: { prefsPrefix: "extensions.zotero.metaflow" } } });
     request.mockResolvedValue(response({ paperId: "large", abstract: "x".repeat(200_000) } as any));
     for (let index = 0; index < 45; index++)
       await requestServiceGET("semantic-scholar", `https://example.test/large/${index}`);
@@ -280,8 +288,8 @@ describe("authenticated service response cache", () => {
   it("respects custom cache directory and custom TTL/capacity preferences", async () => {
     const prefs = new Map<string, unknown>([
       ["extensions.zotero.metaflow.cache.customDirectory", "/custom-cache-dir"],
-      ["extensions.zotero.metaflow.cache.semanticScholarHours", 2],
-      ["extensions.zotero.metaflow.cache.easyScholarHours", 6],
+      ["extensions.zotero.metaflow.cache.semanticScholarDays", 2],
+      ["extensions.zotero.metaflow.cache.easyScholarDays", 6],
       ["extensions.zotero.metaflow.cache.maxEntries", 64],
       ["extensions.zotero.metaflow.cache.maxMiB", 1],
     ]);
@@ -293,7 +301,7 @@ describe("authenticated service response cache", () => {
     await fetch();
     await flushServiceCache();
     expect(files.has("/custom-cache-dir/api-cache.json")).toBe(true);
-    await vi.advanceTimersByTimeAsync(119 * 60_000);
+    await vi.advanceTimersByTimeAsync((2 * 24 * 60 - 1) * 60_000);
     clearRequestCache();
     resetServiceCacheSession();
     await fetch();

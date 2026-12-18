@@ -70,7 +70,6 @@ export const dashboardStyle = `
     background:radial-gradient(1200px 420px at 50% -120px,rgba(56,189,248,.08),transparent 70%),var(--bg);
   }
 }
-@keyframes mf-rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}
 main{max-width:1660px;margin:auto;padding:0 24px 40px;font-variant-numeric:tabular-nums}
@@ -85,10 +84,11 @@ header{
 .identity{display:flex;flex-direction:row;align-items:center;gap:10px}
 .identity h1{font-size:15.5px;line-height:1.25;margin:0;font-weight:680;letter-spacing:-.015em}
 .mark{
-  display:grid;place-items:center;border-radius:9px;width:29px;height:29px;color:#fff;
-  background:linear-gradient(135deg,var(--accent-sky),var(--accent));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 3px 10px color-mix(in srgb,var(--accent) 32%,transparent);
+  display:grid;place-items:center;border-radius:9px;width:30px;height:30px;
+  background:var(--paper);border:1px solid var(--rule-strong);
+  box-shadow:var(--shadow-xs);
 }
+.mark-svg{width:19px;height:19px;display:block}
 .identity button{padding:6px;display:flex;background:transparent;border:none;border-radius:8px;color:var(--muted)}
 .identity button:hover{background:var(--surface-2);color:var(--text)}
 .identity .btn-icon{width:16px;height:16px}
@@ -106,7 +106,6 @@ input:focus,select:focus,button:focus-visible,summary:focus-visible,[role=button
 }
 button,select,[role=button]{cursor:pointer}
 button:hover,[role=button]:hover{background:var(--tint);border-color:var(--tint-border)}
-button:active:not(:disabled){transform:translateY(.5px)}
 button:disabled{opacity:.42;cursor:default;pointer-events:none}
 .btn-icon{width:14px;height:14px;flex:none}
 
@@ -166,7 +165,6 @@ button:disabled{opacity:.42;cursor:default;pointer-events:none}
 .year-preset[aria-pressed=true]{background:var(--paper);border-color:var(--tint-border);color:var(--accent);font-weight:640;box-shadow:var(--shadow-xs)}
 
 .layout{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.layout>*{animation:mf-rise .2s cubic-bezier(.22,1,.36,1) both}
 .wide{grid-column:1/-1}
 .right section,.kpi{
   background:var(--paper);border:1px solid var(--rule);border-radius:14px;

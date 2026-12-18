@@ -34,8 +34,8 @@ const CORE_CONFIG_KEYS = [
   "workflow.scanPDF",
   "workflow.interactiveReview",
   "cache.customDirectory",
-  "cache.easyScholarHours",
-  "cache.semanticScholarHours",
+  "cache.easyScholarDays",
+  "cache.semanticScholarDays",
   "cache.maxMiB",
   "cache.maxEntries",
 ] as const;

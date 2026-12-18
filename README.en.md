@@ -1,363 +1,185 @@
 # Zotero MetaFlow
 
-**18.8.1** · Refresh the publication timeline dashboard and journal browser with a bright, airy palette, underline filter tabs, tree guide lines for publisher groups, and refined chart gradients.
-
-> **Clean, trustworthy, searchable metadata — for every item in your library.**
-
-_Connect each step of research._
-
-`80 governance rules` · `30 architecture guards` · `Offline ISO 4 abbreviations` · `Journal Insights` · `Lossless deduplication` · `arXiv conversion` · `TL;DR takeaways` · `Snapshot reviver` · `Manuscript / SI decoupling`
+**Metadata governance, journal insights, and publication timeline analytics for Zotero 10–12.**
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.8.1-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
-[![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
-[![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.8.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
+[![Tests](https://img.shields.io/badge/tests-1107%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
-[📦 Installation](#installation) · [✨ Key Highlights](#highlights) · [🛠️ Feature Matrix](#features) · [🚀 Quick Start](#quick-start) · [⚙️ Settings Guide](#settings) · [🛡️ Architecture & Safety](#architecture) · [🌐 Compatibility](#compatibility) · [❓ Troubleshooting & FAQ](#troubleshooting) · [🔗 Flow Series](#series) · [📄 Credits & License](#license)
+> **What's New in v18.8.2**: Refreshed the publication timeline dashboard and publisher/journal sidebar with a bright, airy visual system; removed the embedded timeline card from the Journal Insights item pane; added configurable received-to-online/published day fallback (`153 d*` by default) in the item tree column, total-cycle stats, and audit view when a journal omits an accepted date.
 
-> [!TIP]
-> **What's New in v17.8.0**: Adds lossless bulk item type conversion (`tool-convert-item-type`) with semantic field mapping and optional Extra preservation, an online-only `HTTP Last-Modified` webpage date enrichment rule (`require-url-last-modified`), and a cached, throttled FORRT FLoRA replication/reproducibility check (`tool-check-reproducibility`).
->
-> **What's New in v17.5.5**: Distinguishes Crossref notices affecting a work from notices pointing to other works. Journal Insights displays each notice and its DOI, and an online refresh removes legacy false alerts when Crossref confirms the outgoing relation.
->
-> **What's New in v17.5.4**: Decouples local creator name-style normalization into its own rule (`correct-creators-name-style`), adds user toggles for full-name overwrite protection and authorless initials fallback in Creators settings, and extends name-style formatting to preprint upgrade inspection (`inspectPreprint`).
->
-> **What's New in v17.5.3**: Fixes the invisible Creators name-style heading in XUL preferences, aligns the radio group to the 16px/40px preference grid, and unifies rule label phrasing.
->
-> **What's New in v17.5.2**: Closes all gaps in creator name style handling across both `inspectMetadata` and `tool-update-metadata`: supports hyphenated/compact initials (`J.-P.`, `M.H.`), prevents early loop exit when upgrading initials to full names, falls back to initials only when the item had no authors and no full-name source exists, and formats Latin given names to initials in online updates and local case formatting when "Initials" is selected. Settings examples now use generic placeholder names (`John Doe` / `J. Doe`).
->
-> **What's New in v17.5.1**: The Creators settings card gains a Creator Name Style selector, defaulting to full names. Online metadata updates now skip initials-only sources so full-name providers win.
-
-> **What's New in v17.5.0**: Added 4 offline rules (`correct-url-clean`, `correct-title-web-artifacts`, `require-title`, `correct-identifier-format`); expandable defect drawer and inline batch undo in the Actions Pane; Before/After visual diff, per-field revert, and Markdown export in reports; dual preprint upgrade buttons; Semantic Scholar live connection test and Polite Pool email setting; removed `csvtojson` and improved cache reset safety.
+[Installation](#installation) · [Dual Pipelines](#pipelines) · [Core Features](#features) · [Quick Start](#quick-start) · [Architecture & Safety](#architecture) · [Development](#development) · [FAQ](#faq) · [Flow Series](#series) · [Credits & License](#license)
 
 ---
 
-## 📖 Vision & Product Overview
+## Overview
 
-In academic research, item metadata imported from web databases (e.g., Web of Science, IEEE Xplore, PubMed, arXiv, Google Scholar) or captured through web translators and DOI lookups is often flawed: all-caps or all-lowercase titles, destroyed chemical formulas and sub/superscripts, reversed author names, absent ISO 4 journal abbreviations, missing Impact Factor / quartile rankings, and clutter from duplicate entries.
+References imported from bibliographic databases, preprint servers, or browser clippers frequently suffer from inconsistent title casing, broken chemical formulas, reversed author names, missing ISO 4 abbreviations, unranked journals, chaotic attachment filenames, and duplicate entries.
 
-**Zotero MetaFlow** (part of the Zotero Flow Series productivity suite) is engineered for scholars who demand rigorous reference quality. Grounded in the **modern Zotero 10 ~ 12 architecture**, it unifies **71 automated metadata governance rules** (50 formatting & validation rules + 21 on-demand tools), an **offline ISO 4 LTWA journal abbreviation engine**, **EasyScholar academic ranking indicators**, an exclusive **one-click native bulk deduplication workflow**, **Manuscript vs. Supplementary Information (SI) attachment role decoupling (ZotAssets engine)**, and a **zero-residual-margin collapsible Journal Insights and Actions sidebar** to maintain an immaculate, insight-rich research library.
-
-> [!NOTE]
-> Zotero MetaFlow is fully standalone and can be used on its own or seamlessly combined with other tools in the Zotero Flow Series (such as RefFlow, MindFlow, ViewFlow, etc.).
+Zotero MetaFlow combines **80 governance rules**, **30 architecture guards**, an **offline ISO 4 abbreviation engine**, a **publication timeline analytics dashboard**, **Journal Insights**, **native lossless bulk deduplication**, and **attachment hygiene** in one cohesive extension built for Zotero 10–12.
 
 ---
 
-<a id="highlights"></a>
+<a id="pipelines"></a>
 
-## ✨ Key Highlights
+## Dual-Core Pipelines: Strictly Decoupled Offline & Online Flows
 
-> **Two pipelines, one entry point.** Every reference entering the **Zotero MetaFlow dual-core engine** is routed into two isolated paths: offline governance is **100% network-free**, while online enrichment is **centralized and credential-safe**.
+Every feature is routed into one of two isolated pipelines with independent preference switches. MetaFlow never makes silent or unsolicited network requests.
 
-**① Import / Select** → **② Dual-Core Engine** → **③ Pipelines** → **④ Capability Cards**
-
-<sub>① Browser clipping · DOI import · PDF capture · manual selection | ② Single dispatch point, zero cross-talk | ③ Two expandable cards below | ④ Each card maps to an independent toggle; details in sections 1–9</sub>
-
-<details open>
-<summary><b>🔒 Pipeline A · Local Offline Governance</b> · Check &amp; Repair · 100% offline / zero network / airplane-mode ready</summary>
-
-<br>
-
-<table>
-  <tr>
-    <td align="center" width="50%"><br>🧹<br><br><b>71 Governance Rules</b><br><sub>Casing · formulas · authors · URL · ISSN/ISBN</sub><br><br></td>
-    <td align="center" width="50%"><br>📚<br><br><b>ISO 4 Abbreviations</b><br><sub>JabRef dataset + offline LTWA stemmer</sub><br><br></td>
-  </tr>
-  <tr>
-    <td align="center"><br>📑<br><br><b>Attachment Decoupling</b><br><sub>Manuscript / SI detection + safe renaming</sub><br><br></td>
-    <td align="center"><br>⚡<br><br><b>Native Bulk Deduplication</b><br><sub>One-click lossless merge · smart master choice</sub><br><br></td>
-  </tr>
-</table>
-
-</details>
-
-<details open>
-<summary><b>🌐 Pipeline B · Online Academic Enrichment</b> · Update Metadata · per-feature toggles / centralized / credential-redacted</summary>
-
-<br>
-
-<table>
-  <tr>
-    <td align="center" width="50%"><br>📊<br><br><b>Journal Insights</b><br><sub>JCR / CAS / IF / CCF / ESI / Nature Index</sub><br><br></td>
-    <td align="center" width="50%"><br>📄<br><br><b>arXiv Preprint Conversion</b><br><sub>Published DOI detection · lossless upgrade</sub><br><br></td>
-  </tr>
-  <tr>
-    <td align="center"><br>💡<br><br><b>TL;DR Takeaways</b><br><sub>Semantic Scholar 1–2 sentence summary</sub><br><br></td>
-    <td align="center"><br>🌐<br><br><b>Web Snapshot Reviver</b><br><sub>Bare Webpage → structured journal paper</sub><br><br></td>
-  </tr>
-  <tr>
-    <td align="center"><br>🏛️<br><br><b>Official Metadata Calibration</b><br><sub>Crossref multi-source cross-verification</sub><br><br></td>
-    <td align="center"><br>🔁<br><br><b>Chained Local Rules</b><br><sub>Sequential handoff · zero cross-contamination</sub><br><br></td>
-  </tr>
-</table>
-
-</details>
-
-> [!IMPORTANT]
-> The two pipelines are **isolated by default**: A never issues a network request; B centralizes every external call, triggers only on explicit user action, and carries credentials through a privileged redacted transport.
-
-### 1. 📊 Holistic Journal Insights (Integrated Sidebar Profile)
-
-- **Instant Academic Standing**: Directly embedded in Zotero's right-hand item pane, presenting journal cover badges, normalized full publication names, and standard ISO 4 abbreviations.
-- **Multi-Dimensional Authority Coverage**:
-  - **Clarivate JCR Quartiles**: Q1 / Q2 / Q3 / Q4;
-  - **CAS Journal Ranking (Upgrade & Classic Editions)**: Major / Minor tier partitions and Top Journal certification;
-  - **Academic Impact Metrics**: Impact Factor (IF), 5-Year Impact Factor;
-  - **Domain-Specific Tiers**: CCF (China Computer Federation) Ranking (Category A / B / C) & Top Conference badges;
-  - **Frontier Indexing**: ESI Global Subject Categorization & Nature Index local recognition.
-- **Modern Zero-Residual Collapsible Architecture**:
-  - Completely eliminates residual blank space and rogue container paddings when collapsed; folding **achieves true 0px height and zero margin**, smoothly adapting when expanded;
-  - Automatically hides when no data is available (Empty-State Self-Healing) and encapsulates a fine-grained Error Boundary to prevent any host rendering disruption.
-- **Immediate Item Binding & Lifecycle Guard**:
-  - Powered by native `section.item` accessors and `await win.ZoteroPane.itemSelected()` event synchronization, preventing stale item rendering when switching references rapidly.
-
-### 2. 📄 arXiv Preprint-to-Published Workflow
-
-- **Inspired by AllanChain/zotero-arxiv-workflow**: Resolves the ubiquitous academic pattern of depositing preprints on arXiv prior to peer-reviewed publication.
-- **Integrated into "Update Metadata" & Sidebar Cards**:
-  - Automatically identifies arXiv preprints via `arxiv.org` URLs, `archiveID`, or `arXiv:` prefixes;
-  - **Seamless Context Menu Integration**: Integrated directly into "Update Metadata", dynamically activating preprint conversion only when an unconverted preprint is selected;
-  - **Sidebar Quick Action**: Displays a dedicated **arXiv Preprint Card** in the right-hand sidebar with direct link navigation and a one-click button: **"⚡ Check & Upgrade to Published Version…"**.
-- **Dual Conversion Strategies (Fully Configurable)**:
-  - **In-Place Upgrade**: Queries arXiv Atom API & Crossref to extract published DOI and journal details. Upgrades item type to `journalArticle` while **preserving 100% of PDF attachments, annotations, notes, bidirectional relations, and tags**, appending audit provenance in `Extra`;
-  - **Create Related Publication**: Keeps the original preprint intact, creates a new published item, and establishes a native bidirectional Zotero relationship.
-- **Visual Pedigree Badge**: Converted papers display a green **"arXiv Converted"** badge in the sidebar.
-
-### 3. ⚡ One-Click Native Lossless Bulk Deduplication
-
-- **Native Zotero Ecosystem Integration**: Embeds directly into Zotero's native "Duplicate Items" view with a top-level bulk merge action button.
-- **Safe Global Merge Strategy**:
-  - **Single Global Authorization**: Merge all duplicate groups across the entire library in one operation without repetitive prompt clicks;
-  - **Intelligent Master Item Selection**: Selects master item by oldest date added (default), newest added, most recently modified, or most complete metadata;
-  - **Lossless Asset Inheritance**: All attachments (PDFs, snapshots), notes, tags, collection memberships, and relations are safely preserved with native Undo support.
-- **Non-Intrusive Progress Feedback**: Monitored via a lightweight native progress notification with cancel support.
-
-### 4. 💡 Semantic Scholar TL;DR Core Takeaways Extraction
-
-- **Inspired by syt2/Zotero-TLDR**: Pulls AI-generated 1-to-2 sentence summary takeaways from Semantic Scholar.
-- **Multi-Target Flexible Backfill**:
-  - **Independent Child Note (Recommended)**: Automatically creates/updates an elegant child note (`💡 TL;DR Core Takeaway (Semantic Scholar)`);
-  - **Extra Field**: Writes `TLDR: ...` for instant list column visibility;
-  - **Custom Column "Takeaway (TL;DR)"**: Custom item tree column displays core innovations at a glance with live cache invalidation;
-  - **Sidebar Highlight Card**: Immersive card in the Journal Insights sidebar allows instant reading without opening notes.
-
-### 5. 🌐 Web Snapshot & Blog Reviver
-
-- **Inspired by Snapshot Reviver & metadata-hunter**: Converts bare "Webpage" items created by browser clipping into fully structured academic papers.
-- **Three-Tier Cascade Fingerprint Discovery**:
-  - Scans URL patterns for direct DOIs, Nature/Nature News paths, arXiv IDs, and PubMed PMIDs;
-  - Analyzes attached HTML `<head>` meta tags (`citation_doi`, `dc.identifier.doi`, etc.);
-  - Resolves metadata via Crossref and Semantic Scholar, upgrading the item type and populating authors, dates, journal, volume, issue, and pages.
-
-### 6. 📑 Manuscript vs. Supplementary Information (SI) Decoupling (ZotAssets Engine)
-
-- **Solves Top-Journal Multi-Attachment Clutter**:
-  - Top papers (_Nature_, _Science_, _Cell_, _JACS_) store critical experimental procedures and spectra in multi-page Supplementary Information (SI) files, often downloaded with cryptic filenames;
-  - Automatically classifies attachments using publisher naming heuristics, PDF first-page structure inspection, and item metadata matching.
-- **Cross-Platform Safe Renaming**:
-  - Renames files using customizable templates (e.g., `{author}_{year}_{title}_{role}`) while stripping illegal filesystem characters and Windows reserved names;
-  - Automatically synchronizes attachment titles in the item tree to `[Main] Paper Title` and `[Supplementary 1] Paper Title`.
-- **100% Offline & Network-Independent**:
-  - Runs entirely on local heuristic engines with zero network requests.
-
-### 7. 🧹 60-Rule Comprehensive Metadata Cleaning Pipeline
-
-- **Title Formatting**: Sentence case / Title Case conversion, chemical formula subscript preservation ($\text{CO}_2$, $\text{MoS}_2$), gene symbols and proper noun protection.
-- **Abstract Cleanup**: Removes soft breaks and paragraph splits while joining broken hyphenated words and scientific notations.
-- **Author Normalization**: Inverts reversed names, cleans invalid pinyin tone marks, and standardizes corporate author fields.
-- **Identifier Sanitation**: Extracts clean DOIs, expands ShortDOIs, normalizes publication dates to ISO 8601, and standardizes page ranges with publication En-dashes (`–`).
-
-### 8. 📚 Authoritative Journal Abbreviations & Offline ISO 4 Engine
-
-- **Dual-Engine Precision**: Matches JabRef's curated dataset and infers ISO 4 abbreviations offline using the international LTWA dictionary.
-- **Zero Network Required**: Standardizes journal names and abbreviations even in airplane mode.
-
-### 9. ✍️ Rich-Text Title Toolbar
-
-- Embedded helper above title input fields provides one-click insertion of `<i>` (italics), `<b>` (bold), `<sub>` (subscript), `<sup>` (superscript), and `<span class="nocase">` (case protection) tags.
+| Pipeline                       | Entry Point             | Network Policy                                         | Scope                                                                                                                                                                                                                           |
+| :----------------------------- | :---------------------- | :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Local Offline Governance**   | Check & Repair Metadata | **100% zero-network**, airplane-mode safe              | Title casing & chemical formulas, author name & pinyin normalization, abstract cleanup, DOI/ISSN/page standardization, offline ISO 4 journal abbreviations, Manuscript/SI attachment hygiene, native bulk deduplication         |
+| **Online Academic Enrichment** | Update Metadata / Tools | **Centralized**, opt-in, redacted credential transport | Crossref / OpenAlex / Semantic Scholar enrichment, EasyScholar journal rankings, arXiv/bioRxiv preprint conversion, web snapshot reviver, TL;DR takeaways, editorial notice & replication checks, supplementary material lookup |
 
 ---
 
 <a id="features"></a>
 
-## 🛠️ Feature Matrix
+## Core Features
 
-| Feature Module                        | Capabilities                                                             | Core Problem Solved                                           | Access Location                                  |
-| ------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------ |
-| **Journal Insights**                  | JCR Quartiles, CAS Partitions, IF, CCF, Nature Index, ESI                | Instant academic standing without leaving Zotero              | Sidebar · Journal Insights Panel                 |
-| **arXiv Preprint Conversion**         | Discovers published DOI, upgrades item type, preserves notes/annotations | Outdated preprints losing annotations during manual re-import | Sidebar arXiv Card / "Update Metadata"           |
-| **TL;DR Takeaways**                   | Extracts Semantic Scholar 1-2 sentence core contribution summaries       | Digesting core paper innovations quickly in large libraries   | "Update Metadata" / Sidebar Card / Custom Column |
-| **Web Snapshot Reviver**              | Deeply inspects URLs and HTML heads to convert bare webpages into papers | Rescues incomplete clipped bookmarks and web items            | "Update Metadata" (Toggleable in Settings)       |
-| **Native Bulk Deduplication**         | Global merge, master item heuristics, lossless asset inheritance         | Eliminates manual entry-by-entry duplicate resolution         | "Duplicate Items" Collection · Top Header Button |
-| **Title Formatting**                  | Sentence case / Title Case, protects chemical formulas and symbols       | Inconsistent title formats across databases                   | Item Context Menu / Auto-clean on Import         |
-| **Abstract Cleanup**                  | Cleans soft line breaks, spaces, and broken chemical equations           | Fixes messy abstracts extracted from PDFs                     | Item Context Menu / Pipeline                     |
-| **Author Normalization**              | Resolves reversed name orders, strips invalid pinyin symbols             | Prevents citation generation errors (e.g., "San, Zhang")      | Context Menu · Check & Repair Metadata           |
-| **Journal Abbreviations**             | JabRef dataset matching + ISO 4 offline LTWA inference                   | Complies with diverse journal submission citation standards   | Context Menu · Journal Formatting                |
-| **Identifier Normalization**          | Extracts clean DOIs, resolves ShortDOIs, validates ISSNs                 | Fixes broken DOI URLs and citation link failures              | Context Menu · Standardize Identifiers           |
-| **Attachment Decoupling (ZotAssets)** | Classifies Manuscript vs SI, cleans filenames, tags item tree            | Untangles multi-PDF downloads from top-tier journals          | Context Menu · Decouple Attachments / Pipeline   |
+### 1. Metadata Normalization & Offline ISO 4 Abbreviations
+
+- **80 governance rules** covering Sentence/Title Case conversion, chemical formula and gene symbol protection (CO₂, MoS₂, mRNA, pH), abstract de-hyphenation, configurable author name styles (full names vs. initials with overwrite protection), URL tracking-parameter stripping, ISSN/ISBN validation, and lossless bulk item-type conversion.
+- **Offline ISO 4 engine** backed by curated JabRef datasets and the LTWA stemmer — works without network access.
+- **Visual Diff & Undo**: Before/After report dialogs with per-field revert and batch undo.
+
+### 2. Publication Timeline Analytics & Extraction
+
+- **Priority-based date merging**: Combines manual overrides, PDF front matter, full-text index, Crossref assertions, and item dates into auditable milestones (received, revisions, accepted, online, published) with inline evidence drawers.
+- **Interactive Dashboard**: Open from the Zotero toolbar or by clicking the journal cycle median in the sidebar. Browse by **publisher group** or **journal** (deduplicated by DOI), explore cycle histograms, box plots, stage breakdowns, submission forecasts, annual trends, multi-journal comparisons, and audit records.
+- **Item Tree Cycle Column**: Displays exact received-to-accepted days (e.g., `42 d`), and falls back to received-to-online/published days (default `153 d*`, customizable in Settings as `153 d*`, `~153 d`, `153 d`, or hidden) when a publisher omits an accepted date — preserving numeric sorting and contributing to journal cycle analytics.
+
+### 3. Journal Insights Sidebar
+
+- Displays JCR quartiles, CAS partitions, Impact Factor, CCF ratings, ESI subjects, and Nature Index status in the right-hand item pane.
+- Highlights the library's **journal review cycle median** on the first row with one-click navigation into the analytics dashboard.
+- Detects Crossref retraction, expression-of-concern, and correction notices, with one-click refresh and card sharing.
+
+### 4. Preprint Conversion, Snapshot Reviver & Scholarly Enrichment
+
+- **Preprint-to-Published**: Detects arXiv, bioRxiv, and medRxiv preprints and upgrades them in-place or as linked items while preserving all PDFs, annotations, notes, and tags.
+- **Web Snapshot Reviver**: Upgrades bare clipped webpages into structured journal articles using URL and HTML metadata fingerprints, plus optional `HTTP Last-Modified` date recovery.
+- **TL;DR & Reproducibility**: Fetches Semantic Scholar TL;DR takeaways into child notes and custom columns, and checks FORRT FLoRA replication status.
+
+### 5. Native Lossless Bulk Deduplication
+
+- Integrates directly into Zotero's native **Duplicate Items** view for one-click library-wide merging.
+- Configurable master-item selection heuristics with full preservation of attachments, annotations, notes, tags, collections, and native Undo support.
+
+### 6. Attachment Hygiene & Supplementary Information (SI)
+
+- Classifies Main Manuscripts vs. Supplementary Information offline, applies cross-platform safe naming templates, and updates item tree titles (auto-apply or preview mode; never trashes files or renames linked files).
+- Supports DOI-linked Figshare and open supplementary material discovery.
 
 ---
 
 <a id="quick-start"></a>
 
-## 🚀 Quick Start Guide
+## Quick Start
 
-### 1. View Instant Journal Rankings
-
-Select any journal article in your library. The right-hand sidebar immediately renders the **Zotero MetaFlow Journal Insights** panel with JCR/CAS partitions, impact factor, and CCF rankings.
-
-### 2. Clean & Normalize References (100% Offline)
-
-Select one or multiple references, right-click, and choose **Zotero MetaFlow ➔ Check & Repair Metadata**. Titles, formulas, authors, DOIs, and page ranges are standardized instantly without issuing a single network request.
-
-### 3. Bulk Merge Duplicate Entries
-
-Navigate to the native **Duplicate Items** collection in the left-hand library tree. Click **"Merge All Duplicate Groups"** in the top right to safely consolidate duplicates while preserving all notes and attachments.
-
-### 4. Upgrade arXiv Preprints to Published Papers
-
-Select an arXiv preprint item. In the sidebar's **arXiv Preprint Card**, click **"⚡ Check & Upgrade to Published Version…"** to detect the official publication DOI and upgrade the reference seamlessly.
-
-### 5. Fetch AI Takeaways (TL;DR)
-
-Right-click an item and select **Zotero MetaFlow ➔ Update Metadata**. MetaFlow queries Semantic Scholar for core takeaways and saves them to a structured child note and custom column.
-
-### 6. Decouple Manuscript & Supplementary Attachments
-
-Right-click a paper with multiple PDFs and select **Zotero MetaFlow ➔ Decouple Manuscript & SI Attachments**. MetaFlow inspects the files, assigns safe filenames, and labels them in the item tree as `[Main]` and `[Supplementary 1]`.
-
----
-
-<a id="settings"></a>
-
-## ⚙️ Settings Overview
-
-Open **Edit ➔ Settings** (or **Zotero ➔ Settings** on macOS) and navigate to the **Zotero MetaFlow** pane. Adhering to the **First-Card-Only Disclosure Iron Rule**, the panel cleanly organizes options into 11 collapsible sections with only the first section opened by default:
-
-1. **General & Automation**: Auto-linting on new items (`lint.onAdded`), group library write guard, import delay buffers, and concurrent task limits.
-2. **Core Workflows (Dual-Core Decoupling)**:
-   - **Pipeline A (Check & Repair)**: 100% offline rule toggles and execution steps;
-   - **Pipeline B (Update Metadata)**: Centralized toggles for Crossref verification, arXiv conversion, snapshot revival, TL;DR extraction, and EasyScholar metrics;
-   - **Context Menu Visibility**: Customize placement for all 33 commands across top-level and submenu slots.
-3. **Detailed Rule Categories (7 Collapsible Cards)**:
-   - Items & Attachments (ZotAssets settings, PDF renaming template);
-   - Languages, Titles, Authors, Identifiers, Journals/Conferences, and Page Ranges.
-4. **On-Demand Tools**: Quick triggers for swap author names, book title marks, clearing extra fields, and manual index lookups.
-5. **Duplicate Governance**: Default actions (`cancel`/`keep`/`discard`), master item selection rules, cross-type protection, and persistent whitelist management.
-6. **Journal Rankings & EasyScholar**: Credential input with redacted privacy, 61 metric field toggles, and column exports.
-7. **Data Policies & Shortcuts**: Offline ESI/Nature Index paths, cache quotas, and rich-text toolbar shortcut keybindings.
-
----
-
-<a id="architecture"></a>
-
-## 🛡️ Modern Architecture & Safety Guarantees (v16.0.0)
-
-1. **Modular Coordinator & 360-Line Ceiling**:
-   - Replaced monolithic coordinator with a strict four-layer inheritance chain:
-     $$\text{RunnerState} \longrightarrow \text{RuleExecution} \longrightarrow \text{BatchPersistence} \longrightarrow \text{LintRunner}$$
-   - Verified by automated tests against method shadowing and physical line limits ($\le 360$ lines).
-2. **Privileged Anonymous Credential Transport (`credential-request.ts`)**:
-   - Requests carrying API keys/tokens bypass standard host HTTP loggers to prevent credential leaks, featuring 15s timeout bounds and query redaction.
-3. **Read-Only & Trash Guard (`item-write-policy.ts`)**:
-   - Enforces `item.isEditable()` and verifies item status before persistence and after async operations, safeguarding read-only group libraries and trashed items.
-4. **Detached Window DOM Traversal (`getAllItemDocuments`)**:
-   - Enumerates active windows across detached PDF reader tabs using Gecko's `Services.wm.getEnumerator("")`.
-5. **Web Components Standards & Symmetrical Labeling**:
-   - Custom item pane rows feature triple-layer symmetrical attributes (`.meta-row-[field]`, `.meta-label-[field]`, `.meta-value-[field]`) with automatic Dark Theme and High-Contrast inheritance.
+1. **Inspect journal standing & cycle**: Select any journal article to view rankings and the library cycle median in the **Zotero MetaFlow Journal Insights** pane; click the median or toolbar button to open the timeline dashboard.
+2. **Clean offline**: Right-click selected items and choose **Zotero MetaFlow → Check & Repair Metadata**.
+3. **Enrich online**: Right-click and choose **Zotero MetaFlow → Update Metadata** to run enabled online providers.
+4. **Extract timelines & audit attachments**: Use the quick-action chips in the **Zotero MetaFlow Actions** sidebar pane.
+5. **Merge duplicates**: Open Zotero's **Duplicate Items** view and trigger the top-bar bulk merge action.
 
 ---
 
 <a id="installation"></a>
 
-## 📦 Installation & Auto-Update
+## Installation & Auto-Update
 
-### Manual Installation
-
-1. Download the latest release package **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v17.4.7/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases).
-2. In Zotero, navigate to **Tools ➔ Plugins** (or **Tools ➔ Add-ons**).
-3. Click the gear icon ⚙️ in the upper-right corner and choose **Install Add-on From File...**.
-4. Select the downloaded `.xpi` file, confirm the installation, and restart Zotero.
-
-### Automatic Updates
-
-The extension includes configured update manifests ([dist/update.json](https://github.com/groele/Zotero-MetaFlow/blob/main/dist/update.json)). Zotero will automatically notify you when subsequent releases become available.
+1. Download the latest release **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.8.2/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) (do not download Source code ZIP).
+2. In Zotero, open **Tools → Plugins**.
+3. Click the gear icon and choose **Install Add-on From File…**, then select the downloaded `.xpi`.
+4. Automatic update checks are configured via [update.json](update.json).
 
 ---
 
-<a id="compatibility"></a>
+<a id="architecture"></a>
 
-## 🌐 Compatibility & Environment
+## Architecture & Safety
 
-| Environment           | Supported Range                                                                                       | Description                                                                                                            |
-| --------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Zotero Host**       | **Declared 10.0 – 12.*** · **Verified on Zotero 10.0.8**                                              | Developed on Zotero 10; forward-compatible design for 11 & 12 (see [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md)) |
-| **Operating Systems** | Windows 10/11, macOS (Intel & Apple Silicon), Linux                                                   | Verified on Windows; cross-platform filesystem safety                                                                  |
-| **Verification**      | **860 Unit Tests + 27 Architecture Guards + 7 Host Contract Checks**                                  | See [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) for coverage boundaries                                         |
-| **Security & Data**   | NJAU 2024 source off by default (plaintext HTTP); built-in ESI/Nature Index for non-commercial lookup | See [`THIRD_PARTY.md`](THIRD_PARTY.md) for provenance & redistribution boundaries                                      |
-| **Plugin Version**    | **v17.4.7**                                                                                           | [View Current Status & Matrix](docs/CURRENT-STATUS.md)                                                                 |
+- **Five-Layer Microkernel**: `Bootstrap → Microkernel → Shared Services & Host ACL → Isolated Domains / Workflows → Pure Bridges`, with zero cross-domain direct imports and all host patches fenced inside `src/services/host/`.
+- **30 architecture guards**: Enforces the 360-line file ceiling, strict TypeScript (`tsc --noEmit`), zero retired Gecko APIs, en-US/zh-CN Fluent parity, preference grid alignment, deterministic XPI timestamps/paths, and zero-drift version alignment.
+- **Credential & Storage Safety**: Credential-bearing requests route through a privileged redacted transport (`credential-request.ts`); custom cache directories block Zotero's `DataDirectory` and `storage/`; write policies guard read-only and trashed items.
 
 ---
 
-<a id="troubleshooting"></a>
+<a id="development"></a>
 
-## ❓ Troubleshooting & FAQ
+## Compatibility & Development
+
+| Item            | Details                                                                                                |
+| :-------------- | :----------------------------------------------------------------------------------------------------- |
+| **Zotero Host** | Declared **10.0 – 12.*** (developed on Zotero 10, forward-compatible with Zotero 11 / 12 & Gecko 153+) |
+| **Platforms**   | Windows 10/11, macOS, Linux                                                                            |
+| **Version**     | **v18.8.2** · See [Current Status & Verification Matrix](docs/CURRENT-STATUS.md)                       |
+| **Toolchain**   | Node.js 22+ · pnpm 12.3.4                                                                              |
+
+```bash
+pnpm install              # Install dependencies
+pnpm build                # Typecheck + production bundle + deterministic XPI + 30 architecture guards
+pnpm test:unit            # Run 1107 Vitest unit tests
+pnpm run guard            # Run 30 architecture guards
+pnpm run smoke:host       # Verify real Zotero omni.ja host contracts
+pnpm run smoke:launch     # Isolated headless Zotero startup smoke test
+```
+
+---
+
+<a id="faq"></a>
+
+## FAQ
 
 <details>
-<summary><b>Q1: Why aren't journal metrics appearing in the sidebar?</b></summary>
-Ensure the article has a valid "Publication" or "DOI". For online rankings (CAS, CCF, JCR), check that your EasyScholar Secret Key is configured under Settings ➔ Zotero MetaFlow ➔ Academic Indicators. Nature Index and ESI metrics resolve offline against built-in datasets.
+<summary><b>Why are JCR / CAS / IF metrics not shown in the sidebar?</b></summary>
+
+Ensure the item has a publication title or DOI, and configure your EasyScholar key under **Settings → Zotero MetaFlow → Journal Rankings**. ESI and Nature Index resolve offline from bundled datasets.
 </details>
 
 <details>
-<summary><b>Q2: Will bulk merging duplicates delete my notes or PDFs?</b></summary>
-No. Merging delegates to Zotero's native transactional merge engine. All notes, tags, attachments, and collections from secondary entries are transferred to the primary item, with native Undo support.
+<summary><b>Why do some items show <code>153 d*</code> in the cycle column?</b></summary>
+
+Some journals (such as several Wiley titles) publish Received and Online/Published dates without an Accepted date. A muted `*` value shows the received-to-online/published span and also participates in journal cycle analytics. You can customize the list style (`153 d*`, `~153 d`, `153 d`, or hidden) in **Settings → Zotero MetaFlow → Publication timeline**.
 </details>
 
 <details>
-<summary><b>Q3: Why didn't a chemical formula get lowercased during sentence casing?</b></summary>
-MetaFlow includes a built-in scientific dictionary protecting formulas ($\text{CO}_2$, $\text{MoS}_2$, $\text{mRNA}$, $\text{pH}$) and gene symbols from destructive casing conversions.
+<summary><b>Does bulk deduplication delete PDFs or notes?</b></summary>
+
+No. It delegates to Zotero's native transactional merge engine, transferring all attachments, annotations, notes, tags, and collections to the master item with Undo support.
 </details>
 
 ---
 
 <a id="series"></a>
 
-## 🔗 Zotero Flow Series
+## Zotero Flow Series
 
-Zotero MetaFlow is part of the **Zotero Flow Series** academic productivity suite:
+Zotero MetaFlow works standalone or alongside other plugins in the Zotero Flow Series:
 
-| Plugin                                                             | Role & Scope                                                 | Synergistic Workflow                                         |
-| ------------------------------------------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| [**Zotero MetaFlow**](https://github.com/groele/Zotero-MetaFlow)   | **Metadata Cleaning · Journal Insights · Deduplication**     | First station for newly imported references                  |
-| [**Zotero RefFlow**](https://github.com/groele/Zotero-RefFlow)     | **Citation Discovery · Reference Parsing · Quick Import**    | Explore citation graphs and import directly into MetaFlow    |
-| [**Zotero ViewFlow**](https://github.com/groele/Zotero-ViewFlow)   | **Reading Sidebar Preview · Formatted Citations**            | Preview references while reading PDFs                        |
-| [**Zotero MindFlow**](https://github.com/groele/Zotero-MindFlow)   | **Knowledge Graph · Outlining · Literature Mindmaps**        | Map clean references into structured visual knowledge graphs |
-| [**Zotero TaskFlow**](https://github.com/groele/Zotero-TaskFlow)   | **Reading Progress · Kanban · Research Schedules**           | Track reading task completion and milestones                 |
-| [**Zotero CiteFlow**](https://github.com/groele/Zotero-CiteFlow)   | **Citation Tracing · Word Integration · Reference Matching** | Connect writing documents directly to your Zotero library    |
-| [**Zotero PaperFlow**](https://github.com/groele/Zotero-PaperFlow) | **Manuscript Submissions · Peer Review Archive · Versions**  | Manage manuscript revisions and referee response letters     |
+| Plugin                                                               | Focus                                                                                |
+| :------------------------------------------------------------------- | :----------------------------------------------------------------------------------- |
+| [**Zotero MetaFlow**](https://github.com/groele/Zotero-MetaFlow)     | Metadata governance, journal insights, publication timeline analytics, deduplication |
+| [**Zotero RefFlow**](https://github.com/groele/Zotero-RefFlow)       | Reference extraction, DOI resolution, and batch import                               |
+| [**Zotero MindFlow**](https://github.com/groele/Zotero-MindFlow)     | Bidirectional notes and interactive knowledge graphs                                 |
+| [**Zotero TaskFlow**](https://github.com/groele/Zotero-TaskFlow)     | Reading Kanban board, priority matrix, and Pomodoro timer                            |
+| [**Zotero ViewFlow**](https://github.com/groele/Zotero-ViewFlow)     | Live sidebar CSL citation preview and one-click copy                                 |
+| [**Zotero CiteFlow**](https://github.com/groele/Zotero-CiteFlow)     | Word citation tracking, drag-to-cite, and citation tag governance                    |
+| [**Zotero PaperFlow**](https://github.com/groele/Zotero-PaperFlow)   | Manuscript submission tracking and peer-review management                            |
+| [**Zotero BridgeFlow**](https://github.com/groele/Zotero-BridgeFlow) | Unified multi-tab research reading and writing workbench                             |
 
 ---
 
 <a id="license"></a>
 
-## 📄 Credits & License
+## Credits & License
 
-### Upstream Inspiration & Acknowledgments
+Inspired by open-source community projects including [northword/zotero-format-metadata](https://github.com/northword/zotero-format-metadata), [zoushucai/zotero-journalabbr](https://github.com/zoushucai/zotero-journalabbr), [redleafnew/zotero-updateifsE](https://github.com/redleafnew/zotero-updateifsE), [ChenglongMa/zoplicate](https://github.com/ChenglongMa/zoplicate), [AllanChain/zotero-arxiv-workflow](https://github.com/AllanChain/zotero-arxiv-workflow), [syt2/Zotero-TLDR](https://github.com/syt2/Zotero-TLDR), [Lyz-623/ZotAssets](https://github.com/Lyz-623/ZotAssets), [JabRef](https://github.com/JabRef/abbrv.jabref.org), and [abbreviso](https://github.com/marcocorvi/abbreviso).
 
-- **[northword/zotero-format-metadata](https://github.com/northword/zotero-format-metadata)** (by @northword): Foundational rule engine and linter pipeline.
-- **[zoushucai/zotero-journalabbr](https://github.com/zoushucai/zotero-journalabbr)** (by @zoushucai): Journal abbreviation datasets and mappings.
-- **[redleafnew/zotero-updateifsE](https://github.com/redleafnew/zotero-updateifsE)** (by @redleafnew): EasyScholar integration and metric card design.
-- **[ChenglongMa/zoplicate](https://github.com/ChenglongMa/zoplicate)** (by @ChenglongMa): Duplicate grouping algorithms and merge workflows.
-- **[AllanChain/zotero-arxiv-workflow](https://github.com/AllanChain/zotero-arxiv-workflow)** (by @AllanChain): Preprint-to-published conversion logic.
-- **[syt2/Zotero-TLDR](https://github.com/syt2/Zotero-TLDR)** (by @syt2): Semantic Scholar AI summary extraction.
-- **[Lyz-623/ZotAssets](https://github.com/Lyz-623/ZotAssets)** (by @Lyz-623): Manuscript vs. SI attachment role decoupling and safe file naming.
-- **[JabRef](https://github.com/JabRef/abbrv.jabref.org)** & **[abbreviso](https://github.com/marcocorvi/abbreviso)**: ISO 4 LTWA abbreviation datasets and stemmers.
+See [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) for upstream credits and [THIRD_PARTY.md](THIRD_PARTY.md) for dataset provenance and licensing boundaries.
 
-### License & Disclaimer
-
-- **License**: Distributed under the **[AGPL-3.0-or-later](LICENSE)** license.
-- **Disclaimer**: Zotero is a trademark of the Corporation for Digital Scholarship. This project is independently developed and maintained.
-
-**Acknowledgements and third-party rights:** See [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) for upstream authorship and community credits, and [THIRD_PARTY.md](THIRD_PARTY.md) for license provenance and release verification. Credits do not replace the original license, copyright statements or distribution obligations.
+Licensed under **[AGPL-3.0-or-later](LICENSE)**. Zotero is a trademark of the Corporation for Digital Scholarship; this project is independently developed and maintained.
