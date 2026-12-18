@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-**18.8.0** · Browse publishers and journals with medians pooled across distinct papers. Sidebar milestone timeline, DOI-linked Figshare supplements and automatic attachment organization with optional preview and prioritized timeline evidence.
+**18.8.1** · Refresh the publication timeline dashboard and journal browser with a bright, airy palette, underline filter tabs, tree guide lines for publisher groups, and refined chart gradients.
 
 > **Clean, trustworthy, searchable metadata — for every item in your library.**
 
@@ -10,7 +10,7 @@ _Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.8.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.8.1-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)

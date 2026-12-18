@@ -44,7 +44,7 @@ export async function appendJournalCycleSummary(
   dd.setAttribute("style", "margin:0;min-width:0;display:flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums;cursor:pointer;");
   const val = doc.createElementNS(HTML_NS, "span");
   val.textContent = getString("journal-insights-cycle-value" as any, { args: { median: String(cycle.median) } });
-  val.setAttribute("style", "font-size:14px;font-weight:600;color:var(--accent-blue, #2563eb);");
+  val.setAttribute("style", "font-size:14px;font-weight:650;color:var(--accent-blue, #2f6fed);");
   const pill = doc.createElementNS(HTML_NS, "span");
   pill.textContent = `n=${cycle.n}`;
   pill.setAttribute("style", "font-size:11px;font-weight:550;color:var(--fill-secondary);background:color-mix(in srgb, var(--fill-quinary) 75%, transparent);padding:1px 6px;border-radius:999px;line-height:1.4;");

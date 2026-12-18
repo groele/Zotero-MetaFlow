@@ -2,7 +2,7 @@
 
 从 Zotero 主工具栏打开「期刊周期统计」标签页。左侧可按刊名或首字母（如 PRL）搜索，点击表头按刊名、有效数、总数或收稿至接收中位天数排序。右侧按年份筛选，切换期刊时保留年份。统计仅覆盖本库已提取的历程，按 DOI 去重。
 
-**18.8.0** · 支持按出版集团和期刊分层浏览，集团中位数按去重论文计算。侧栏逐行展示出版历程，按 DOI 查找 Figshare 补充材料。附件体检默认自动整理，可关闭自动应用。出版历程按来源优先级合并日期。
+**18.8.1** · 全面重塑投稿周期分析看板与期刊侧栏视觉，采用清朗通透的晴空亮色系、底线导航、出版集团树状引导线与低饱和学术图表配色。
 
 > **让每一条文献元数据干净、可信、可检索。**
 
@@ -12,7 +12,7 @@ _让研究的每一步衔接起来。 / Connect each step of research._
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-18.8.0-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-18.8.1-245ac7?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Compatibility](https://img.shields.io/badge/Zotero-10.0--12.*-brightgreen?style=flat-square)](https://www.zotero.org/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange?style=flat-square)](LICENSE)
 [![Tests Passing](https://img.shields.io/badge/tests-1002%20unit%20%7C%2029%20guards-success?style=flat-square)](docs/CURRENT-STATUS.md)
@@ -405,7 +405,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 
 ### 手动安装步骤
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.8.0/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
+1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式发行版安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v18.8.1/zotero-metaflow.xpi)**（切勿下载 Source code ZIP 源码包）。
 2. 在 Zotero 客户端顶部菜单中打开 **工具 → 插件／附加组件**（Tools → Plugins）。
 3. 点击附加组件管理器右上角的 **设置齿轮图标 ⚙️**，选择 **从文件安装插件...（Install Add-on From File...）**。
 4. 选择刚刚下载的 `.xpi` 文件，按照提示完成安装并重启 Zotero。
@@ -426,7 +426,7 @@ Zotero MetaFlow 遵循严格的企业级数据保护、内存安全与现代 Gec
 | **操作系统**       | Windows 10 / 11、macOS（Intel / Apple Silicon）、Linux                          | 当前实测基线为 Windows；全平台路径安全清洗                                                         |
 | **验证矩阵**       | **1005 项单元测试 + 30 项架构守卫 + 7 项宿主契约检查**（100% 通过）             | 详见 [`docs/CURRENT-STATUS.md`](docs/CURRENT-STATUS.md) 能力边界说明                               |
 | **安全与数据披露** | 南农 2024 补充源默认关闭（明文 HTTP）；内置 ESI/Nature Index 仅供非商业学术检索 | 详见 [`THIRD_PARTY.md`](THIRD_PARTY.md) 与偏好设置说明                                             |
-| **源码版本**       | **v18.8.0**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
+| **源码版本**       | **v18.8.1**                                                                     | [查看当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                                   |
 
 ---
 
