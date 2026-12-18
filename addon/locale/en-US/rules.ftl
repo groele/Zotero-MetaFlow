@@ -31,7 +31,7 @@ rule-no-field-misuse =
 
 ## correct-attachment-roles
 rule-correct-attachment-roles =
-  .label = Decouple main manuscript and supplementary information (SI) roles
+  .label = Attachment audit and organization · Apply naming rules in batches
 rule-correct-attachment-roles-menu-item =
   .label = Decouple Manuscript & SI Roles
 rule-correct-attachment-roles-option-rename-pdf =

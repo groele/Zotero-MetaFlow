@@ -3,6 +3,7 @@ import type { AttachmentHygieneRoleConfig } from "./attachment-hygiene-roles";
 import { extractParentItemMetadata } from "../metadata/attachment-role-policy";
 import {
   classifyHygieneAttachment,
+  loadAttachmentHygieneRoleConfig,
   detectAttachmentFormatTag,
   formatHygieneAttachmentTitle,
   formatHygieneFilename,
@@ -65,9 +66,10 @@ export async function planAttachmentRoles(
   rows: Map<number, AuditRow>,
   config: AttachmentHygieneRoleConfig,
   signal?: AbortSignal,
+  identifyOnly = false,
 ): Promise<void> {
   const parentMeta = extractParentItemMetadata(item);
-  const liveCandidates = candidates.filter(c => c.linkMode !== 3 && c.exists);
+  const liveCandidates = candidates.filter(c => c.linkMode !== 3 && c.exists && !rows.get(c.id)?.duplicateOf);
   if (liveCandidates.length === 0)
     return;
 
@@ -82,7 +84,7 @@ export async function planAttachmentRoles(
   for (const cand of liveCandidates) {
     signal?.throwIfAborted();
     const att = attachmentItems.get(cand.id);
-    if (!att || !isWritable(att))
+    if (!att || (!identifyOnly && !isWritable(att)))
       continue;
     const filename = String((att as any).attachmentFilename || cand.filePath?.split(/[/\\]/).pop() || "");
     const pdf = isPdfAttachment(filename, cand.contentType);
@@ -94,11 +96,7 @@ export async function planAttachmentRoles(
   let mainIndex = 0;
   let supplementIndex = 0;
   let snapshotIndex = 0;
-  for (const entry of preliminary) {
-    signal?.throwIfAborted();
-    if (!isWritable(item) || !isWritable(entry.att))
-      continue;
-
+  const ranked = preliminary.map((entry) => {
     const classification = classifyHygieneAttachment({
       filename: entry.filename,
       title: entry.cand.title,
@@ -108,11 +106,39 @@ export async function planAttachmentRoles(
       customSupplementKeywords: config.customSupplementKeywords,
       isSoleNonSupplementPdf: entry.isPdf && pdfCount === 1,
     });
+    const evidence = classification.evidence;
+    const rank = (evidence.includes("filename-main") ? 1 : 0) + (evidence.includes("parent-doi") ? 8 : 0)
+      + (evidence.includes("parent-title") ? 4 : 0)
+      + (evidence.includes("filename-matches-parent-title") ? 2 : 0);
+    const doi = parentMeta.doi?.trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "");
+    const first = entry.headText.slice(0, 900).match(/(?:doi\s*:\s*|doi\.org\/)(10\.\d{4,9}\/[^\s<>"]+)/i)?.[1]?.toLowerCase().replace(/[.,;]+$/, "");
+    const conflict = Boolean(first && doi && first !== doi && !evidence.includes("parent-doi"));
+    return { entry, classification, rank, conflict };
+  });
+  const mains = ranked.filter(r => r.classification.role === "main_pdf" && !r.conflict);
+  mains.sort((a, b) => b.rank - a.rank
+    || b.entry.cand.annotationCount - a.entry.cand.annotationCount
+    || Number(a.entry.cand.linkMode === 2) - Number(b.entry.cand.linkMode === 2)
+    || a.entry.cand.id - b.entry.cand.id);
+  for (const candidate of ranked) {
+    const { entry, classification, rank, conflict } = candidate;
+    signal?.throwIfAborted();
+    if (!identifyOnly && (!isWritable(item) || !isWritable(entry.att)))
+      continue;
+    if (classification.role === "main_pdf") {
+      const row = rows.get(entry.cand.id)!;
+      if (conflict || (mains.length > 1 && !rank) || candidate !== mains[0]) {
+        row.role = conflict ? "foreign" : rank ? "alternate" : "uncertain";
+        continue;
+      }
+    }
     if (classification.role === "other")
       continue;
 
     const row = rows.get(entry.cand.id)!;
     row.role = classification.role;
+    if (identifyOnly)
+      continue;
     let roleIndex = 1;
     if (classification.role === "main_pdf")
       roleIndex = ++mainIndex;
@@ -141,4 +167,26 @@ export async function planAttachmentRoles(
         row.changes.push({ kind, values });
     }
   }
+}
+
+// Shared read-only part of the audit. No file hashing, tags or rename proposals.
+export async function identifyPdfRoles(item: Zotero.Item, files: Zotero.Item[], signal?: AbortSignal) {
+  const rows = new Map<number, AuditRow>();
+  const items = new Map<number, Zotero.Item>();
+  const candidates: AttachmentAuditCandidate[] = [];
+  for (const att of files) {
+    const filename = att.attachmentFilename || "";
+    const contentType = String(att.attachmentContentType || "");
+    const linkMode = Number(att.attachmentLinkMode || 0);
+    if (linkMode === 3 || att.deleted || (att as any).inTrash || !isPdfAttachment(filename, contentType))
+      continue;
+    const title = String(att.getField?.("title") || "");
+    items.set(att.id, att);
+    rows.set(att.id, { id: att.id, title, filename, linked: linkMode === 2, changes: [], role: "other" });
+    candidates.push({ id: att.id, title, contentType, linkMode, exists: true,
+      annotationCount: att.getAnnotations?.()?.length || 0, dateModifiedMs: 0 });
+  }
+  if (candidates.length)
+    await planAttachmentRoles(item, candidates, items, rows, loadAttachmentHygieneRoleConfig(), signal, true);
+  return rows;
 }

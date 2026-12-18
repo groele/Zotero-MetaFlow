@@ -14,7 +14,7 @@ import {
   supportsRankings,
   supportsSection,
 } from "../../../services/metadata/preprint-status";
-import { renderReadOnlyTimelineCard } from "../../../services/publication-timeline/pane-card";
+import { appendJournalCycleSummary } from "./cycle-summary";
 import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
@@ -163,9 +163,10 @@ async function renderInsightsCard(
     storeCachedJournalCardTemplate(doc, cardCacheKey, container);
   }
 
-  const timelineCard = renderReadOnlyTimelineCard(doc, item);
-  if (timelineCard)
-    container.append(timelineCard);
+  await appendJournalCycleSummary(doc, container, item, publication, () =>
+    Boolean(addon.data.alive && options.renders.get(body) === token && isJournalPaneItemCurrent(body, item)));
+  if (!addon.data.alive || options.renders.get(body) !== token || !isJournalPaneItemCurrent(body, item))
+    return;
   const actionGroup = container.querySelector<HTMLElement>("[data-journal-actions='true']");
   if (actionGroup) {
     actionGroup.replaceChildren();

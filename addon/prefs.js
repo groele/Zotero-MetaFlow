@@ -343,6 +343,7 @@ pref("workflow.auditIntegrityOnUpdate", false);
 pref("workflow.enrichOAGrantsOnUpdate", false);
 pref("workflow.replacePublishedPdfOnUpdate", false);
 pref("workflow.downloadSupplementaryOnUpdate", false);
+pref("workflow.extractTimelineOnUpdate", false);
 pref("workflow.interactiveReview", false);
 pref("duplicates.defaultAction", "cancel");
 pref("duplicates.masterStrategy", "oldest");

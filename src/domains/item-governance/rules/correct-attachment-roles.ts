@@ -1,8 +1,9 @@
+import { identifyPdfRoles } from "../../../services/duplicates/attachment-hygiene-runner";
 import { defineRule } from "../../../services/lint/rule-base";
 import { getPref } from "../../../services/preferences/prefs";
 import { getString } from "../../../utils/locale";
 
-import { classifyAttachment, extractParentItemMetadata, formatAttachmentFilename, formatAttachmentItemTitle } from "./attachment-role-policy";
+import { extractParentItemMetadata, formatAttachmentFilename, formatAttachmentItemTitle } from "./attachment-role-policy";
 
 export * from "./attachment-role-policy";
 
@@ -69,6 +70,7 @@ export const CorrectAttachmentRoles = defineRule({
     if (attachments.length === 0)
       return;
 
+    const roles = await identifyPdfRoles(item, attachments, signal);
     let mainIndex = 0;
     let supplementIndex = 0;
     let renamedAnyFile = false;
@@ -83,41 +85,8 @@ export const CorrectAttachmentRoles = defineRule({
       if (!writable())
         continue;
       const filename = att.attachmentFilename || "";
-      let headText = "";
-
-      // 1. Try Zotero.PDFWorker (page-accurate extraction in Zotero 7+)
-      try {
-        if (typeof (Zotero as any).PDFWorker?.getFullText === "function") {
-          const res = await (Zotero as any).PDFWorker.getFullText(att.id, 2);
-          signal?.throwIfAborted();
-          if (res?.text)
-            headText = String(res.text);
-        }
-      }
-      catch {
-        // Fall back to attachmentText
-      }
-
-      // 2. Fallback to indexed full text
-      if (!headText) {
-        try {
-          if ("attachmentText" in att) {
-            const indexed = await (att as any).attachmentText;
-            signal?.throwIfAborted();
-            if (indexed)
-              headText = String(indexed).slice(0, 4000);
-          }
-        }
-        catch {
-          // Ignore
-        }
-      }
-
-      signal?.throwIfAborted();
-      if (!writable())
-        continue;
-      const classification = classifyAttachment(filename, headText, parentMeta);
-      if (classification.role === "other")
+      const classification = roles.get(att.id);
+      if (!classification || (classification.role !== "main_pdf" && classification.role !== "supplement"))
         continue;
 
       if (classification.role === "main_pdf")
@@ -130,7 +99,7 @@ export const CorrectAttachmentRoles = defineRule({
       let changed = false;
 
       // Rename the file before mutating the title so cancellation cannot leave a staged title behind.
-      if (renamePdf) {
+      if (renamePdf && Number(att.attachmentLinkMode) !== 2) {
         try {
           const template = getPref("rule.correct-attachment-roles.template" as any, "{author}_{year}_{title}_{role}");
           const newFilename = formatAttachmentFilename(

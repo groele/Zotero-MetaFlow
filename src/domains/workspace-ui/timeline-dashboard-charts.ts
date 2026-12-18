@@ -30,6 +30,7 @@ export function icon(doc: Document, pathData: string, cls = "btn-icon") {
 export function renderHistogram(
   parent: HTMLElement,
   bins: readonly { label: string; count: number }[],
+  unit = t("unit"),
 ) {
   const wrap = add(parent, "div", "hist-chart");
   const peak = Math.max(1, ...bins.map(b => b.count));
@@ -38,14 +39,24 @@ export function renderHistogram(
   for (let i = 0; i < 3; i++)
     add(grid, "div", "hist-grid-line");
   const cols = add(wrap, "div", "hist-cols");
+  cols.style.gridTemplateColumns = "repeat(" + bins.length + ",minmax(0,1fr))";
   for (const bin of bins) {
     const isPeak = bin.count > 0 && bin.count === peak;
     const col = add(cols, "div", isPeak ? "hist-col is-peak" : "hist-col");
     const share = total ? Math.round((bin.count / total) * 100) : 0;
-    col.title = `${bin.label} ${t("unit")} · ${bin.count} (${share}%)`;
+    col.title = `${bin.label} ${unit} · ${bin.count} (${share}%)`;
     add(col, "span", "hist-val", bin.count > 0 ? String(bin.count) : "0");
     const barWrap = add(col, "div", "hist-bar-wrap");
     const bar = add(barWrap, "div", bin.count > 0 ? "hist-bar" : "hist-bar is-zero");
+    if (!unit) {
+      const ratio = bin.count / peak;
+      const baseColor = bins.length === 12 ? "var(--accent)" : "var(--accent-2)";
+      const mixPct = Math.round(24 + 76 * ratio);
+      bar.style.background = bin.count ? `color-mix(in srgb, ${baseColor} ${mixPct}%, var(--surface-2))` : "var(--rule)";
+      bar.style.height = bin.count ? `${Math.max(8, Math.round(100 * ratio))}%` : "3px";
+      add(col, "span", "hist-label", bin.label);
+      continue;
+    }
     const pct = bin.count > 0 ? Math.max(8, Math.round((bin.count / peak) * 100)) : 3;
     bar.style.height = `${pct}%`;
     add(col, "span", "hist-label", bin.label);
@@ -70,10 +81,12 @@ export function renderBoxPlot(
   iqr.style.width = `${Math.max(2, q3p - q1p)}%`;
   const med = add(track, "div", "bp-median");
   med.style.left = `${pos(stat.median)}%`;
+  const unit = t("unit");
+  track.title = `Min ${stat.min} · Q1 ${stat.q1} · Med ${stat.median} · Q3 ${stat.q3} · Max ${stat.max} ${unit}`;
   const ticks = add(box, "div", "bp-ticks");
-  add(ticks, "span", "", `Min ${stat.min}`);
-  add(ticks, "span", "bp-iqr-text", `Q1 ${stat.q1} · Med ${stat.median} · Q3 ${stat.q3}`);
-  add(ticks, "span", "", `Max ${stat.max}`);
+  add(ticks, "span", "", `Min ${stat.min} ${unit}`);
+  add(ticks, "span", "bp-iqr-text", `Q1 ${stat.q1} · Med ${stat.median} · Q3 ${stat.q3} ${unit}`);
+  add(ticks, "span", "", `Max ${stat.max} ${unit}`);
 }
 
 export function renderStageBreakdown(
@@ -111,70 +124,195 @@ export function renderTrendChart(
   isActive: (year: string) => boolean,
   onSelect: (year: string) => void,
 ) {
-  const valid = [...trends]
-    .filter(g => g.name !== "?" && g.median !== null)
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  if (valid.length >= 2) {
-    const chartWrap = add(parent, "div", "trend-svg-wrap");
-    const w = 420;
-    const h = 112;
-    const padX = 28;
-    const padTop = 22;
-    const padBot = 24;
-    const maxVal = Math.max(1, ...valid.map(g => g.median!));
-    const minVal = Math.min(...valid.map(g => g.median!));
-    const range = Math.max(1, maxVal - Math.min(0, minVal));
-    const svg = svgEl(doc, "svg", {
-      viewBox: `0 0 ${w} ${h}`,
-      class: "trend-svg",
-      preserveAspectRatio: "none",
-    });
-    const pts = valid.map((g, idx) => {
-      const x = padX + (idx / (valid.length - 1)) * (w - padX * 2);
-      const y = padTop + (1 - (g.median! / range)) * (h - padTop - padBot);
-      return { x, y, g };
-    });
-    const lineD = pts.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
-    const areaD = `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${h - padBot} L${pts[0].x.toFixed(1)},${h - padBot} Z`;
-    svg.append(svgEl(doc, "path", { d: areaD, class: "trend-area" }));
-    svg.append(svgEl(doc, "path", { d: lineD, class: "trend-line" }));
-    for (const p of pts) {
-      const isAct = isActive(p.g.name);
-      const dot = svgEl(doc, "circle", {
-        cx: p.x.toFixed(1),
-        cy: p.y.toFixed(1),
-        r: isAct ? 5.5 : 4,
-        class: isAct ? "trend-dot is-active" : "trend-dot",
-      });
-      dot.addEventListener("click", () => onSelect(p.g.name));
-      svg.append(dot);
-      const valText = svgEl(doc, "text", {
-        x: p.x.toFixed(1),
-        y: (p.y - 8).toFixed(1),
-        class: isAct ? "trend-val is-active" : "trend-val",
-      });
-      valText.textContent = String(p.g.median);
-      svg.append(valText);
-      const lbl = svgEl(doc, "text", {
-        x: p.x.toFixed(1),
-        y: h - 6,
-        class: isAct ? "trend-year is-active" : "trend-year",
-      });
-      lbl.textContent = p.g.name;
-      svg.append(lbl);
-    }
-    chartWrap.append(svg);
+  const valid = trends.filter(g => /^\d{4}$/.test(g.name) && g.median !== null && g.n > 0)
+    .sort((a,b) => Number(a.name)-Number(b.name));
+  if (valid.length < 2)
+    return;
+  const first = Number(valid[0].name);
+  const last = Number(valid[valid.length - 1].name);
+  const count = last - first + 1;
+  const top = Math.max(1,...valid.map(g=>g.median!));
+  const step = Math.max(1, Math.ceil(top / 4 / (top>40 ? 10 : 1)) * (top>40 ? 10 : 1));
+  const scale = step * 4;
+  const scroll = add(parent,"div","year-scroll");
+  const plot = add(scroll,"div","year-plot");
+  plot.style.minWidth = (Math.min(120,count)*76+48)+"px";
+  const plane = add(plot,"div","year-plane");
+  for(let i=0;i<=4;i++){
+    const rule = add(plane,"div","year-rule");
+    rule.style.top = (i*25)+"%";
+    add(rule,"span","",String((4-i)*step));
   }
+  // Percentage endpoints adapt to resizing. Labels and point markers remain in CSS pixels.
+  const svg = svgEl(doc, "svg", { width: "100%", height: "100%", viewBox: "0 0 1000 1000", preserveAspectRatio: "none", "aria-hidden": "true" });
+  const defs = svgEl(doc, "defs", {});
+  const grad = svgEl(doc, "linearGradient", { id: "mf-trend-fill", x1: "0", y1: "0", x2: "0", y2: "1" });
+  grad.append(
+    svgEl(doc, "stop", { offset: "0%", "stop-color": "var(--accent)", "stop-opacity": "0.18" }),
+    svgEl(doc, "stop", { offset: "100%", "stop-color": "var(--accent)", "stop-opacity": "0.01" }),
+  );
+  defs.append(grad);
+  svg.append(defs);
+  plane.append(svg);
+  const xNum = (year: number) => 1000 * (year - first + 0.5) / count;
+  const yNum = (days: number) => 1000 * (1 - days / scale);
+  const x = (year: number) => `${100 * (year - first + 0.5) / count}%`;
+  const y = (days: number) => `${100 * (1 - days / scale)}%`;
+  const byYear = new Map(valid.map(g => [Number(g.name), g]));
+  const ticks = count > 120 ? Array.from(byYear.keys()) : Array.from({ length: count }, (_, i) => first + i);
+  for (const year of ticks) {
+    const g = byYear.get(year);
+    const tick = add(plane, "div", "year-tick");
+    tick.style.left = x(year);
+    add(tick, "span", "", String(year));
+    add(tick, "small", "", g ? `${g.n} / ${g.total}` : "—");
+    if (!g) {
+      if (byYear.has(year - 1)) {
+        const next = valid.find(v => Number(v.name) > year);
+        const length = Number(next?.name) - year;
+        const gap = add(plane, "div", "year-gap");
+        gap.style.left = `${100 * (year - first) / count}%`;
+        gap.style.width = `${100 * length / count}%`;
+        add(gap, "span", "", t("yearGap"));
+      }
+      continue;
+    }
+    const prev = byYear.get(year - 1);
+    if (prev) {
+      const x1 = xNum(year - 1);
+      const y1 = yNum(prev.median!);
+      const x2 = xNum(year);
+      const y2 = yNum(g.median!);
+      svg.append(svgEl(doc, "polygon", {
+        points: `${x1},${y1} ${x2},${y2} ${x2},1000 ${x1},1000`,
+        fill: "url(#mf-trend-fill)",
+      }));
+      svg.append(svgEl(doc, "line", {
+        x1,
+        y1,
+        x2,
+        y2,
+        stroke: "var(--accent)",
+        "stroke-width": 2.4,
+        "stroke-linecap": "round",
+        "vector-effect": "non-scaling-stroke",
+      }));
+    }
+    const guide = add(plane, "span", "year-guide");
+    guide.style.left = x(year);
+    guide.style.top = y(g.median!);
+    const b = add(plane, "button", "year-point");
+    b.style.left = x(year);
+    b.style.top = y(g.median!);
+    b.setAttribute("aria-pressed", String(isActive(g.name)));
+    b.title = `${g.name} · ${g.median} ${t("unit")} · ${t("sampleMeta")} ${g.n} / ${g.total}`;
+    if (prev) {
+      const diff = Number((g.median! - prev.median!).toFixed(1));
+      const change = `${t("annualChange")} ${diff > 0 ? "+" : ""}${diff} ${t("unit")}`;
+      b.title += ` · ${change}`;
+      const cls = diff < 0 ? "annual-change is-faster" : diff > 0 ? "annual-change is-slower" : "annual-change";
+      const delta = add(tick, "span", cls, `${diff > 0 ? "+" : ""}${diff} ${t("unit")}`);
+      delta.title = change;
+    }
+    b.setAttribute("aria-label", b.title);
+    add(b, "strong", "", String(g.median));
+    b.onclick = () => onSelect(g.name);
+    tick.onclick = b.onclick;
+    tick.classList.add("has-year");
+    if (isActive(g.name))
+      tick.classList.add("chosen");
+  }
+  const missing=trends.filter(g=>!valid.includes(g));
+  if(missing.length){
+    const foot=add(parent,"div","year-missing");
+    add(foot,"span","",t("missingYears"));
+    for(const g of missing){
+      const b=add(foot,"button","",(g.name==="?"?t("unknown"):g.name)+" · "+g.n+"/"+g.total);
+      b.setAttribute("aria-pressed",String(isActive(g.name)));
+      b.onclick=()=>onSelect(g.name);
+    }
+  }
+}
 
-  const chips = add(parent, "div", "trend-chips");
-  for (const group of trends) {
-    const active = isActive(group.name);
-    const btn = add(chips, "button", active ? "trend-chip is-active" : "trend-chip");
-    btn.type = "button";
-    add(btn, "span", "chip-year", group.name === "?" ? t("unknown") : group.name);
-    add(btn, "strong", "", group.median === null ? "—" : `${group.median}${t("unit")}`);
-    add(btn, "span", "chip-n", `${group.n}/${group.total}`);
-    btn.onclick = () => onSelect(group.name);
+export function renderRevisionAndSources(
+  parent: HTMLElement,
+  rounds: readonly { rounds: string; count: number; median: number | null }[],
+  sources: readonly { key: string; count: number }[],
+) {
+  const maxCount = Math.max(1, ...rounds.map(r => r.count));
+  const list = add(parent, "div", "rev-list");
+  for (const r of rounds) {
+    const row = add(list, "div", "line");
+    add(row, "span", "", `${r.rounds} ${t("roundUnit")}`);
+    add(add(row, "div", "track"), "div", "bar").style.width = `${Math.round((r.count / maxCount) * 100)}%`;
+    const val = add(row, "strong", "", String(r.count));
+    if (r.median !== null)
+      add(val, "span", "n-meta", `${r.median}${t("unit")}`);
+  }
+  if (sources.length) {
+    const srcWrap = add(parent, "div", "src-pills");
+    for (const s of sources) {
+      const pill = add(srcWrap, "span", "src-pill");
+      add(pill, "span", `src-dot src-${s.key}`);
+      pill.append(`${t(s.key)} · ${s.count}`);
+    }
+  }
+}
+
+export function renderJournalCompare(
+  parent: HTMLElement,
+  items: readonly {
+    name: string;
+    total: number;
+    n: number;
+    median: number | null;
+    q1: number | null;
+    q3: number | null;
+    firstMedian: number | null;
+    totalMedian: number | null;
+  }[],
+  names: ReadonlyMap<string, string>,
+  selectedKey: string,
+  onPick: (key: string) => void,
+) {
+  const valid = items
+    .filter(g => g.n > 0 && g.median !== null)
+    .sort((a, b) => (a.median ?? Infinity) - (b.median ?? Infinity) || b.n - a.n);
+  if (!valid.length) {
+    add(parent, "div", "empty-state", t("none"));
+    return;
+  }
+  const scaleMax = Math.max(1, ...valid.map(g => g.q3 ?? g.median ?? 0));
+  const head = add(parent, "div", "cmp-head");
+  add(head, "span", "", t("sort-name"));
+  add(head, "span", "", `${t("quartiles")} · ${t("median")}`);
+  add(head, "span", "", t("median"));
+  add(head, "span", "", t("compactFirst")).title=t("first");
+  add(head, "span", "", t("compactTotal")).title=t("total");
+
+  const list = add(parent, "div", "cmp-list");
+  for (const g of valid) {
+    const title = g.name === "?" ? t("unknown") : names.get(g.name) || g.name;
+    const row = add(list, "button", g.name === selectedKey ? "cmp-row is-active" : "cmp-row");
+    row.type = "button";
+    row.onclick = () => onPick(g.name);
+    const nameWrap = add(row, "span", "cmp-name");
+    add(nameWrap, "strong", "", title);
+    add(nameWrap, "span", "n-meta", `n=${g.n}/${g.total}`);
+
+    const track = add(row, "span", "cmp-track");
+    const q1 = ((g.q1 ?? g.median!) / scaleMax) * 100;
+    const q3 = ((g.q3 ?? g.median!) / scaleMax) * 100;
+    const med = (g.median! / scaleMax) * 100;
+    const band = add(track, "span", "cmp-band");
+    band.style.left = `${Math.max(0, q1)}%`;
+    band.style.width = `${Math.max(2, q3 - q1)}%`;
+    const dot = add(track, "span", "cmp-dot");
+    dot.style.left = `${Math.max(0, Math.min(100, med))}%`;
+    track.title = `Q1 ${g.q1 ?? "—"} · Med ${g.median} · Q3 ${g.q3 ?? "—"} ${t("unit")}`;
+
+    add(row, "span", "cmp-num is-accent", `${g.median} ${t("unit")}`);
+    add(row, "span", "cmp-num", g.firstMedian === null ? "—" : `${g.firstMedian} ${t("unit")}`);
+    add(row, "span", "cmp-num", g.totalMedian === null ? "—" : `${g.totalMedian} ${t("unit")}`);
   }
 }

@@ -42,6 +42,10 @@ export const ONLINE_WORKFLOW_GROUPS: readonly OnlineWorkflowGroupSpec[] = [
     ],
   },
   {
+    id: "online-timeline",
+    prefs: [["workflow.extractTimelineOnUpdate", false]],
+  },
+  {
     id: "online-fallback-search",
     prefs: [
       ["workflow.scanPDF", false],

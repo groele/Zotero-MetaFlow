@@ -278,7 +278,8 @@ export function setupWorkflowSettings(pane: Element) {
   // (7) EasyScholar 权威期刊指标在线更新
   moveChoice("metadata.updateJournalInfo", update);
 
-  // (8) 更新后格式整理与查重
+  // (8) 更新后出版历程提取、格式整理与查重
+  choice("update-timeline", "workflow.extractTimelineOnUpdate", false, update);
   choice("update-format", "workflow.formatAfterUpdate", true, update);
   choice("update-duplicates", "workflow.reviewDuplicatesOnUpdate", false, update);
 

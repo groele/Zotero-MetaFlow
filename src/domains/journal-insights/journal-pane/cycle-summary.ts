@@ -1,0 +1,47 @@
+import { journalCycleSummary } from "../../../services/publication-timeline/dashboard-data";
+import { getAllTimelineEntriesSync, loadTimelineStore } from "../../../services/publication-timeline/store";
+import { getString } from "../../../utils/locale";
+
+const HTML_NS = "http://www.w3.org/1999/xhtml";
+
+export async function appendJournalCycleSummary(
+  doc: Document,
+  container: HTMLElement,
+  item: Zotero.Item,
+  publication: string,
+  isCurrent: () => boolean,
+): Promise<void> {
+  if (item.itemType !== "journalArticle" || !publication)
+    return;
+  let entries = getAllTimelineEntriesSync();
+  if (!entries.length) {
+    await loadTimelineStore().catch(() => {});
+    if (!isCurrent())
+      return;
+    entries = getAllTimelineEntriesSync();
+  }
+  const cycle = journalCycleSummary(entries, item.libraryID, publication);
+  if (!cycle.n || cycle.median === null)
+    return;
+  const rankingSection = container.querySelector<HTMLElement>("[data-journal-rankings='true']");
+  if (!rankingSection)
+    return;
+  let dl = rankingSection.querySelector<HTMLElement>("dl");
+  if (!dl) {
+    rankingSection.querySelector(":scope > div:not([data-journal-update-status])")?.remove();
+    dl = doc.createElementNS(HTML_NS, "dl") as HTMLElement;
+    dl.setAttribute("style", "margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px 24px;");
+    rankingSection.append(dl);
+  }
+  const dt = doc.createElementNS(HTML_NS, "dt");
+  dt.textContent = getString("journal-insights-cycle-label" as any);
+  dt.setAttribute("style", "margin:0;font-size:13px;color:var(--fill-secondary);");
+  const dd = doc.createElementNS(HTML_NS, "dd");
+  dd.setAttribute("data-journal-cycle-median", "true");
+  dd.textContent = getString("journal-insights-cycle-value" as any, { args: { median: String(cycle.median), count: cycle.n } });
+  dd.setAttribute("style", "margin:0;min-width:0;font-size:14px;font-weight:600;white-space:pre-wrap;text-align:right;color:var(--accent-blue, #2563eb);");
+  dd.setAttribute("title", getString("journal-insights-cycle-tooltip" as any, {
+    args: { count: cycle.n, total: cycle.total, q1: String(cycle.q1 ?? "—"), q3: String(cycle.q3 ?? "—") },
+  }));
+  dl.append(dt, dd);
+}

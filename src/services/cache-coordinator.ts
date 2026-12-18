@@ -13,14 +13,14 @@ import { clearReproducibilityCache } from "./metadata/reproducibility-check";
 import { clearSemanticScholarCache } from "./metadata/tool-update-metadata/services/semantic-scholar-service";
 import { clearLastModifiedCache } from "./metadata/url-last-modified";
 import { clearRequestCache, clearServiceRequestCache } from "./network/http";
-import { flushTimelineStore, resetTimelineMemoryForTests } from "./publication-timeline/store";
+import { clearAutoTimelineCache, flushTimelineStore, loadTimelineStore, resetTimelineMemoryForTests } from "./publication-timeline/store";
 import { clearCacheAuditEvents, flushCacheAudit, recordCacheAuditEvent } from "./storage/cache-audit";
 import { getDetailedCacheInventory } from "./storage/cache-inventory";
 import { startCacheMaintenance, stopCacheMaintenance } from "./storage/cache-maintenance";
 import { clearRuntimeData, flushRuntimeData } from "./storage/runtime-data-storage";
 import { clearStoredServiceCache, flushServiceCache, getServiceCacheStatus } from "./storage/service-cache-storage";
 
-export type CacheClearTarget = "memory" | "api" | "journal-rankings" | "history" | "audit" | "persistent" | "all";
+export type CacheClearTarget = "memory" | "api" | "journal-rankings" | "publication-timeline" | "history" | "audit" | "persistent" | "all";
 
 export class CacheCoordinatorService {
   private readonly memoryCleaners = new Map<string, () => void>();
@@ -163,6 +163,20 @@ export class CacheCoordinatorService {
         outcome: "ok",
         actor: "user",
         metrics: { entries: removed },
+      });
+      return;
+    }
+    if (target === "publication-timeline") {
+      await loadTimelineStore();
+      const { clearedAuto } = clearAutoTimelineCache();
+      await flushTimelineStore();
+      await recordCacheAuditEvent({
+        category: "clear",
+        action: "clear-publication-timeline",
+        target: "publication-timeline",
+        outcome: "ok",
+        actor: "user",
+        metrics: { entries: clearedAuto },
       });
       return;
     }

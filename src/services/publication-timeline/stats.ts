@@ -71,7 +71,7 @@ export function deduplicateEntries(entries: readonly StoredTimelineEntry[]): Sto
 export function excluded(view: ReturnType<typeof resolveTimelineView>) {
   if (view.metrics.hasDateInversion)
     return "inverted-order";
-  if (view.entry.auto?.status === "doi-mismatch")
+  if (view.entry.auto?.status === "doi-mismatch" && !view.hasManualOverride)
     return "doi-mismatch";
   if (view.effectiveStatus === "needs-review" || (view.hasCandidateConflict && !view.hasManualOverride))
     return "needs-review";

@@ -254,8 +254,18 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
     }
     if (stage === "timeline") {
       const timelineRule = Rules.getByID("tool-extract-publication-timeline");
-      if (timelineRule)
-        return addon.runner.add({ items: current, rules: [timelineRule], silent: true, history: false, signal: controller.signal, onProgress });
+      if (timelineRule) {
+        const rule = command === "check"
+          ? {
+              ...timelineRule,
+              async prepare(ctx: any) {
+                const base = await timelineRule.prepare?.(ctx);
+                return base === false ? false : { ...(base && typeof base === "object" ? base : {}), offlineOnly: true };
+              },
+            }
+          : timelineRule;
+        return addon.runner.add({ items: current, rules: [rule], silent: true, history: false, signal: controller.signal, onProgress });
+      }
       return;
     }
     if (stage === "attachments") {

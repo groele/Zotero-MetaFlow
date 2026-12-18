@@ -31,7 +31,7 @@ rule-no-field-misuse =
 
 ## correct-attachment-roles
 rule-correct-attachment-roles =
-  .label = 正文与补充材料（SI）角色解耦与规范命名
+  .label = 附件体检与整理 · 批量应用正文和补充材料命名规则
 rule-correct-attachment-roles-menu-item =
   .label = 解耦正文与补充材料（SI）角色
 rule-correct-attachment-roles-option-rename-pdf =

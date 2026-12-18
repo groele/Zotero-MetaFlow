@@ -3,6 +3,7 @@ import type { CacheCategoryInventory } from "../../services/storage/cache-invent
 import { resolveAddonHost, resolveZoteroHost } from "../../kernel/host-globals";
 import { exportJournalRankingIndexJson } from "../../services/journals/journal-ranking-index";
 import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
+import { getAllTimelineEntriesSync, loadTimelineStore } from "../../services/publication-timeline/store";
 import { exportCacheAuditJson, recordCacheAuditEvent } from "../../services/storage/cache-audit";
 import { exportRuntimeDataJson } from "../../services/storage/runtime-data-storage";
 import { getString } from "../../utils/locale";
@@ -139,6 +140,17 @@ export function renderCacheCategoryInventory(pane: Element, inventory: CacheCate
     });
   }
 
+  const timelineMetrics = pane.querySelector("#metaref-cache-cat-timeline-metrics");
+  if (timelineMetrics) {
+    timelineMetrics.textContent = getString("cache-cat-timeline-metrics", {
+      args: {
+        entries: inventory.publicationTimeline.entries,
+        manual: inventory.publicationTimeline.manualEntries,
+        size: formatKiB(inventory.publicationTimeline.diskBytes),
+      },
+    });
+  }
+
   const historyMetrics = pane.querySelector("#metaref-cache-cat-history-metrics");
   if (historyMetrics) {
     historyMetrics.textContent = getString("cache-cat-history-metrics", {
@@ -180,6 +192,7 @@ export function renderCacheCategoryInventory(pane: Element, inventory: CacheCate
   for (const [element, protectedState] of [
     [apiMetrics, inventory.api.readOnly || inventory.api.writeBlocked || inventory.api.writeFailed],
     [rankingMetrics, inventory.journalRankings.readOnly],
+    [timelineMetrics, inventory.publicationTimeline.readOnly],
     [historyMetrics, inventory.operationHistory.readOnly],
     [auditMetrics, inventory.auditTrail.readOnly || inventory.auditTrail.writeFailed],
   ] as const) {
@@ -259,6 +272,24 @@ export function setupCacheCategoriesAndAudit(pane: Element, refresh: () => Promi
     const before = await coordinator()?.getInventory?.();
     await coordinator()?.clearByTarget("journal-rankings");
     setStatus("cache-action-ranking-cleared", { count: before?.journalRankings.entries ?? 0 });
+    await refresh();
+  });
+
+  bindButton(pane, "#metaref-export-publication-timeline", async () => {
+    await loadTimelineStore();
+    const json = JSON.stringify({ version: 1, entries: getAllTimelineEntriesSync() }, null, 2);
+    if (await exportJsonWithPicker(pane, "cache-export-timeline-title", `MetaFlow-PublicationTimeline-${new Date().toISOString().slice(0, 10)}.json`, json)) {
+      await recordCacheAuditEvent({ category: "export", action: "export-publication-timeline", target: "publication-timeline", outcome: "ok", actor: "user" });
+      setStatus("cache-action-exported");
+      await refresh();
+    }
+  });
+
+  bindButton(pane, "#metaref-clear-publication-timeline", async () => {
+    if (!confirmAction(pane, "cache-confirm-clear-timeline"))
+      return;
+    await coordinator()?.clearByTarget("publication-timeline");
+    setStatus("cache-action-timeline-cleared");
     await refresh();
   });
 

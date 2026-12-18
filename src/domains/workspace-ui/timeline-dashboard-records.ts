@@ -1,0 +1,293 @@
+import type { dashboardData } from "../../services/publication-timeline/dashboard-data";
+import { resolveAddonHost } from "../../kernel/host-globals";
+import { parseTimelineDate } from "../../services/publication-timeline/dates";
+import { flushTimelineStore, setManualTimelineOverride, timelineReadOnly, undoManualTimelineOverride } from "../../services/publication-timeline/store";
+import { add, button, t } from "../../services/publication-timeline/timeline-view";
+import { redrawItemValues } from "../../utils/item-value-refresh";
+import { getString } from "../../utils/locale";
+
+export type AuditFilter = "all" | "valid" | "missing" | "invalid" | "manual" | "long";
+type AuditSort = "days" | "date";
+type Row = ReturnType<typeof dashboardData>["rows"][number];
+
+const titleCache = new Map<string, string>();
+
+function lookupTitle(libraryID: number, itemKey: string): string {
+  const cacheKey = `${libraryID}:${itemKey}`;
+  const cached = titleCache.get(cacheKey);
+  if (cached !== undefined)
+    return cached;
+  try {
+    const item = Zotero.Items.getByLibraryAndKey?.(libraryID, itemKey);
+    const title = item && !item.deleted ? String(item.getField("title") || "").trim() : "";
+    titleCache.set(cacheKey, title);
+    return title;
+  }
+  catch {
+    return "";
+  }
+}
+
+export function renderAuditSection(
+  parent: HTMLElement,
+  owner: Window,
+  libraryID: number,
+  rows: readonly Row[],
+  initialFilter: AuditFilter,
+  onFilterChange: (f: AuditFilter) => void,
+  onMatch: (rows: Row[]) => void,
+  onUpdated?: () => void | Promise<void>,
+) {
+  let filter: AuditFilter = initialFilter;
+  let sortKey: AuditSort = "days";
+  let asc = false;
+
+  const head = add(parent, "div", "card-head");
+  const left = add(head, "div", "card-head-left");
+  add(left, "h2", "", t("samples"));
+  const matchCount = add(left, "span", "pill-count", String(rows.length));
+
+  parent.querySelectorAll(":scope > button").forEach((btn:Element)=>head.append(btn));
+  const controls = add(parent, "div", "audit-controls");
+  const sortWrap = add(controls, "div", "year-presets");
+  const sortBtns = new Map<AuditSort, HTMLButtonElement>();
+  for (const [k, labelKey] of [["days", "sortDays"], ["date", "sortDate"]] as const) {
+    const btn = add(sortWrap, "button", "year-preset", t(labelKey));
+    btn.type = "button";
+    btn.onclick = () => {
+      asc = sortKey === k ? !asc : false;
+      sortKey = k;
+      renderList();
+    };
+    sortBtns.set(k, btn);
+  }
+  const search = add(controls, "input", "sample-search");
+  search.type = "search";
+  search.placeholder = t("search");
+  search.setAttribute("aria-label", t("search"));
+
+  const filterBar = add(parent, "div", "audit-filters");
+  controls.prepend(search);
+  const counts: Record<AuditFilter, number> = {
+    all: rows.length,
+    valid: rows.filter(r => r.span !== null).length,
+    missing: rows.filter(r => !r.invalid && r.span === null).length,
+    invalid: rows.filter(r => r.invalid).length,
+    manual: rows.filter(r => r.view.hasManualOverride).length,
+    long: rows.filter(r => r.isUnusuallyLong).length,
+  };
+  const filterDefs: ReadonlyArray<[AuditFilter, string]> = [
+    ["all", "filterAll"],
+    ["valid", "filterValid"],
+    ["missing", "missingDates"],
+    ["invalid", "excluded"],
+    ["manual", "manualCount"],
+    ["long", "filterLong"],
+  ];
+  const filterBtns = new Map<AuditFilter, HTMLButtonElement>();
+  for (const [key, l10nKey] of filterDefs) {
+    if (key !== "all" && key !== "valid" && counts[key] === 0 && filter !== key)
+      continue;
+    const btn = add(filterBar, "button", "audit-chip", `${t(l10nKey)} ${counts[key]}`);
+    btn.type = "button";
+    btn.onclick = () => {
+      filter = key;
+      onFilterChange(key);
+      renderList();
+    };
+    filterBtns.set(key, btn);
+  }
+
+  const colHead = add(parent, "div", "sample-head");
+  add(colHead, "span", "", t("article"));
+  add(colHead, "span", "", t("sort-name"));
+  add(colHead, "span", "", t("cycle"));
+  add(colHead, "span", "", t("actions"));
+
+  const list = add(parent, "div", "audit-list");
+  const daysText = (v: number | null) => v === null ? "—" : `${v} ${t("unit")}`;
+
+  function matchesFilter(r: Row): boolean {
+    if (filter === "valid")
+      return r.span !== null;
+    if (filter === "missing")
+      return !r.invalid && r.span === null;
+    if (filter === "invalid")
+      return r.invalid;
+    if (filter === "manual")
+      return r.view.hasManualOverride;
+    if (filter === "long")
+      return r.isUnusuallyLong;
+    return true;
+  }
+
+  function renderList() {
+    for (const [k, btn] of filterBtns)
+      btn.setAttribute("aria-pressed", String(filter === k));
+    for (const [k, btn] of sortBtns) {
+      const active = sortKey === k;
+      btn.setAttribute("aria-pressed", String(active));
+      const baseLabel = t(k === "days" ? "sortDays" : "sortDate");
+      btn.textContent = active ? `${baseLabel} ${asc ? "↑" : "↓"}` : baseLabel;
+    }
+
+    list.replaceChildren();
+    const query = search.value.trim().toLowerCase();
+    const matched = rows
+      .filter(matchesFilter)
+      .filter((r) => {
+        if (!query)
+          return true;
+        const title = lookupTitle(libraryID, r.entry.itemKey);
+        return [title, r.entry.doi, r.journal, r.entry.itemKey].join(" ").toLowerCase().includes(query);
+      })
+      .sort((a, b) => {
+        if (sortKey === "days") {
+          const av = a.span ?? -1;
+          const bv = b.span ?? -1;
+          return asc ? av - bv : bv - av;
+        }
+        const ad = a.view.received?.date || a.view.published?.date || "";
+        const bd = b.view.received?.date || b.view.published?.date || "";
+        return asc ? ad.localeCompare(bd) : bd.localeCompare(ad);
+      });
+
+    onMatch(matched);
+    matchCount.textContent = `${matched.length} / ${rows.length}`;
+    if (!matched.length) {
+      add(list, "div", "empty-state", t(rows.length ? "noMatch" : "none"));
+      return;
+    }
+
+    let offset = 0;
+    const more = () => {
+      for (const row of matched.slice(offset, offset + 50)) {
+        const itemWrap = add(list, "div", "sample-item");
+        const line = add(itemWrap, "div", "sample");
+
+        const idCol = add(line, "div", "sample-main");
+        const itemTitle = lookupTitle(libraryID, row.entry.itemKey);
+        if (itemTitle)
+          add(idCol, "div", "sample-title", itemTitle);
+        const subRow = add(idCol, "div", "sample-id");
+        add(subRow, "span", "muted", row.entry.doi || row.entry.itemKey);
+        if (row.view.revisions.length)
+          add(subRow, "span", "tag-rev", `R${row.view.revisions.length}`);
+        add(subRow, "span", "tag-src", t(row.source));
+
+        add(idCol,"span","journal-inline",row.entry.journalTitle||t("unknown"));
+        add(line, "span", "muted", row.entry.journalTitle || t("unknown"));
+        add(line, "span", "sample-dates", [row.view.received?.date || "—", row.view.accepted?.date || "—"].join(" → "));
+
+        const rightCol = add(line, "div", "sample-actions");
+        const badge = add(rightCol, "span", row.invalid ? "sample-badge is-pending" : "sample-badge", row.invalid ? t("pending") : daysText(row.span));
+        if (row.invalid) {
+          const reasonKey = row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.includes("crossref-date-conflict") ? "reason-conflict" : "reason-review";
+          badge.title = t(reasonKey);
+        }
+        const evBtn = add(rightCol, "button", "mini-btn", t("inspect"));
+        evBtn.type = "button";
+        const locBtn = add(rightCol, "button", "mini-btn is-primary", t("locateItem"));
+        locBtn.type = "button";
+
+        let drawer: HTMLElement | null = null;
+        evBtn.onclick = () => {
+          if (drawer) {
+            drawer.remove();
+            drawer = null;
+            return;
+          }
+          drawer = add(itemWrap, "div", "evidence-drawer");
+          if (row.invalid) {
+            const reasonKey = row.reason === "inverted-order"
+              ? "reason-inverted"
+              : row.reason === "doi-mismatch"
+                ? "reason-doi"
+                : row.entry.auto?.issues?.includes("crossref-date-conflict")
+                  ? "reason-conflict"
+                  : "reason-review";
+            add(drawer, "div", "ev-reason", t(reasonKey));
+          }
+          const events = [row.view.received, ...row.view.revisions, row.view.accepted, row.view.online, row.view.published]
+            .filter((e): e is NonNullable<typeof e> => Boolean(e?.date));
+          if (!events.length) {
+            add(drawer, "div", "muted", t("none"));
+          }
+          else {
+            const evList = add(drawer, "div", "ev-list");
+            for (const ev of events) {
+              const evLine = add(evList, "div", "ev-line");
+              const dot = add(evLine, "span", "ev-dot");
+              dot.dataset.kind = ev.kind;
+              add(evLine, "strong", "", ev.date || "");
+              add(evLine, "span", "tag-src", t(ev.source));
+              add(evLine, "span", "muted", ev.snippet || ev.rawLabel || "");
+            }
+          }
+          if (!timelineReadOnly()) {
+            const editor = add(drawer, "div", "ev-editor");
+            const fields = ["received", "revised", "accepted", "online", "published"] as const;
+            const grid = add(editor, "div", "ev-fields");
+            const inputs = fields.map((key) => {
+              const field = add(grid, "label", "ev-field");
+              add(field, "span", "", getString((`timeline-pane-${key}`) as any));
+              const input = add(field, "input", "");
+              input.type = "text";
+              input.placeholder = key === "revised" ? "YYYY-MM-DD, …" : "YYYY-MM-DD";
+              input.value = key === "revised" ? row.view.revisions.map(r => r.date).join(", ") : row.view[key]?.date || "";
+              return input;
+            });
+            const bar = add(editor, "div", "ev-actions");
+            const notice = add(bar, "span", "ev-notice");
+            const applyManual = async (undo: boolean) => {
+              const [received, rev, accepted, online, published] = inputs.map(i => i.value.trim());
+              const revisions = rev.split(/[,，]/).map(d => d.trim()).filter(Boolean);
+              const dates = [received, ...revisions, accepted, online, published].filter(Boolean);
+              if (!undo && (!dates.length || dates.some((d, i) => parseTimelineDate(d)?.iso !== d || (i && d < dates[i - 1])))) {
+                notice.textContent = t("invalid");
+                return;
+              }
+              if (undo)
+                undoManualTimelineOverride(libraryID, row.entry.itemKey);
+              else
+                setManualTimelineOverride(libraryID, row.entry.itemKey, { received, revisions, accepted, online, published });
+              await flushTimelineStore();
+              const item = Zotero.Items.getByLibraryAndKey?.(libraryID, row.entry.itemKey);
+              if (item && !item.deleted) {
+                await redrawItemValues([item.id]);
+                await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([item.id]);
+              }
+              await onUpdated?.();
+            };
+            button(bar, "save", () => applyManual(false)).classList.add("mini-btn", "is-primary");
+            if (row.view.hasManualOverride)
+              button(bar, "undo", () => applyManual(true)).classList.add("mini-btn");
+          }
+        };
+
+        locBtn.onclick = async () => {
+          const item = await Zotero.Items.getByLibraryAndKeyAsync(libraryID, row.entry.itemKey);
+          if (item && !item.deleted) {
+            owner.Zotero_Tabs.select("zotero-pane");
+            owner.focus();
+            await owner.ZoteroPane.selectItem(item.id);
+          }
+          else {
+            locBtn.textContent = t("stale");
+          }
+        };
+      }
+      offset += 50;
+      if (offset < matched.length) {
+        const next = button(list, "more", () => {
+          next.remove();
+          more();
+        });
+      }
+    };
+    more();
+  }
+
+  search.oninput = renderList;
+  renderList();
+}

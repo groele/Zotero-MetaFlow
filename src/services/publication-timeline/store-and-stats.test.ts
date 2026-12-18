@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parsePublicationTimelineText } from "./parser";
-import { buildTimelineAuditCSV, computeJournalCycleStats } from "./stats";
+import { buildTimelineAuditCSV, computeJournalCycleStats, excluded } from "./stats";
 import {
   clearAutoTimelineCache,
   flushTimelineStore,
   getAllTimelineEntriesSync,
   loadTimelineStore,
+  timelineReadOnly,
   resetTimelineMemoryForTests,
   resolveTimelineStorageFilePath,
   resolveTimelineView,
@@ -84,6 +85,56 @@ describe("publication-timeline 3-layer store & journal stats", () => {
     expect(csv).not.toContain("Received 2024"); // raw snippet excluded
   });
 
+  function mockDisk(readJSON: () => Promise<unknown>) {
+    vi.stubGlobal("PathUtils", { join: (...parts: string[]) => parts.join("/") });
+    vi.stubGlobal("Zotero", { Profile: { dir: "/profile" } });
+    const io = { exists: async () => true, readJSON: vi.fn(readJSON), writeJSON: vi.fn() };
+    vi.stubGlobal("IOUtils", io);
+    return io;
+  }
+
+  it.each([null, { version: 2, entries: {} }, { version: 1, entries: [] },
+    { version: 1, entries: { "1:A": { libraryID: 2, itemKey: "A", key: "1:A" } } },
+    { version: 1, entries: { "1:A": { libraryID: 1, itemKey: "A", key: "1:A", manual: { updatedAt: 1, received: "2025-02-29" } } } },
+  ])("protects invalid or future cache documents", async (doc) => {
+    const io = mockDisk(async () => doc);
+    await loadTimelineStore();
+    expect(timelineReadOnly()).toBe(true);
+    expect(() => clearAutoTimelineCache()).toThrow();
+    expect(() => saveAutoTimelineResult({ libraryID: 1, itemKey: "B", status: "partial" })).toThrow();
+    expect(io.writeJSON).not.toHaveBeenCalled();
+  });
+  it("never overwrites an unreadable file on a pending flush", async () => {
+    const io = mockDisk(async () => { throw new Error("read error"); });
+    saveAutoTimelineResult({ libraryID: 1, itemKey: "B", status: "partial" });
+    await expect(flushTimelineStore()).rejects.toThrow();
+    expect(io.writeJSON).not.toHaveBeenCalled();
+  });
+  it("joins concurrent loads and retries failed writes without losing manual edits", async () => {
+    const io = mockDisk(async () => ({ version: 1, entries: { "1:A": {
+      key: "1:A", libraryID: 1, itemKey: "A", manual: { updatedAt: 2, received: "2024-02-29" },
+    } } }));
+    await Promise.all([loadTimelineStore(), loadTimelineStore()]);
+    expect(io.readJSON).toHaveBeenCalledTimes(1);
+    saveAutoTimelineResult({ libraryID: 1, itemKey: "A", status: "partial" });
+    io.writeJSON.mockRejectedValueOnce(new Error("disk full"));
+    await expect(flushTimelineStore()).rejects.toThrow();
+    await flushTimelineStore();
+    expect(io.writeJSON.mock.calls[1][1].entries["1:A"].manual.received).toBe("2024-02-29");
+  });
+
+  it("preserves external edits made after the initial read", async () => {
+    const io = mockDisk(async () => ({ version: 1, entries: {} }));
+    let lastModified = 1;
+    Object.assign(io, { stat: async () => ({ type: "regular", size: 12, lastModified }) });
+    await loadTimelineStore();
+    lastModified++;
+    saveAutoTimelineResult({ libraryID: 1, itemKey: "B", status: "partial" });
+    await expect(flushTimelineStore()).rejects.toThrow();
+    expect(timelineReadOnly()).toBe(true);
+    expect(io.writeJSON).not.toHaveBeenCalled();
+  });
+
   it("persists atomically to custom cache.customDirectory via writeJSON with tmpPath", async () => {
     const written = new Map<string, { data: any; tmpPath?: string }>();
     vi.stubGlobal("PathUtils", { join: (...parts: string[]) => parts.join("/") });
@@ -112,5 +163,25 @@ describe("publication-timeline 3-layer store & journal stats", () => {
     resetTimelineMemoryForTests();
     await loadTimelineStore();
     expect(getAllTimelineEntriesSync()).toHaveLength(1);
+  });
+
+  it("clears doi-mismatch and needs-review exclusion once manually verified with valid dates", () => {
+    saveAutoTimelineResult({
+      libraryID: 1,
+      itemKey: "MISMATCH",
+      journalTitle: "ACS Nano",
+      doi: "10.1021/acsnano.5c11442",
+      itemType: "journalArticle",
+      status: "doi-mismatch",
+      parsed: parsePublicationTimelineText({ text: "Received 2025-07-08; Accepted 2025-09-19" }),
+    });
+    const before = resolveTimelineView(getAllTimelineEntriesSync()[0]);
+    expect(excluded(before)).toBe("doi-mismatch");
+
+    setManualTimelineOverride(1, "MISMATCH", { received: "2025-07-08", accepted: "2025-09-19" });
+    const after = resolveTimelineView(getAllTimelineEntriesSync()[0]);
+    expect(after.effectiveStatus).toBe("complete");
+    expect(excluded(after)).toBe("");
+    expect(after.metrics.receivedToAcceptedDays).toBe(73);
   });
 });

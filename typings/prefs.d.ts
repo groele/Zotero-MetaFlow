@@ -319,6 +319,7 @@ declare namespace _ZoteroTypes {
       "workflow.enrichOAGrantsOnUpdate": boolean;
       "workflow.replacePublishedPdfOnUpdate": boolean;
       "workflow.downloadSupplementaryOnUpdate": boolean;
+      "workflow.extractTimelineOnUpdate": boolean;
       "workflow.interactiveReview": boolean;
       "duplicates.defaultAction": string;
       "duplicates.masterStrategy": string;

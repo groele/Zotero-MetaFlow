@@ -255,6 +255,7 @@ export const DEFAULT_PREFS: Partial<PluginPrefsMap> = {
   "workflow.enrichOAGrantsOnUpdate": false,
   "workflow.replacePublishedPdfOnUpdate": false,
   "workflow.downloadSupplementaryOnUpdate": false,
+  "workflow.extractTimelineOnUpdate": false,
   "workflow.interactiveReview": false,
   "duplicates.defaultAction": "cancel",
   "duplicates.masterStrategy": "oldest",

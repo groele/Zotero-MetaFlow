@@ -118,6 +118,7 @@ export async function scanAttachments(item: Zotero.Item, signal?: AbortSignal) {
     for (const dup of group.redundant) {
       const row = rows.get(dup.id)!;
       row.duplicateOf = group.keep.id;
+      row.role = "copy";
       const att = attachmentItems.get(dup.id)!;
       if (autoTrashDupes && !row.linked && !dup.annotationCount && att.getAnnotations?.()?.length === 0 && !att.getNote?.() && isWritableItem(att)) {
         row.digest = group.sha256;

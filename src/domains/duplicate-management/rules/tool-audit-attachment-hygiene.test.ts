@@ -1,3 +1,4 @@
+import { identifyPdfRoles } from "../../../services/duplicates/attachment-hygiene-runner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyAudit } from "../../../services/duplicates/attachment-audit";
 import { ToolAuditAttachmentHygiene } from "./tool-audit-attachment-hygiene";
@@ -64,6 +65,25 @@ function createMockAttachment(opts: {
 }
 
 describe("tool-audit-attachment-hygiene role recognition, renaming, and tagging", () => {
+  it("selects one manuscript across linked and stored versions and rejects wrong DOI", async () => {
+    const title = "Twist-angle-controlled built-in field reversal enables photodetection";
+    const item: any = { getField: (k: string) => k === "title" ? title : k === "DOI" ? "10.1234/abc" : "" };
+    const files = [1, 2, 3].map(id => createMockAttachment({
+      id, filename: id + ".pdf", contentType: "application/pdf", filePath: id + ".pdf",
+      title, linkMode: id === 1 ? 2 : 0,
+    }));
+    vi.stubGlobal("Zotero", { PDFWorker: { getFullText: async (id: number) =>
+      ({ text: title + " DOI: 10.1234/" + (id === 3 ? "xyz" : "abc") }) } });
+    try {
+      const roles = await identifyPdfRoles(item, files as any);
+      expect([...roles.values()].map(r => r.role)).toEqual(["alternate", "main_pdf", "foreign"]);
+      expect(files.every(f => !f.saveTx.mock.calls.length && !f.renameAttachmentFile.mock.calls.length)).toBe(true);
+    }
+    finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   afterEach(() => {
     prefStore.clear();
     delete (globalThis as any).Zotero;

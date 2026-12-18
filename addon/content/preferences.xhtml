@@ -566,6 +566,42 @@
             <html:div class="metaref-maint-head">
               <html:span
                 class="metaref-maint-name"
+                data-l10n-id="cache-cat-timeline-title"
+              />
+              <html:code
+                class="metaref-maint-file"
+                data-l10n-id="cache-cat-timeline-file"
+              />
+            </html:div>
+            <html:div
+              class="metaref-maint-desc"
+              data-l10n-id="cache-cat-timeline-desc"
+            />
+            <html:div
+              id="metaref-cache-cat-timeline-metrics"
+              class="metaref-maint-metrics"
+              role="status"
+              aria-live="polite"
+            />
+          </html:div>
+          <html:div class="metaref-maint-btns">
+            <button
+              id="metaref-export-publication-timeline"
+              data-l10n-id="cache-btn-export-json"
+              native="true"
+            />
+            <button
+              id="metaref-clear-publication-timeline"
+              data-l10n-id="cache-btn-clear-timeline"
+              native="true"
+            />
+          </html:div>
+        </html:div>
+        <html:div class="metaref-maint-row">
+          <html:div class="metaref-maint-info">
+            <html:div class="metaref-maint-head">
+              <html:span
+                class="metaref-maint-name"
                 data-l10n-id="cache-cat-history-title"
               />
               <html:code
@@ -2416,6 +2452,12 @@
       id="metaref-timeline-auto-added"
       data-l10n-id="timeline-auto-added"
       preference="timeline.autoExtractOnAdded"
+      native="true"
+    />
+    <checkbox
+      id="metaref-timeline-on-update"
+      data-l10n-id="workflow-extract-timeline-on-update"
+      preference="workflow.extractTimelineOnUpdate"
       native="true"
     />
     <checkbox

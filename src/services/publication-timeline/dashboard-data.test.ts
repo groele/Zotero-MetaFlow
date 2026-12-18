@@ -1,6 +1,6 @@
 import type { StoredTimelineEntry } from "./store";
 import { describe, expect, it } from "vitest";
-import { dashboardData, summarize } from "./dashboard-data";
+import { computeForecast, dashboardData, summarize } from "./dashboard-data";
 import { buildTimelineAuditCSV } from "./stats";
 
 function fixture(key: string, received: string, accepted: string, journal = "ACS Nano"): StoredTimelineEntry {
@@ -55,4 +55,26 @@ describe("publication statistics tab", () => {
     expect(dashboardData(items, 1, "", "recent:5").rows).toHaveLength(3);
     expect(dashboardData(items, 1, "", "2023").rows).toHaveLength(1);
   });
+
+  it("computes revision rounds, source breakdown, and submission forecast", () => {
+    const base = fixture("r1", "2024-01-01", "2024-04-01");
+    base.manual = { received: "2024-01-01", revisions: ["2024-03-01"], accepted: "2024-04-01", published: "2024-04-15", updatedAt: 1 };
+    const data = dashboardData([base, fixture("r0", "2024-01-01", "2024-02-01")], 1);
+    expect(data.revisionRounds.find(r => r.rounds === "0")?.count).toBe(1);
+    expect(data.revisionRounds.find(r => r.rounds === "1")?.count).toBe(1);
+    expect(data.sources).toEqual([{ key: "manual", count: 2 }]);
+    const fc = computeForecast(data.cycle, 60, 105, new Date(Date.UTC(2026, 0, 1)));
+    expect(fc?.firstRevision).toBe("2026-03-02");
+    expect(fc?.acceptedMedian).toBe("2026-03-03");
+  });
+});
+
+it("counts received dates without acceptance and keeps Sunday last in UTC", () => {
+  const { calendar } = dashboardData([
+    fixture("a", "2024-02-29", ""), fixture("b", "2024-03-03", "2024-04-10"),
+    fixture("c", "", "2024-03-01"), fixture("d", "2024-02-30", ""),
+  ], 1);
+  expect(calendar.weekdays).toEqual([0, 0, 0, 1, 0, 0, 1]);
+  expect(calendar.months.slice(1, 3)).toEqual([1, 1]);
+  expect(calendar.omitted).toBe(2);
 });

@@ -3,6 +3,7 @@ import { DataLoader } from "../../utils/data-loader";
 import { getLintFingerprintStats } from "../../utils/lint-fingerprint-cache";
 import { getJournalRankingIndexStatus } from "../journals/journal-ranking-index";
 import { getRequestCacheStats } from "../network/http";
+import { getAllTimelineEntriesSync, loadTimelineStore, timelineReadOnly } from "../publication-timeline/store";
 import { getCacheAuditStatus, readCacheAuditEvents } from "./cache-audit";
 import { getLastCacheSweepAt } from "./cache-maintenance";
 import {
@@ -11,6 +12,7 @@ import {
   JOURNAL_RANKINGS_FILE,
   metaflowCacheDirectory,
   OPERATION_HISTORY_FILE,
+  PUBLICATION_TIMELINE_FILE,
 } from "./cache-paths";
 import { runtimeHistoryDays, runtimeHistoryLimit } from "./runtime-data-policy";
 import { getRuntimeDataStatus, readRuntimeData } from "./runtime-data-storage";
@@ -41,6 +43,12 @@ export interface CacheCategoryInventory {
   };
   journalRankings: {
     entries: number;
+    diskBytes: number;
+    readOnly: boolean;
+  };
+  publicationTimeline: {
+    entries: number;
+    manualEntries: number;
     diskBytes: number;
     readOnly: boolean;
   };
@@ -95,8 +103,10 @@ export async function getDetailedCacheInventory(extraReporters: MemoryReporterSn
     runtimeStatus,
     auditStatus,
     auditData,
+    _timelineLoaded,
     apiDiskBytes,
     rankingDiskBytes,
+    timelineDiskBytes,
     historyDiskBytes,
     auditDiskBytes,
   ] = await Promise.all([
@@ -106,18 +116,21 @@ export async function getDetailedCacheInventory(extraReporters: MemoryReporterSn
     getRuntimeDataStatus(),
     getCacheAuditStatus(),
     readCacheAuditEvents(),
+    loadTimelineStore().catch(() => {}),
     fileBytes(dir, [API_CACHE_FILE, `${API_CACHE_FILE}.tmp`]),
     fileBytes(dir, [JOURNAL_RANKINGS_FILE, `${JOURNAL_RANKINGS_FILE}.bak`, `${JOURNAL_RANKINGS_FILE}.tmp`, `${JOURNAL_RANKINGS_FILE}.bak.tmp`]),
+    fileBytes(dir, [PUBLICATION_TIMELINE_FILE, `${PUBLICATION_TIMELINE_FILE}.tmp`]),
     fileBytes(dir, [OPERATION_HISTORY_FILE, `${OPERATION_HISTORY_FILE}.bak`, `${OPERATION_HISTORY_FILE}.tmp`, `${OPERATION_HISTORY_FILE}.bak.tmp`]),
     fileBytes(dir, [CACHE_AUDIT_FILE, `${CACHE_AUDIT_FILE}.bak`, `${CACHE_AUDIT_FILE}.tmp`, `${CACHE_AUDIT_FILE}.bak.tmp`]),
   ]);
 
+  const timelineEntries = getAllTimelineEntriesSync();
   const httpStats = getRequestCacheStats();
   const lintStats = getLintFingerprintStats();
 
   return {
     directory: dir,
-    totalDiskBytes: apiDiskBytes + rankingDiskBytes + historyDiskBytes + auditDiskBytes,
+    totalDiskBytes: apiDiskBytes + rankingDiskBytes + timelineDiskBytes + historyDiskBytes + auditDiskBytes,
     lastSweepAt: getLastCacheSweepAt(),
     api: {
       entries: api.entries,
@@ -134,6 +147,12 @@ export async function getDetailedCacheInventory(extraReporters: MemoryReporterSn
       entries: rankings.entries,
       diskBytes: rankingDiskBytes,
       readOnly: rankings.readOnly,
+    },
+    publicationTimeline: {
+      entries: timelineEntries.length,
+      manualEntries: timelineEntries.filter(e => Boolean(e.manual)).length,
+      diskBytes: timelineDiskBytes,
+      readOnly: timelineReadOnly(),
     },
     operationHistory: {
       runs: history.runs.length,

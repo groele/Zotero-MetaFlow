@@ -6,6 +6,7 @@ import {
   flushTimelineStore,
   getAllTimelineEntriesSync,
   loadTimelineStore,
+  timelineReadOnly,
 } from "../../services/publication-timeline/store";
 import { getString } from "../../utils/locale";
 import { flashSavedFeedback } from "./settings-bridgeflow-ui";
@@ -57,6 +58,12 @@ export function setupTimelineSettings(pane: Element) {
   const statsEl = pane.querySelector<HTMLElement>("#metaref-timeline-stats");
 
   void loadTimelineStore().then(() => {
+    if (timelineReadOnly()) {
+      if (statusEl) statusEl.textContent = getString("quick-cacheProtected" as any);
+      if (clearBtn) clearBtn.disabled = true;
+      if (exportBtn) exportBtn.disabled = true;
+      return;
+    }
     if (pane.isConnected)
       renderTimelineStatsBox(statsEl);
   });
@@ -64,6 +71,7 @@ export function setupTimelineSettings(pane: Element) {
   if (clearBtn) {
     const onClear = async () => {
       await loadTimelineStore();
+      if (timelineReadOnly()) return;
       const { clearedAuto, preservedManual } = clearAutoTimelineCache();
       await flushTimelineStore();
       renderTimelineStatsBox(statsEl);

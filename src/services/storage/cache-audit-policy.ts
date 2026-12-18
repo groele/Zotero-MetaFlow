@@ -51,6 +51,7 @@ const ACTIONS = new Set([
   "clear-flora-cache",
   "clear-memory-cache",
   "clear-journal-rankings",
+  "clear-publication-timeline",
   "clear-operation-history",
   "clear-audit-log",
   "clear-all-caches",
@@ -65,6 +66,7 @@ const ACTIONS = new Set([
   "readonly-protected",
   "write-failed",
   "export-journal-rankings",
+  "export-publication-timeline",
   "export-operation-history",
   "export-cache-audit",
 ] as const);
@@ -73,6 +75,7 @@ const TARGETS = new Set([
   "api-cache",
   "memory-cache",
   "journal-rankings",
+  "publication-timeline",
   "operation-history",
   "cache-audit",
   "all",

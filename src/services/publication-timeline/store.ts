@@ -1,3 +1,4 @@
+import { decodeTimelineDocument, fileStamp } from "./timeline-document";
 import type { ParsedTimelineResult, TimelineEventEvidence, TimelineMetrics } from "./parser";
 import {
   ensureMetaFlowCacheDirectory,
@@ -74,22 +75,14 @@ export interface ResolvedTimelineView {
   metrics: TimelineMetrics;
 }
 
-interface PersistedTimelineDocument {
-  version?: 1;
-  schemaVersion?: 1;
-  entries: Record<string, StoredTimelineEntry>;
-}
-
 const memoryEntries = new Map<string, StoredTimelineEntry>();
 let loadedFromDisk = false;
 let loadedPath: string | null = null;
 let dirty = false;
 let writeQueue = Promise.resolve();
-
 export function timelineRecordKey(libraryID: number, itemKey: string): string {
   return `${libraryID}:${itemKey}`;
 }
-
 export function resolveTimelineStorageFilePath(): string | null {
   try {
     const dir = metaflowCacheDirectory();
@@ -102,73 +95,108 @@ export function resolveTimelineStorageFilePath(): string | null {
   }
   return null;
 }
+let loading: Promise<void> | undefined;
+let readOnly = false;
+let epoch = 0;
+let stamp = "";
+export function timelineReadOnly() { return readOnly; }
 
-export async function loadTimelineStore(): Promise<void> {
-  const filePath = resolveTimelineStorageFilePath();
-  if (loadedFromDisk && loadedPath === filePath)
-    return;
-  if (loadedPath && loadedPath !== filePath)
-    memoryEntries.clear();
-  loadedFromDisk = true;
-  loadedPath = filePath;
-  const io = (globalThis as any).IOUtils;
-  if (!filePath || !io?.exists)
-    return;
-  try {
-    if (!(await io.exists(filePath)))
-      return;
-    const parsed = (typeof io.readJSON === "function"
-      ? await io.readJSON(filePath)
-      : JSON.parse(await io.readUTF8(filePath))) as PersistedTimelineDocument;
-    if ((parsed?.version === 1 || parsed?.schemaVersion === 1) && parsed.entries && typeof parsed.entries === "object") {
-      for (const [key, entry] of Object.entries(parsed.entries))
-        memoryEntries.set(key, entry);
-    }
-  }
-  catch {
-    // Retain clean in-memory state if file is unreadable
-  }
+function checkWritable() {
+  if (readOnly || (loadedPath && loadedPath !== resolveTimelineStorageFilePath()))
+    throw new Error("Timeline storage is protected");
 }
-
+export async function loadTimelineStore(): Promise<void> {
+  const path = resolveTimelineStorageFilePath();
+  if (loadedFromDisk && loadedPath === path)
+    return loading;
+  if (loadedPath && loadedPath !== path) {
+    if (dirty)
+      throw new Error("Unsaved timeline records");
+    memoryEntries.clear();
+  }
+  loadedPath = path;
+  loadedFromDisk = true;
+  readOnly = false;
+  stamp = "";
+  const token = ++epoch;
+  const io = (globalThis as any).IOUtils;
+  loading = (async () => {
+    if (!path || !await io.exists(path))
+      return;
+    const initial = await fileStamp(path);
+    const parsed = io.readJSON ? await io.readJSON(path) : JSON.parse(await io.readUTF8(path));
+    const records = decodeTimelineDocument(parsed);
+    if (epoch !== token)
+      return;
+    stamp = initial;
+    for (const [key, entry] of records) {
+      const pending = memoryEntries.get(key);
+      memoryEntries.set(key, pending ? { ...entry, ...pending, auto: pending.auto ?? entry.auto,
+        manual: pending.manual ?? entry.manual, journalTitle: pending.journalTitle ?? entry.journalTitle,
+        doi: pending.doi ?? entry.doi, itemType: pending.itemType ?? entry.itemType } : entry);
+    }
+  })().catch(() => {
+    if (epoch === token)
+      readOnly = true;
+  });
+  return loading;
+}
 export async function flushTimelineStore(): Promise<void> {
   const filePath = resolveTimelineStorageFilePath();
   const io = (globalThis as any).IOUtils;
-  if (!filePath || (!io?.writeJSON && !io?.writeUTF8))
+  if (!filePath || (!io?.writeJSON && !io?.writeUTF8)) {
+    if (dirty && filePath)
+      throw new Error("Timeline storage unavailable");
     return;
+  }
   if (!dirty) {
     await writeQueue;
     return;
   }
-  const payload: PersistedTimelineDocument = {
+  await loadTimelineStore();
+  checkWritable();
+  if (filePath !== loadedPath)
+    throw new Error("Timeline path changed");
+  const token = epoch;
+  const payload = {
     version: 1,
     schemaVersion: 1,
     entries: Object.fromEntries(memoryEntries.entries()),
   };
+  const snapshot = JSON.stringify(payload);
+  decodeTimelineDocument(JSON.parse(snapshot));
   dirty = false;
   const nextWrite = writeQueue.catch(() => {}).then(async () => {
+    if (token !== epoch || filePath !== resolveTimelineStorageFilePath())
+      throw new Error("Timeline context changed");
     const dir = metaflowCacheDirectory();
     if (dir && io?.makeDirectory)
       await ensureMetaFlowCacheDirectory(dir);
+    const changed = stamp !== await fileStamp(filePath);
+    if (token !== epoch || changed) {
+      if (token === epoch) readOnly = true;
+      throw new Error("Timeline file changed externally");
+    }
     if (typeof io.writeJSON === "function")
-      await io.writeJSON(filePath, payload, { tmpPath: `${filePath}.tmp` });
+      await io.writeJSON(filePath, JSON.parse(snapshot), { tmpPath: `${filePath}.tmp` });
     else
-      await io.writeUTF8(filePath, JSON.stringify(payload, null, 2), { tmpPath: `${filePath}.tmp` });
+      await io.writeUTF8(filePath, snapshot, { tmpPath: `${filePath}.tmp` });
+    const saved = await fileStamp(filePath);
+    if (token === epoch) stamp = saved;
   }).catch((error) => {
-    dirty = true;
+    if (epoch === token)
+      dirty = true;
     throw error;
   });
   writeQueue = nextWrite;
   await nextWrite;
 }
-
 export function getTimelineEntrySync(libraryID: number, itemKey: string): StoredTimelineEntry | undefined {
   return memoryEntries.get(timelineRecordKey(libraryID, itemKey));
 }
-
 export function getAllTimelineEntriesSync(): StoredTimelineEntry[] {
   return [...memoryEntries.values()];
 }
-
 export function saveAutoTimelineResult(input: {
   libraryID: number;
   itemKey: string;
@@ -180,6 +208,7 @@ export function saveAutoTimelineResult(input: {
   status: TimelineRecordStatus;
   parsed?: ParsedTimelineResult;
 }): StoredTimelineEntry {
+  checkWritable();
   const key = timelineRecordKey(input.libraryID, input.itemKey);
   const existing = memoryEntries.get(key);
   const auto: TimelineAutoRecord = {
@@ -212,12 +241,12 @@ export function saveAutoTimelineResult(input: {
   dirty = true;
   return next;
 }
-
 export function setManualTimelineOverride(
   libraryID: number,
   itemKey: string,
   override: Omit<ManualTimelineOverride, "updatedAt" | "previousAutoSnapshot">,
 ): StoredTimelineEntry {
+  checkWritable();
   const key = timelineRecordKey(libraryID, itemKey);
   const existing = memoryEntries.get(key);
   const manual: ManualTimelineOverride = {
@@ -243,8 +272,8 @@ export function setManualTimelineOverride(
   dirty = true;
   return next;
 }
-
 export function undoManualTimelineOverride(libraryID: number, itemKey: string): StoredTimelineEntry | undefined {
+  checkWritable();
   const key = timelineRecordKey(libraryID, itemKey);
   const existing = memoryEntries.get(key);
   if (!existing)
@@ -257,6 +286,7 @@ export function undoManualTimelineOverride(libraryID: number, itemKey: string): 
 
 /** Clears cached automatic extractions while strictly preserving manual user confirmations. */
 export function clearAutoTimelineCache(): { clearedAuto: number; preservedManual: number } {
+  checkWritable();
   let clearedAuto = 0;
   let preservedManual = 0;
   for (const [key, entry] of [...memoryEntries.entries()]) {
@@ -274,8 +304,11 @@ export function clearAutoTimelineCache(): { clearedAuto: number; preservedManual
     dirty = true;
   return { clearedAuto, preservedManual };
 }
-
 export function resetTimelineMemoryForTests(): void {
+  epoch++;
+  loading = undefined;
+  readOnly = false;
+  writeQueue = Promise.resolve();
   memoryEntries.clear();
   loadedFromDisk = false;
   loadedPath = null;
@@ -285,7 +318,6 @@ export function resetTimelineMemoryForTests(): void {
 function manualEvidence(kind: TimelineEventEvidence["kind"], date: string): TimelineEventEvidence {
   return { kind, date, rawDate: date, rawLabel: "Manual", snippet: "", source: "manual" };
 }
-
 export function resolveTimelineView(entry: StoredTimelineEntry): ResolvedTimelineView {
   const m = entry.manual;
   const a = entry.auto;

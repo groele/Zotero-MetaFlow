@@ -1,8 +1,9 @@
+import { identifyPdfRoles } from "../../../services/duplicates/attachment-hygiene-runner";
 import type { PdfAttachmentCandidate } from "../../../services/publication-timeline/attachment-selector";
 import { resolveAddonHost } from "../../../kernel/host-globals";
 import { defineRule } from "../../../services/lint/rule-base";
 import { getPref, readIntPref } from "../../../services/preferences/prefs";
-import { selectMainPdfAttachment } from "../../../services/publication-timeline/attachment-selector";
+import { eligibleMainPdf, selectMainPdfAttachment } from "../../../services/publication-timeline/attachment-selector";
 import { fetchOnlineTimelineDates } from "../../../services/publication-timeline/online-dates";
 import { computeTimelineMetrics, parsePublicationTimelineText } from "../../../services/publication-timeline/parser";
 import { computeAttachmentFingerprint, readAttachmentTimelineText } from "../../../services/publication-timeline/pdf-reader";
@@ -84,9 +85,18 @@ export const ToolExtractPublicationTimeline = defineRule({
         const att = await Zotero.Items.getAsync(attID);
         if (!att || att.deleted || (att as any).inTrash)
           continue;
-        const filePath = typeof (att as any).getFilePathAsync === "function"
-          ? await (att as any).getFilePathAsync()
-          : undefined;
+        let filePath = att.attachmentFilename || "";
+        try {
+          if (typeof att.getFilePathAsync === "function") {
+            const path = await att.getFilePathAsync();
+            if (!path)
+              continue;
+            filePath = String(path);
+          }
+        }
+        catch {
+          continue;
+        }
         byKey.set(att.key, att);
         candidates.push({
           id: att.id,
@@ -99,12 +109,22 @@ export const ToolExtractPublicationTimeline = defineRule({
       }
 
       const existing = getTimelineEntrySync(item.libraryID, item.key);
-      const selection = selectMainPdfAttachment(candidates, existing?.auto?.attachmentKey);
+      let selection = selectMainPdfAttachment(candidates, existing?.auto?.attachmentKey);
+      if (candidates.length) {
+        const roles = await identifyPdfRoles(item, [...byKey.values()], signal);
+        signal?.throwIfAborted();
+        const main = candidates.find(c => roles.get(c.id)?.role === "main_pdf"
+          && eligibleMainPdf(c));
+        if (main)
+          selection = { kind: "selected", attachment: main };
+        else if (selection.kind === "selected" && roles.has(selection.attachment.id))
+          selection = { kind: "none" };
+      }
       const journalTitle = String(item.getField("publicationTitle") || item.getField("proceedingsTitle") || "").trim();
       const doi = String(item.getField("DOI") || "").trim();
       const journalPort = resolveAddonHost()?.kernel?.ports?.get?.("journal-insights");
 
-      const onlineEnabled = getPref("timeline.onlineEnrichment" as any, true) !== false;
+      const onlineEnabled = !(options as any)?.offlineOnly && getPref("timeline.onlineEnrichment" as any, true) !== false;
 
       if (selection.kind === "none") {
         if (onlineEnabled && doi && !signal?.aborted) {
@@ -186,7 +206,7 @@ export const ToolExtractPublicationTimeline = defineRule({
         existing?.auto?.fingerprint === fingerprint
         && (existing.doi || "") === doi
         && existing.auto.parserVersion === TIMELINE_PARSER_VERSION
-        && existing.auto.status !== "read-error"
+        && !["read-error", "needs-review", "doi-mismatch"].includes(existing.auto.status)
         && !(onlineEnabled && doi && (existing.auto.status === "unmatched" || existing.auto.status === "partial"))
       ) {
         const view = resolveTimelineView(existing);
@@ -241,11 +261,16 @@ export const ToolExtractPublicationTimeline = defineRule({
           if (existing?.auto?.fingerprint === fingerprint && existing.doi === doi)
             return;
         }
-        const conflict = (["received", "accepted", "online", "published"] as const).some(key =>
+        const coreConflict = (["received", "accepted"] as const).some(key =>
           parsed[key]?.date && online[key]?.date && parsed[key]?.date !== online[key]?.date);
-        if (conflict) {
+        const pubConflict = (["online", "published"] as const).some(key =>
+          parsed[key]?.date && online[key]?.date && parsed[key]?.date !== online[key]?.date);
+        if (coreConflict) {
           parsed = { ...parsed, status: "needs-review", issues: [...parsed.issues, "crossref-date-conflict"] };
           report({ level: "warning", message: getString("quick-conflict" as any) });
+        }
+        else if (pubConflict) {
+          parsed = { ...parsed, issues: [...parsed.issues, "crossref-pub-date-diff"] };
         }
         if (online.received && !parsed.received)
           parsed = { ...parsed, received: online.received };

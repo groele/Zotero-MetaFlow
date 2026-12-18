@@ -9,6 +9,7 @@ const ONLINE_ENRICHMENT_PREFS: ReadonlyArray<{ pref: string; ruleId: ID }> = [
   { pref: "workflow.enrichOAGrantsOnUpdate", ruleId: "tool-enrich-oa-grants" },
   { pref: "workflow.replacePublishedPdfOnUpdate", ruleId: "tool-replace-published-pdf" },
   { pref: "workflow.downloadSupplementaryOnUpdate", ruleId: "tool-download-supplementary" },
+  { pref: "workflow.extractTimelineOnUpdate", ruleId: "tool-extract-publication-timeline" },
 ];
 
 export function hasEnabledOnlineEnrichmentExtras(): boolean {
