@@ -41,13 +41,16 @@ export const analysisStyle = `
 .src-dot{width:6px;height:6px;border-radius:50%}.src-pdf{background:var(--accent)}.src-online{background:var(--accent-2)}.src-manual{background:var(--ok)}.src-fulltext{background:var(--accent-3)}
 
 .year-scroll{overflow-x:auto;scrollbar-width:thin}
-.year-plot{padding:28px 10px 68px 44px}
+.year-plot{padding:28px 34px 70px 46px}
 .year-plane{position:relative;height:clamp(128px,16vh,206px)}
 .year-plane svg{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .year-rule{position:absolute;left:0;right:0;border-top:1px dashed var(--rule)}
 .year-rule span{position:absolute;right:calc(100% + 10px);transform:translateY(-50%);color:var(--subtle);font-size:11px}
-.year-gap{position:absolute;inset-block:0;display:grid;place-items:center;background:repeating-linear-gradient(-45deg,transparent 0 6px,color-mix(in srgb,var(--rule-strong) 45%,transparent) 6px 7px);border-radius:6px}
-.year-gap span{background:var(--paper);padding:2px 7px;border-radius:5px;color:var(--muted);font-size:11px;text-align:center}
+.year-gap{position:absolute;inset-block:0;display:flex;align-items:flex-end;justify-content:center;background:repeating-linear-gradient(-45deg,transparent 0 7px,color-mix(in srgb,var(--rule-strong) 22%,transparent) 7px 8px);border-inline:1px dashed color-mix(in srgb,var(--rule-strong) 55%,transparent);border-radius:4px}
+.year-gap-break{margin-bottom:-8px;padding:0 5px;background:var(--paper);color:var(--subtle);font-size:11px;font-weight:700;letter-spacing:1px;line-height:14px}
+.year-gap-tick{color:var(--subtle);font-size:11px}
+.year-gap-tick small{color:var(--subtle);font-size:10px;opacity:.85}
+.year-collapsed-note{margin-right:auto;font-size:11.5px;color:var(--subtle);padding:2px 8px;border-radius:999px;background:var(--surface);border:1px dashed var(--rule-strong)}
 .year-guide{position:absolute;bottom:0;border-left:1px dashed var(--tint-border);pointer-events:none}
 .year-tick{position:absolute;top:calc(100% + 9px);transform:translateX(-50%);text-align:center;white-space:nowrap;color:var(--subtle);font-size:12px}
 .year-tick small{display:block;font-size:11px;margin-top:2px;color:var(--muted)}

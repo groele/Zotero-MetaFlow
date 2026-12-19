@@ -1,5 +1,7 @@
 import { add, t } from "../../services/publication-timeline/timeline-view";
 
+export { renderTrendChart } from "./trend-chart";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export function svgEl(
@@ -114,123 +116,6 @@ export function renderStageBreakdown(
     const item = add(legend, "span", "seg-legend-item");
     add(item, "span", `seg-dot ${part.cls}`);
     item.append(`${t(part.key)} ${pct}%`);
-  }
-}
-
-export function renderTrendChart(
-  doc: Document,
-  parent: HTMLElement,
-  trends: readonly { name: string; median: number | null; n: number; total: number }[],
-  isActive: (year: string) => boolean,
-  onSelect: (year: string) => void,
-) {
-  const valid = trends.filter(g => /^\d{4}$/.test(g.name) && g.median !== null && g.n > 0)
-    .sort((a, b) => Number(a.name) - Number(b.name));
-  if (valid.length < 2)
-    return;
-  const first = Number(valid[0].name);
-  const last = Number(valid[valid.length - 1].name);
-  const count = last - first + 1;
-  const top = Math.max(1, ...valid.map(g => g.median!));
-  const step = Math.max(1, Math.ceil(top / 4 / (top > 40 ? 10 : 1)) * (top > 40 ? 10 : 1));
-  const scale = step * 4;
-  const scroll = add(parent, "div", "year-scroll");
-  const plot = add(scroll, "div", "year-plot");
-  plot.style.minWidth = `${Math.min(120, count) * 76 + 48}px`;
-  const plane = add(plot, "div", "year-plane");
-  for (let i = 0; i <= 4; i++) {
-    const rule = add(plane, "div", "year-rule");
-    rule.style.top = `${i * 25}%`;
-    add(rule, "span", "", String((4 - i) * step));
-  }
-  // Percentage endpoints adapt to resizing. Labels and point markers remain in CSS pixels.
-  const svg = svgEl(doc, "svg", { "width": "100%", "height": "100%", "viewBox": "0 0 1000 1000", "preserveAspectRatio": "none", "aria-hidden": "true" });
-  const defs = svgEl(doc, "defs", {});
-  const grad = svgEl(doc, "linearGradient", { id: "mf-trend-fill", x1: "0", y1: "0", x2: "0", y2: "1" });
-  grad.append(
-    svgEl(doc, "stop", { "offset": "0%", "stop-color": "var(--accent)", "stop-opacity": "0.18" }),
-    svgEl(doc, "stop", { "offset": "100%", "stop-color": "var(--accent)", "stop-opacity": "0.01" }),
-  );
-  defs.append(grad);
-  svg.append(defs);
-  plane.append(svg);
-  const xNum = (year: number) => 1000 * (year - first + 0.5) / count;
-  const yNum = (days: number) => 1000 * (1 - days / scale);
-  const x = (year: number) => `${100 * (year - first + 0.5) / count}%`;
-  const y = (days: number) => `${100 * (1 - days / scale)}%`;
-  const byYear = new Map(valid.map(g => [Number(g.name), g]));
-  const ticks = count > 120 ? Array.from(byYear.keys()) : Array.from({ length: count }, (_, i) => first + i);
-  for (const year of ticks) {
-    const g = byYear.get(year);
-    const tick = add(plane, "div", "year-tick");
-    tick.style.left = x(year);
-    add(tick, "span", "", String(year));
-    add(tick, "small", "", g ? `${g.n} / ${g.total}` : "—");
-    if (!g) {
-      if (byYear.has(year - 1)) {
-        const next = valid.find(v => Number(v.name) > year);
-        const length = Number(next?.name) - year;
-        const gap = add(plane, "div", "year-gap");
-        gap.style.left = `${100 * (year - first) / count}%`;
-        gap.style.width = `${100 * length / count}%`;
-        add(gap, "span", "", t("yearGap"));
-      }
-      continue;
-    }
-    const prev = byYear.get(year - 1);
-    if (prev) {
-      const x1 = xNum(year - 1);
-      const y1 = yNum(prev.median!);
-      const x2 = xNum(year);
-      const y2 = yNum(g.median!);
-      svg.append(svgEl(doc, "polygon", {
-        points: `${x1},${y1} ${x2},${y2} ${x2},1000 ${x1},1000`,
-        fill: "url(#mf-trend-fill)",
-      }));
-      svg.append(svgEl(doc, "line", {
-        x1,
-        y1,
-        x2,
-        y2,
-        "stroke": "var(--accent)",
-        "stroke-width": 2.4,
-        "stroke-linecap": "round",
-        "vector-effect": "non-scaling-stroke",
-      }));
-    }
-    const guide = add(plane, "span", "year-guide");
-    guide.style.left = x(year);
-    guide.style.top = y(g.median!);
-    const b = add(plane, "button", "year-point");
-    b.style.left = x(year);
-    b.style.top = y(g.median!);
-    b.setAttribute("aria-pressed", String(isActive(g.name)));
-    b.title = `${g.name} · ${g.median} ${t("unit")} · ${t("sampleMeta")} ${g.n} / ${g.total}`;
-    if (prev) {
-      const diff = Number((g.median! - prev.median!).toFixed(1));
-      const change = `${t("annualChange")} ${diff > 0 ? "+" : ""}${diff} ${t("unit")}`;
-      b.title += ` · ${change}`;
-      const cls = diff < 0 ? "annual-change is-faster" : diff > 0 ? "annual-change is-slower" : "annual-change";
-      const delta = add(tick, "span", cls, `${diff > 0 ? "+" : ""}${diff} ${t("unit")}`);
-      delta.title = change;
-    }
-    b.setAttribute("aria-label", b.title);
-    add(b, "strong", "", String(g.median));
-    b.onclick = () => onSelect(g.name);
-    tick.onclick = b.onclick;
-    tick.classList.add("has-year");
-    if (isActive(g.name))
-      tick.classList.add("chosen");
-  }
-  const missing = trends.filter(g => !valid.includes(g));
-  if (missing.length) {
-    const foot = add(parent, "div", "year-missing");
-    add(foot, "span", "", t("missingYears"));
-    for (const g of missing) {
-      const b = add(foot, "button", "", `${g.name === "?" ? t("unknown") : g.name} · ${g.n}/${g.total}`);
-      b.setAttribute("aria-pressed", String(isActive(g.name)));
-      b.onclick = () => onSelect(g.name);
-    }
   }
 }
 
