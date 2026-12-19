@@ -112,3 +112,23 @@ it("keeps the Extra-only target independent from an unrelated read-only child no
   expect(item.setField).toHaveBeenCalledWith("extra", "TLDR: Extra summary");
   expect(item.saveTx).toHaveBeenCalledOnce();
 });
+
+it("restores abstractNote when saveTx fails for abstract target", async () => {
+  (Zotero as any).Prefs = { get: () => "abstract" };
+  const note = { isNote: () => true, getNote: () => "<div data-metaflow-tldr=\"true\"><blockquote>Old</blockquote></div>", isEditable: () => true, setNote: vi.fn(), saveTx: vi.fn() };
+  (Zotero.Items.get as any).mockReturnValue(note);
+  const fields: Record<string, string> = { extra: "", abstractNote: "" };
+  const item = {
+    ...parent(),
+    getNotes: () => [2],
+    getField: (name: string) => fields[name] ?? "",
+    setField: (name: string, value: string) => {
+      fields[name] = value;
+    },
+    saveTx: async () => {
+      throw new Error("Save failed");
+    },
+  };
+  await expect(saveTLDRToItem(item as any, "Summary for abstract")).rejects.toThrow("Save failed");
+  expect(fields.abstractNote).toBe("");
+});

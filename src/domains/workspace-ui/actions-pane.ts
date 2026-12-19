@@ -10,7 +10,7 @@ import { cleanupResourcesSync } from "../../utils/cleanup";
 import { getLocaleID, getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { ACTIONS_PANE_OBSERVED_PREFS, clearQuickReports, createQuickActionChips } from "./actions-pane-chips";
-import { clearExpandedDefects, createActionsDrawerElements, readLintDefects, resolvePostActionStatus } from "./actions-pane-drawer";
+import { createActionsDrawerElements, readLintDefects, resolvePostActionStatus, setDefectsExpanded } from "./actions-pane-drawer";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
 import { interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
 import { ACTIONS_PANE_ID, createActionTileButton, createStatusCardButton, ensureActionsPaneStyles } from "./actions-pane-styles";
@@ -32,7 +32,7 @@ const MAX_STATUS_ENTRIES = 64;
 
 const logger = createLogger("actions-pane");
 const refreshers = new Map<HTMLElement, () => Promise<void>>();
-const activeActions = new Map<number, ActionKind | "quick">();
+const activeActions = new Map<number, ActionKind | "quick" | "undo">();
 const statusMessages = new Map<number, ActionStatus>();
 
 function resolveIdleStatus(item: Zotero.Item, editable: boolean): ActionStatus {
@@ -192,9 +192,19 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
       onRun: () => { void runSidebarAction("update", item); },
     }),
   );
-  const statusInfo = statusMessages.get(item.id) || resolveIdleStatus(item, editable);
+  const statusInfo = (editable && statusMessages.get(item.id)) || resolveIdleStatus(item, editable);
   const statusAction = statusInfo.recommendedAction || "check";
   const defects = editable ? (statusInfo.defects ?? readLintDefects(item)) : [];
+  const tryStart = (mode: "quick" | "undo") => {
+    if (activeActions.has(item.id) || !canEditItem(item) || !supportsActionsPane(item) || resolveAddonHost()?.data?.alive === false)
+      return false;
+    activeActions.set(item.id, mode);
+    return true;
+  };
+  const finish = () => {
+    activeActions.delete(item.id);
+    void refreshActionsPane([item.id]);
+  };
   const statusCard = createStatusCardButton(doc, {
     level: statusInfo.level,
     message: statusInfo.message,
@@ -208,31 +218,22 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
     disabled,
     onFixAction: k => void runSidebarAction(k, item),
     onToggleDrawer: () => refreshActionsPane([item.id]),
+    onUndoStart: () => tryStart("undo"),
     onUndoDone: async () => {
       statusMessages.delete(item.id);
-      clearExpandedDefects();
-      await refreshActionsPane([item.id]);
+      setDefectsExpanded(item.id, false);
     },
+    onUndoEnd: () => activeActions.get(item.id) === "undo" && finish(),
   });
   const quickChips = createQuickActionChips(doc, {
     item,
     disabled,
-    tryStart: () => {
-      if (activeActions.has(item.id) || !canEditItem(item) || !supportsActionsPane(item) || resolveAddonHost()?.data?.alive === false)
-        return false;
-      activeActions.set(item.id, "quick");
-      return true;
-    },
+    tryStart: () => tryStart("quick"),
     onStatus: (s) => {
-      if (activeActions.get(item.id) !== "quick")
-        return;
-      if (s.level === "running")
+      if (activeActions.get(item.id) === "quick" && s.level === "running")
         void refreshActionsPane([item.id]);
     },
-    onFinished: () => {
-      activeActions.delete(item.id);
-      void refreshActionsPane([item.id]);
-    },
+    onFinished: finish,
   });
   wrap.append(grid, statusCard, ...drawerElements, ...(quickChips ? [quickChips] : []));
   body.replaceChildren(wrap);

@@ -41,6 +41,26 @@ describe("open-access-grants and integrity risk assessment", () => {
     expect(clean.level).toBe("clean");
   });
 
+  it("ignores outgoing Crossref update-to notices so retraction/correction notices are not self-flagged", () => {
+    const noticeItem = assessIntegrityRisk({
+      crossref: {
+        "DOI": "10.1000/retraction-notice",
+        "update-to": [{ type: "retraction", DOI: "10.1000/original-article" }],
+      },
+    });
+    expect(noticeItem.level).toBe("clean");
+    expect(noticeItem.relatedDOIs).toEqual([]);
+
+    const retractedArticle = assessIntegrityRisk({
+      crossref: {
+        "DOI": "10.1000/original-article",
+        "updated-by": [{ type: "retraction", DOI: "10.1000/retraction-notice" }],
+      },
+    });
+    expect(retractedArticle.level).toBe("retracted");
+    expect(retractedArticle.relatedDOIs).toContain("10.1000/retraction-notice");
+  });
+
   it("upserts prefixed lines in Extra idempotently without disturbing unrelated text", () => {
     const first = upsertExtraPrefixedLines("Manual note: keep", [
       ["OA Status", "gold"],

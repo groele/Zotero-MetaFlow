@@ -86,12 +86,36 @@ export function assessAnnotationMigration(annotations: readonly RawAnnotationInf
   };
 }
 
+const PREPRINT_PDF_HOSTS = [
+  "arxiv.org",
+  "biorxiv.org",
+  "medrxiv.org",
+  "chemrxiv.org",
+];
+
+function isPreprintHostUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    if (PREPRINT_PDF_HOSTS.some(domain => host === domain || host.endsWith(`.${domain}`)))
+      return true;
+    if ((host === "osf.io" || host.endsWith(".osf.io")) && /^\/preprints(?:\/|$)/i.test(parsed.pathname))
+      return true;
+    return false;
+  }
+  catch {
+    return true;
+  }
+}
+
 function isSafeHttpsPdfUrl(url?: string | null): url is string {
   if (!url)
     return false;
   try {
     const parsed = new URL(url.trim());
     if (parsed.protocol !== "https:")
+      return false;
+    if (isPreprintHostUrl(url))
       return false;
     return /\.pdf(?:$|[?#])/i.test(parsed.pathname) || /\/pdf\b/i.test(parsed.pathname);
   }
@@ -113,12 +137,23 @@ export async function discoverPublishedPdfCandidate(
     return null;
 
   const oa = extractOpenAccessAndGrants(work);
-  if (oa?.isOA && isSafeHttpsPdfUrl(oa.oaUrl)) {
-    return {
-      pdfUrl: oa.oaUrl,
-      source: "openalex-oa",
-      oaStatus: oa.oaStatus,
-    };
+  if (!oa?.isOA)
+    return null;
+
+  const candidates = [
+    work.best_oa_location?.pdf_url,
+    work.open_access?.oa_url,
+    work.best_oa_location?.landing_page_url,
+    oa.oaUrl,
+  ];
+  for (const candidateUrl of candidates) {
+    if (isSafeHttpsPdfUrl(candidateUrl)) {
+      return {
+        pdfUrl: candidateUrl.trim(),
+        source: "openalex-oa",
+        oaStatus: oa.oaStatus,
+      };
+    }
   }
   return null;
 }

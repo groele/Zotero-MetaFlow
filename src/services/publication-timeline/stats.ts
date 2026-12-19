@@ -59,7 +59,7 @@ export function deduplicateEntries(entries: readonly StoredTimelineEntry[]): Sto
     .sort((a, b) => b.score - a.score || (b.entry.auto?.extractedAt || 0) - (a.entry.auto?.extractedAt || 0));
   for (const { entry } of ordered) {
     const dedupKey = entry.doi?.trim()
-      ? `doi:${entry.doi.trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "")}`
+      ? `doi:${entry.doi.trim().toLowerCase().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "")}`
       : `item:${entry.libraryID}:${entry.itemKey}`;
     if (seen.has(dedupKey))
       continue;

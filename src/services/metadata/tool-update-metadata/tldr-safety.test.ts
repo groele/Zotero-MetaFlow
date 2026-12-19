@@ -1,6 +1,6 @@
 // autocorrect-disable
 import { describe, expect, it, vi } from "vitest";
-import { extractTLDRFromNote, findExistingTLDRNote, saveTLDRToItem, saveTLDRToNote } from "./tldr";
+import { extractTLDRFromNote, findExistingTLDRNote, saveTLDRToItem, saveTLDRToNote, upsertTLDRBlockInNoteHtml } from "./tldr";
 
 vi.mock("../../../utils/locale", () => ({
   getString: vi.fn((key: string, options?: any) => {
@@ -60,5 +60,11 @@ describe("tldr note preservation", () => {
     expect(eraseMixedNote).not.toHaveBeenCalled();
     expect(eraseUserNote).not.toHaveBeenCalled();
     expect(mixedNote).toBe("<p>用户自己补充的阅读心得！</p>");
+  });
+
+  it("treats dollar replacement sequences literally when upserting TLDR blocks", () => {
+    const existing = "<div data-metaflow-tldr=\"true\"><blockquote>old</blockquote></div><p>after</p>";
+    const block = "<div data-metaflow-tldr=\"true\"><blockquote>Cost $& and $' and $$100</blockquote></div>";
+    expect(upsertTLDRBlockInNoteHtml(existing, block)).toBe(`${block}<p>after</p>`);
   });
 });

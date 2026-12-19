@@ -126,12 +126,13 @@ function parseAndValidateZipEntries(
       return { ok: false, reason: `ZIP header size mismatch for ${entryName}` };
 
     const effectiveSize = Math.max(uncompressedSize, lfhUncompressedSize);
+    const boundedSize = method === 0 ? Math.max(effectiveSize, compressedSize) : effectiveSize;
     if (effectiveSize === 0 && compressedSize > 0)
       return { ok: false, reason: `ZIP entry declares zero uncompressed size with non-empty payload: ${entryName}` };
     if (effectiveSize > 10 * 1024 * 1024 && compressedSize > 0 && effectiveSize / compressedSize > 100)
       return { ok: false, reason: `Suspicious ZIP compression ratio detected for ${entryName}` };
 
-    totalUncompressedBytes += effectiveSize;
+    totalUncompressedBytes += boundedSize;
     if (totalUncompressedBytes > maxTotalUncompressedBytes) {
       return {
         ok: false,
@@ -219,7 +220,8 @@ export async function extractSafeZipEntries(
       continue;
     if (!shouldInclude(basename, entry.name))
       continue;
-    if (entry.uncompressedSize > maxSingleBytes || actualTotal + entry.uncompressedSize > maxTotalBytes) {
+    const entrySize = entry.method === 0 ? Math.max(entry.uncompressedSize, entry.compressedSize) : entry.uncompressedSize;
+    if (entrySize > maxSingleBytes || actualTotal + entrySize > maxTotalBytes) {
       oversizedSkippedCount++;
       continue;
     }
@@ -227,6 +229,8 @@ export async function extractSafeZipEntries(
     const slice = bytes.subarray(entry.dataStart, entry.dataStart + entry.compressedSize);
     let content: Uint8Array;
     if (entry.method === 0) {
+      if (entry.compressedSize !== entry.uncompressedSize)
+        return { ok: false, reason: `Stored ZIP entry size mismatch for ${entry.name}` };
       content = slice.slice();
     }
     else if (entry.method === 8) {

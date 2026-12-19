@@ -22,7 +22,7 @@ function datePartsToIso(parts?: number[][]): string | undefined {
   const [y, m, d] = row;
   if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d))
     return undefined;
-  if (y < 1800 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31)
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31)
     return undefined;
   return parseTimelineDate([y, m, d].join("-"))?.iso;
 }

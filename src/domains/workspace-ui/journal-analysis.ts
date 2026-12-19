@@ -133,7 +133,7 @@ export async function exportReport(owner: Window, root: HTMLElement, title: stri
   picker.appendFilter("HTML", "*.html");
   picker.defaultString = `MetaFlow-${new Date().toISOString().slice(0, 10)}.html`;
   const copy = root.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll("header,.journals,.view-tabs,.year-presets,.filters,.audit-tools").forEach((n: Element) => n.remove());
+  copy.querySelectorAll("header,.journals,.view-tabs,.year-presets,.filters,.audit-controls,.audit-filters").forEach((n: Element) => n.remove());
   const doc = owner.document;
   const heading = doc.createElementNS("http://www.w3.org/1999/xhtml", "h1");
   heading.textContent = title;

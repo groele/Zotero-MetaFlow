@@ -133,6 +133,8 @@ async function load() {
     }
 
     const valid: [string, Entry][] = [];
+    const now = Date.now();
+    let clamped = false;
     for (const row of data.entries.slice(-serviceCacheLimit())) {
       if (!Array.isArray(row) || row.length !== 2)
         continue;
@@ -141,9 +143,13 @@ async function load() {
         continue;
       const ttl = serviceCacheTTL(key.split(":")[0]);
       const legacyTTL = data.version === 1 ? 6 * 60 * 60_000 : SERVICE_CACHE_TTL;
-      const expires = data.version === 3 ? entry.expires : Math.min(entry.expires, entry.expires - legacyTTL + ttl);
-      if (expires <= Date.now() || expires > Date.now() + ttl)
+      const expires = data.version === 3
+        ? Math.min(entry.expires, now + ttl)
+        : Math.min(entry.expires, entry.expires - legacyTTL + ttl);
+      if (expires <= now || expires > now + ttl)
         continue;
+      if (data.version === 3 && expires < entry.expires)
+        clamped = true;
       if ((entry.value?.status === 200 && typeof entry.value.response === "string") || (typeof entry.alias === "string" && validKey.test(entry.alias) && entry.alias.split(":")[0] === key.split(":")[0] && entry.alias !== key)) {
         const response = entry.value?.response;
         const responseText = entry.value?.responseText && entry.value.responseText !== response ? entry.value.responseText : undefined;
@@ -154,7 +160,7 @@ async function load() {
       put(key, entry);
     for (const [key, entry] of valid.filter(([, entry]) => entry.alias))
       put(key, entry);
-    dirty = data.version !== 3 || entries.size !== data.entries.length;
+    dirty = data.version !== 3 || clamped || entries.size !== data.entries.length;
     if (dirty)
       revision++;
   })();

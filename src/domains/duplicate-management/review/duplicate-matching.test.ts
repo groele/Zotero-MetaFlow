@@ -143,3 +143,13 @@ it("detects cross-year preprint and formally published pairs without marking the
   expect(pairs).toHaveLength(1);
   expect(pairs[0]).toMatchObject({ left: { id: 10 }, right: { id: 11 }, reason: "preprint-published", mergeable: false });
 });
+
+it("groups arXiv records differing only by version suffix without auto-merging them", () => {
+  const records: DuplicateRecord[] = [
+    { id: 1, libraryID: 1, preprint: true, data: { itemType: "preprint", url: "https://arxiv.org/abs/2301.00001v1" } },
+    { id: 2, libraryID: 1, preprint: true, data: { itemType: "preprint", url: "https://arxiv.org/abs/2301.00001v2" } },
+  ];
+  const pairs = duplicatePairs(new Set([1]), records);
+  expect(pairs).toHaveLength(1);
+  expect(pairs[0]).toMatchObject({ reason: "arxiv", mergeable: false });
+});

@@ -1,7 +1,7 @@
 import type { dashboardData } from "../../services/publication-timeline/dashboard-data";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { parseTimelineDate } from "../../services/publication-timeline/dates";
-import { flushTimelineStore, setManualTimelineOverride, timelineReadOnly, undoManualTimelineOverride } from "../../services/publication-timeline/store";
+import { flushTimelineStore, getTimelineEntrySync, setManualTimelineOverride, timelineReadOnly, undoManualTimelineOverride } from "../../services/publication-timeline/store";
 import { add, button, t } from "../../services/publication-timeline/timeline-view";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { getString } from "../../utils/locale";
@@ -115,6 +115,14 @@ export function renderAuditSection(
   add(colHead, "span", "", t("cycle"));
   add(colHead, "span", "", t("actions"));
 
+  const isEditableRow = (row: Row) => {
+    const item = Zotero.Items.getByLibraryAndKey?.(libraryID, row.entry.itemKey);
+    const current = getTimelineEntrySync(libraryID, row.entry.itemKey);
+    if (!item || item.deleted || item.isEditable?.() === false || current !== row.entry)
+      return null;
+    return (row.entry.doi || "") === String(item.getField("DOI") || "").trim() ? item : null;
+  };
+  const reasonKeyFor = (row: Row) => row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.some(i => i.startsWith("priority:") || i === "crossref-date-conflict") ? "reason-conflict" : "reason-review";
   const list = add(parent, "div", "audit-list");
   const daysText = (v: number | null) => v === null ? "—" : `${v} ${t("unit")}`;
 
@@ -164,7 +172,7 @@ export function renderAuditSection(
       add(chip, "span", "audit-count", String(count));
       chip.disabled = !count && key !== filter && key !== "all";
     }
-    const date = (r: Row) => r.view.received?.date || r.view.published?.date || null;
+    const date = (r: Row) => r.view.received?.date || r.view.online?.date || r.view.published?.date || null;
     const matched = results.filter(r => matchesFilter(r, filter))
       .sort((a, b) => sortKey === "days"
         ? compareSampleValues(a.span, b.span, asc)
@@ -206,12 +214,17 @@ export function renderAuditSection(
         const badge = add(rightCol, "span", row.invalid ? "sample-badge is-pending" : row.span === null ? "sample-badge is-missing" : "sample-badge", badgeText);
         if (isFallbackSpan)
           badge.title = String(Zotero.locale || "").startsWith("zh") ? "收稿至网络首发/出版（缺接收日期）" : "Received to online/published (no accepted date)";
-        if (row.invalid) {
-          const reasonKey = row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.includes("crossref-date-conflict") ? "reason-conflict" : "reason-review";
-          badge.title = t(reasonKey);
-        }
+        if (row.invalid)
+          badge.title = t(reasonKeyFor(row));
         if (row.invalid && !timelineReadOnly() && row.view.received?.date && row.view.accepted?.date && !row.view.metrics.hasDateInversion) {
           const okBtn = button(rightCol, "confirm", async () => {
+            if (timelineReadOnly())
+              return;
+            const item = isEditableRow(row);
+            if (!item) {
+              okBtn.textContent = t("stale");
+              return;
+            }
             setManualTimelineOverride(libraryID, row.entry.itemKey, {
               received: row.view.received?.date || "",
               revisions: row.view.revisions.map(r => r.date || "").filter(Boolean),
@@ -220,11 +233,8 @@ export function renderAuditSection(
               published: row.view.published?.date || "",
             });
             await flushTimelineStore();
-            const item = Zotero.Items.getByLibraryAndKey?.(libraryID, row.entry.itemKey);
-            if (item && !item.deleted) {
-              await redrawItemValues([item.id]);
-              await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([item.id]);
-            }
+            await redrawItemValues([item.id]);
+            await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([item.id]);
             await onUpdated?.();
           });
           okBtn.classList.add("mini-btn", "is-primary");
@@ -245,16 +255,8 @@ export function renderAuditSection(
           }
           evBtn.setAttribute("aria-expanded", "true");
           drawer = add(itemWrap, "div", "evidence-drawer");
-          if (row.invalid) {
-            const reasonKey = row.reason === "inverted-order"
-              ? "reason-inverted"
-              : row.reason === "doi-mismatch"
-                ? "reason-doi"
-                : row.entry.auto?.issues?.includes("crossref-date-conflict")
-                  ? "reason-conflict"
-                  : "reason-review";
-            add(drawer, "div", "ev-reason", t(reasonKey));
-          }
+          if (row.invalid)
+            add(drawer, "div", "ev-reason", t(reasonKeyFor(row)));
           const events = [row.view.received, ...row.view.revisions, row.view.accepted, row.view.online, row.view.published]
             .filter((e): e is NonNullable<typeof e> => Boolean(e?.date));
           if (!events.length) {
@@ -287,6 +289,13 @@ export function renderAuditSection(
             const bar = add(editor, "div", "ev-actions");
             const notice = add(bar, "span", "ev-notice");
             const applyManual = async (undo: boolean) => {
+              if (timelineReadOnly())
+                return;
+              const item = isEditableRow(row);
+              if (!item) {
+                notice.textContent = t("stale");
+                return;
+              }
               const [received, rev, accepted, online, published] = inputs.map(i => i.value.trim());
               const revisions = rev.split(/[,，]/).map(d => d.trim()).filter(Boolean);
               const dates = [received, ...revisions, accepted, online, published].filter(Boolean);
@@ -299,11 +308,8 @@ export function renderAuditSection(
               else
                 setManualTimelineOverride(libraryID, row.entry.itemKey, { received, revisions, accepted, online, published });
               await flushTimelineStore();
-              const item = Zotero.Items.getByLibraryAndKey?.(libraryID, row.entry.itemKey);
-              if (item && !item.deleted) {
-                await redrawItemValues([item.id]);
-                await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([item.id]);
-              }
+              await redrawItemValues([item.id]);
+              await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([item.id]);
               await onUpdated?.();
             };
             const saveBtn = button(bar, "save", () => applyManual(false));

@@ -19,9 +19,16 @@ export function requestCredentials(method: "GET" | "POST", url: string, options:
   }
   if (!XHR)
     return Promise.reject(new Error("No privileged request context available"));
-  const display = new URL(url);
-  const endpoint = `${display.origin}${display.pathname}`;
   return new Promise((resolve, reject) => {
+    let endpoint: string;
+    try {
+      const display = new URL(url);
+      endpoint = `${display.origin}${display.pathname}`;
+    }
+    catch {
+      reject(new Error("Invalid request URL"));
+      return;
+    }
     const SystemXHR = XHR as unknown as { new (options: { mozSystem: boolean; mozAnon: boolean }): XMLHttpRequest };
     const xhr = new SystemXHR({ mozSystem: true, mozAnon: true });
     let settled = false;

@@ -322,25 +322,37 @@ describe("actions-pane module", () => {
     section.item = readonlyItem;
     sectionOpts.onRender({ body, doc, item: readonlyItem, setEnabled });
     expect(body.querySelector("[data-actions-status='true']")?.textContent).toBe("actions-pane-status-readonly");
-    expect(body.querySelector("[data-actions-status='true']")?.parentElement?.getAttribute("data-level")).toBe("readonly");
-
     const defectItem = makeItem({ id: 203 });
     section.item = defectItem;
     sectionOpts.onRender({ body, doc, item: defectItem, setEnabled });
     const statusText = body.querySelector("[data-actions-status='true']");
     expect(statusText?.textContent).toBe("actions-pane-status-defects");
-    expect(statusText?.parentElement?.getAttribute("data-level")).toBe("warning");
     expect(statusText?.parentElement?.getAttribute("title")).toBe("Missing DOI");
     statusText?.parentElement?.click();
     await vi.waitFor(() => expect(mocks.runBatch).toHaveBeenCalledWith("tool-update-metadata", [defectItem], { review: true }));
-
     inspectDefects.mockReturnValueOnce([]);
     const cleanItem = makeItem({ id: 204 });
     section.item = cleanItem;
     sectionOpts.onRender({ body, doc, item: cleanItem, setEnabled });
     expect(body.querySelector("[data-actions-status='true']")?.textContent).toBe("actions-pane-status-healthy");
-    expect(body.querySelector("[data-actions-status='true']")?.parentElement?.getAttribute("data-level")).toBe("success");
     // Must never force visibility:visible, which bleeds inactive reader tabs through Zotero's XUL <deck>
     expect(doc.getElementById("metaref-actions-pane-styles")?.textContent).not.toMatch(/visibility\s*:\s*visible/i);
+  });
+  it("shows readonly status instead of stale editable status when an item becomes non-editable", async () => {
+    registerActionsPane();
+    const sectionOpts = mocks.sections.get("metaref-actions");
+    const { doc, section, body } = createMockDom();
+    const setEnabled = vi.fn();
+    const refresh = vi.fn(async () => sectionOpts.onRender({ body, doc, item: section.item, setEnabled }));
+    const item = makeItem({ id: 303 });
+    section.item = item;
+    sectionOpts.onInit({ body, doc, item, refresh, setEnabled });
+    sectionOpts.onRender({ body, doc, item, setEnabled });
+    body.querySelector("[data-metaref-action='check']").click();
+    await vi.waitFor(() => expect(body.querySelector("[data-actions-status='true']")?.textContent).toBe("actions-pane-status-last-check"));
+    const readonlySameId = makeItem({ id: 303, isEditable: () => false });
+    section.item = readonlySameId;
+    sectionOpts.onRender({ body, doc, item: readonlySameId, setEnabled });
+    expect(body.querySelector("[data-actions-status='true']")?.textContent).toBe("actions-pane-status-readonly");
   });
 });

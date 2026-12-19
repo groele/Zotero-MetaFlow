@@ -337,4 +337,21 @@ describe("authenticated service response cache", () => {
     await requestServiceGET("easyscholar", urlA);
     expect(request).toHaveBeenCalledTimes(3);
   });
+
+  it("clamps v3 entry expiry on load when TTL preference is shortened instead of discarding it", async () => {
+    await fetch();
+    await flushServiceCache();
+    expect(request).toHaveBeenCalledTimes(1);
+    (Zotero as any).Prefs = {
+      get: (key: string) => key.endsWith("cache.semanticScholarDays") ? 1 : undefined,
+    };
+    vi.stubGlobal("addon", { data: { config: { prefsPrefix: "extensions.zotero.metaflow" } } });
+    clearRequestCache();
+    resetServiceCacheSession();
+    await fetch();
+    expect(request).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(25 * 60 * 60_000);
+    await fetch();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
 });

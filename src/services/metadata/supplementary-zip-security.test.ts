@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearRequestCache } from "../network/http";
 import { discoverSupplementaryWithDiagnostics } from "./supplementary-downloader";
 import { downloadBytesWithSizeCap } from "./supplementary-transfer";
-import { inspectZipBuffer } from "./supplementary-zip-inspect";
+import { extractSafeZipEntries, inspectZipBuffer } from "./supplementary-zip-inspect";
 
 function buildZip(opts: {
   name: string;
@@ -58,7 +58,7 @@ describe("supplementary ZIP security, non-streaming fallback, SI vs dataset isol
     vi.unstubAllGlobals();
   });
 
-  it("rejects real Deflate high-ratio zip bombs, UNIX symlinks, and zero-size spoofed entries before unzip", () => {
+  it("rejects real Deflate high-ratio zip bombs, UNIX symlinks, and zero-size spoofed entries before unzip", async () => {
     // 1. Real 15 MiB zero-filled Deflate payload (compresses to ~15 KiB -> >1000:1 ratio)
     const bomb = buildZip({ name: "bomb.csv", payload: new Uint8Array(15 * 1024 * 1024) });
     const bombRes = inspectZipBuffer(bomb, 120 * 1024 * 1024);
@@ -79,6 +79,38 @@ describe("supplementary ZIP security, non-streaming fallback, SI vs dataset isol
     expect(zeroRes.ok).toBe(false);
     if (!zeroRes.ok)
       expect(zeroRes.reason).toContain("zero uncompressed size");
+
+    // 4. Stored entry (method === 0) with compressedSize !== uncompressedSize
+    const storedName = new TextEncoder().encode("stored.pdf");
+    const storedPayload = new Uint8Array(64);
+    const lfhLen = 30 + storedName.length;
+    const cdOffset = lfhLen + storedPayload.byteLength;
+    const cdEntryLen = 46 + storedName.length;
+    const storedBuf = new Uint8Array(cdOffset + cdEntryLen + 22);
+    const sView = new DataView(storedBuf.buffer);
+    sView.setUint32(0, 0x04034B50, true);
+    sView.setUint16(8, 0, true);
+    sView.setUint32(18, storedPayload.byteLength, true);
+    sView.setUint32(22, 16, true);
+    sView.setUint16(26, storedName.length, true);
+    storedBuf.set(storedName, 30);
+    storedBuf.set(storedPayload, lfhLen);
+    sView.setUint32(cdOffset, 0x02014B50, true);
+    sView.setUint16(cdOffset + 10, 0, true);
+    sView.setUint32(cdOffset + 20, storedPayload.byteLength, true);
+    sView.setUint32(cdOffset + 24, 16, true);
+    sView.setUint16(cdOffset + 28, storedName.length, true);
+    sView.setUint32(cdOffset + 42, 0, true);
+    storedBuf.set(storedName, cdOffset + 46);
+    const sEocd = cdOffset + cdEntryLen;
+    sView.setUint32(sEocd, 0x06054B50, true);
+    sView.setUint16(sEocd + 10, 1, true);
+    sView.setUint32(sEocd + 12, cdEntryLen, true);
+    sView.setUint32(sEocd + 16, cdOffset, true);
+    const storedRes = await extractSafeZipEntries(storedBuf, 1024 * 1024, 2 * 1024 * 1024, () => true);
+    expect(storedRes.ok).toBe(false);
+    if (!storedRes.ok)
+      expect(storedRes.reason).toContain("Stored ZIP entry size mismatch");
   });
 
   it("refuses blind archive downloads when streaming fetch is unavailable and HEAD lacks Content-Length", async () => {

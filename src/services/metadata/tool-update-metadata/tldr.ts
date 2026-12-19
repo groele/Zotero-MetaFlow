@@ -151,6 +151,7 @@ export async function saveTLDRToItem(item: Zotero.Item, value: string): Promise<
     return false;
   const cleanTLDR = value.replace(/<[^>]+>/g, "").replace(/[\r\n]+/g, " ").trim();
   const originalExtra = String(item.getField("extra") || "");
+  const originalAbstract = String(item.getField("abstractNote") || "");
   let changed = false;
 
   if (!cleanTLDR) {
@@ -209,12 +210,15 @@ export async function saveTLDRToItem(item: Zotero.Item, value: string): Promise<
 
   if (changed && typeof item.saveTx === "function") {
     const stagedExtra = String(item.getField("extra") || "");
+    const stagedAbstract = String(item.getField("abstractNote") || "");
     try {
       await item.saveTx({ skipSelect: true });
     }
     catch (err) {
       if (String(item.getField("extra") || "") === stagedExtra)
         item.setField("extra", originalExtra);
+      if (String(item.getField("abstractNote") || "") === stagedAbstract && stagedAbstract !== originalAbstract)
+        item.setField("abstractNote", originalAbstract);
       logger.error("Failed to saveTx in saveTLDRToItem:", err);
       throw err;
     }

@@ -115,7 +115,7 @@ function serviceKey(namespace: string, url: string, options: RequestOptions) {
   return `${namespace}:${JSON.stringify([url, normalizeHeaders(options.headers), options.responseType || "text", normalizeSuccessCodes(options.successCodes)])}`;
 }
 
-const SENSITIVE_QUERY_RE = /[?&](?:secretkey|secret_key|api_key|apikey|token|access_token)=/i;
+const SENSITIVE_QUERY_RE = /[?&](?:secretkey|secret_key|api[_-]?key|token|access_token|key)=/i;
 
 export async function rememberServiceAliases(namespace: string, url: string, aliases: string[], options: RequestOptions, response: Awaited<ReturnType<typeof requestGET>>) {
   const expires = Number((response as any)._metaflowCacheExpires);

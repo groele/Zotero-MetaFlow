@@ -159,7 +159,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     ));
   reportBtn.prepend(icon(doc, ICONS.doc));
   const imageBtn = button(menu, "imageSummary", async () => {
-    const ok = await copySummaryImage(owner, model, currentName.textContent || t("all"), `${axis.selectedOptions[0].textContent} · ${years.selectedOptions[0].textContent}`);
+    const ok = await copySummaryImage(owner, model, currentName.textContent || t("all"), `${axis.selectedOptions[0]?.textContent || ""} · ${years.selectedOptions[0]?.textContent || ""}`);
     if (ok)
       status.textContent = `${t("copied")} · ${t("imageSummary")}`;
   });
@@ -181,7 +181,13 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   function render(resetYears: boolean) {
     if (resetYears)
       years.value = "";
-    model = dashboardData(entries, libraryID, selected, years.value, axis.value === "published");
+    let year = years.value;
+    model = dashboardData(entries, libraryID, selected, year, axis.value === "published");
+    if (year && !presetDefs.some(([val]) => val === year) && !model.years.includes(year)) {
+      year = "";
+      years.value = "";
+      model = dashboardData(entries, libraryID, selected, "", axis.value === "published");
+    }
     const { rows, cycle, trends, journals } = model;
     currentName.textContent = scopeName();
     currentCount.textContent = `${t("valid")} ${cycle.n} / ${rows.length}`;
@@ -195,7 +201,6 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     }
     for (const [m, btn] of tabBtns) btn.setAttribute("aria-pressed", String(viewMode === m));
     updateList(model, selected, viewMode === "compare");
-    const year = years.value;
     years.replaceChildren();
     option(years, "", t("years"));
     for (const [val, key] of presetDefs.slice(1)) option(years, val, t(key));

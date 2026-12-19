@@ -108,7 +108,7 @@ export const ToolDisambiguateCreators = defineRule({
         }
         const remoteScore = scoreCreatorCompleteness(remoteMatch);
         const currentScore = scoreCreatorCompleteness(working);
-        if (!opts.preserveManualFullName || remoteScore >= currentScore) {
+        if (!opts.preserveManualFullName || remoteScore > currentScore) {
           working = { ...working, firstName: remoteMatch.firstName, lastName: remoteMatch.lastName };
           sourcesUsed.add(remoteMatch.source);
         }

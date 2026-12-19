@@ -105,3 +105,9 @@ it("does not abort or change a completed response when a stale canceller runs", 
   cancel();
   expect(xhr.abort).not.toHaveBeenCalled();
 });
+
+it("rejects malformed URLs asynchronously instead of throwing synchronously", async () => {
+  const promise = requestCredentials("GET", "not-a-valid-url", {});
+  expect(promise).toBeInstanceOf(Promise);
+  await expect(promise).rejects.toThrow("Invalid request URL");
+});

@@ -62,7 +62,7 @@ export function isDedicatedTLDRNoteContent(noteContent: string): boolean {
 
 export function upsertTLDRBlockInNoteHtml(existingHtml: string, blockHtml: string): string {
   if (TLDR_METAFLOW_BLOCK_RE.test(existingHtml))
-    return existingHtml.replace(TLDR_METAFLOW_BLOCK_RE, blockHtml);
+    return existingHtml.replace(TLDR_METAFLOW_BLOCK_RE, () => blockHtml);
   return blockHtml;
 }
 

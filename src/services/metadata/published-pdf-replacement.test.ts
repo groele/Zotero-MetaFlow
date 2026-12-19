@@ -1,11 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as openAccessGrants from "./open-access-grants";
 import {
   assessAnnotationMigration,
   buildAnnotationMigrationSummaryHTML,
+  discoverPublishedPdfCandidate,
   looksLikePreprintOrManuscriptPdf,
 } from "./published-pdf-replacement";
 
 describe("published-pdf-replacement", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   it("detects preprint and manuscript PDF names reliably", () => {
     expect(looksLikePreprintOrManuscriptPdf("arXiv_2401.12345.pdf")).toBe(true);
     expect(looksLikePreprintOrManuscriptPdf("Author_Version_Manuscript.pdf")).toBe(true);
@@ -34,5 +39,30 @@ describe("published-pdf-replacement", () => {
     ]);
     expect(html).toContain("data-metaflow-annotation-migration=\"true\"");
     expect(html).toContain("Key finding");
+  });
+
+  it("rejects preprint hosts in discoverPublishedPdfCandidate and selects non-preprint published PDF URL", async () => {
+    const spy = vi.spyOn(openAccessGrants, "fetchOpenAlexMetadataByDOI");
+    spy.mockResolvedValueOnce({
+      open_access: { is_oa: true, oa_status: "green", oa_url: "https://arxiv.org/pdf/2401.12345.pdf" },
+      best_oa_location: { pdf_url: "https://biorxiv.org/content/10.1101/2024.01.01.pdf" },
+    });
+    expect(await discoverPublishedPdfCandidate("10.1000/preprint-only")).toBeNull();
+
+    spy.mockResolvedValueOnce({
+      open_access: { is_oa: true, oa_status: "green", oa_url: "https://osf.io/preprints/psyarxiv/abc/pdf" },
+      best_oa_location: { pdf_url: "https://arxiv.org/pdf/2401.12345.pdf" },
+    });
+    expect(await discoverPublishedPdfCandidate("10.1000/osf-preprint")).toBeNull();
+
+    spy.mockResolvedValueOnce({
+      open_access: { is_oa: true, oa_status: "hybrid", oa_url: "https://publisher.example.org/article/final.pdf" },
+      best_oa_location: { pdf_url: "https://arxiv.org/pdf/2401.12345.pdf" },
+    });
+    expect(await discoverPublishedPdfCandidate("10.1000/hybrid-paper")).toEqual({
+      pdfUrl: "https://publisher.example.org/article/final.pdf",
+      source: "openalex-oa",
+      oaStatus: "hybrid",
+    });
   });
 });

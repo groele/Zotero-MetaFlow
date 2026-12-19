@@ -115,7 +115,6 @@ export function setupTimelineSettings(pane: Element) {
       flashSavedFeedback(pane);
     };
     listen(clearBtn, "command", () => void onClear());
-    listen(clearBtn, "click", () => void onClear());
   }
 
   if (exportBtn) {
@@ -157,6 +156,5 @@ export function setupTimelineSettings(pane: Element) {
       }
     };
     listen(exportBtn, "command", () => void onExport());
-    listen(exportBtn, "click", () => void onExport());
   }
 }

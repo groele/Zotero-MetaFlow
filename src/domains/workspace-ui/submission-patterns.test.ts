@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { calendarParts } from "./submission-patterns";
 import { dashboardData } from "../../services/publication-timeline/dashboard-data";
 import { summaryImage } from "./analysis-export";
+import { calendarParts } from "./submission-patterns";
 
 vi.mock("../../services/publication-timeline/timeline-view", () => ({
   t: (key: string) => key.endsWith("-labels")

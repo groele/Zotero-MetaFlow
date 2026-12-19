@@ -152,6 +152,11 @@ export class RuntimeDataStore {
     this.dirty = true;
     await this.flush(true);
   }
+
+  public resetSession() {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
 }
 
 let store: RuntimeDataStore | undefined;
@@ -161,14 +166,17 @@ export function runtimeDataPath(): string {
 }
 function runtimeStore() {
   const file = runtimeDataPath();
-  if (!store || store.file !== file)
+  if (!store || store.file !== file) {
+    store?.resetSession();
     store = new RuntimeDataStore(file);
+  }
   return store;
 }
 export const readRuntimeData = () => runtimeStore().read();
 export const getRuntimeDataStatus = () => runtimeStore().status();
 export const clearRuntimeData = cacheMutation(() => runtimeStore().clear());
 export function resetRuntimeDataSession() {
+  store?.resetSession();
   store = undefined;
 }
 export const flushRuntimeData = () => store?.flush() || Promise.resolve();

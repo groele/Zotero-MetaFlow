@@ -52,8 +52,18 @@ export function renderOverview({ model, body, card, drill, days, fmt, forecastDa
       add(block, "span", "metric-sub", sub);
   }
   const stageMap = new Map(model.stages);
-  const baseDate = forecastDate ? new Date(`${forecastDate}T00:00:00Z`) : new Date();
-  const forecast = computeForecast(cycle, stageMap.get("first")?.median ?? null, stageMap.get("total")?.median ?? null, Number.isFinite(+baseDate) ? baseDate : new Date());
+  const parsedForecast = /^(\d{4})-(\d{2})-(\d{2})$/.exec(forecastDate);
+  const candidateDate = parsedForecast
+    ? new Date(Number(parsedForecast[1]), Number(parsedForecast[2]) - 1, Number(parsedForecast[3]))
+    : null;
+  const baseDate = candidateDate
+    && Number.isFinite(+candidateDate)
+    && candidateDate.getFullYear() === Number(parsedForecast![1])
+    && candidateDate.getMonth() === Number(parsedForecast![2]) - 1
+    && candidateDate.getDate() === Number(parsedForecast![3])
+    ? candidateDate
+    : new Date();
+  const forecast = computeForecast(cycle, stageMap.get("first")?.median ?? null, stageMap.get("total")?.median ?? null, baseDate);
   if (forecast && cycle.n >= 10) {
     const fc = add(body, "div", "wide forecast-bar");
     const fcTitle = add(fc, "div", "forecast-title");

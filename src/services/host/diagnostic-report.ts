@@ -18,7 +18,7 @@ const CORE_CONFIG_KEYS = [
   "metadata.updateJournalInfo",
   "metadata.autoUpdateOnAdded",
   "metadata.politeEmail",
-  "metadata.semanticScholarApiKey",
+  "semanticScholarToken",
   "easyscholar.secretKey",
   "easyscholar.writeToExtra",
   "easyscholar.autoUpdateOnAdded",
@@ -113,7 +113,7 @@ export function sanitizeDiagnosticText(text: string, secretValues: readonly stri
     if (encoded !== trimmed)
       output = output.replaceAll(encoded, "[redacted]");
   }
-  return output.replace(/([?&](?:secretKey|apiKey|api_key|token)=)[^&\s]+/gi, "$1[redacted]");
+  return output.replace(/([?&](?:secretKey|apiKey|api_key|access_token|token|key)=)[^&\s]+/gi, "$1[redacted]");
 }
 
 function readRawPrefSafe(key: string): unknown {

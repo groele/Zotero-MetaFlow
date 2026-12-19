@@ -267,8 +267,10 @@ export const ToolExtractPublicationTimeline = defineRule({
         online = await fetchOnlineTimelineDates(doi, signal);
         if (online.unavailable) {
           report({ level: "warning", message: getString("quick-network" as any) });
-          if (existing?.auto?.fingerprint === fingerprint && existing.doi === doi && existing.auto.status === "complete")
+          if (!(options as any)?.force && existing?.auto?.fingerprint === fingerprint && existing.doi === doi
+            && existing.auto.status === "complete" && existing.auto.parserVersion === TIMELINE_PARSER_VERSION) {
             return;
+          }
         }
       }
       if (signal?.aborted)

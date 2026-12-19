@@ -68,7 +68,7 @@ describe("publication-timeline 3-layer store & journal stats", () => {
       saveAutoTimelineResult({ libraryID: 1, itemKey: key, journalTitle: "Nature Comm", doi, itemType: "journalArticle", status: "complete", parsed });
     };
     addSample("A", "10.1038/1", "2024-01-01", "2024-02-01"); // 31d
-    addSample("A_DUP", "10.1038/1", "2024-01-01", "2024-02-01"); // duplicate DOI
+    addSample("A_DUP", "doi:10.1038/1", "2024-01-01", "2024-02-01"); // duplicate DOI with doi: prefix
     addSample("B", "10.1038/2", "2024-01-01", "2024-03-01"); // 60d (2024 leap)
     addSample("C", "10.1038/3", "2024-01-01", "2024-04-01"); // 91d
 

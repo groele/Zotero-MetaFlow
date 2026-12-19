@@ -132,4 +132,30 @@ describe("settings-bridgeflow-ui", () => {
     expect(statusPill.getAttribute("data-l10n-id")).toBe("metaref-settings-status-saved");
     expect(statusPill.classList.contains("is-saved")).toBe(true);
   });
+
+  it("registers only one abort listener on preferenceLifetime across repeated flashSavedFeedback calls", async () => {
+    vi.stubGlobal("addon", { data: { alive: true, config: { prefsPrefix: "extensions.zotero.metaflow" }, locale: { current: {} } } });
+    const setTimeoutMock = vi.fn(() => 1);
+    const clearTimeoutMock = vi.fn();
+    const doc: any = {
+      defaultView: { AbortController, setTimeout: setTimeoutMock, clearTimeout: clearTimeoutMock },
+      createElementNS: (_ns: string, tag: string) => createMiniNode(tag, doc),
+    };
+    const pane = createMiniNode("div", doc);
+    const statusPill = createMiniNode("div", doc);
+    statusPill.setAttribute("id", "metaref-prefs-status");
+    pane.append(statusPill);
+
+    const { preferenceLifetime } = await import("../../services/preferences/preference-listeners");
+    const signal = preferenceLifetime(pane);
+    const addListenerSpy = vi.spyOn(signal, "addEventListener");
+
+    flashSavedFeedback(pane);
+    flashSavedFeedback(pane);
+    flashSavedFeedback(pane);
+
+    expect(addListenerSpy).toHaveBeenCalledTimes(1);
+    expect(clearTimeoutMock).toHaveBeenCalledTimes(2);
+    addListenerSpy.mockRestore();
+  });
 });

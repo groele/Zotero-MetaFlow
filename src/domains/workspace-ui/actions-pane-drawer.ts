@@ -3,8 +3,10 @@ import { resolveAddonHost } from "../../kernel/host-globals";
 import { canUndoLastBatch, fieldWasReverted, resolveUndoTargetResult, undoLastBatch } from "../../services/lint/batch-undo";
 import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { getString } from "../../utils/locale";
+import { createLogger } from "../../utils/logger";
 
 export type DrawerActionKind = "check" | "update" | "preprint";
+const logger = createLogger("actions-pane-drawer");
 
 export interface DrawerDefect {
   code?: string;
@@ -103,7 +105,9 @@ export interface ActionsDrawerOptions {
   disabled: boolean;
   onFixAction: (kind: DrawerActionKind) => void;
   onToggleDrawer: () => Promise<void>;
+  onUndoStart?: () => boolean;
   onUndoDone: () => Promise<void>;
+  onUndoEnd?: () => void;
 }
 
 /**
@@ -204,12 +208,23 @@ export function createActionsDrawerElements(doc: Document, options: ActionsDrawe
       undoBtn.textContent = `${getString("actions-pane-undo-last")} (${new Set(itemSavedChanges.map(c => c.field)).size})`;
       undoBtn.addEventListener("click", (event) => {
         event.stopPropagation();
-        if (disabled)
+        if (disabled || undoBtn.disabled)
+          return;
+        if (options.onUndoStart && !options.onUndoStart())
           return;
         undoBtn.disabled = true;
         void (async () => {
-          await undoLastBatch(undoTarget, item.id);
-          await onUndoDone();
+          try {
+            await undoLastBatch(undoTarget, item.id);
+            await onUndoDone();
+          }
+          catch (error) {
+            undoBtn.disabled = false;
+            logger.error("Undo last batch failed:", error);
+          }
+          finally {
+            options.onUndoEnd?.();
+          }
         })();
       });
 

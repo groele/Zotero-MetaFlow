@@ -29,6 +29,7 @@ export const ToolReplacePublishedPdf = defineRule({
     const zotero = resolveZoteroHost();
     const attachmentIDs = item.getAttachments?.() || [];
     let primaryPdf: Zotero.Item | undefined;
+    let primaryPdfIsPreprint = false;
     let primaryTitle = "";
     let primaryAnnotations: RawAnnotationInfo[] = [];
     const baseTitle = String(item.getField("title") || "Paper").slice(0, 60).trim();
@@ -48,8 +49,10 @@ export const ToolReplacePublishedPdf = defineRule({
       const filePath = typeof (att as any).getFilePathAsync === "function"
         ? await (att as any).getFilePathAsync()
         : undefined;
-      if (!primaryPdf || looksLikePreprintOrManuscriptPdf(title, filePath)) {
+      const isPreprintPdf = looksLikePreprintOrManuscriptPdf(title, filePath);
+      if (isPreprintPdf || (!primaryPdf && !primaryPdfIsPreprint)) {
         primaryPdf = att;
+        primaryPdfIsPreprint = isPreprintPdf;
         primaryTitle = title || "PDF";
         const anns = typeof (att as any).getAnnotations === "function"
           ? ((att as any).getAnnotations() || [])
@@ -95,7 +98,7 @@ export const ToolReplacePublishedPdf = defineRule({
       return;
     }
 
-    if (mode === "replace-if-no-annotations" && primaryPdf && assessment.feasibility === "clean-swap") {
+    if (mode === "replace-if-no-annotations" && primaryPdf && primaryPdfIsPreprint && assessment.feasibility === "clean-swap") {
       primaryPdf.deleted = true;
       await primaryPdf.saveTx();
       report({

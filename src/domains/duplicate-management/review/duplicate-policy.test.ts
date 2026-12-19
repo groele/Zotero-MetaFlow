@@ -35,6 +35,16 @@ it("permits cross-type merging only with explicit configuration and the same DOI
   expect(canMergePair(pair, true)).toBe(false);
 });
 
+it("blocks cross-type merging when arXiv version suffixes differ", () => {
+  const left = record(1, "2020");
+  left.data.url = "https://arxiv.org/abs/2301.00001v1";
+  const right = record(2, "2021");
+  right.data.itemType = "conferencePaper";
+  right.data.url = "https://arxiv.org/abs/2301.00001v2";
+  const pair = { left, right, reason: "doi" as const, mergeable: false };
+  expect(canMergePair(pair, true)).toBe(false);
+});
+
 it("traverses a high-fanout duplicate group without spreading its neighbors into function arguments", () => {
   const master = record(1, "2020");
   const pairs = Array.from({ length: 130_000 }, (_, index) => ({ left: master, right: record(index + 2, "2020"), reason: "doi" as const, mergeable: true }));

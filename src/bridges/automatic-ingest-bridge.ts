@@ -17,7 +17,7 @@ export class AutomaticIngestBridge implements BridgeModule {
     this.active = true;
     this.disposer = this.kernel.bus.on("notifier:event", (payload) => {
       const task = this.handleNotifierEvent(payload);
-      const tracked = task.finally(() => {
+      const tracked = task.catch(() => {}).finally(() => {
         this.pendingIngests.delete(tracked);
       });
       this.pendingIngests.add(tracked);

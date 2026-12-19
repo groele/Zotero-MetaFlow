@@ -101,3 +101,22 @@ it("allows resetting back to the default directory even when the custom director
   await expect(switchCacheDirectory("")).resolves.toEqual({ auditSaved: true });
   expect(custom).toBe("");
 });
+
+it("restores overwritten default-directory files when reset rollback triggers after a move error", async () => {
+  const { switchCacheDirectory } = await import("./cache-directory-migration");
+  const originalDefault = JSON.stringify({ version: 3, entries: [["existing", {}]] });
+  const updatedCustom = JSON.stringify({ version: 3, entries: [["updated", {}]] });
+  custom = destination;
+  files.set(`${current}/api-cache.json`, originalDefault);
+  files.set(`${destination}/api-cache.json`, updatedCustom);
+  files.set(`${destination}/operation-history.json`, JSON.stringify({ version: 1, runs: [] }));
+  const move = IOUtils.move;
+  vi.spyOn(IOUtils, "move").mockImplementation(async (from, to, options) => {
+    if (to === `${current}/operation-history.json`)
+      throw new Error("disk full");
+    return move(from, to, options);
+  });
+  await expect(switchCacheDirectory("")).rejects.toThrow("io-error");
+  expect(custom).toBe(destination);
+  expect(files.get(`${current}/api-cache.json`)).toBe(originalDefault);
+});

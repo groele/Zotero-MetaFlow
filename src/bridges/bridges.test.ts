@@ -283,4 +283,25 @@ describe("itemSyncBridge & AutomaticIngestBridge", () => {
 
     await kernel.shutdown();
   });
+
+  it("swallows rejections on tracked ingest promises so flushPendingIngest never leaks unhandled rejections", async () => {
+    const adapter = createPrefsAdapter({ "extensions.zotero.metaflow.lint.onAdded": true });
+    const kernel = new PluginKernel({ prefAdapter: adapter });
+    const enqueueAddedItems = vi.fn().mockRejectedValue(new Error("ingest boom"));
+    kernel.ports.register("lint-engine", {
+      runBatch: vi.fn(),
+      stopAll: vi.fn(),
+      enqueueAddedItems,
+      cancelAddedItems: vi.fn(),
+      drainAddedItems: vi.fn(),
+      isSavingPhase: () => false,
+    });
+
+    const bridge = new AutomaticIngestBridge(kernel);
+    bridge.start();
+    kernel.bus.emit("notifier:event", { event: "add", type: "item", ids: [77] });
+    await expect(bridge.flushPendingIngest()).resolves.toBeUndefined();
+    expect(bridge.flushPendingIngest()).toBeUndefined();
+    bridge.stop();
+  });
 });

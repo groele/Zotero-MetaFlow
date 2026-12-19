@@ -83,7 +83,7 @@ export function assessIntegrityRisk(input: {
   if (input.crossref) {
     const editorial = extractCrossrefEditorialRelations(input.crossref);
     if (editorial) {
-      for (const notice of [...editorial.incoming, ...editorial.outgoing]) {
+      for (const notice of editorial.incoming) {
         if (notice.doi)
           relatedDOIs.add(notice.doi);
         if (notice.kind === "retracted") {

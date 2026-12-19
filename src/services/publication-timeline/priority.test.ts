@@ -64,3 +64,28 @@ it("accepts legacy online evidence without an optional label", () => {
   Reflect.deleteProperty(accepted, "rawLabel");
   expect(mergeTimeline(undefined, { accepted }).accepted?.date).toBe("2024-05-12");
 });
+
+it("preserves needs-review status for unusually long cycles and unresolved review issues", () => {
+  const longLocal = parsePublicationTimelineText({ text: "Received 2020-01-01; Accepted 2026-01-01" });
+  expect(longLocal.status).toBe("needs-review");
+  expect(mergeTimeline(longLocal).status).toBe("needs-review");
+
+  const flagged = {
+    status: "needs-review" as const,
+    received: event("received", "2024-01-01"),
+    revisions: [],
+    accepted: event("accepted", "2024-02-01"),
+    issues: ["received: ambiguous-date (01/02/2024)"],
+    metrics: {
+      receivedToAcceptedDays: 31,
+      lastRevisionToAcceptedDays: null,
+      acceptedToOnlineDays: null,
+      acceptedToPublishedDays: null,
+      receivedToPublishedDays: null,
+      intervals: [],
+      hasDateInversion: false,
+      isUnusuallyLong: false,
+    },
+  };
+  expect(mergeTimeline(flagged).status).toBe("needs-review");
+});

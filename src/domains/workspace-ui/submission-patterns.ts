@@ -1,13 +1,16 @@
-import { summarize, type dashboardData } from "../../services/publication-timeline/dashboard-data";
+import type { dashboardData } from "../../services/publication-timeline/dashboard-data";
+import { summarize } from "../../services/publication-timeline/dashboard-data";
 import { add, t } from "../../services/publication-timeline/timeline-view";
 import { renderHistogram } from "./timeline-dashboard-charts";
 
 export type Rows = ReturnType<typeof dashboardData>["rows"];
 export function calendarParts(iso?: string) {
-  if (!iso || !/^\d{4}-\d\d-\d\d$/.test(iso)) return;
-  const d = new Date(iso+"T00:00:00Z");
-  if (!Number.isFinite(+d) || !d.toISOString().startsWith(iso)) return;
-  return { month:d.getUTCMonth(), day:(d.getUTCDay()+6)%7, year:d.getUTCFullYear() };
+  if (!iso || !/^\d{4}-\d\d-\d\d$/.test(iso))
+    return;
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (!Number.isFinite(+d) || !d.toISOString().startsWith(iso))
+    return;
+  return { month: d.getUTCMonth(), day: (d.getUTCDay() + 6) % 7, year: d.getUTCFullYear() };
 }
 
 export function boxes(parent: HTMLElement, groups: [string, Rows][], drill: (rows: Rows, label: string) => void) {

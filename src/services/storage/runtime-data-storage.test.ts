@@ -71,4 +71,14 @@ describe("operation cache persistence", () => {
     await storage.finishRuntimeStage(id, "metadata", { processed: 1, saved: 0, failed: 0, warnings: 0, records: [], changes: [], ...outcome } as any);
     expect((await storage.readRuntimeData()).runs[0].stages[0].status).toBe(expected);
   });
+
+  it("clears pending debounce timers on resetRuntimeDataSession", async () => {
+    const storage = await import("./runtime-data-storage");
+    const store = new storage.RuntimeDataStore(file);
+    await store.append(entry());
+    store.resetSession();
+    const write = vi.spyOn(IOUtils, "writeJSON");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(write).not.toHaveBeenCalled();
+  });
 });

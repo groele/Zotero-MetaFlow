@@ -3,6 +3,7 @@ import { getPref, setPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
 
 const HTML_NS = "http://www.w3.org/1999/xhtml";
+const savedResetTimers = new WeakMap<HTMLElement, { timerId: number; signal: AbortSignal; win: Window & typeof globalThis }>();
 
 export interface SubsystemTabBinding {
   tabId: string;
@@ -168,13 +169,29 @@ export function flashSavedFeedback(pane: Element) {
   statusPill.textContent = localizeText("settings-status-saved");
   statusPill.classList.add("is-saved");
 
-  const prevTimer = Number(statusPill.dataset.resetTimer || "0");
-  if (prevTimer && win?.clearTimeout)
-    win.clearTimeout(prevTimer);
-
   if (!win?.setTimeout)
     return;
   const signal = preferenceLifetime(pane);
+  let state = savedResetTimers.get(statusPill);
+  if (state?.signal === signal) {
+    if (state.timerId && state.win.clearTimeout)
+      state.win.clearTimeout(state.timerId);
+  }
+  else {
+    if (state?.timerId && state.win.clearTimeout)
+      state.win.clearTimeout(state.timerId);
+    state = { timerId: 0, signal, win };
+    savedResetTimers.set(statusPill, state);
+    signal.addEventListener("abort", () => {
+      const current = savedResetTimers.get(statusPill);
+      if (current?.signal === signal && current.timerId) {
+        current.win.clearTimeout?.(current.timerId);
+        current.timerId = 0;
+      }
+      if (current?.signal === signal)
+        savedResetTimers.delete(statusPill);
+    }, { once: true });
+  }
   const timerId = win.setTimeout(() => {
     if (signal.aborted || !statusPill.isConnected)
       return;
@@ -182,9 +199,10 @@ export function flashSavedFeedback(pane: Element) {
     statusPill.textContent = localizeText("settings-status-autosave");
     statusPill.classList.remove("is-saved");
     delete statusPill.dataset.resetTimer;
+    state.timerId = 0;
   }, 2400);
+  state.timerId = timerId;
   statusPill.dataset.resetTimer = String(timerId);
-  signal.addEventListener("abort", () => win.clearTimeout(timerId), { once: true });
 }
 
 export function setupSaveFeedback(pane: Element) {

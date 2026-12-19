@@ -39,7 +39,7 @@ export function renderHistogram(
   for (let i = 0; i < 3; i++)
     add(grid, "div", "hist-grid-line");
   const cols = add(wrap, "div", "hist-cols");
-  cols.style.gridTemplateColumns = "repeat(" + bins.length + ",minmax(0,1fr))";
+  cols.style.gridTemplateColumns = `repeat(${bins.length},minmax(0,1fr))`;
   for (const bin of bins) {
     const isPeak = bin.count > 0 && bin.count === peak;
     const col = add(cols, "div", isPeak ? "hist-col is-peak" : "hist-col");
@@ -125,31 +125,31 @@ export function renderTrendChart(
   onSelect: (year: string) => void,
 ) {
   const valid = trends.filter(g => /^\d{4}$/.test(g.name) && g.median !== null && g.n > 0)
-    .sort((a,b) => Number(a.name)-Number(b.name));
+    .sort((a, b) => Number(a.name) - Number(b.name));
   if (valid.length < 2)
     return;
   const first = Number(valid[0].name);
   const last = Number(valid[valid.length - 1].name);
   const count = last - first + 1;
-  const top = Math.max(1,...valid.map(g=>g.median!));
-  const step = Math.max(1, Math.ceil(top / 4 / (top>40 ? 10 : 1)) * (top>40 ? 10 : 1));
+  const top = Math.max(1, ...valid.map(g => g.median!));
+  const step = Math.max(1, Math.ceil(top / 4 / (top > 40 ? 10 : 1)) * (top > 40 ? 10 : 1));
   const scale = step * 4;
-  const scroll = add(parent,"div","year-scroll");
-  const plot = add(scroll,"div","year-plot");
-  plot.style.minWidth = (Math.min(120,count)*76+48)+"px";
-  const plane = add(plot,"div","year-plane");
-  for(let i=0;i<=4;i++){
-    const rule = add(plane,"div","year-rule");
-    rule.style.top = (i*25)+"%";
-    add(rule,"span","",String((4-i)*step));
+  const scroll = add(parent, "div", "year-scroll");
+  const plot = add(scroll, "div", "year-plot");
+  plot.style.minWidth = `${Math.min(120, count) * 76 + 48}px`;
+  const plane = add(plot, "div", "year-plane");
+  for (let i = 0; i <= 4; i++) {
+    const rule = add(plane, "div", "year-rule");
+    rule.style.top = `${i * 25}%`;
+    add(rule, "span", "", String((4 - i) * step));
   }
   // Percentage endpoints adapt to resizing. Labels and point markers remain in CSS pixels.
-  const svg = svgEl(doc, "svg", { width: "100%", height: "100%", viewBox: "0 0 1000 1000", preserveAspectRatio: "none", "aria-hidden": "true" });
+  const svg = svgEl(doc, "svg", { "width": "100%", "height": "100%", "viewBox": "0 0 1000 1000", "preserveAspectRatio": "none", "aria-hidden": "true" });
   const defs = svgEl(doc, "defs", {});
   const grad = svgEl(doc, "linearGradient", { id: "mf-trend-fill", x1: "0", y1: "0", x2: "0", y2: "1" });
   grad.append(
-    svgEl(doc, "stop", { offset: "0%", "stop-color": "var(--accent)", "stop-opacity": "0.18" }),
-    svgEl(doc, "stop", { offset: "100%", "stop-color": "var(--accent)", "stop-opacity": "0.01" }),
+    svgEl(doc, "stop", { "offset": "0%", "stop-color": "var(--accent)", "stop-opacity": "0.18" }),
+    svgEl(doc, "stop", { "offset": "100%", "stop-color": "var(--accent)", "stop-opacity": "0.01" }),
   );
   defs.append(grad);
   svg.append(defs);
@@ -192,7 +192,7 @@ export function renderTrendChart(
         y1,
         x2,
         y2,
-        stroke: "var(--accent)",
+        "stroke": "var(--accent)",
         "stroke-width": 2.4,
         "stroke-linecap": "round",
         "vector-effect": "non-scaling-stroke",
@@ -222,14 +222,14 @@ export function renderTrendChart(
     if (isActive(g.name))
       tick.classList.add("chosen");
   }
-  const missing=trends.filter(g=>!valid.includes(g));
-  if(missing.length){
-    const foot=add(parent,"div","year-missing");
-    add(foot,"span","",t("missingYears"));
-    for(const g of missing){
-      const b=add(foot,"button","",(g.name==="?"?t("unknown"):g.name)+" · "+g.n+"/"+g.total);
-      b.setAttribute("aria-pressed",String(isActive(g.name)));
-      b.onclick=()=>onSelect(g.name);
+  const missing = trends.filter(g => !valid.includes(g));
+  if (missing.length) {
+    const foot = add(parent, "div", "year-missing");
+    add(foot, "span", "", t("missingYears"));
+    for (const g of missing) {
+      const b = add(foot, "button", "", `${g.name === "?" ? t("unknown") : g.name} · ${g.n}/${g.total}`);
+      b.setAttribute("aria-pressed", String(isActive(g.name)));
+      b.onclick = () => onSelect(g.name);
     }
   }
 }
@@ -292,11 +292,18 @@ export function renderJournalCompare(
   const scaleMax = Math.max(1, ...valid.map(g => g.q3 ?? g.median ?? 0));
   const head = add(parent, "div", "cmp-head");
   const sortBtns = new Map<CmpSort, HTMLButtonElement>();
+  const list = add(parent, "div", "cmp-list");
+  let drawRows = () => {};
   const addSortCol = (key: CmpSort, labelKey: string, tipKey?: string) => {
     const b = add(head, "button", "cmp-sort", t(labelKey));
     b.type = "button";
-    if (tipKey) b.title = t(tipKey);
-    b.onclick = () => { asc = sortBy === key ? !asc : true; sortBy = key; drawRows(); };
+    if (tipKey)
+      b.title = t(tipKey);
+    b.onclick = () => {
+      asc = sortBy === key ? !asc : true;
+      sortBy = key;
+      drawRows();
+    };
     sortBtns.set(key, b);
   };
   addSortCol("name", "sort-name");
@@ -304,8 +311,7 @@ export function renderJournalCompare(
   addSortCol("median", "median");
   addSortCol("firstMedian", "compactFirst", "first");
   addSortCol("totalMedian", "compactTotal", "total");
-  const list = add(parent, "div", "cmp-list");
-  const drawRows = () => {
+  drawRows = () => {
     for (const [k, b] of sortBtns)
       b.dataset.direction = sortBy === k ? (asc ? " ↑" : " ↓") : "";
     const ordered = [...valid].sort((a, b) => {
@@ -316,9 +322,12 @@ export function renderJournalCompare(
       }
       const av = a[sortBy];
       const bv = b[sortBy];
-      if (av === null && bv === null) return 0;
-      if (av === null) return 1;
-      if (bv === null) return -1;
+      if (av === null && bv === null)
+        return 0;
+      if (av === null)
+        return 1;
+      if (bv === null)
+        return -1;
       return (asc ? av - bv : bv - av) || b.n - a.n;
     });
     list.replaceChildren();

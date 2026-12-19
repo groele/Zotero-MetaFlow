@@ -150,4 +150,40 @@ describe("actions-pane-drawer", () => {
     expect(undoBar.children[0].className).toBe("metaref-undo-pill");
     expect(undoBar.children[0].textContent).toContain("(1)");
   });
+
+  it("restores undo button state and calls onUndoEnd when undoLastBatch rejects", async () => {
+    const batchUndo = await import("../../services/lint/batch-undo");
+    const spy = vi.spyOn(batchUndo, "undoLastBatch").mockRejectedValueOnce(new Error("undo failed"));
+    const item = { id: 88 } as unknown as Zotero.Item;
+    vi.stubGlobal("Zotero", { debug: vi.fn() });
+    vi.stubGlobal("addon", {
+      runner: {
+        lastResult: {
+          changes: [{ itemID: 88, field: "title", before: "old", after: "New", saved: true }],
+        },
+      },
+    });
+    const doc = createFakeDom();
+    const onUndoDone = vi.fn(async () => {});
+    const onUndoEnd = vi.fn();
+    const onUndoStart = vi.fn(() => true);
+
+    const els = createActionsDrawerElements(doc, {
+      item,
+      defects: [],
+      disabled: false,
+      onFixAction: vi.fn(),
+      onToggleDrawer: vi.fn(async () => {}),
+      onUndoStart,
+      onUndoDone,
+      onUndoEnd,
+    });
+    const undoBtn = (els[0] as any).children[0];
+    undoBtn.click();
+    await vi.waitFor(() => expect(onUndoEnd).toHaveBeenCalledTimes(1));
+    expect(onUndoStart).toHaveBeenCalledTimes(1);
+    expect(onUndoDone).not.toHaveBeenCalled();
+    expect(undoBtn.disabled).toBe(false);
+    spy.mockRestore();
+  });
 });

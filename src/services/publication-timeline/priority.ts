@@ -54,6 +54,22 @@ export function mergeTimeline(local?: ParsedTimelineResult, online?: OnlineTimel
     online: chosen.find(e => e.kind === "online"),
     published: chosen.find(e => e.kind === "published"),
   };
-  const status = fields.received && fields.accepted ? "complete" : chosen.length ? "partial" : "unmatched";
-  return { ...fields, status, issues, metrics: computeTimelineMetrics(fields) };
+  const metrics = computeTimelineMetrics(fields);
+  const hasReviewIssue = metrics.hasDateInversion
+    || metrics.isUnusuallyLong
+    || issues.some(issue =>
+      !issue.startsWith("priority:")
+      && !issue.includes(": conflicting dates (")
+      && !issue.startsWith("inverted-order:"),
+    );
+  const status = hasReviewIssue
+    ? "needs-review"
+    : fields.received && fields.accepted
+      ? "complete"
+      : local?.status === "needs-review"
+        ? "needs-review"
+        : chosen.length
+          ? "partial"
+          : "unmatched";
+  return { ...fields, status, issues, metrics };
 }

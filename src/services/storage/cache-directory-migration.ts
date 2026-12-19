@@ -18,6 +18,7 @@ import {
   validateCustomCacheDirectory,
 } from "./cache-paths";
 import { flushRuntimeData, resetRuntimeDataSession } from "./runtime-data-storage";
+import { serviceCacheBytes } from "./service-cache-policy";
 import { flushServiceCache, resetServiceCacheSession } from "./service-cache-storage";
 
 const formats = [
@@ -27,6 +28,13 @@ const formats = [
   [CACHE_AUDIT_FILE, "events", 1, 1],
   [PUBLICATION_TIMELINE_FILE, "entries", 2, 32],
 ] as const;
+
+function formatMaxMiB(format: typeof formats[number]): number {
+  const [name, , , maxMiB] = format;
+  if (name === API_CACHE_FILE)
+    return Math.max(maxMiB, Math.ceil((serviceCacheBytes() * 2) / (1024 * 1024)));
+  return maxMiB;
+}
 
 export type CacheDirectoryFailure = "unsafe-path" | "destination-conflict" | "source-protected" | "flush-failed" | "io-error";
 
@@ -76,9 +84,9 @@ async function safeDirectory(path: string): Promise<string> {
 }
 
 async function fingerprint(path: string, format: typeof formats[number]) {
-  const [name, field, version, maxMiB] = format;
+  const [name, field, version] = format;
   const { size } = await IOUtils.stat(path);
-  if (size === undefined || size > maxMiB * 1024 * 1024)
+  if (size === undefined || size > formatMaxMiB(format) * 1024 * 1024)
     throw new CacheDirectoryError("source-protected");
   const data = await IOUtils.readJSON(path).catch(() => {
     throw new CacheDirectoryError("source-protected");
@@ -148,17 +156,20 @@ async function migrate(target: string) {
 
   await IOUtils.makeDirectory(destination, { createAncestors: true, ignoreExisting: true });
   await safeDirectory(destination);
-  const published: typeof copies = [];
+  const published: (typeof copies[number] & { backup?: string })[] = [];
   const staging = await IOUtils.createUniqueDirectory(destination, ".metaflow-migration", 0o700);
   try {
     for (const [index, copy] of copies.entries()) {
       const temp = PathUtils.join(staging, String(index));
+      const backup = copy.overwrite ? PathUtils.join(staging, `${index}.backup`) : undefined;
       try {
         await IOUtils.copy(copy.from, temp, { noOverwrite: true });
         if (await IOUtils.computeHexDigest(temp, "sha256") !== copy.digest)
           throw new CacheDirectoryError("io-error");
+        if (backup)
+          await IOUtils.copy(copy.to, backup, { noOverwrite: true });
         await IOUtils.move(temp, copy.to, { noOverwrite: !copy.overwrite });
-        published.push(copy);
+        published.push({ ...copy, backup });
       }
       finally {
         await IOUtils.remove(temp, { ignoreAbsent: true }).catch(() => {});
@@ -172,12 +183,20 @@ async function migrate(target: string) {
   }
   catch (error) {
     for (const copy of published) {
-      if (await IOUtils.computeHexDigest(copy.to, "sha256").catch(() => undefined) === copy.digest)
-        await IOUtils.remove(copy.to, { ignoreAbsent: true }).catch(() => {});
+      if (await IOUtils.computeHexDigest(copy.to, "sha256").catch(() => undefined) === copy.digest) {
+        if (copy.backup)
+          await IOUtils.move(copy.backup, copy.to, { noOverwrite: false }).catch(() => {});
+        else
+          await IOUtils.remove(copy.to, { ignoreAbsent: true }).catch(() => {});
+      }
     }
     throw error;
   }
   finally {
+    for (const copy of published) {
+      if (copy.backup)
+        await IOUtils.remove(copy.backup, { ignoreAbsent: true }).catch(() => {});
+    }
     await IOUtils.remove(staging, { ignoreAbsent: true }).catch(() => {});
   }
 

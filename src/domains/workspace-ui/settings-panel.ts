@@ -38,9 +38,9 @@ function setupConcurrency(pane: Element) {
   input.parentElement!.appendChild(status);
   input.setAttribute("aria-describedby", `${input.getAttribute("aria-describedby") || ""} ${status.id}`.trim());
   const validate = (event: Event) => {
-    event.stopImmediatePropagation();
     const value = validConcurrency(input.value);
     if (value === null) {
+      event.stopImmediatePropagation();
       input.setAttribute("aria-invalid", "true");
       doc.l10n!.setAttributes(status, "metaref-settings-concurrency-invalid");
     }

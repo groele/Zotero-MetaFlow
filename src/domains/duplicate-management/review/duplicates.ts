@@ -213,6 +213,7 @@ export async function applyDuplicateDecision(decision: DuplicateDecision, signal
       });
     }
     else {
+      const preservedLines: string[] = [];
       if (left.itemType !== right.itemType) {
         const types = [left.itemType, right.itemType].filter(type => [left, right].every(item => item.getCreators().every(creator => Zotero.CreatorTypes.isValidForItemType(creator.creatorTypeID, Number(Zotero.ItemTypes.getID(type))))));
         const loss = (type: typeof left.itemType) => [left, right].reduce((total, item) => total + Object.entries(item.toJSON()).filter(([field, value]) => typeof value === "string" && value && Zotero.ItemFields.getID(field) && !isFieldValidForItemType(field as any, type)).length, 0);
@@ -222,8 +223,11 @@ export async function applyDuplicateDecision(decision: DuplicateDecision, signal
         let preserved = String(master.getField("extra") || "");
         for (const item of [left, right]) {
           for (const [field, value] of Object.entries(item.toJSON())) {
-            if (typeof value === "string" && value && Zotero.ItemFields.getID(field) && !isFieldValidForItemType(field as any, target))
-              preserved += `\nMetaFlow preserved ${item.key} ${field}: ${JSON.stringify(value)}`;
+            if (typeof value === "string" && value && Zotero.ItemFields.getID(field) && !isFieldValidForItemType(field as any, target)) {
+              const line = `MetaFlow preserved ${item.key} ${field}: ${JSON.stringify(value)}`;
+              preservedLines.push(line);
+              preserved += `\n${line}`;
+            }
           }
           item.setType(Number(Zotero.ItemTypes.getID(target)));
         }
@@ -243,10 +247,19 @@ export async function applyDuplicateDecision(decision: DuplicateDecision, signal
         if (![...REVIEW_FIELDS, "extra"].includes(field as any) || ![left.id, right.id].includes(donorID))
           throw new Error(getString("review-blocked"));
         const donor = donorID === left.id ? pair.left.data : pair.right.data;
-        if (field === "creators")
+        if (field === "creators") {
           master.setCreators(donor.creators || []);
-        else if (isFieldValidForItemType(field as any, master.itemType))
+        }
+        else if (isFieldValidForItemType(field as any, master.itemType)) {
           master.setField(field, donor[field as keyof typeof donor] as string || "");
+        }
+      }
+      if (decision.donors.has("extra") && preservedLines.length > 0) {
+        const currentExtra = String(master.getField("extra") || "");
+        const existingLines = new Set(currentExtra.split(/\r?\n/));
+        const missing = preservedLines.filter(line => !existingLines.has(line));
+        if (missing.length > 0)
+          master.setField("extra", [currentExtra, ...missing].filter(Boolean).join("\n"));
       }
       // The native merge opens its own transaction; wrapping it queues a transaction against itself.
       await Zotero.Items.merge(master, [other]);

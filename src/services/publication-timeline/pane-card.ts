@@ -32,10 +32,12 @@ export function renderReadOnlyTimelineCard(doc: Document, item: Zotero.Item): HT
   const btn = add(content, "button", "mf-small", getString("timeline-pane-btn-extract" as any));
   btn.type = "button";
   btn.disabled = disabled;
+  let info: HTMLDivElement | null = null;
   btn.addEventListener("click", async () => {
     const host = resolveAddonHost();
     btn.disabled = true;
-    const info = add(content, "div", "mf-note", t("running"));
+    info ??= add(content, "div", "mf-note");
+    info.textContent = t("running");
     try {
       const result = await host?.hooks?.onLintInBatch?.("tool-extract-publication-timeline", [item]);
       info.textContent = result?.records?.map((r: { message: string }) => r.message).join(" ") || t("failed");

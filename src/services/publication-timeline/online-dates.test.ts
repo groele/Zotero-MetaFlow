@@ -6,6 +6,7 @@ vi.mock("../network/http", () => ({
     message: {
       "accepted": { "date-parts": [[2024, 2, 29]] },
       "published-online": { "date-parts": [[2024, 2, 31]] },
+      "published-print": { "date-parts": [[1899, 12, 31]] },
       "published": { "date-parts": [[2024]] },
       "assertion": [{ name: "custom", label: "Received", value: "2023-12-03" }],
     },
