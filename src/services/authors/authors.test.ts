@@ -1,7 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { auditItemAuthors, summarizeAuthorAudit } from "./author-audit";
-import { buildAuthorLookupURL, formatAuthorQuery } from "./author-lookup";
-import { extractFirstLastAuthors, formatCompactAuthorLabel, resolvePrimaryCreatorTypes } from "./primary-creators";
+import { auditItemAuthors, isInitialsOnly, summarizeAuthorAudit } from "./author-audit";
+import { buildAuthorLookupURL, formatAuthorQuery, normalizeValidOrcid } from "./author-lookup";
+import { extractFirstLastAuthors, formatCompactAuthorLabel, isCJKName, resolvePrimaryCreatorTypes } from "./primary-creators";
+
+describe("author module hardening", () => {
+  it("detects Japanese and Korean names as CJK", () => {
+    expect(isCJKName("やまだ たろう")).toBe(true);
+    expect(isCJKName("김민수")).toBe(true);
+    expect(isCJKName("Kim Minsu")).toBe(false);
+    expect(formatCompactAuthorLabel({ firstName: "민수", lastName: "김" })).toBe("김민수");
+  });
+
+  it("recognizes initials-only given names in common forms", () => {
+    for (const v of ["W.", "W", "J.-P.", "W.Z.", "J. P.", "JP"])
+      expect(isInitialsOnly(v)).toBe(true);
+    for (const v of ["Wei", "Jean-Pierre", "三", "", "ABC"])
+      expect(isInitialsOnly(v)).toBe(false);
+  });
+
+  it("does not report patents or films as missing authors", () => {
+    expect(auditItemAuthors("P", [{ firstName: "Alice", lastName: "Smith", creatorType: "inventor" }], "patent")).toEqual([]);
+    expect(auditItemAuthors("F", [{ firstName: "Ang", lastName: "Lee", creatorType: "director" }])).toEqual([]);
+    expect(auditItemAuthors("E", [{ name: "Human Genome Sequencing Center" }])).toEqual([]);
+  });
+
+  it("validates ORCID check digits and accepts URL form", () => {
+    expect(normalizeValidOrcid("https://orcid.org/0000-0002-1825-0097")).toBe("0000-0002-1825-0097");
+    expect(normalizeValidOrcid("0000000218250097")).toBe("0000-0002-1825-0097");
+    expect(normalizeValidOrcid("0000-0002-1694-233x")).toBe("0000-0002-1694-233X");
+    expect(normalizeValidOrcid("0000-0002-1825-0098")).toBeNull();
+    expect(buildAuthorLookupURL("orcid", "Wei Zhang", "0000-0002-1825-0098")).toContain("orcid-search");
+  });
+});
 
 describe("primary-creators", () => {
   it("maps creator types by Zotero item type including optional thesis advisor", () => {

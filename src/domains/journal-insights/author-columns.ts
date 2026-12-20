@@ -11,11 +11,10 @@ import { logger } from "../../utils/logger";
 const authorColumnIDs = new Map<string, string>();
 let stopAuthorPrefObserver: (() => void) | undefined;
 let authorCache = new WeakMap<Zotero.Item, {
-  version: number;
+  signature: string;
   mode: AuthorColumnFormat;
   includeAdvisor: boolean;
   type: string;
-  count: number;
   result: FirstLastAuthors;
 }>();
 
@@ -28,20 +27,27 @@ function readIncludeAdvisor(): boolean {
   return getPref("authors.columns.includeThesisAdvisor" as any, false) === true;
 }
 
+function creatorSignature(creators: unknown): string {
+  if (!Array.isArray(creators))
+    return "";
+  return creators.map((c: any) => `${c?.creatorType ?? ""}\u0001${c?.firstName ?? ""}\u0001${c?.lastName ?? ""}\u0001${c?.name ?? ""}`).join("\u0002");
+}
+
 function cachedFirstLast(item: Zotero.Item): FirstLastAuthors {
   if (!addon?.data?.alive || !isSubsystemEnabled("authors") || !item?.isRegularItem?.() || item.deleted)
     return { firstAuthor: "", lastAuthor: "", total: 0 };
   const mode = readColumnFormat();
   const includeAdvisor = readIncludeAdvisor();
   const type = String(item.itemType || "");
-  const version = typeof (item as any).version === "number" && (item as any).version > 0 ? (item as any).version : 0;
   const creators = item.getCreators?.() || [];
-  const count = Array.isArray(creators) ? creators.length : 0;
+  // item.version only changes on sync, so local name edits must be detected
+  // from the creator content itself to avoid stale column values.
+  const signature = creatorSignature(creators);
   const cached = authorCache.get(item);
-  if (cached && cached.mode === mode && cached.includeAdvisor === includeAdvisor && cached.type === type && cached.count === count && (version > 0 ? cached.version === version : true))
+  if (cached && cached.mode === mode && cached.includeAdvisor === includeAdvisor && cached.type === type && cached.signature === signature)
     return cached.result;
   const result = extractFirstLastAuthors(creators, type, mode, { includeThesisAdvisor: includeAdvisor });
-  authorCache.set(item, { version, mode, includeAdvisor, type, count, result });
+  authorCache.set(item, { signature, mode, includeAdvisor, type, result });
   return result;
 }
 

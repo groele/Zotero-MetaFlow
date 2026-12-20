@@ -1,6 +1,6 @@
 import type { RawCreatorLike } from "./primary-creators";
 import { normalizeAuthorName } from "../metadata/research-metadata";
-import { isCJKName } from "./primary-creators";
+import { filterPrimaryCreators, isCJKName } from "./primary-creators";
 
 export type AuthorAuditIssueKind = "missing" | "initials-only" | "duplicate-in-item" | "single-field-person";
 
@@ -20,13 +20,27 @@ export interface AuthorAuditSummary {
   findings: AuthorAuditFinding[];
 }
 
-const INITIAL_FIRST_RE = /^[A-Z]\.?(?:\s+[A-Z]\.?)*$/;
+const ORG_NAME_RE = /\b(?:University|Universit[éy]|Institute|Institut|Lab|Laboratory|Consortium|Group|Committee|Organi[sz]ation|Ltd|Inc|LLC|GmbH|Corp|Corporation|Company|Center|Centre|Association|Society|Team|Project|Collaboration|Foundation|Agency|Department|Ministry|Council|Network|Hospital|College|School|Academy|Office|Bureau|Board|Initiative|Alliance|Working)\b/i;
+
+/** Matches given names that contain only initials, e.g. "W.", "J.-P.", "W.Z.", "JP". */
+export function isInitialsOnly(first: string): boolean {
+  const trimmed = String(first || "").trim();
+  if (!trimmed || isCJKName(trimmed))
+    return false;
+  const compact = trimmed.replace(/[.\s\-\u2010\u2011]/g, "");
+  if (!/^[A-Z]{1,3}$/.test(compact))
+    return false;
+  return compact.length === 1 || compact.length < trimmed.length || compact.length <= 2;
+}
 
 export function auditItemAuthors(
   itemKey: string,
   creators: readonly RawCreatorLike[] | null | undefined,
+  itemType?: string,
 ): AuthorAuditFinding[] {
-  const authors = (Array.isArray(creators) ? creators : []).filter(c => c && (!c.creatorType || c.creatorType === "author"));
+  // Use the same primary-creator scoping as the author columns so patents,
+  // films, and other non-"author" item types are not reported as missing.
+  const authors = filterPrimaryCreators(creators, itemType);
   if (!authors.length)
     return [{ itemKey, kind: "missing", detail: "" }];
 
@@ -39,10 +53,10 @@ export function auditItemAuthors(
     const single = String(author.name || "").trim();
 
     if (single && !first && !last) {
-      if (/\s/.test(single) && !isCJKName(single) && !/\b(?:University|Institute|Lab|Consortium|Group|Committee|Organization|Ltd|Inc)\b/i.test(single))
+      if (/\s/.test(single) && !isCJKName(single) && !ORG_NAME_RE.test(single))
         findings.push({ itemKey, kind: "single-field-person", detail: single });
     }
-    else if (first && !isCJKName(first) && INITIAL_FIRST_RE.test(first)) {
+    else if (isInitialsOnly(first)) {
       findings.push({ itemKey, kind: "initials-only", detail: `${first} ${last}`.trim() });
     }
 
@@ -59,13 +73,13 @@ export function auditItemAuthors(
 }
 
 export function summarizeAuthorAudit(
-  items: ReadonlyArray<{ itemKey: string; creators: readonly RawCreatorLike[] | null | undefined }>,
+  items: ReadonlyArray<{ itemKey: string; itemType?: string; creators: readonly RawCreatorLike[] | null | undefined }>,
 ): AuthorAuditSummary {
   const findings: AuthorAuditFinding[] = [];
   let healthyItems = 0;
 
   for (const item of items) {
-    const itemFindings = auditItemAuthors(item.itemKey, item.creators);
+    const itemFindings = auditItemAuthors(item.itemKey, item.creators, item.itemType);
     if (!itemFindings.length)
       healthyItems++;
     else

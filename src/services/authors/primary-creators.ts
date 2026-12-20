@@ -18,7 +18,8 @@ export interface FirstLastAuthors {
   total: number;
 }
 
-const CJK_RE = /[\u4E00-\u9FFF\u3400-\u4DBF]/;
+// CJK unified ideographs (incl. Ext-A and compatibility), Japanese kana, and Korean Hangul.
+const CJK_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/;
 
 const PRIMARY_CREATOR_TYPES: Record<string, readonly string[]> = {
   patent: ["inventor"],

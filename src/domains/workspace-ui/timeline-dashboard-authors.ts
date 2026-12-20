@@ -136,7 +136,7 @@ export function renderAuthorsSection(body: HTMLElement, libraryID: number, rows:
   const drillAuthor = (a: AuthorStatRow) => drillKeys(a.itemKeys, a.displayName);
 
   if (getPref("authors.stats.showAuditBanner" as any, true) !== false) {
-    const audit = summarizeAuthorAudit(inputs);
+    const audit = summarizeAuthorAudit(inputs.map(input => ({ ...input, itemType: String((Zotero.Items.getByLibraryAndKey?.(libraryID, input.itemKey) || undefined)?.itemType || "") || undefined })));
     const issueDefs: Array<[string, number, string]> = [
       ["missing", audit.missingCount, "authorAuditMissing"],
       ["initials-only", audit.initialsOnlyCount, "authorAuditInitials"],

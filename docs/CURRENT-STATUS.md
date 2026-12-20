@@ -2,7 +2,7 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated 2026-12-20 · Local candidate **19.1.0**
+Updated 2026-12-20 · Local candidate **19.1.1**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 

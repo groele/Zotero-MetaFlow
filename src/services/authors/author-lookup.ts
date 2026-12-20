@@ -16,14 +16,33 @@ export function formatAuthorQuery(name: string): string {
   return isCJKName(cleaned) ? cleaned.replace(/\s+/g, "") : cleaned;
 }
 
+/**
+ * Normalizes an ORCID iD (bare or URL form) and validates its ISO 7064 MOD 11-2
+ * check digit. Returns null when the value is not a valid ORCID iD.
+ */
+export function normalizeValidOrcid(raw?: string | null): string | null {
+  const match = String(raw || "").trim().match(/(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dX])\s*$/i);
+  if (!match)
+    return null;
+  const digits = match.slice(1).join("").toUpperCase();
+  let total = 0;
+  for (const ch of digits.slice(0, 15))
+    total = (total + Number(ch)) * 2;
+  const result = (12 - (total % 11)) % 11;
+  const check = result === 10 ? "X" : String(result);
+  if (check !== digits[15])
+    return null;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 8)}-${digits.slice(8, 12)}-${digits.slice(12)}`;
+}
+
 export function buildAuthorLookupURL(
   provider: AuthorLookupProvider,
   name: string,
   orcid?: string,
 ): string | null {
-  const cleanOrcid = String(orcid || "").trim();
-  if (provider === "orcid" && /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/i.test(cleanOrcid))
-    return `https://orcid.org/${encodeURIComponent(cleanOrcid.toUpperCase())}`;
+  const cleanOrcid = provider === "orcid" ? normalizeValidOrcid(orcid) : null;
+  if (cleanOrcid)
+    return `https://orcid.org/${cleanOrcid}`;
 
   const query = formatAuthorQuery(name);
   if (!query)
