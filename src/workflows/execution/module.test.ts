@@ -47,6 +47,53 @@ describe("lintEngineDomainModule processAddedItems", () => {
     vi.clearAllMocks();
   });
 
+  it("blocks disabled import stages, then resumes enabled ones without losing child preferences", async () => {
+    const settings: Record<string, unknown> = {
+      "lint.onAdded": true,
+      "metadata.autoUpdateOnAdded": true,
+      "workflow.formatOnAdded": true,
+      "subsystem.enrichment": false,
+      "subsystem.normalization": false,
+      "subsystem.duplicates": false,
+      "subsystem.journals": false,
+    };
+    const kernel = new PluginKernel({
+      prefAdapter: {
+        get: key => settings[key.replace("extensions.zotero.metaflow.", "")],
+        set: vi.fn(),
+        clear: vi.fn(),
+        registerObserver: () => Symbol("obs"),
+        unregisterObserver: vi.fn(),
+      },
+    });
+    const runReview = vi.fn();
+    const processImportedDuplicates = vi.fn();
+    kernel.ports.register("review-duplicates", {
+      runReview,
+      processImportedDuplicates,
+      invalidateStats: vi.fn(),
+      refreshStats: vi.fn(),
+      setupSettingsPane: vi.fn(),
+    });
+    const item = { id: 10, itemType: "journalArticle", isRegularItem: () => true, isEditable: () => true, getField: () => "Paper" };
+    vi.stubGlobal("addon", { data: { alive: true }, runner: {}, kernel });
+    vi.stubGlobal("Zotero", { Items: { get: () => [item, { ...item, id: 11, inTrash: true }] } });
+    const mod = new LintEngineDomainModule(kernel, new ServiceContainer(kernel));
+    mod.start();
+    await (mod as any).processAddedItems([10, 11]);
+    expect(runReview).not.toHaveBeenCalled();
+    expect(mockDispatchLintInBatch).not.toHaveBeenCalled();
+    expect(processImportedDuplicates).not.toHaveBeenCalled();
+    expect(mockGetJournalInsights).not.toHaveBeenCalled();
+    settings["subsystem.enrichment"] = true;
+    settings["subsystem.duplicates"] = true;
+    await (mod as any).processAddedItems([10, 11]);
+    expect(runReview).toHaveBeenCalledWith("tool-review-metadata", [item], false, expect.objectContaining({ automatic: true }));
+    expect(processImportedDuplicates).toHaveBeenCalledWith([item]);
+    expect(mockDispatchLintInBatch).not.toHaveBeenCalled();
+    await mod.stop();
+  });
+
   it("prewarms local journal insights when autoUpdateOnAdded is off and combines stage results into lastResult", async () => {
     const prefs: Record<string, unknown> = {
       "extensions.zotero.metaflow.lint.onAdded": true,

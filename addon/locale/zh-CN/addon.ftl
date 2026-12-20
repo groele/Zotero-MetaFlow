@@ -104,6 +104,7 @@ report-undo-done = 完整恢复 { $restored } 条，部分恢复 { $partial } �
 report-revert-field = 撤销此字段
 report-revert-field-done = 已撤销
 report-revert-field-failed = 条目已变动，无法撤销
+report-undo-retry = 撤销未完成，点击重试
 report-diff-before = 原值
 report-diff-after = 新值
 report-diff-status-saved = 已保存

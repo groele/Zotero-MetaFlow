@@ -53,6 +53,10 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     setTestPref("workflow.actionsPane.chip.hygiene", true);
     setTestPref("subsystem.enrichment", true);
     setTestPref("subsystem.timeline", true);
+    setTestPref("timeline.showInPane", true);
+    setTestPref("timeline.showStats", true);
+    setTestPref("subsystem.journals", true);
+    setTestPref("insights.showPane", true);
     setTestPref("subsystem.duplicates", true);
     setTestPref("duplicates.hygiene.classifyRoles.mainLabel", "Main");
     setTestPref("duplicates.hygiene.classifyRoles", true);
@@ -160,15 +164,39 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     assert.isDefined(timelineEntry, "timeline record persisted");
     assert.include(getStatusText(), "2024-01-10");
     assert.include(getStatusText(), "2024-03-20");
-    const journal = win.document.querySelector<HTMLElement>(`[data-card-item-id='${item.id}']`);
-    const history = journal?.querySelector<HTMLDetailsElement>("details[data-metaflow-timeline-card=true]");
-    assert.isOk(history, "current journal timeline mounted even after template reuse");
-    assert.isFalse(history!.open);
-    history!.querySelector("summary")!.click();
+    const history = body.querySelector<HTMLDetailsElement>("details[data-report-id='tool-extract-publication-timeline']");
+    assert.isOk(history, "the active item's timeline is available in the actions pane");
     assert.isTrue(history!.open);
     assert.include(history!.querySelector(".mf-events")!.textContent || "", "2024-03-20");
     history!.querySelector("summary")!.click();
     assert.isFalse(history!.open);
+    history!.querySelector("summary")!.click();
+    assert.isTrue(history!.open);
+    const journal = () => win.document.querySelector<HTMLElement>(`[data-card-item-id='${item.id}']`);
+    const median = () => journal()?.querySelector("[data-journal-cycle-median]");
+    const waitForMedian = async (visible: boolean) => {
+      for (let i = 0; i < 100; i++) {
+        if (journal() && Boolean(median()) === visible)
+          return;
+        await Zotero.Promise.delay(50);
+      }
+      assert.fail(`Expected current journal cycle visibility ${visible}, got ${journal()?.textContent}`);
+    };
+    await waitForMedian(true);
+    assert.isNull(journal()!.querySelector("[data-metaflow-timeline-card]"), "the journal pane does not duplicate the timeline");
+    assert.equal(median()!.getAttribute("role"), "button");
+    setTestPref("timeline.showInPane", false);
+    await waitForMedian(false);
+    setTestPref("timeline.showInPane", true);
+    await waitForMedian(true);
+    for (const enabled of [false, true]) {
+      setTestPref("timeline.showStats", enabled);
+      for (let i = 0; i < 100 && (!median() || median()!.hasAttribute("role") !== enabled); i++)
+        await Zotero.Promise.delay(50);
+      assert.equal(median()!.getAttribute("role"), enabled ? "button" : null);
+      assert.equal(median()!.hasAttribute("tabindex"), enabled);
+    }
+    assert.isDefined(plugin.api.timeline.getEntry(item.libraryID, item.key));
 
     // 3. Click Supplementary Material chip (using addon HTTP transport hook for deterministic offline E2E)
     const siPdfBytes = makeMinimalPdfWithText("Supplementary Information Figure S1");

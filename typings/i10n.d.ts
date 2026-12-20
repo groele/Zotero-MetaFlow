@@ -1036,6 +1036,7 @@ export type FluentMessageId =
   | 'report-stat-warnings'
   | 'report-undo-batch'
   | 'report-undo-done'
+  | 'report-undo-retry'
   | 'reproducibility-status-failed-to-replicate'
   | 'reproducibility-status-mixed'
   | 'reproducibility-status-original-study'

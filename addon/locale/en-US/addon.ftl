@@ -104,6 +104,7 @@ report-undo-done = Restored { $restored } items fully and { $partial } partially
 report-revert-field = Revert Field
 report-revert-field-done = Reverted
 report-revert-field-failed = Changed externally, cannot revert
+report-undo-retry = Undo incomplete. Click to retry.
 report-diff-before = Before
 report-diff-after = After
 report-diff-status-saved = Saved

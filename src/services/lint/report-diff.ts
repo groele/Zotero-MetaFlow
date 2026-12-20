@@ -24,12 +24,15 @@ export function localizeFieldLabel(field: string): string {
   return field;
 }
 
-export function createVisualDiffDetails(change: FieldChange, onReverted?: () => void, batch?: BatchResult): TagElementProps {
+export function createVisualDiffDetails(change: FieldChange, onReverted?: () => void, batch?: BatchResult, history = batch?.changes ?? []): TagElementProps {
   const fieldLabel = localizeFieldLabel(change.field);
   const statusLabel = getString(change.status ? `report-diff-status-${change.status}` : change.saved ? "report-diff-status-saved" : "report-diff-status-dry");
   const summaryText = `${fieldLabel}${change.source ? ` · ${change.source}` : ""} · ${statusLabel}`;
 
-  const revertBtn: TagElementProps[] = batch && change.saved && change.status !== "reverted" && !batch.changes.some(c => c.itemID === change.itemID && c.field === "itemType" && c.saved) && change.field !== "relations" && change.itemID > 0
+  const revertBtn: TagElementProps[] = batch && change.saved && change.status !== "reverted"
+    && change.field !== "relations" && change.itemID > 0
+    && history.findLast(c => c.itemID === change.itemID && c.field === change.field && c.saved) === change
+    && !history.some(c => c.itemID === change.itemID && c.field === "itemType" && c.saved)
     ? [{
       tag: "button",
       properties: {
@@ -41,14 +44,17 @@ export function createVisualDiffDetails(change: FieldChange, onReverted?: () => 
           if (!btn || btn.disabled)
             return;
           btn.disabled = true;
-          const ok = await revertSingleFieldChange(change.itemID, change.field, batch);
+          const ok = await revertSingleFieldChange(change.itemID, change.field, batch).catch((error) => {
+            createLogger("report-diff").error("Failed to revert field", error);
+            return undefined;
+          });
           if (ok) {
             btn.textContent = getString("report-revert-field-done");
             onReverted?.();
           }
           else {
             btn.disabled = false;
-            btn.textContent = getString("report-revert-field-failed");
+            btn.textContent = getString(ok === undefined ? "report-undo-retry" : "report-revert-field-failed");
           }
         },
       },
@@ -213,7 +219,15 @@ export function createReportActionButtons(infos: ReportInfo[], changes: FieldCha
           if (!btn || btn.disabled)
             return;
           btn.disabled = true;
-          const res = await undoLastBatch(batch);
+          const res = await undoLastBatch(batch).catch((error) => {
+            createLogger("report-diff").error("Failed to undo batch", error);
+            return undefined;
+          });
+          if (!res) {
+            btn.disabled = false;
+            btn.textContent = getString("report-undo-retry");
+            return;
+          }
           refresh?.();
           btn.textContent = getString("report-undo-done", { args: res });
         },

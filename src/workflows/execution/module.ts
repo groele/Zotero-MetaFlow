@@ -10,6 +10,7 @@ import { undoLastBatch } from "../../services/lint/batch-undo";
 import { clearSemanticScholarCache } from "../../services/metadata/tool-update-metadata/services/semantic-scholar-service";
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
+import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { logger } from "../../utils/logger";
 import { AutomaticItems } from "../automatic/automatic-items";
@@ -170,9 +171,7 @@ export class LintEngineDomainModule implements DomainModule {
       return;
 
     const items = Zotero.Items.get(ids).filter((item): item is Zotero.Item => {
-      if (!item || !item.isRegularItem() || item.deleted || item.isFeedItem)
-        return false;
-      if (typeof item.isEditable === "function" && !item.isEditable())
+      if (!item || !item.isRegularItem() || item.isFeedItem || !isWritableItem(item))
         return false;
       if (!item.getField("title"))
         return false;
@@ -199,7 +198,7 @@ export class LintEngineDomainModule implements DomainModule {
       const canContinue = () => (this.active || Boolean(this.portDisposer)) && isAddonAlive() && Boolean(getPref("lint.onAdded"));
       await runAutomaticWorkflow(workflow, {
         metadata: () => captureStage(async () => (
-          getPref("metadata.autoUpdateOnAdded")
+          isSubsystemEnabled("enrichment") && getPref("metadata.autoUpdateOnAdded")
             ? await reviewPort?.runReview("tool-review-metadata", items, false, {
               automatic: true,
               scanPDF: false,
@@ -209,11 +208,11 @@ export class LintEngineDomainModule implements DomainModule {
             }) as BatchResult | undefined
             : undefined
         )),
-        format: () => captureStage(async () => getPref("workflow.formatOnAdded", true) === false ? undefined : await dispatchLintInBatch("standard", items, { automatic: true }) as BatchResult | undefined),
+        format: () => captureStage(async () => !isSubsystemEnabled("normalization") || getPref("workflow.formatOnAdded", true) === false ? undefined : await dispatchLintInBatch("standard", items, { automatic: true }) as BatchResult | undefined),
         journal: () => captureStage(async () => {
-          if (!hasEnabledJournalMetrics())
+          if (!isSubsystemEnabled("journals") || !hasEnabledJournalMetrics())
             return;
-          const journalItems = items.filter(item => ["journalArticle", "conferencePaper"].includes(item.itemType));
+          const journalItems = items.filter(item => isWritableItem(item) && ["journalArticle", "conferencePaper"].includes(item.itemType));
           if (!journalItems.length)
             return;
           const journalIDs = journalItems.map(item => item.id);
@@ -229,12 +228,13 @@ export class LintEngineDomainModule implements DomainModule {
                 .map(item => [JSON.stringify(["publicationTitle", "ISSN", "journalAbbreviation"].map(field => item.getField(field as any))), item]),
             ).values()];
             for (const item of unique) {
-              if (!canContinue())
+              if (!canContinue() || !isSubsystemEnabled("journals"))
                 break;
               await getJournalInsights(item, { queryAPI: false });
               processedIDs.add(item.id);
             }
-            if (isAddonAlive()) {
+            const cancelled = !canContinue() || !isSubsystemEnabled("journals");
+            if (!cancelled) {
               for (const item of journalItems)
                 processedIDs.add(item.id);
               await redrawItemValues(journalIDs);
@@ -257,7 +257,7 @@ export class LintEngineDomainModule implements DomainModule {
               passed: processed,
               failed: 0,
               saved: 0,
-              cancelled: false,
+              cancelled,
               skipped: journalItems.length - processed,
               preparationFailed: 0,
               records: [],
@@ -297,9 +297,13 @@ export class LintEngineDomainModule implements DomainModule {
         && getPref("lint.onAdded")
         && !workflow.stages.some(stage => stage.status === "cancelled")
       ) {
-        if (isSubsystemEnabled("timeline") && getPref("timeline.autoExtractOnAdded" as any, false) === true)
-          await dispatchLintInBatch("tool-extract-publication-timeline", items, { automatic: true });
-        await reviewPort?.processImportedDuplicates(items);
+        if (isSubsystemEnabled("timeline") && getPref("timeline.autoExtractOnAdded" as any, false) === true) {
+          const timeline = await dispatchLintInBatch("tool-extract-publication-timeline", items, { automatic: true });
+          if (timeline?.cancelled)
+            return;
+        }
+        if (canContinue() && isSubsystemEnabled("duplicates"))
+          await reviewPort?.processImportedDuplicates(items.filter(isWritableItem));
       }
     }
     logger.debug("automatic batch completed for", ids);

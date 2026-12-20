@@ -117,7 +117,7 @@ describe("architecture deep-audit regression guards", () => {
       debug: vi.fn(),
       Prefs: {
         get: (k: string) => {
-          if (k.endsWith("lint.onAdded") || k.endsWith("workflow.formatOnAdded"))
+          if (k.endsWith("lint.onAdded") || k.endsWith("workflow.formatOnAdded") || k.endsWith("subsystem.normalization"))
             return true;
           if (k.endsWith("lint.delayOnAdded"))
             return 500;

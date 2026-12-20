@@ -8,7 +8,7 @@ import { showCoreCompletionToast, updateBatchFeedback, updateCoreStageProgress }
 import { ToolUpdateEasyScholar } from "../../services/metadata/easyscholar-rule";
 import { runMetadataReview } from "../../services/metadata/review-rules";
 import { getPref } from "../../services/preferences/prefs";
-import { isSubsystemEnabled } from "../../services/preferences/subsystems";
+import { isSubsystemEnabled, subsystemAllowsRule } from "../../services/preferences/subsystems";
 import { beginRuntimeOperation, beginRuntimeStage, finishRuntimeStage, recordRuntimeResult } from "../../services/storage/runtime-data-storage";
 import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { redrawItemValues } from "../../utils/item-value-refresh";
@@ -90,7 +90,7 @@ export async function stopCoreWorkflows() {
 }
 
 export function runCoreWorkflow(command: CoreCommand, items: Zotero.Item[]) {
-  if (getPref(command === "check" ? "subsystem.normalization" : "subsystem.enrichment", true) === false)
+  if (!isSubsystemEnabled(command === "check" ? "normalization" : "enrichment"))
     return Promise.resolve(undefined);
   const selected = [...new Map(items.filter(item => item?.id && item.isRegularItem() && isWritableItem(item)).map(item => [item.id, item])).values()];
   const key = `${command}:${selected.map(item => item.id).sort((a, b) => a - b).join(",")}`;
@@ -99,21 +99,22 @@ export function runCoreWorkflow(command: CoreCommand, items: Zotero.Item[]) {
 
 async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
   items = items.filter(item => isWritableItem(item));
-  if (!items.length || !addon.data.alive)
+  const enabled = () => isSubsystemEnabled(command === "check" ? "normalization" : "enrichment");
+  if (!items.length || !addon.data.alive || !enabled())
     return;
   const pref = (key: string, fallback: boolean) => getPref(key as any, fallback) === true;
   const options = {
     checkMetadata: false,
     checkAuthors: false,
     checkJournal: false,
-    checkDuplicates: pref("workflow.reviewDuplicatesOnCheck", false),
+    checkDuplicates: pref("workflow.reviewDuplicatesOnCheck", false) && isSubsystemEnabled("duplicates"),
     checkTimeline: pref("workflow.extractTimelineOnCheck", false) && isSubsystemEnabled("timeline"),
     checkAttachments: pref("workflow.auditAttachmentsOnCheck", false) && isSubsystemEnabled("duplicates"),
     updateMetadata: pref("workflow.updateBibliographic", true),
     updateEnrichment: hasEnabledOnlineEnrichmentExtras(),
-    updateFormat: pref("workflow.formatAfterUpdate", true),
-    updateJournal: pref("metadata.updateJournalInfo", true),
-    updateDuplicates: pref("workflow.reviewDuplicatesOnUpdate", false),
+    updateFormat: pref("workflow.formatAfterUpdate", true) && isSubsystemEnabled("normalization"),
+    updateJournal: pref("metadata.updateJournalInfo", true) && isSubsystemEnabled("journals"),
+    updateDuplicates: pref("workflow.reviewDuplicatesOnUpdate", false) && isSubsystemEnabled("duplicates"),
   };
   const stages: { stage: CoreStage; result: BatchResult }[] = [];
   const plan = coreWorkflowPlan(command, options);
@@ -136,10 +137,15 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
   };
   const updateVersions = command === "update" && pref("workflow.updateVersions", true);
   const skipDuplicates = command === "update" || options.checkDuplicates;
-  const localRules = Rules.getEnabledStandard().filter(rule => !REMOTE_STANDARD_RULES.has(rule.id) && !(skipDuplicates && rule.id === "no-item-duplication"));
-  if (pref("rule.require-doi", true))
-    localRules.push(localDOICheck());
   const run = async (stage: CoreStage) => {
+    if (!addon.data.alive || state.cancelled || !enabled()) {
+      state.cancel();
+      return;
+    }
+    if ((stage === "duplicates" || stage === "attachments") && !isSubsystemEnabled("duplicates"))
+      return;
+    if (stage === "timeline" && !isSubsystemEnabled("timeline"))
+      return;
     const current = items.filter(item => isWritableItem(item));
     if (!current.length)
       return;
@@ -163,7 +169,11 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
         return addon.runner.add({ items: current, rules: enrichmentRules, silent: true, history: false, signal: controller.signal, onProgress });
       return;
     }
-    if (stage === "format") {
+    if (stage === "format" && isSubsystemEnabled("normalization")) {
+      const localRules = Rules.getEnabledStandard().filter(rule => !REMOTE_STANDARD_RULES.has(rule.id)
+        && subsystemAllowsRule(rule.id) && !(skipDuplicates && rule.id === "no-item-duplication"));
+      if (pref("rule.require-doi", true))
+        localRules.push(localDOICheck());
       if (localRules.length)
         return addon.runner.add({ items: current, rules: localRules, silent: true, history: false, signal: controller.signal, onProgress });
     }

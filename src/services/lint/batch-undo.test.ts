@@ -1,9 +1,74 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canUndoLastBatch, undoLastBatch } from "./batch-undo";
+import { canUndoLastBatch, revertSingleFieldChange, undoLastBatch } from "./batch-undo";
 
 describe("batch-undo", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  function setupUndo() {
+    const fields = { title: "Final", extra: "Note" };
+    const item = {
+      id: 1,
+      itemType: "journalArticle",
+      isRegularItem: () => true,
+      isEditable: () => true,
+      getField: (field: keyof typeof fields) => fields[field],
+      setField: (field: keyof typeof fields, value: string) => { fields[field] = value; },
+      toJSON: () => ({ ...fields }),
+      fromJSON: (next: typeof fields) => Object.assign(fields, next),
+      saveTx: vi.fn(async () => {}),
+    };
+    vi.stubGlobal("addon", { data: { alive: false } });
+    vi.stubGlobal("Zotero", {
+      Items: { get: () => item },
+      ItemTypes: { getID: () => 1 },
+      ItemFields: { getID: () => 1, isValidForType: () => true },
+    });
+    const batch: any = { changes: [
+      { itemID: 1, field: "title", before: "Original", after: "Prior stage", saved: true, status: "saved" },
+      { itemID: 1, field: "title", before: "Manual edit", after: "Final", saved: true, status: "saved" },
+    ] };
+    return { fields, item, batch };
+  }
+
+  it.each(["field", "batch"])("preserves a manual edit between stages on %s undo", async (mode) => {
+    const { fields, batch } = setupUndo();
+    if (mode === "field")
+      expect(await revertSingleFieldChange(1, "title", batch)).toBe(true);
+    else
+      expect((await undoLastBatch(batch)).restored).toBe(1);
+    expect(fields.title).toBe("Manual edit");
+    expect(batch.changes[0].status).toBe("saved");
+    expect(batch.changes[1].status).toBe("reverted");
+  });
+
+  it("never treats a failed later stage as a committed edit", async () => {
+    const { fields, batch } = setupUndo();
+    batch.changes[1].saved = false;
+    batch.changes[1].status = "failed";
+    expect((await undoLastBatch(batch)).conflicts).toBe(1);
+    expect(fields.title).toBe("Final");
+    fields.title = "Prior stage";
+    expect(await revertSingleFieldChange(1, "title", batch)).toBe(true);
+    expect(fields.title).toBe("Original");
+    expect(batch.changes[1].status).toBe("failed");
+  });
+
+  it.each(["field", "batch"])("restores memory after %s undo fails to save and allows retry", async (mode) => {
+    const { fields, item, batch } = setupUndo();
+    batch.changes.shift();
+    item.saveTx.mockImplementationOnce(async () => {
+      fields.extra = "Concurrent edit";
+      throw new Error("Disk error");
+    });
+    const undo = () => mode === "field" ? revertSingleFieldChange(1, "title", batch) : undoLastBatch(batch);
+    await expect(undo()).rejects.toThrow("Disk error");
+    expect(fields).toEqual({ title: "Final", extra: "Concurrent edit" });
+    expect(canUndoLastBatch(batch)).toBe(true);
+    await undo();
+    expect(fields.title).toBe("Manual edit");
+    expect(canUndoLastBatch(batch)).toBe(false);
   });
 
   it("reverts saved field and creator changes when current values still match post-batch values, and skips manually edited fields", async () => {
@@ -198,6 +263,7 @@ describe("batch-undo", () => {
       isRegularItem: () => true,
       isEditable: () => true,
       getField: () => values.get(id),
+      toJSON: () => ({ title: values.get(id) }),
       setField: (_: string, value: string) => values.set(id, value),
       saveTx: async () => {},
     }) } });

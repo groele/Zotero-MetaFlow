@@ -119,6 +119,7 @@ describe("settings panel layout and validation in Zotero", function () {
         const key = control.getAttribute("preference")!;
         const importStep = ["lint.onGroup", "metadata.autoUpdateOnAdded", "easyscholar.autoUpdateOnAdded"].some(step => key === pref(step));
         const parents = controls.filter(parent => key.startsWith(`${parent.getAttribute("preference")}.`)
+          || (key === pref("timeline.fallbackColumnMuted") && parent.getAttribute("preference") === pref("timeline.showColumn"))
           || (importStep && parent.getAttribute("preference") === pref("lint.onAdded"))).sort((a, b) => a.getAttribute("preference")!.length - b.getAttribute("preference")!.length);
         for (const parent of parents) {
           if (!parent.checked)
@@ -275,20 +276,21 @@ describe("settings panel layout and validation in Zotero", function () {
     assert.isNotNull(cacheInput);
     assert.include(cacheInput.value, "metaflow-data");
     assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, "metaflow-data");
-    assert.include(data.querySelector("#metaref-runtime-data-policy")!.textContent!, "200");
-    assert.include(data.querySelector("#metaref-runtime-data-policy")!.textContent!, "30");
+    assert.include(data.querySelector("#metaref-runtime-data-policy")!.textContent!, "500");
+    assert.include(data.querySelector("#metaref-runtime-data-policy")!.textContent!, "90");
     assert.lengthOf(data.querySelectorAll(".metaref-cache-policy-grid .metaref-cache-policy-item input[type='number']"), 6);
     const policyChecks: Array<[string, string, number, number]> = [
-      ["metaref-cache-easyscholar-hours", "cache.easyScholarHours", 48, 72],
-      ["metaref-cache-semanticscholar-hours", "cache.semanticScholarHours", 12, 24],
-      ["metaref-cache-history-days", "cache.historyDays", 15, 30],
-      ["metaref-cache-history-limit", "cache.historyLimit", 120, 200],
-      ["metaref-cache-max-mib", "cache.maxMiB", 16, 8],
-      ["metaref-cache-max-entries", "cache.maxEntries", 512, 1024],
+      ["metaref-cache-easyscholar-days", "cache.easyScholarDays", 48, 90],
+      ["metaref-cache-semanticscholar-days", "cache.semanticScholarDays", 12, 90],
+      ["metaref-cache-history-days", "cache.historyDays", 15, 90],
+      ["metaref-cache-history-limit", "cache.historyLimit", 120, 500],
+      ["metaref-cache-max-mib", "cache.maxMiB", 16, 64],
+      ["metaref-cache-max-entries", "cache.maxEntries", 512, 10000],
     ];
     try {
-      for (const [id, key, nextVal] of policyChecks) {
+      for (const [id, key, nextVal, defaultVal] of policyChecks) {
         const input = data.querySelector<HTMLInputElement>(`#${id}`)!;
+        assert.equal(Number(input.value), defaultVal, `${key} uses the expected initial value`);
         input.value = String(nextVal);
         input.dispatchEvent(new win.Event("input", { bubbles: true }));
         assert.equal(Zotero.Prefs.get(pref(key), true), nextVal, `${key} persists valid integer`);

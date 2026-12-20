@@ -159,6 +159,8 @@ export function registerJournalPane() {
   stopPrefObserver = observeHostPrefs(
     [
       "insights.showPane",
+      "timeline.showInPane",
+      "timeline.showStats",
       "insights.esiCustomDataPath",
       "insights.esiFormat",
       "insights.natureCustomDataPath",
@@ -170,7 +172,7 @@ export function registerJournalPane() {
       ...EASYSCHOLAR_FIELD_DEFINITIONS.map(field => `easyscholar.fields.${field.key}`),
     ],
     (pref) => {
-      if (pref === "insights.showPane") {
+      if (pref === "insights.showPane" || pref === "timeline.showInPane" || pref === "timeline.showStats") {
         void refreshJournalPane().catch(error => logger.error(error));
         return;
       }

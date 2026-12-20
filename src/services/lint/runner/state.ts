@@ -19,7 +19,8 @@ export class RunnerState {
   protected execution?: AbortController;
   protected saved = 0;
   protected failedItems = new Set<number | Zotero.Item>();
-  protected unsafeItems = new Set<Zotero.Item>();
+  protected unsafeItems = new WeakSet<Zotero.Item>();
+  protected changesByItem = new Map<Zotero.Item, FieldChange[]>();
   protected preparationFailed = 0;
   protected changes: FieldChange[] = [];
   protected savedValues = new Map<number, Record<string, unknown>>();
@@ -101,6 +102,9 @@ export class RunnerState {
 
     const duration = (Date.now() - this.stats.startTime) / 1000;
     const changedIDs = new Set(this.changes.map(change => change.itemID));
+    const finalWrites = new Map<string, FieldChange>();
+    for (const change of this.changes)
+      finalWrites.set(`${change.itemID}:${change.field}`, change);
     const changed = changedIDs.size;
     const normalizeSavedValue = (value: unknown) => (value === undefined || value === "" ? null : value);
     const conflicts = new Set(this.stats.records.filter(r => r.code === "item-save-conflict").map(r => r.itemID));
@@ -119,7 +123,8 @@ export class RunnerState {
       records: [...this.stats.records],
       changes: this.changes.map((change): FieldChange => {
         const final = this.savedValues.get(change.itemID);
-        const saved = Boolean(final) && JSON.stringify(normalizeSavedValue(final?.[change.field])) === JSON.stringify(normalizeSavedValue(change.after));
+        const saved = Boolean(final) && finalWrites.get(`${change.itemID}:${change.field}`) === change
+          && JSON.stringify(normalizeSavedValue(final?.[change.field])) === JSON.stringify(normalizeSavedValue(change.after));
         const status = saved
           ? "saved"
           : final
@@ -140,7 +145,7 @@ export class RunnerState {
     this.modifiedItems.clear();
     this.itemBaselines.clear();
     this.savedValues.clear();
-    this.unsafeItems.clear();
+    this.changesByItem.clear();
     this.changes = [];
     DataLoader.clearBatchCache();
     this.stats = this.emptyStats();

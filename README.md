@@ -4,9 +4,9 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-19.0.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.0.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1129%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1156%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
 > **v19.0.0 里程碑大版本**：全面确立「投稿周期分析看板 + 期刊学术画像 + 侧栏操作工作台 + 附件/SI 治理 + 五层零网络微内核」五大核心原创模块；内置双栏 PDF 历史块配对与 120 KB 文末隔离扫描引擎、一键复制 2x 高清概览图、三级投稿周期列兜底与 90 天 / 64 MiB 高容量缓存体系。
@@ -123,7 +123,7 @@ MetaFlow 将全部能力划分为两条互不交叉的流水线，所有子系�
 
 ## 下载安装与自动更新
 
-1. 前往 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases) 下载最新正式安装包 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.0.2/zotero-metaflow.xpi)**（请勿下载 Source code ZIP）。
+1. 在 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases/latest) 下载最新正式版的 **zotero-metaflow.xpi**。本地候选包位于 [dist/zotero-metaflow.xpi](dist/zotero-metaflow.xpi)，版本与验证范围见[当前状态](docs/CURRENT-STATUS.md)。
 2. 在 Zotero 中打开 **工具 → 插件（Tools → Plugins）**。
 3. 点击右上角齿轮图标，选择 **Install Add-on From File…** 并选取下载的 `.xpi` 文件。
 4. 插件内置更新源（[update.json](update.json)），后续发布新版本时 Zotero 将自动提示更新。
@@ -138,7 +138,7 @@ MetaFlow 将全部能力划分为两条互不交叉的流水线，所有子系�
 | :----------- | :------------------------------------------------------------------------------------------------ |
 | **宿主兼容** | 声明兼容 **Zotero 10.0 – 12.***（基于 Zotero 10 开发完善，前瞻适配 Zotero 11 / 12 与 Gecko 153+） |
 | **操作系统** | Windows 10/11、macOS、Linux                                                                       |
-| **当前版本** | **v19.0.2** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
+| **当前版本** | **v19.0.3** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
 | **开发工具** | Node.js 22+ · pnpm 12.3.4 · TypeScript 6 · esbuild（生产包 `minify: false` 保持可审计）           |
 
 ---
@@ -150,7 +150,7 @@ MetaFlow 将全部能力划分为两条互不交叉的流水线，所有子系�
 ```bash
 pnpm install              # 安装依赖
 pnpm build                # 类型检查 + 生产打包 + 生成确定性 XPI 与哈希 + 30 项架构守卫
-pnpm test:unit            # 运行 1129 项 Vitest 单元测试
+pnpm test:unit            # 运行 1156 项 Vitest 单元测试
 pnpm run guard            # 运行 30 项架构守卫
 pnpm run smoke:host       # 校验真实 Zotero omni.ja 宿主契约
 pnpm run audit:dist       # 审计 XPI 产物与依赖边界

@@ -94,9 +94,11 @@ describe("data processing resilience in Zotero", function () {
       assert.equal(item.getField("title"), "failed save", "failed plugin writes are removed from the live item");
       assert.isFalse(item.hasChanged(), "failed writes cannot leak into the next batch");
       item.save = save;
-      await plugin().runner.add({ items: [item], silent: true, rules: [{ id: "test-after-save-failure", scope: "item", apply() {
-        item.setField("volume", "7");
+      await plugin().runner.add({ items: [item], silent: true, rules: [{ id: "test-after-save-failure", scope: "item", apply({ item: target }: { item: Zotero.Item }) {
+        target.setField("volume", "7");
       } }] });
+      assert.equal(plugin().runner.lastResult.saved, 1);
+      assert.isTrue(plugin().runner.lastResult.changes.some((c: any) => c.field === "volume" && c.saved));
       await item.reload(["itemData"], true);
       assert.equal(item.getField("title"), "failed save");
       assert.equal(item.getField("volume"), "7");

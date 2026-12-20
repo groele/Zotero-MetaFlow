@@ -74,6 +74,8 @@ function shouldApplyRule(rule: Rule<any>, item: Zotero.Item): boolean {
 }
 
 export class RuleExecution extends RunnerState {
+  private readonly restoredEdits = new WeakMap<Zotero.Item, Map<string, unknown>>();
+
   protected async prepareRules(rules: Rule<any>[], items: Zotero.Item[]) {
     const optionsMap = new Map<ID, any>();
 
@@ -139,6 +141,7 @@ export class RuleExecution extends RunnerState {
       this.unsafeItems.delete(item);
     }
     const baseline = item.toJSON() as Record<string, unknown>;
+    this.restoredEdits.delete(item);
     const eligibleForCache = isEligibleForLintFingerprint(rules, optionsMap);
     const preSignature = eligibleForCache ? computeItemLintSignature(item, rules, optionsMap, batchRuleSig, baseline) : "";
     if (preSignature && hasCleanLintFingerprint(preSignature)) {
@@ -205,12 +208,13 @@ export class RuleExecution extends RunnerState {
     const hasChanged = !unsafe && item.hasChanged();
     const afterJSON = hasChanged ? (item.toJSON() as Record<string, unknown>) : baseline;
     const mutated = hasChanged && JSON.stringify(afterJSON) !== JSON.stringify(baseline);
-    if (mutated) {
+    if (mutated && this.hasPendingChanges(item, baseline, afterJSON)) {
       this.modifiedItems.add(item);
       this.itemBaselines.set(item, baseline);
     }
     else if (
       eligibleForCache
+      && !mutated
       && preSignature
       && errors.length === 0
       && !this.cancelled
@@ -227,6 +231,13 @@ export class RuleExecution extends RunnerState {
       throw new Error(`Item ${item.id} failed ${errors.length} rules`, { cause: errors });
   }
 
+  protected hasPendingChanges(item: Zotero.Item, baseline: Record<string, unknown>, current: Record<string, unknown>) {
+    const matches = (field: string, value: unknown) => JSON.stringify(current[field] ?? null) === JSON.stringify(value)
+      && JSON.stringify(baseline[field] ?? null) !== JSON.stringify(value);
+    return this.changesByItem.get(item)?.some(change => matches(change.field, change.after))
+      || Array.from(this.restoredEdits.get(item) ?? []).some(([field, value]) => matches(field, value));
+  }
+
   public async applyRule(item: Zotero.Item, rule: Rule<any>, options: any) {
     logger.debug(`Applying ${rule.id}`);
     let ruleFailed = false;
@@ -234,7 +245,16 @@ export class RuleExecution extends RunnerState {
     const journal = new ItemMutationJournal(item);
     const restore = async () => {
       try {
+        const writes = journal.changes();
         journal.restore();
+        // A manual value overwritten by a failed rule must survive a host reload.
+        // It never belongs to the plugin's undo history.
+        if (writes.length) {
+          const restored = this.restoredEdits.get(item) ?? new Map<string, unknown>();
+          for (const change of writes)
+            restored.set(change.field, change.before);
+          this.restoredEdits.set(item, restored);
+        }
       }
       catch (error) {
         this.unsafeItems.add(item);
@@ -290,8 +310,13 @@ export class RuleExecution extends RunnerState {
       await restore();
     }
     else {
-      for (const change of journal.changes())
-        this.changes.push({ ...change, itemID: item.id, ruleID: rule.id, source: sources.get(change.field), saved: false });
+      for (const change of journal.changes()) {
+        const entry = { ...change, itemID: item.id, ruleID: rule.id, source: sources.get(change.field), saved: false };
+        this.changes.push(entry);
+        const list = this.changesByItem.get(item) ?? [];
+        list.push(entry);
+        this.changesByItem.set(item, list);
+      }
     }
   }
 

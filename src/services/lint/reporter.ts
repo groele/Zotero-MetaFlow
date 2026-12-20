@@ -194,7 +194,7 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
           ],
         },
         ...entry.infos.map(createRuleResultRows),
-        ...entry.changes.map(change => createVisualDiffDetails(change, refresh, batch)),
+        ...entry.changes.map(change => createVisualDiffDetails(change, refresh, batch, entry.changes)),
       ],
     };
   }

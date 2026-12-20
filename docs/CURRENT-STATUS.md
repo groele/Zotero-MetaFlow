@@ -2,7 +2,7 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated: 2026-12-19 · Version **19.0.1**
+Updated 2026-12-20 · Local candidate **19.0.3**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -23,9 +23,9 @@ This document records the authoritative runtime status, compatibility boundaries
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
 | **L2 Architecture Guard** | `pnpm run guard` | **30** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction, explicit subsystem rule catalog) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **195** test files / **1129** Vitest cases, including publication timeline columnar pairing, 120 KB tail scan, 3-tier cycle fallbacks, multi-tier preprint fallback, DataCite/Europe PMC/OpenAlex multi-ID & retraction, 14+ offline diagnostics, $O(1)$ health column, PMID/ISBN/cross-year duplicate matching, and docked pre-apply review panel | Real Zotero GUI, live external API quotas |
+| **L3 Unit Tests** | `pnpm run test:unit` | **197** test files / **1156** Vitest cases. The four-worker run covers notice DOI exclusion, workflow switches, cancellation during saving, draft recovery after reload, and undo across multiple stages. | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
-| **Journal pane E2E** | Isolated Zotero test runner | The editorial-notice regression verified that the review workflow saves both notices and the pane renders each DOI link. The broader pane suite reported four passes and six EasyScholar-related failures with its existing HTTP fixtures. | Full GUI E2E and live external service behavior |
+| **Journal E2E** | Isolated Zotero test runner | **17/17** checks passed for columns, custom data, journal panels, editorial notice links, source priorities and delayed responses. | Availability of third-party services outside the test fixtures |
 
 ---
 
@@ -39,7 +39,8 @@ This document records the authoritative runtime status, compatibility boundaries
    - It is **disabled by default** (`easyscholar.fields.njauQuality = false`), transmits only the journal title with no credentials, and enforces strict `matchesJournalIdentity` verification (rejecting responses that lack matching title or ISSN).
 3. **Attachment Renaming & Staged Workflow Commits**:
    - `correct-attachment-roles` performs filesystem renames (`renameAttachmentFile`) that cannot be undone via batch metadata rollback; reports and batch feedback explicitly notify the user when file renames occur.
-   - Multi-stage workflows (`core-workflow.ts`) commit each stage independently; stopping mid-run retains completed stages rather than performing a cross-stage rollback.
+   - Multi-stage workflows (`core-workflow.ts`) commit each stage independently. Cancellation during rule execution retains completed rules. Cancellation during saving stops new writes and removes pending plugin changes. Writes already in progress can finish.
+   - Undo follows the last saved value of each field back through continuous writes. A conflicting manual edit interrupts that history. A failed undo restores the affected values in memory so the user can retry.
 4. **Built-in Reference Data Redistribution Boundary**:
    - Built-in datasets (`data/esi/esi-journals.json`, `data/nature-index/nature-index-journals.json`, `data/njau-core-2010.json`) are provided for local scholarly lookup under non-commercial research use; independent legal clearance for commercial redistribution has **not** been completed (see [THIRD_PARTY.md](../THIRD_PARTY.md)).
 
@@ -47,6 +48,6 @@ This document records the authoritative runtime status, compatibility boundaries
 
 ## 4. Known P3 Unimplemented Contracts & Backlog
 
-- **`scope: "tag" | "attachment"`**: Declared in `src/services/lint/rule-base.ts` (`@todo unimplemented`) and explicitly skipped in `src/services/lint/runner/execution.ts`.
+- The runner supports item, field and tag rules. Attachment tools operate through parent items. A separate attachment rule scope is unavailable.
 - **Docked pre-save field-by-field review panel**: Implemented as an opt-in workflow (`workflow.interactiveReview`, off by default for fast unattended batches; up to 15 items per manual review).
 - **Planned rules**: Additional roadmap rules such as `correct-creators-full` remain future work.

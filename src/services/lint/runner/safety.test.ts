@@ -70,6 +70,107 @@ describe("runner write eligibility at asynchronous boundaries", () => {
     });
   }
 
+  const changeTitle = { id: "format", scope: "item", apply({ item }: ApplyContext) {
+    item.setField("title", "Formatted");
+  } } as any;
+
+  it("does not save a manual edit left behind by a failed rule", async () => {
+    const item = fixture();
+    const result = await new LintRunner().add({ items: item as unknown as Zotero.Item, silent: true, rules: [{
+      ...changeTitle,
+      apply(context: ApplyContext) {
+        changeTitle.apply(context);
+        item.fields.extra = "Uncommitted note";
+        throw new Error("Failed");
+      },
+    }] });
+    expect(item.fields).toMatchObject({ title: "Original", extra: "Uncommitted note" });
+    expect(item.save).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ saved: 0, failed: 1 });
+  });
+
+  it("marks only the last write as saved when several rules revisit the same value", async () => {
+    const item = fixture();
+    const rules = ["Formatted", "Intermediate", "Formatted"].map((value, i) => ({
+      id: `rule-${i}`,
+      scope: "item",
+      apply({ item }: ApplyContext) { item.setField("title", value); },
+    }));
+    const result = await new LintRunner().add({ items: item as unknown as Zotero.Item, silent: true, rules: rules as any });
+    expect(result?.changes.map(c => c.status)).toEqual(["intermediate", "intermediate", "saved"]);
+  });
+
+  it("stops pending writes and restores only unsaved plugin fields when cancelled inside a chunk", async () => {
+    const runner = new LintRunner();
+    const items = Array.from({ length: 105 }, (_, i) => ({ ...fixture(), id: i + 1 }));
+    items[0].save.mockImplementationOnce(async () => {
+      items[0].persisted = { ...items[0].fields };
+      items[1].fields.extra = "Edited while saving";
+      items[101].fields.title = "Manual title";
+      runner.cancel();
+    });
+    const result = await runner.add({ items: items as unknown as Zotero.Item[], silent: true, rules: changeTitle });
+    expect(result).toMatchObject({ saved: 1, cancelled: true });
+    expect(items[0].fields.title).toBe("Formatted");
+    expect(items[1].fields).toMatchObject({ title: "Original", extra: "Edited while saving" });
+    expect(items[101].fields.title).toBe("Manual title");
+    expect(items[104].fields.title).toBe("Original");
+    expect(result?.changes.filter(change => change.status === "unsaved")).toHaveLength(104);
+  });
+
+  it("does not start a write after shutdown while waiting for the transaction", async () => {
+    const item = fixture();
+    (Zotero.DB as any).executeTransaction = async (fn: () => Promise<void>) => {
+      addon.data.alive = false;
+      await fn();
+    };
+    const result = await new LintRunner().add({ items: item as unknown as Zotero.Item, silent: true, rules: changeTitle });
+    expect(result).toMatchObject({ saved: 0, cancelled: true });
+    expect(item.fields.title).toBe("Original");
+    expect(item.save).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a save after cancellation during the transaction reload", async () => {
+    const runner = new LintRunner();
+    const item = fixture();
+    const saveTx = vi.fn();
+    Object.assign(item, { saveTx, async reload() {
+      item.fields = { ...item.persisted, extra: "Newly committed note" };
+      runner.cancel();
+    } });
+    (Zotero.DB as any).executeTransaction = async () => {
+      throw new Error("Transaction refused");
+    };
+    const result = await runner.add({ items: item as unknown as Zotero.Item, silent: true, rules: changeTitle });
+    expect(result).toMatchObject({ saved: 0, cancelled: true });
+    expect(item.fields).toMatchObject({ title: "Original", extra: "Newly committed note" });
+    expect(saveTx).not.toHaveBeenCalled();
+  });
+
+  for (const boundary of ["cancellation", "conflict"]) {
+    it(`retains an independent draft across a forced reload followed by ${boundary}`, async () => {
+      const runner = new LintRunner();
+      const item = fixture();
+      const saveTx = vi.fn();
+      Object.assign(item, { saveTx, async reload() {
+        item.fields = { ...item.persisted };
+        if (boundary === "cancellation")
+          runner.cancel();
+        else
+          item.fields.title = "Newly committed title";
+      } });
+      (Zotero.DB as any).executeTransaction = async () => {
+        item.fields.extra = "Unsaved draft";
+        throw new Error("Transaction refused");
+      };
+      const result = await runner.add({ items: item as unknown as Zotero.Item, silent: true, rules: changeTitle });
+      expect(result).toMatchObject({ saved: 0, cancelled: boundary === "cancellation" });
+      expect(item.fields).toMatchObject({ title: boundary === "cancellation" ? "Original" : "Newly committed title", extra: "Unsaved draft" });
+      expect(item.persisted.extra).toBe("User note");
+      expect(saveTx).not.toHaveBeenCalled();
+    });
+  }
+
   it("excludes inTrash items even when the deleted flag has not caught up", async () => {
     const item = fixture();
     item.inTrash = true;

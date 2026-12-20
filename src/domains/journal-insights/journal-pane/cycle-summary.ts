@@ -1,4 +1,6 @@
 import { resolveAddonHost } from "../../../kernel/host-globals";
+import { getPref } from "../../../services/preferences/prefs";
+import { isSubsystemEnabled } from "../../../services/preferences/subsystems";
 import { journalCycleSummary } from "../../../services/publication-timeline/dashboard-data";
 import { getAllTimelineEntriesSync, loadTimelineStore } from "../../../services/publication-timeline/store";
 import { getString } from "../../../utils/locale";
@@ -12,12 +14,13 @@ export async function appendJournalCycleSummary(
   publication: string,
   isCurrent: () => boolean,
 ): Promise<void> {
-  if (item.itemType !== "journalArticle" || !publication)
+  const visible = () => isSubsystemEnabled("timeline") && getPref("timeline.showInPane", true) !== false;
+  if (item.itemType !== "journalArticle" || !publication || !visible())
     return;
   let entries = getAllTimelineEntriesSync();
   if (!entries.length) {
     await loadTimelineStore().catch(() => {});
-    if (!isCurrent())
+    if (!isCurrent() || !visible())
       return;
     entries = getAllTimelineEntriesSync();
   }
@@ -37,11 +40,9 @@ export async function appendJournalCycleSummary(
   const dt = doc.createElementNS(HTML_NS, "dt");
   dt.textContent = getString("journal-insights-cycle-label" as any);
   dt.setAttribute("style", "margin:0;font-size:13px;color:var(--fill-secondary);align-self:baseline;");
-  const dd = doc.createElementNS(HTML_NS, "dd");
+  const dd = doc.createElementNS(HTML_NS, "dd") as HTMLElement;
   dd.setAttribute("data-journal-cycle-median", "true");
-  dd.setAttribute("role", "button");
-  dd.setAttribute("tabindex", "0");
-  dd.setAttribute("style", "margin:0;min-width:0;display:flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums;cursor:pointer;");
+  dd.setAttribute("style", "margin:0;min-width:0;display:flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums;");
   const val = doc.createElementNS(HTML_NS, "span");
   val.textContent = getString("journal-insights-cycle-value" as any, { args: { median: String(cycle.median) } });
   val.setAttribute("style", "font-size:14px;font-weight:650;color:var(--accent-blue, #2f6fed);");
@@ -52,7 +53,15 @@ export async function appendJournalCycleSummary(
   dd.setAttribute("title", getString("journal-insights-cycle-tooltip" as any, {
     args: { count: cycle.n, total: cycle.total, q1: String(cycle.q1 ?? "—"), q3: String(cycle.q3 ?? "—") },
   }));
+  dl.prepend(dt, dd);
+  if (getPref("timeline.showStats", true) === false)
+    return;
+  dd.setAttribute("role", "button");
+  dd.setAttribute("tabindex", "0");
+  dd.style.cursor = "pointer";
   const openStats = () => {
+    if (!dd.isConnected || !visible() || getPref("timeline.showStats", true) === false)
+      return;
     resolveAddonHost()?.kernel?.bus?.emit("timeline:open-stats", {
       libraryID: item.libraryID,
       journal: publication,
@@ -66,5 +75,4 @@ export async function appendJournalCycleSummary(
       openStats();
     }
   });
-  dl.prepend(dt, dd);
 }

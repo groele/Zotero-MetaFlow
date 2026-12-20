@@ -137,6 +137,31 @@ describe("lint-engine batch-dispatch and core-workflow", () => {
     expect(ruleIds).toContain("require-doi");
   });
 
+  it("honors disabled journal and duplicate subsystems during core repair", async () => {
+    mockPrefs.set("subsystem.journals", false);
+    mockPrefs.set("subsystem.duplicates", false);
+    mockPrefs.set("rule.require-journal-abbr", true);
+    mockPrefs.set("rule.no-item-duplication", true);
+    await onLintInBatch("standard", [makeItem(21)], { core: true });
+    expect(mockRunnerRun.mock.calls[0][0].rules.map(rule => rule.id)).toEqual(["require-doi"]);
+  });
+
+  it("does not run local formatting when normalization is disabled during an online update", async () => {
+    mockPrefs.set("workflow.formatAfterUpdate", true);
+    mockPrefs.set("workflow.updateBibliographic", false);
+    mockPrefs.set("subsystem.normalization", false);
+    await onLintInBatch("tool-update-metadata", [makeItem(22)], { core: true });
+    expect(mockRunnerRun).not.toHaveBeenCalled();
+  });
+
+  it("rechecks the online switch when a queued operation begins", async () => {
+    const pending = onLintInBatch("tool-update-metadata", [makeItem(23)], { core: true });
+    mockPrefs.set("subsystem.enrichment", false);
+    await pending;
+    expect(mockRunMetadataReview).not.toHaveBeenCalled();
+    expect(mockRunnerRun).not.toHaveBeenCalled();
+  });
+
   it("routes core check command through runCoreWorkflow and supports stopCoreWorkflows", async () => {
     const item = makeItem(20, { title: "Core Workflow Item", DOI: "10.1000/core" });
     const result = await onLintInBatch("standard", [item], { core: true });

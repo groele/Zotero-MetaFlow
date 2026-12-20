@@ -71,7 +71,7 @@ const KNOW_PREPRINTER_SERVICES: {
  * Extract identifiers from a Zotero item
  */
 export function extraWithoutEditorialNotices(extra: string): string {
-  return extra.replace(/^Editorial Notice:[^\r\n]*/gim, "");
+  return extra.replace(/^[ \t]*Editorial Notice[ \t]*:[^\r\n]*/gim, "");
 }
 
 export function extractIdentifiers(item: Zotero.Item): Identifiers {

@@ -8,40 +8,74 @@ import { RuleExecution } from "./execution";
 const logger = createLogger("Runner");
 
 export class BatchPersistence extends RuleExecution {
+  private restoreDraftAfterReload(item: Zotero.Item, desired: Record<string, unknown>, latest: Record<string, unknown>) {
+    const draft = rollbackItemChanges(desired, this.changesByItem.get(item) ?? []);
+    const { data } = rebaseItemSnapshot(this.itemBaselines.get(item)!, draft, latest);
+    if (JSON.stringify(data) !== JSON.stringify(latest))
+      item.fromJSON(data, { strict: true });
+  }
+
+  private discardPendingWrites(item: Zotero.Item) {
+    try {
+      const current = item.toJSON() as Record<string, unknown>;
+      const restored = rollbackItemChanges(current, this.changesByItem.get(item) ?? []);
+      if (JSON.stringify(restored) !== JSON.stringify(current))
+        item.fromJSON(restored, { strict: true });
+    }
+    catch (error) {
+      this.unsafeItems.add(item);
+      this.failedItems.add(item.id || item);
+      this.stats.records.push({ itemID: item.id, title: item.getDisplayTitle(), ruleID: "item-save", level: "error", message: getString("rule-rollback-failed") });
+      logger.error("Could not revert pending item changes", error);
+    }
+  }
+
   protected async batchSave(): Promise<void> {
     if (this.modifiedItems.size === 0)
       return;
 
     const items = [...this.modifiedItems];
-    const snapshots = new Map(items.map(item => [item, item.toJSON()]));
+    // Cancelling during lint keeps completed rules. A cancellation during saving stops new writes.
+    const cancelledDuringLint = this.cancelled;
+    const stopped = () => !addon.data.alive || (this.cancelled && !cancelledDuringLint);
     this.stats.phase = "saving";
     this.updateProgress(0, items.length);
 
     const SAVE_CHUNK_SIZE = 100;
     let savedCount = 0;
-    const committedValues = new Map<number, Record<string, unknown>>();
+    const pending = new Set(items);
 
     for (let offset = 0; offset < items.length; offset += SAVE_CHUNK_SIZE) {
-      if (offset > 0) {
+      if (offset > 0)
         await this.checkpoint();
-        if (this.cancelled || !addon.data.alive)
-          break;
-      }
+      if (stopped())
+        break;
       const chunk = items.slice(offset, offset + SAVE_CHUNK_SIZE);
+      const snapshots = new Map<Zotero.Item, Record<string, unknown>>();
       try {
         let chunkSaved = 0;
         const chunkValues = new Map<number, Record<string, unknown>>();
         await Zotero.DB.executeTransaction(async () => {
           for (const item of chunk) {
-            if (!item.hasChanged())
+            if (stopped())
+              break;
+            if (!item.hasChanged()) {
+              pending.delete(item);
               continue;
+            }
+            const current = item.toJSON() as Record<string, unknown>;
+            if (!this.hasPendingChanges(item, this.itemBaselines.get(item)!, current)) {
+              pending.delete(item);
+              continue;
+            }
             if (!isWritableItem(item)) {
               this.failedItems.add(item.id || item);
               this.stats.records.push({ itemID: item.id, title: item.getDisplayTitle(), ruleID: "item-save", code: "item-save-conflict", level: "error", message: getString("report-save-conflict", { args: { fields: "editable" } }) });
-              const restored = rollbackItemChanges(item.toJSON() as Record<string, unknown>, this.changes.filter(change => change.itemID === item.id));
-              item.fromJSON(restored, { strict: true });
+              this.discardPendingWrites(item);
+              pending.delete(item);
               continue;
             }
+            snapshots.set(item, current);
             await item.save({ skipSelect: true });
             chunkSaved++;
             chunkValues.set(item.id, item.toJSON() as Record<string, unknown>);
@@ -56,22 +90,37 @@ export class BatchPersistence extends RuleExecution {
           }
         });
         savedCount += chunkSaved;
+        for (const item of snapshots.keys())
+          pending.delete(item);
         for (const [id, val] of chunkValues)
-          committedValues.set(id, val);
+          this.savedValues.set(id, val);
       }
       catch (err) {
         logger.warn("Batch transaction save failed, falling back to individual saveTx:", err);
         for (const item of chunk) {
-          if (this.cancelled || !addon.data.alive)
+          if (stopped())
             break;
+          if (!pending.has(item))
+            continue;
           try {
+            const desired = snapshots.get(item) ?? item.toJSON() as Record<string, unknown>;
+            if (!snapshots.has(item) && !this.hasPendingChanges(item, this.itemBaselines.get(item)!, desired)) {
+              pending.delete(item);
+              continue;
+            }
             // save() reloads the item before commit. Rollback does not restore its change flags.
             if (item.id)
               await item.reload(["primaryData", "itemData", "creators", "tags", "collections", "relations"], true);
             const latest = item.toJSON() as Record<string, unknown>;
-            const rebased = rebaseItemSnapshot(this.itemBaselines.get(item)!, snapshots.get(item)! as Record<string, unknown>, latest);
+            pending.delete(item);
+            if (stopped()) {
+              this.restoreDraftAfterReload(item, desired, latest);
+              break;
+            }
+            const rebased = rebaseItemSnapshot(this.itemBaselines.get(item)!, desired, latest);
             const conflicts = !isWritableItem(item) ? ["editable"] : rebased.conflicts;
             if (conflicts.length) {
+              this.restoreDraftAfterReload(item, desired, latest);
               this.failedItems.add(item.id || item);
               this.stats.records.push({ itemID: item.id, title: item.getDisplayTitle(), ruleID: "item-save", code: "item-save-conflict", level: "error", message: getString("report-save-conflict", { args: { fields: conflicts.join(", ") } }) });
               continue;
@@ -79,7 +128,7 @@ export class BatchPersistence extends RuleExecution {
             item.fromJSON(rebased.data, { strict: true });
             await item.saveTx({ skipSelect: true, ...{ undoAction: "metaref-undo-action-lint-metadata", undoActionArgs: { count: 1 } } });
             savedCount++;
-            committedValues.set(item.id, item.toJSON() as Record<string, unknown>);
+            this.savedValues.set(item.id, item.toJSON() as Record<string, unknown>);
             this.updateProgress(savedCount, items.length);
           }
           catch (itemErr) {
@@ -92,11 +141,11 @@ export class BatchPersistence extends RuleExecution {
             });
             logger.error(`Failed to save item ${item.id}:`, itemErr);
             this.failedItems.add(item.id || item);
-            const recovered = rollbackItemChanges(item.toJSON() as Record<string, unknown>, this.changes.filter(change => change.itemID === item.id));
+            pending.delete(item);
             try {
+              const beforeReload = item.toJSON() as Record<string, unknown>;
               await item.reload(["primaryData", "itemData", "creators", "tags", "collections", "relations"], true);
-              const persisted = item.toJSON() as Record<string, unknown>;
-              item.fromJSON(rebaseItemSnapshot(this.itemBaselines.get(item)!, recovered, persisted).data, { strict: true });
+              this.restoreDraftAfterReload(item, beforeReload, item.toJSON() as Record<string, unknown>);
             }
             catch (recoveryError) {
               this.unsafeItems.add(item);
@@ -108,7 +157,10 @@ export class BatchPersistence extends RuleExecution {
       }
     }
     this.saved = savedCount;
-    this.savedValues = committedValues;
+    if (!addon.data.alive)
+      this.cancel();
+    for (const item of pending)
+      this.discardPendingWrites(item);
 
     this.modifiedItems.clear();
   }

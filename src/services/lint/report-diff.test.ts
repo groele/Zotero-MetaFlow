@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { undoLastBatch } from "./batch-undo";
-import { createReportActionButtons } from "./report-diff";
+import { revertSingleFieldChange, undoLastBatch } from "./batch-undo";
+import { createReportActionButtons, createVisualDiffDetails } from "./report-diff";
 
 vi.mock("../../utils/locale", () => ({ getString: (id: string) => id }));
 vi.mock("../../utils/logger", () => ({ createLogger: () => ({ debug() {}, warn() {}, error() {} }) }));
@@ -41,6 +41,23 @@ describe("createReportActionButtons", () => {
     const ids = buttons.map(button => button.properties?.id);
     expect(ids).not.toContain("metaref-report-select-failed");
     expect(ids).not.toContain("metaref-report-retry-failed");
+  });
+
+  it("only offers the last saved change and allows retry after either undo fails", async () => {
+    const first = { itemID: 1, ruleID: "r1", field: "title", before: "A", after: "B", saved: true };
+    const last = { ...first, before: "B", after: "C" };
+    const batch = { changes: [first, last] } as import("./runner").BatchResult;
+    const details = (change: typeof first) => (createVisualDiffDetails(change, undefined, batch) as any).children[1].children;
+    expect(details(first)).toHaveLength(2);
+    const fieldButton = details(last)[2];
+    const batchButton = createReportActionButtons([], batch.changes, undefined, batch).find(b => b.properties?.id === "metaref-report-undo");
+    vi.mocked(revertSingleFieldChange).mockRejectedValueOnce(new Error("Save failed"));
+    vi.mocked(undoLastBatch).mockRejectedValueOnce(new Error("Save failed"));
+    for (const button of [fieldButton, batchButton]) {
+      const target = { disabled: false, textContent: "" };
+      await button.properties.onclick({ currentTarget: target });
+      expect(target).toEqual({ disabled: false, textContent: "report-undo-retry" });
+    }
   });
 
   it("selects failed items in library and retries metadata update when error/warning infos exist", async () => {

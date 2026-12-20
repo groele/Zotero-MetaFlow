@@ -147,6 +147,54 @@ describe("metadata safety regressions", function () {
     assert.equal(item.getField("title"), "Final value");
   });
 
+  it("keeps cancelled writes out of the live item and the database", async function () {
+    const item = await create({ title: "Before saving" });
+    const runner = plugin().runner;
+    const result = await runner.add({
+      items: [item],
+      silent: true,
+      rules: [{ id: "safety-save-stop", scope: "item", apply({ item: target }: { item: Zotero.Item }) {
+        target.setField("title", "Pending title");
+        target.setField("volume", "23");
+      } }],
+      onProgress(current: number, _total: number, phase: string) {
+        if (phase === "saving" && !current)
+          runner.cancel();
+      },
+    });
+    assert.isTrue(result.cancelled);
+    assert.equal(result.saved, 0);
+    assert.equal(item.getField("title"), "Before saving");
+    assert.equal(item.getField("volume"), "");
+    item.setField("extra", "Independent edit");
+    await item.saveTx();
+    await item.reload(["itemData"], true);
+    assert.equal(item.getField("title"), "Before saving");
+    assert.equal(item.getField("volume"), "");
+    assert.equal(item.getField("extra"), "Independent edit");
+  });
+
+  it("undo stops at a manual edit between two saved stages, including after reload", async function () {
+    const item = await create({ title: "Original article" });
+    const run = (title: string) => plugin().runner.add({
+      items: [item],
+      silent: true,
+      rules: [{ id: "safety-stage", scope: "item", apply({ item: target }: { item: Zotero.Item }) {
+        target.setField("title", title);
+      } }],
+    });
+    const first = await run("First stage");
+    item.setField("title", "Manual correction");
+    await item.saveTx();
+    const second = await run("Second stage");
+    const batch = { ...second, changes: [...first.changes, ...second.changes] };
+    const result = await plugin().api.workflows.undoLastBatch(batch);
+    assert.equal(result.restored, 1);
+    await item.reload(["itemData"], true);
+    assert.equal(item.getField("title"), "Manual correction");
+    assert.isFalse(plugin().api.workflows.canUndo(batch));
+  });
+
   it("restores a manual edit between two failed rule writes after reloading", async function () {
     const item = await create({ title: "Repeated original" });
     await plugin().runner.add({ items: [item], silent: true, rules: [{ id: "safety-repeated", scope: "item", async apply({ item: target }: { item: Zotero.Item }) {

@@ -2,7 +2,7 @@ import type { IdentifierCandidate } from "./review-policy";
 import { getString } from "../../utils/locale";
 import { identifiersFromText, normalizeArxiv, normalizeISBN } from "./review-policy";
 import { discoverSnapshotIdentifiers, isSnapshotItem } from "./snapshot-reviver";
-import { extractIdentifiers } from "./tool-update-metadata/identifiers";
+import { extractIdentifiers, extraWithoutEditorialNotices } from "./tool-update-metadata/identifiers";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
 export async function discoverIdentifiers(
@@ -14,18 +14,10 @@ export async function discoverIdentifiers(
   const existing = extractIdentifiers(item);
   const candidates: IdentifierCandidate[] = [];
   const sourceItem = getString("review-source-item");
-  const rawExtra = String(item.getField("extra") || "");
+  const rawExtra = extraWithoutEditorialNotices(String(item.getField("extra") || ""));
 
   if (existing.DOI)
     candidates.push({ kind: "DOI", value: normalizeDOI(existing.DOI), source: sourceItem });
-  if (!existing.DOI) {
-    const match = rawExtra.match(/\b(?:doi:\s*|https?:\/\/doi\.org\/)?(10\.\d{4,9}\/[^\s?#&<>"]+)/i);
-    const extracted = match ? normalizeDOI(match[1]) : "";
-    if (extracted) {
-      existing.DOI = extracted;
-      candidates.push({ kind: "DOI", value: extracted, source: sourceItem });
-    }
-  }
   if (existing.arXiv && normalizeArxiv(existing.arXiv))
     candidates.push({ kind: "arXiv", value: normalizeArxiv(existing.arXiv), source: sourceItem });
 
