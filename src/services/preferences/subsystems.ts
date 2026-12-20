@@ -1,6 +1,6 @@
 import { getPref } from "./prefs";
 
-export type SubsystemId = "normalization" | "enrichment" | "journals" | "duplicates" | "timeline" | "tools";
+export type SubsystemId = "normalization" | "enrichment" | "journals" | "duplicates" | "timeline" | "authors" | "tools";
 
 export const SUBSYSTEM_IDS: readonly SubsystemId[] = [
   "normalization",
@@ -8,6 +8,7 @@ export const SUBSYSTEM_IDS: readonly SubsystemId[] = [
   "journals",
   "duplicates",
   "timeline",
+  "authors",
   "tools",
 ] as const;
 

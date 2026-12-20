@@ -12,7 +12,7 @@ import {
 
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 
-export type SettingsTabId = "overview" | "rules" | "online" | "journals" | "duplicates" | "timeline" | "tools" | "maintenance";
+export type SettingsTabId = "overview" | "rules" | "online" | "journals" | "duplicates" | "timeline" | "authors" | "tools" | "maintenance";
 
 export interface SettingsTabSpec {
   id: SettingsTabId;
@@ -43,6 +43,10 @@ export const SETTINGS_TABS: readonly SettingsTabSpec[] = [
   {
     id: "timeline",
     l10nId: "metaref-settings-tab-timeline",
+  },
+  {
+    id: "authors",
+    l10nId: "metaref-settings-tab-authors",
   },
   {
     id: "tools",

@@ -1,3 +1,4 @@
+import type { SubsystemId } from "../../services/preferences/subsystems";
 import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getPref, setPref } from "../../services/preferences/prefs";
 import { getString } from "../../utils/locale";
@@ -7,7 +8,7 @@ const savedResetTimers = new WeakMap<HTMLElement, { timerId: number; signal: Abo
 
 export interface SubsystemTabBinding {
   tabId: string;
-  subsystem: "normalization" | "enrichment" | "journals" | "duplicates" | "timeline" | "tools";
+  subsystem: SubsystemId;
   l10nId: string;
 }
 
@@ -17,6 +18,7 @@ export const SUBSYSTEM_TAB_BINDINGS: readonly SubsystemTabBinding[] = [
   { tabId: "journals", subsystem: "journals", l10nId: "metaref-subsystem-journals" },
   { tabId: "duplicates", subsystem: "duplicates", l10nId: "metaref-subsystem-duplicates" },
   { tabId: "timeline", subsystem: "timeline", l10nId: "metaref-subsystem-timeline" },
+  { tabId: "authors", subsystem: "authors", l10nId: "metaref-subsystem-authors" },
   { tabId: "tools", subsystem: "tools", l10nId: "metaref-subsystem-tools" },
 ] as const;
 

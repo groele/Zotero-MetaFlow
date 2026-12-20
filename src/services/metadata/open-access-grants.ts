@@ -122,7 +122,7 @@ export async function fetchOpenAlexMetadataByDOI(doi: string, signal?: AbortSign
   try {
     const res = await requestServiceGET("openalex", url, { timeout: 10000 }, signal);
     const parsed = parseResponseJSON<OpenAlexWork>(res);
-    return parsed && (parsed.id || parsed.title || parsed.open_access || parsed.grants || typeof parsed.is_retracted === "boolean") ? parsed : null;
+    return parsed && (parsed.id || parsed.title || parsed.open_access || parsed.grants || typeof parsed.is_retracted === "boolean" || parsed.primary_location || parsed.authorships) ? parsed : null;
   }
   catch {
     return null;

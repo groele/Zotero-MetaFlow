@@ -118,6 +118,7 @@ button:disabled{opacity:.42;cursor:default;pointer-events:none}
   position:relative;border:0;border-radius:7.5px;background:transparent;
   font-size:12.5px;font-weight:560;color:var(--muted);padding:6px 15px;
 }
+.view-tabs .view-tab-sep{width:1px;height:18px;margin:0 4px;background:var(--rule-strong);flex:none}
 .view-tabs .view-tab:hover{color:var(--text);background:color-mix(in srgb,var(--paper) 60%,transparent)}
 .view-tabs .view-tab[aria-pressed=true]{
   color:var(--accent);font-weight:660;background:var(--paper);

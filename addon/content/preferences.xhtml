@@ -37,6 +37,11 @@
       native="true"
     />
     <checkbox
+      preference="subsystem.authors"
+      data-l10n-id="subsystem-authors"
+      native="true"
+    />
+    <checkbox
       preference="subsystem.tools"
       data-l10n-id="subsystem-tools"
       native="true"
@@ -1277,7 +1282,7 @@
       class="indented-pref metaref-pref-description"
     />
   </groupbox>
-  <groupbox data-task="rules">
+  <groupbox data-task="authors">
     <label><html:h2 data-l10n-id="section-creators" /></label>
     <!-- require-creators -->
     <checkbox
@@ -1462,6 +1467,212 @@
       data-l10n-id="metadata-creators-allow-initials-fallback"
       preference="metadata.creators.allowInitialsFallback"
       native="true"
+    />
+  </groupbox>
+  <groupbox id="metaref-author-disambiguation-settings" data-task="authors">
+    <label><html:h2 data-l10n-id="section-author-disambiguation" /></label>
+    <checkbox
+      id="metaref-metadata-repair-creators"
+      data-l10n-id="metadata-repair-creators"
+      preference="metadata.repairCreators"
+      native="true"
+    />
+    <description
+      id="metaref-metadata-repair-creators-description"
+      data-l10n-id="metadata-repair-creators-description"
+      class="metaref-pref-description"
+    />
+    <vbox id="metaref-creator-disambiguation-options" class="indented-pref">
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-creator-disambiguation-format"
+          data-l10n-id="creator-disambiguation-format-label"
+        />
+        <html:select
+          id="metaref-creator-disambiguation-format"
+          data-creator-disambig-pref="creators.disambiguation.format"
+        >
+          <html:option
+            value="full-western"
+            data-l10n-id="creator-disambiguation-format-full-western"
+          />
+          <html:option
+            value="full-middle-initial"
+            data-l10n-id="creator-disambiguation-format-full-middle-initial"
+          />
+          <html:option
+            value="initials-dotted"
+            data-l10n-id="creator-disambiguation-format-initials-dotted"
+          />
+          <html:option
+            value="initials-compact"
+            data-l10n-id="creator-disambiguation-format-initials-compact"
+          />
+          <html:option
+            value="cjk-pinyin-standard"
+            data-l10n-id="creator-disambiguation-format-cjk-pinyin-standard"
+          />
+        </html:select>
+      </hbox>
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-creator-disambiguation-api-profile"
+          data-l10n-id="creator-disambiguation-api-label"
+        />
+        <html:select
+          id="metaref-creator-disambiguation-api-profile"
+          data-creator-disambig-pref="creators.disambiguation.apiProfile"
+        >
+          <html:option
+            value="auto"
+            data-l10n-id="creator-disambiguation-api-auto"
+          />
+          <html:option
+            value="orcid"
+            data-l10n-id="creator-disambiguation-api-orcid"
+          />
+          <html:option
+            value="openalex"
+            data-l10n-id="creator-disambiguation-api-openalex"
+          />
+          <html:option
+            value="crossref"
+            data-l10n-id="creator-disambiguation-api-crossref"
+          />
+          <html:option
+            value="local-only"
+            data-l10n-id="creator-disambiguation-api-local-only"
+          />
+        </html:select>
+      </hbox>
+      <description
+        data-l10n-id="creator-disambiguation-api-description"
+        class="metaref-pref-description"
+      />
+      <checkbox
+        id="metaref-creator-disambiguation-on-update"
+        data-l10n-id="workflow-disambiguate-creators-on-update"
+        preference="workflow.disambiguateCreatorsOnUpdate"
+        native="true"
+      />
+      <checkbox
+        id="metaref-creator-disambiguation-preserve"
+        data-l10n-id="creator-disambiguation-preserve-full"
+        preference="creators.disambiguation.preserveManualFullName"
+        native="true"
+      />
+      <checkbox
+        id="metaref-creator-disambiguation-write-orcid"
+        data-l10n-id="creator-disambiguation-write-orcid"
+        preference="creators.disambiguation.writeOrcidToExtra"
+        native="true"
+      />
+    </vbox>
+  </groupbox>
+  <groupbox id="metaref-author-display-card" data-task="authors">
+    <label><html:h2 data-l10n-id="section-author-display" /></label>
+    <checkbox
+      id="metaref-authors-columns-enabled"
+      data-l10n-id="authors-columns-enabled"
+      preference="authors.columns.enabled"
+      native="true"
+    />
+    <vbox id="metaref-author-columns-options" class="indented-pref">
+      <description
+        class="metaref-pref-description"
+        data-l10n-id="authors-columns-enabled-desc"
+      />
+      <checkbox
+        id="metaref-authors-columns-show-count"
+        data-l10n-id="authors-columns-show-count"
+        preference="authors.columns.showCount"
+        native="true"
+      />
+      <checkbox
+        id="metaref-authors-columns-include-advisor"
+        data-l10n-id="authors-columns-include-advisor"
+        preference="authors.columns.includeThesisAdvisor"
+        native="true"
+      />
+      <hbox class="subordinate-row" align="center">
+        <label
+          control="metaref-authors-columns-format"
+          data-l10n-id="authors-columns-format-label"
+        />
+        <html:select
+          id="metaref-authors-columns-format"
+          data-author-pref="authors.columns.format"
+        >
+          <html:option value="full" data-l10n-id="authors-columns-format-full" />
+          <html:option value="last-name" data-l10n-id="authors-columns-format-last-name" />
+          <html:option value="cjk-compact" data-l10n-id="authors-columns-format-cjk-compact" />
+        </html:select>
+      </hbox>
+    </vbox>
+    <hbox class="subordinate-row" align="center">
+      <label
+        control="metaref-authors-lookup-provider"
+        data-l10n-id="authors-lookup-provider-label"
+      />
+      <html:select
+        id="metaref-authors-lookup-provider"
+        data-author-pref="authors.lookup.provider"
+      >
+        <html:option value="scholar" data-l10n-id="authors-lookup-scholar" />
+        <html:option value="openalex" data-l10n-id="authors-lookup-openalex" />
+        <html:option value="orcid" data-l10n-id="authors-lookup-orcid" />
+        <html:option value="cnki" data-l10n-id="authors-lookup-cnki" />
+      </html:select>
+    </hbox>
+    <hbox class="subordinate-row" align="center">
+      <label
+        control="metaref-authors-lookup-secondary"
+        data-l10n-id="authors-lookup-secondary-label"
+      />
+      <html:select
+        id="metaref-authors-lookup-secondary"
+        data-author-pref="authors.lookup.secondary"
+      >
+        <html:option value="" data-l10n-id="authors-lookup-none" />
+        <html:option value="scholar" data-l10n-id="authors-lookup-scholar" />
+        <html:option value="openalex" data-l10n-id="authors-lookup-openalex" />
+        <html:option value="orcid" data-l10n-id="authors-lookup-orcid" />
+        <html:option value="cnki" data-l10n-id="authors-lookup-cnki" />
+      </html:select>
+    </hbox>
+  </groupbox>
+  <groupbox id="metaref-author-stats-card" data-task="authors">
+    <label><html:h2 data-l10n-id="section-author-stats" /></label>
+    <checkbox
+      id="metaref-authors-stats-audit-banner"
+      data-l10n-id="authors-stats-audit-banner"
+      preference="authors.stats.showAuditBanner"
+      native="true"
+    />
+    <hbox class="subordinate-row" align="center">
+      <label
+        control="metaref-authors-stats-min-papers"
+        data-l10n-id="authors-stats-min-papers-label"
+      />
+      <html:select
+        id="metaref-authors-stats-min-papers"
+        data-author-pref="authors.stats.minPapers"
+      >
+        <html:option value="1" data-l10n-id="authors-stats-min-1" />
+        <html:option value="2" data-l10n-id="authors-stats-min-2" />
+        <html:option value="3" data-l10n-id="authors-stats-min-3" />
+      </html:select>
+    </hbox>
+    <hbox class="subordinate-row" align="center">
+      <button
+        id="metaref-authors-open-dashboard"
+        data-l10n-id="authors-open-dashboard-btn"
+        native="true"
+      />
+    </hbox>
+    <description
+      class="metaref-pref-description"
+      data-l10n-id="author-ecosystem-sources"
     />
   </groupbox>
   <groupbox data-task="rules">
@@ -1749,103 +1960,6 @@
       data-l10n-id="metadata-update-saved-description"
       class="metaref-pref-description"
     />
-    <checkbox
-      id="metaref-metadata-repair-creators"
-      data-l10n-id="metadata-repair-creators"
-      preference="metadata.repairCreators"
-      native="true"
-    />
-    <description
-      id="metaref-metadata-repair-creators-description"
-      data-l10n-id="metadata-repair-creators-description"
-      class="metaref-pref-description"
-    />
-    <vbox id="metaref-creator-disambiguation-options" class="indented-pref">
-      <hbox class="subordinate-row" align="center">
-        <label
-          control="metaref-creator-disambiguation-format"
-          data-l10n-id="creator-disambiguation-format-label"
-        />
-        <html:select
-          id="metaref-creator-disambiguation-format"
-          data-creator-disambig-pref="creators.disambiguation.format"
-        >
-          <html:option
-            value="full-western"
-            data-l10n-id="creator-disambiguation-format-full-western"
-          />
-          <html:option
-            value="full-middle-initial"
-            data-l10n-id="creator-disambiguation-format-full-middle-initial"
-          />
-          <html:option
-            value="initials-dotted"
-            data-l10n-id="creator-disambiguation-format-initials-dotted"
-          />
-          <html:option
-            value="initials-compact"
-            data-l10n-id="creator-disambiguation-format-initials-compact"
-          />
-          <html:option
-            value="cjk-pinyin-standard"
-            data-l10n-id="creator-disambiguation-format-cjk-pinyin-standard"
-          />
-        </html:select>
-      </hbox>
-      <hbox class="subordinate-row" align="center">
-        <label
-          control="metaref-creator-disambiguation-api-profile"
-          data-l10n-id="creator-disambiguation-api-label"
-        />
-        <html:select
-          id="metaref-creator-disambiguation-api-profile"
-          data-creator-disambig-pref="creators.disambiguation.apiProfile"
-        >
-          <html:option
-            value="auto"
-            data-l10n-id="creator-disambiguation-api-auto"
-          />
-          <html:option
-            value="orcid"
-            data-l10n-id="creator-disambiguation-api-orcid"
-          />
-          <html:option
-            value="openalex"
-            data-l10n-id="creator-disambiguation-api-openalex"
-          />
-          <html:option
-            value="crossref"
-            data-l10n-id="creator-disambiguation-api-crossref"
-          />
-          <html:option
-            value="local-only"
-            data-l10n-id="creator-disambiguation-api-local-only"
-          />
-        </html:select>
-      </hbox>
-      <description
-        data-l10n-id="creator-disambiguation-api-description"
-        class="metaref-pref-description"
-      />
-      <checkbox
-        id="metaref-creator-disambiguation-on-update"
-        data-l10n-id="workflow-disambiguate-creators-on-update"
-        preference="workflow.disambiguateCreatorsOnUpdate"
-        native="true"
-      />
-      <checkbox
-        id="metaref-creator-disambiguation-preserve"
-        data-l10n-id="creator-disambiguation-preserve-full"
-        preference="creators.disambiguation.preserveManualFullName"
-        native="true"
-      />
-      <checkbox
-        id="metaref-creator-disambiguation-write-orcid"
-        data-l10n-id="creator-disambiguation-write-orcid"
-        preference="creators.disambiguation.writeOrcidToExtra"
-        native="true"
-      />
-    </vbox>
     <checkbox
       id="metaref-metadata-update-journal-info"
       data-l10n-id="metadata-update-journal-info"

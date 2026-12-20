@@ -1,6 +1,7 @@
 import type { StoredTimelineEntry } from "../../services/publication-timeline/store";
 import type { Rows } from "./submission-patterns";
 import type { AuditFilter } from "./timeline-dashboard-records";
+import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { dashboardData, journalKey, matchesYearFilter } from "../../services/publication-timeline/dashboard-data";
 import { publishers, withLocalIssn } from "../../services/publication-timeline/publishers";
 import { getAllTimelineEntriesSync, loadTimelineStore, timelineReadOnly } from "../../services/publication-timeline/store";
@@ -10,13 +11,15 @@ import { analysisStyle } from "./analysis-style";
 import { dashboardTools, ICONS } from "./dashboard-tools";
 import { comparison, exportReport, insight } from "./journal-analysis";
 import { journalBrowser } from "./journal-browser";
+import { renderAuthorsSection } from "./timeline-dashboard-authors";
 import { icon, renderJournalCompare, renderTrendChart, svgEl } from "./timeline-dashboard-charts";
+import { renderCoauthorsSection } from "./timeline-dashboard-coauthors";
 import { renderAuditSection } from "./timeline-dashboard-records";
 import { dashboardStyle } from "./timeline-dashboard-style";
 import { renderOverview } from "./timeline-overview";
 
-type ViewMode = "overview" | "compare" | "audit";
-export function mountDashboard(host: HTMLElement, owner: Window, libraryID: number, journal: string) {
+type ViewMode = "overview" | "compare" | "audit" | "authors" | "coauthors";
+export function mountDashboard(host: HTMLElement, owner: Window, libraryID: number, journal: string, initialTab?: ViewMode) {
   const doc = owner.document;
   const shadow = host.attachShadow({ mode: "open" });
   const content = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
@@ -29,12 +32,14 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   let model = dashboardData([], libraryID);
   const scopeName = () =>
     selected.startsWith("publisher:") ? publishers[selected.slice(10)]?.[0] || t("unidentified") : selected === "?" ? t("unknown") : model.journals.get(selected) || t("all");
-  let viewMode: ViewMode = "overview";
+  let viewMode: ViewMode = initialTab ?? "overview";
   let auditFilter: AuditFilter = "all";
   let generation = 0;
   let forecastDate = "";
   const picks = new Set<string>();
   let filtered: Rows = [];
+  let authorExport: any = null;
+  let coauthorExport: any = null;
 
   let subset: { keys: Set<string>; label: string } | undefined;
   function drill(data: Rows, label: string) {
@@ -52,27 +57,11 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   const identity = add(header, "div", "identity");
   const mark = add(identity, "span", "mark");
   const markSvg = svgEl(doc, "svg", { "viewBox": "0 0 20 20", "width": "20", "height": "20", "class": "mark-svg", "aria-hidden": "true" });
-  markSvg.append(
-    svgEl(doc, "rect", { x: "2", y: "10", width: "4", height: "8", rx: "1.5", fill: "#7956ef" }),
-    svgEl(doc, "rect", { x: "8", y: "7", width: "4", height: "11", rx: "1.5", fill: "#3478fa" }),
-    svgEl(doc, "rect", { x: "14", y: "3", width: "4", height: "15", rx: "1.5", fill: "#09b8d2" }),
-    svgEl(doc, "path", { "d": "m2 6 4-4 3 1", "fill": "none", "stroke": "#ed609c", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }),
-  );
+  markSvg.append(svgEl(doc, "rect", { x: "2", y: "10", width: "4", height: "8", rx: "1.5", fill: "#7956ef" }), svgEl(doc, "rect", { x: "8", y: "7", width: "4", height: "11", rx: "1.5", fill: "#3478fa" }), svgEl(doc, "rect", { x: "14", y: "3", width: "4", height: "15", rx: "1.5", fill: "#09b8d2" }), svgEl(doc, "path", { "d": "m2 6 4-4 3 1", "fill": "none", "stroke": "#ed609c", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }));
   mark.append(markSvg);
   add(identity, "h1", "", t("panel"));
   const status = add(identity, "div", "status-bar", t("running"));
-  const { tools, copyBtn, menu, download } = dashboardTools({
-    owner,
-    header,
-    root,
-    status,
-    scopeName,
-    days,
-    fmt,
-    refresh,
-    picks,
-    state: () => ({ model, viewMode, filtered, subset }),
-  });
+  const { tools, copyBtn, menu, download } = dashboardTools({ owner, header, root, status, scopeName, days, fmt, refresh, picks, state: () => ({ model, viewMode, filtered, subset, authorExport, coauthorExport }) });
   const split = add(root, "div", "split");
   const updateList = journalBrowser(
     split,
@@ -110,11 +99,8 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   const viewTabs = add(header, "div", "view-tabs");
   header.insertBefore(viewTabs, tools);
   const tabBtns = new Map<ViewMode, HTMLButtonElement>();
-  for (const [mode, key] of [
-    ["overview", "tabOverview"],
-    ["compare", "tabCompare"],
-    ["audit", "tabAudit"],
-  ] as const) {
+  let authorSep: HTMLElement | undefined;
+  const addTab = (mode: ViewMode, key: string) => {
     const btn = add(viewTabs, "button", "view-tab", t(key));
     btn.type = "button";
     btn.onclick = () => {
@@ -123,7 +109,14 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       render(false);
     };
     tabBtns.set(mode, btn);
-  }
+  };
+  addTab("overview", "tabOverview");
+  addTab("compare", "tabCompare");
+  addTab("audit", "tabAudit");
+  authorSep = add(viewTabs, "span", "view-tab-sep");
+  authorSep.setAttribute("aria-hidden", "true");
+  addTab("authors", "tabAuthors");
+  addTab("coauthors", "tabCoauthors");
   const ctxBottom = add(contextBar, "div", "context-bottom");
   const presets = add(ctxBottom, "div", "year-presets");
   const presetDefs = [
@@ -150,17 +143,10 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     };
     presetButtons.set(val, btn);
   }
-  const reportBtn = button(menu, "report", () =>
-    exportReport(
-      owner,
-      root,
-      `${currentName.textContent} · ${axis.selectedOptions[0]?.textContent} · ${years.selectedOptions[0]?.textContent}`,
-      viewMode === "compare" ? t("pickHint") : insight(model),
-    ));
+  const reportBtn = button(menu, "report", () => exportReport(owner, root, `${currentName.textContent} · ${axis.selectedOptions[0]?.textContent} · ${years.selectedOptions[0]?.textContent}`, viewMode === "compare" ? t("pickHint") : insight(model)));
   reportBtn.prepend(icon(doc, ICONS.doc));
   const imageBtn = button(menu, "imageSummary", async () => {
-    const ok = await copySummaryImage(owner, model, currentName.textContent || t("all"), `${axis.selectedOptions[0]?.textContent || ""} · ${years.selectedOptions[0]?.textContent || ""}`);
-    if (ok)
+    if (await copySummaryImage(owner, model, currentName.textContent || t("all"), `${axis.selectedOptions[0]?.textContent || ""} · ${years.selectedOptions[0]?.textContent || ""}`))
       status.textContent = `${t("copied")} · ${t("imageSummary")}`;
   });
   imageBtn.prepend(icon(doc, ICONS.img));
@@ -195,10 +181,17 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     if (cycle.n < 10 && viewMode === "overview") {
       hintSlot.style.display = "inline-flex";
       hintSlot.replaceChildren(icon(doc, ICONS.warn), doc.createTextNode(t(rows.length ? "limited" : "none")));
+    } else hintSlot.style.display = "none";
+    const authorsEnabled = isSubsystemEnabled("authors");
+    if (authorSep)
+      authorSep.hidden = !authorsEnabled;
+    for (const m of ["authors", "coauthors"] as const) {
+      const btn = tabBtns.get(m);
+      if (btn)
+        btn.hidden = !authorsEnabled;
     }
-    else {
-      hintSlot.style.display = "none";
-    }
+    if ((viewMode === "authors" || viewMode === "coauthors") && !authorsEnabled)
+      viewMode = "overview";
     for (const [m, btn] of tabBtns) btn.setAttribute("aria-pressed", String(viewMode === m));
     updateList(model, selected, viewMode === "compare");
     years.replaceChildren();
@@ -215,6 +208,16 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     copyBtn.hidden = viewMode === "compare" || viewMode === "audit";
     download.disabled = viewMode === "compare" ? !model.period.length : !rows.length;
     copyBtn.disabled = !rows.length;
+    if (viewMode === "authors" || viewMode === "coauthors") {
+      currentName.textContent = scopeName();
+      hintSlot.style.display = "none";
+      currentCount.textContent = `${rows.length}`;
+      if (viewMode === "authors")
+        renderAuthorsSection(body, libraryID, rows, days, drill, (data) => { authorExport = data; download.disabled = !data?.rows.length; copyBtn.disabled = !data?.rows.length; });
+      else
+        renderCoauthorsSection(body, libraryID, rows, days, drill, (data) => { coauthorExport = data; download.disabled = !data?.pairs.length; copyBtn.disabled = !data?.pairs.length; });
+      return;
+    }
     if (viewMode === "compare") {
       currentName.textContent = t("tabCompare");
       hintSlot.style.display = "none";
@@ -335,7 +338,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     const ke = e as KeyboardEvent;
     if (ke.key !== "/" || ke.ctrlKey || ke.metaKey || ke.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName))
       return;
-    const input = root.querySelector<HTMLInputElement>(viewMode === "audit" ? ".sample-search" : ".find-journal");
+    const input = root.querySelector<HTMLInputElement>(viewMode === "audit" || viewMode === "authors" || viewMode === "coauthors" ? ".sample-search" : ".find-journal");
     if (input) {
       ke.preventDefault();
       input.focus();

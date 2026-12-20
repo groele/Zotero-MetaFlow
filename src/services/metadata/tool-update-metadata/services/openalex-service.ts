@@ -1,8 +1,30 @@
 import type { TransformedData } from "./base-service";
 import { parseResponseJSON, requestServiceGET } from "../../../network/http";
 import { getPref } from "../../../preferences/prefs";
+import { extractJournalEntityFromOpenAlex } from "../../journal-entity";
 import { normalizeDOI } from "../policy";
 import { defineService } from "./base-service";
+
+export interface OpenAlexInstitution {
+  id?: string | null;
+  display_name?: string | null;
+  ror?: string | null;
+  country_code?: string | null;
+  type?: string | null;
+}
+
+export interface OpenAlexAuthorship {
+  author_position?: string | null;
+  is_corresponding?: boolean | null;
+  raw_author_name?: string | null;
+  raw_affiliation_strings?: string[] | null;
+  author?: {
+    id?: string | null;
+    display_name?: string | null;
+    orcid?: string | null;
+  } | null;
+  institutions?: OpenAlexInstitution[] | null;
+}
 
 export interface OpenAlexWork {
   id?: string;
@@ -13,6 +35,8 @@ export interface OpenAlexWork {
   publication_date?: string;
   type?: string;
   is_retracted?: boolean;
+  corresponding_author_ids?: string[] | null;
+  corresponding_institution_ids?: string[] | null;
   open_access?: {
     is_oa?: boolean;
     oa_status?: string | null;
@@ -36,7 +60,9 @@ export interface OpenAlexWork {
   primary_location?: {
     landing_page_url?: string | null;
     source?: {
+      id?: string | null;
       display_name?: string | null;
+      host_organization_name?: string | null;
       issn_l?: string | null;
       issn?: string[] | null;
       type?: string | null;
@@ -45,16 +71,14 @@ export interface OpenAlexWork {
   locations?: {
     landing_page_url?: string | null;
     source?: {
+      id?: string | null;
       display_name?: string | null;
       issn_l?: string | null;
+      issn?: string[] | null;
       type?: string | null;
     } | null;
   }[];
-  authorships?: {
-    author?: {
-      display_name?: string | null;
-    } | null;
-  }[];
+  authorships?: OpenAlexAuthorship[];
 }
 
 function reconstructOpenAlexAbstract(inverted?: Record<string, number[]> | null): string {
@@ -133,9 +157,9 @@ export function transformOpenAlexWork(work: OpenAlexWork): TransformedData {
       result.publicationTitle = pubTitle;
   }
 
-  const issn = String(work.primary_location?.source?.issn_l || work.primary_location?.source?.issn?.[0] || "").trim();
-  if (issn)
-    result.ISSN = issn;
+  const journalEntity = extractJournalEntityFromOpenAlex(work);
+  if (journalEntity?.preferredISSN)
+    result.ISSN = journalEntity.preferredISSN;
 
   if (Array.isArray(work.authorships) && work.authorships.length > 0) {
     const creators = work.authorships.map((entry) => {

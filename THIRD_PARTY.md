@@ -7,6 +7,41 @@ This document accompanies [LICENSE](LICENSE), the **verbatim upstream [NOTICE](N
 - **Linter for Zotero / zotero-format-metadata**, © 2023–2026 northword and contributors, https://github.com/northword/zotero-format-metadata — **AGPL-3.0-or-later**. MetaFlow's README states that this project originated as a derivative of this plugin. Retain upstream author attribution, applicable source headers, license, and original NOTICE. Modifications and independent contributions are described separately in CHANGES_FROM_UPSTREAM.md.
 - MetaFlow as a combined derivative is declared **AGPL-3.0-or-later** in package.json. Original licensors retain their respective copyrights.
 
+## Adapted open-source code
+
+- **github-young/zotero-better-authors** (https://github.com/github-young/zotero-better-authors) — **AGPL-3.0**.
+  - Design reference for native `ItemTree` First Author / Last Author columns and item-type primary creator mapping (`src/services/authors/primary-creators.ts`, `src/domains/journal-insights/author-columns.ts`). Cleanly reimplemented in TypeScript following MetaFlow's five-layer microkernel architecture.
+- **StevenGLee/zotero-author-browser** (https://github.com/StevenGLee/zotero-author-browser) — **AGPL-3.0**.
+  - Design reference for locale-aware CJK/Western external author lookup links (`src/services/authors/author-lookup.ts`) and author coverage inspection inside the statistics dashboard. Cleanly reimplemented in TypeScript.
+- **siyuanj/zotero-author-profiles** (`content/author-profiles.js`, commit `bf0cb01139ea91bf60927f657dffa5108e76f14a`, v0.3.0), Copyright (c) 2026 siyuanj — **MIT License**.
+  - Adapted in `src/services/metadata/research-metadata.ts` strictly for OpenAlex explicit correspondence flag selection (`selectExplicitOpenAlexCorresponding`) and author name normalization (`normalizeAuthorName`).
+  - Excluded: heuristic first/last-author guessing, AIdea credentials, profile generation, child-note writes, and unverified author matching.
+  - Verbatim MIT License text:
+
+```text
+MIT License
+
+Copyright (c) 2026 siyuanj
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Direct runtime dependencies declared in package.json
 
 These names and version _ranges_ were read from the MetaFlow package manifest on 2026-11-14; ranges are not necessarily the versions resolved for a particular release. Record exact versions, actual bundled status and the verified license text at build time using the lockfile and XPI contents.

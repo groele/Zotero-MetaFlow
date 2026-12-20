@@ -2,6 +2,7 @@ import type { TransformedData } from "./services/base-service";
 import { getString } from "../../../utils/locale";
 import { isFieldValidForItemType } from "../../../utils/zotero";
 import { mergeCrossrefEditorialExtra } from "../editorial-notices";
+import { extractItemISSNs, normalizeISSN } from "../journal-entity";
 import { isSnapshotItem, revivalExtra } from "../snapshot-reviver";
 import { extractIdentifiers } from "./identifiers";
 import { creatorsHaveAbbreviatedNames, isCreatorDowngrade, isDateRefinement, isFullerCreatorList, isPlaceholderCreator, metadataValuesEqual, normalizeDOI, sanitizeWebTitle, titlesAgree } from "./policy";
@@ -217,6 +218,17 @@ export function applyItemFields(
       case "abstractNote":
         newFieldValue = Zotero.Utilities.trimInternal(data[field] || "");
         break;
+
+      case "ISSN": {
+        const validated = normalizeISSN(value);
+        if (!validated)
+          continue;
+        const existingISSNs = extractItemISSNs(oldFieldValue);
+        if (existingISSNs.valid.length > 0 && !existingISSNs.valid.includes(validated))
+          continue;
+        newFieldValue = validated;
+        break;
+      }
 
       default:
         newFieldValue = value;

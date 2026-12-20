@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-19.0.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.1.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
 [![Tests](https://img.shields.io/badge/tests-1156%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
@@ -138,7 +138,7 @@ MetaFlow 将全部能力划分为两条互不交叉的流水线，所有子系�
 | :----------- | :------------------------------------------------------------------------------------------------ |
 | **宿主兼容** | 声明兼容 **Zotero 10.0 – 12.***（基于 Zotero 10 开发完善，前瞻适配 Zotero 11 / 12 与 Gecko 153+） |
 | **操作系统** | Windows 10/11、macOS、Linux                                                                       |
-| **当前版本** | **v19.0.3** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
+| **当前版本** | **v19.1.0** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
 | **开发工具** | Node.js 22+ · pnpm 12.3.4 · TypeScript 6 · esbuild（生产包 `minify: false` 保持可审计）           |
 
 ---

@@ -1,5 +1,8 @@
+import type { AuthorStatRow, AuthorStatsSummary } from "../../services/publication-timeline/author-stats";
+import type { CoauthorPairStat, CoauthorStatsSummary } from "../../services/publication-timeline/coauthor-stats";
 import type { dashboardData } from "../../services/publication-timeline/dashboard-data";
 import type { Rows } from "./submission-patterns";
+import { buildAuthorStatsCSV, buildAuthorSummaryMarkdown, buildCoauthorStatsCSV, buildCoauthorSummaryMarkdown } from "../../services/authors/author-export";
 import { buildTimelineAuditCSV } from "../../services/publication-timeline/stats";
 import { add, button, t } from "../../services/publication-timeline/timeline-view";
 import { icon } from "./timeline-dashboard-charts";
@@ -28,20 +31,26 @@ interface ToolsOptions {
     viewMode: string;
     filtered: Rows;
     subset?: { keys: Set<string> };
+    authorExport?: { summary: AuthorStatsSummary; rows: AuthorStatRow[] } | null;
+    coauthorExport?: { summary: CoauthorStatsSummary; pairs: CoauthorPairStat[] } | null;
   };
 }
 export function dashboardTools({ owner, header, root, status, scopeName, days, fmt, refresh, picks, state }: ToolsOptions) {
   const doc = owner.document;
   const tools = add(header, "div", "tools");
   const copyBtn = button(tools, "shortCopy", async () => {
-    const { model } = state();
+    const { model, viewMode, authorExport, coauthorExport } = state();
     const title = scopeName();
-    const lines = [
-      `### ${title} (${t("panel")})`,
-      `- ${t("sample")}: ${model.rows.length} | ${t("valid")}: ${model.cycle.n}`,
-      `- ${t("median")}: ${days(model.cycle.median)} (Q1–Q3: ${fmt(model.cycle.q1)}–${fmt(model.cycle.q3)}) | ${t("average")}: ${days(model.cycle.average)}`,
-      ...model.stages.map(([k, s]) => `- ${t(k)}: ${days(s.median)} (n=${s.n})`),
-    ].join("\n");
+    const lines = viewMode === "authors" && authorExport
+      ? buildAuthorSummaryMarkdown(authorExport.summary, title, authorExport.rows)
+      : viewMode === "coauthors" && coauthorExport
+        ? buildCoauthorSummaryMarkdown(coauthorExport.summary, title, coauthorExport.pairs)
+        : [
+            `### ${title} (${t("panel")})`,
+            `- ${t("sample")}: ${model.rows.length} | ${t("valid")}: ${model.cycle.n}`,
+            `- ${t("median")}: ${days(model.cycle.median)} (Q1–Q3: ${fmt(model.cycle.q1)}–${fmt(model.cycle.q3)}) | ${t("average")}: ${days(model.cycle.average)}`,
+            ...model.stages.map(([k, s]) => `- ${t(k)}: ${days(s.median)} (n=${s.n})`),
+          ].join("\n");
     const helper = (owner as any).Cc?.["@mozilla.org/widget/clipboardhelper;1"]?.getService?.((owner as any).Ci.nsIClipboardHelper);
     if (helper?.copyString)
       helper.copyString(lines);
@@ -70,23 +79,41 @@ export function dashboardTools({ owner, header, root, status, scopeName, days, f
       exports.open = false;
   });
   const download = button(menu, "csv", async () => {
-    const { model, viewMode, filtered, subset } = state();
-    const snapshot = (
-      viewMode === "audit"
-        ? filtered
-        : viewMode === "compare"
-          ? model.period.filter(r => !picks.size || picks.has(r.journal))
-          : model.rows.filter(r => !subset || subset.keys.has(r.entry.itemKey))
-    ).map(r => r.entry);
+    const { model, viewMode, filtered, subset, authorExport, coauthorExport } = state();
+    const dateTag = new Date().toISOString().slice(0, 10);
+    let csvText = "";
+    let count = 0;
+    let defaultName = `MetaFlow-${dateTag}.csv`;
+    if (viewMode === "authors" && authorExport) {
+      csvText = buildAuthorStatsCSV(authorExport.rows);
+      count = authorExport.rows.length;
+      defaultName = `MetaFlow-Authors-${dateTag}.csv`;
+    }
+    else if (viewMode === "coauthors" && coauthorExport) {
+      csvText = buildCoauthorStatsCSV(coauthorExport.pairs);
+      count = coauthorExport.pairs.length;
+      defaultName = `MetaFlow-Coauthors-${dateTag}.csv`;
+    }
+    else {
+      const snapshot = (
+        viewMode === "audit"
+          ? filtered
+          : viewMode === "compare"
+            ? model.period.filter(r => !picks.size || picks.has(r.journal))
+            : model.rows.filter(r => !subset || subset.keys.has(r.entry.itemKey))
+      ).map(r => r.entry);
+      csvText = buildTimelineAuditCSV(snapshot);
+      count = snapshot.length;
+    }
     const { FilePicker } = (owner as any).ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
     const picker = new FilePicker();
     picker.init(owner, t("csv"), picker.modeSave ?? 1);
     picker.appendFilter("CSV", "*.csv");
-    picker.defaultString = `MetaFlow-${new Date().toISOString().slice(0, 10)}.csv`;
+    picker.defaultString = defaultName;
     const rv = await picker.show();
     if ((rv === picker.returnOK || rv === picker.returnReplace) && picker.file) {
-      await Zotero.File.putContentsAsync(picker.file, `\uFEFF${buildTimelineAuditCSV(snapshot)}`);
-      status.textContent = `${t("saved")} · ${snapshot.length}`;
+      await Zotero.File.putContentsAsync(picker.file, `\uFEFF${csvText}`);
+      status.textContent = `${t("saved")} · ${count}`;
     }
   });
   download.prepend(icon(doc, ICONS.download));

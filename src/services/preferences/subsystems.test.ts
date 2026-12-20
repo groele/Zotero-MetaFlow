@@ -7,7 +7,7 @@ describe("explicit subsystem rule catalog", () => {
     vi.unstubAllGlobals();
   });
 
-  it("assigns every registered rule explicitly to one of the six subsystems", () => {
+  it("assigns every registered rule explicitly to one of the seven subsystems", () => {
     const all = Rules.getAll();
     expect(all.length).toBeGreaterThanOrEqual(80);
     for (const rule of all)
@@ -26,6 +26,15 @@ describe("explicit subsystem rule catalog", () => {
     expect(getRuleSubsystem("no-item-duplication")).toBe("duplicates");
     expect(getRuleSubsystem("tool-review-duplicates")).toBe("duplicates");
     expect(getRuleSubsystem("tool-extract-publication-timeline")).toBe("timeline");
+    expect(getRuleSubsystem("require-creators")).toBe("authors");
+    expect(getRuleSubsystem("correct-creators-punctuation")).toBe("authors");
+    expect(getRuleSubsystem("correct-creators-case")).toBe("authors");
+    expect(getRuleSubsystem("correct-creators-pinyin")).toBe("authors");
+    expect(getRuleSubsystem("correct-creators-name-style")).toBe("authors");
+    expect(getRuleSubsystem("tool-disambiguate-creators")).toBe("authors");
+    expect(getRuleSubsystem("tool-creators-ext")).toBe("authors");
+    expect(getRuleSubsystem("tool-creators-style")).toBe("authors");
+    expect(getRuleSubsystem("tool-creators-swap")).toBe("authors");
     expect(getRuleSubsystem("tool-set-language")).toBe("tools");
   });
 
@@ -36,6 +45,7 @@ describe("explicit subsystem rule catalog", () => {
       "subsystem.journals": false,
       "subsystem.duplicates": false,
       "subsystem.timeline": false,
+      "subsystem.authors": false,
       "subsystem.tools": false,
     };
     vi.stubGlobal("Zotero", {
@@ -56,12 +66,18 @@ describe("explicit subsystem rule catalog", () => {
     expect(subsystemAllowsRule("require-doi")).toBe(false);
     expect(subsystemAllowsRule("tool-get-short-doi")).toBe(false);
     expect(subsystemAllowsRule("tool-review-duplicates")).toBe(false);
+    expect(isSubsystemEnabled("authors")).toBe(false);
     expect(subsystemAllowsRule("tool-extract-publication-timeline")).toBe(false);
+    expect(subsystemAllowsRule("tool-disambiguate-creators")).toBe(false);
+    expect(subsystemAllowsRule("require-creators")).toBe(false);
     expect(subsystemAllowsRule("tool-set-language")).toBe(false);
 
     prefs["subsystem.journals"] = true;
     expect(subsystemAllowsRule("require-journal-abbr")).toBe(true);
     prefs["subsystem.timeline"] = true;
     expect(subsystemAllowsRule("tool-extract-publication-timeline")).toBe(true);
+    prefs["subsystem.authors"] = true;
+    expect(subsystemAllowsRule("tool-disambiguate-creators")).toBe(true);
+    expect(subsystemAllowsRule("require-creators")).toBe(true);
   });
 });

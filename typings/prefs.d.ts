@@ -12,6 +12,15 @@ declare namespace _ZoteroTypes {
       "subsystem.journals": boolean;
       "subsystem.duplicates": boolean;
       "subsystem.timeline": boolean;
+      "subsystem.authors": boolean;
+      "authors.columns.enabled": boolean;
+      "authors.columns.showCount": boolean;
+      "authors.columns.includeThesisAdvisor": boolean;
+      "authors.columns.format": string;
+      "authors.lookup.provider": string;
+      "authors.lookup.secondary": string;
+      "authors.stats.minPapers": number;
+      "authors.stats.showAuditBanner": boolean;
       "subsystem.tools": boolean;
       "lint.onAdded": boolean;
       "metadata.repairCreators": boolean;

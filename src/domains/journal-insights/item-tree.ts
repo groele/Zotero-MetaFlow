@@ -14,6 +14,7 @@ import { getTimelineEntrySync, resolveTimelineView } from "../../services/public
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { getString } from "../../utils/locale";
 import { logger } from "../../utils/logger";
+import { registerAuthorColumns, unregisterAuthorColumns } from "./author-columns";
 
 const registeredColumns: string[] = [];
 const indexColumns = new Map<string, string>();
@@ -87,6 +88,7 @@ function mergedRankings(item: Zotero.Item) {
 export function registerExtraColumns() {
   registerEasyScholarColumns();
   registerIndexColumns();
+  registerAuthorColumns();
   if (registeredColumns.length)
     return;
   const abbreviationColumn = Zotero.ItemTreeManager.registerColumn({
@@ -337,6 +339,7 @@ export function unregisterExtraColumns() {
   easyScholarColumns.clear();
   rankingCache = new WeakMap();
   healthCache = new WeakMap();
+  unregisterAuthorColumns();
   cleanupResourcesSync(easyScholarIDs.map(id => () => Zotero.ItemTreeManager.unregisterColumn(id)), error => logger.error("EasyScholar column cleanup failed:", error));
   cleanupResourcesSync(registeredColumns.splice(0).map(id => () => Zotero.ItemTreeManager.unregisterColumn(id)), error => logger.error("Column cleanup failed:", error));
 }

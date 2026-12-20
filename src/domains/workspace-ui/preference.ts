@@ -5,6 +5,7 @@ import { setupBatchFeedback } from "../../services/lint/batch-feedback";
 import { releasePreferenceListeners } from "../../services/preferences/preference-listeners";
 import { watchPreferencePane } from "../../services/preferences/preference-window";
 import { getString } from "../../utils/locale";
+import { setupAuthorSettings } from "./author-settings";
 import { setupCreatorDisambiguationSettings } from "./creator-disambiguation-settings";
 import { setupCustomDataFiles } from "./custom-data-settings";
 import { setupDiagnosticActions } from "./diagnostic-ui";
@@ -95,6 +96,7 @@ export function registerPrefsScripts(_window: Window) {
   setupMenuSettings(pane);
   setupEasyScholarSettings(pane);
   setupCreatorDisambiguationSettings(pane);
+  setupAuthorSettings(pane);
   setupGovernanceProfilesSettings(pane);
   setupTimelineSettings(pane);
   setupWorkflowSettings(pane);

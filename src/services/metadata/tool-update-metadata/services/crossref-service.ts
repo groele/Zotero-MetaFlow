@@ -32,6 +32,10 @@ export interface CrossrefWork extends CrossrefEditorialWork {
     location?: string;
   };
   "ISSN"?: string[];
+  "issn-type"?: {
+    value?: string;
+    type?: string;
+  }[];
   "ISBN"?: string[];
   "issued"?: { "date-parts"?: number[][] };
   "published-print"?: { "date-parts"?: number[][] };

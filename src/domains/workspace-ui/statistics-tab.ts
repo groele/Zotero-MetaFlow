@@ -43,7 +43,7 @@ export function bindStatisticsTab(win: Window) {
       }
     `;
   }
-  function open(target?: { libraryID: number; journal: string }) {
+  function open(target?: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors" }) {
     if (!allowed())
       return;
     const pane = win.ZoteroPane;
@@ -58,7 +58,7 @@ export function bindStatisticsTab(win: Window) {
         host.id = "metaflow-statistics-page";
         host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
         current.container.replaceChildren(host);
-        mountDashboard(host, win, library, journal);
+        mountDashboard(host, win, library, journal, target.tab);
       }
       return;
     }
@@ -79,7 +79,7 @@ export function bindStatisticsTab(win: Window) {
     host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
     tab.container.style.overflow = "hidden";
     tab.container.append(host);
-    mountDashboard(host, win, library, journal);
+    mountDashboard(host, win, library, journal, target?.tab);
   }
   function remove() {
     win.clearTimeout?.(timer);
@@ -117,11 +117,11 @@ export function bindStatisticsTab(win: Window) {
     bar.insertBefore(btn, before || null);
     button = btn;
   }
-  const stop = observeHostPrefs(["timeline.showStats", "subsystem.timeline"], sync);
-  const stopBus = resolveAddonHost()?.kernel?.bus?.on("timeline:open-stats", (payload: { libraryID: number; journal: string; window?: Window }) => {
+  const stop = observeHostPrefs(["timeline.showStats", "subsystem.timeline", "subsystem.authors"], sync);
+  const stopBus = resolveAddonHost()?.kernel?.bus?.on("timeline:open-stats", (payload: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors"; window?: Window }) => {
     if (payload.window && payload.window !== win)
       return;
-    open({ libraryID: payload.libraryID, journal: payload.journal });
+    open({ libraryID: payload.libraryID, journal: payload.journal, tab: payload.tab });
   });
   sync();
   return () => {

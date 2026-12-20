@@ -3,6 +3,9 @@ prefs-title = Zotero MetaFlow
 
 ## Item tree
 field-abbr = 缩写
+field-first-author = 第一作者
+field-last-author = 末位作者
+field-author-count = 作者数
     .value = 缩写
     .label = 缩写
 field-tldr = 撷论

@@ -3,6 +3,9 @@ prefs-title = Zotero MetaFlow
 
 ## Item tree
 field-abbr = Abbr
+field-first-author = First Author
+field-last-author = Last Author
+field-author-count = Authors (#)
     .value = Abbr
     .label = Abbr
 field-tldr = TL;DR Takeaway

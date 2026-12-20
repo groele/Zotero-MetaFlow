@@ -3,6 +3,15 @@ pref("subsystem.enrichment", true);
 pref("subsystem.journals", true);
 pref("subsystem.duplicates", true);
 pref("subsystem.timeline", true);
+pref("subsystem.authors", true);
+pref("authors.columns.enabled", true);
+pref("authors.columns.showCount", true);
+pref("authors.columns.includeThesisAdvisor", false);
+pref("authors.columns.format", "full");
+pref("authors.lookup.provider", "scholar");
+pref("authors.lookup.secondary", "openalex");
+pref("authors.stats.minPapers", 1);
+pref("authors.stats.showAuditBanner", true);
 pref("subsystem.tools", true);
 // --------------------
 // Lint global settings

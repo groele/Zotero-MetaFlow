@@ -1,6 +1,15 @@
+import type { JournalEntity } from "../journal-entity";
 import { parseResponseJSON, requestCachedGET, requestServiceGET } from "../../network/http";
 import { publicationCacheName } from "../../storage/service-cache-policy";
+import {
+  assessJournalEntityStandardization,
+  extractJournalEntityFromCrossref,
+  extractJournalEntityFromOpenAlex,
+  normalizeISSN,
+} from "../journal-entity";
 import { normalizeDOI } from "./policy";
+
+export { normalizeISSN };
 
 const CROSSREF_WORK_OPTIONS = {
   timeout: 15_000,
@@ -50,24 +59,11 @@ export function wasISSNResolutionAttempted(item: object | undefined, doi?: strin
   return false;
 }
 
-/**
- * Normalizes a raw ISSN string or value into standard format: XXXX-XXXX (e.g. 1359-6454).
- * Returns undefined if the string does not represent a valid 8-character ISSN.
- */
-export function normalizeISSN(raw?: unknown): string | undefined {
-  if (!raw || typeof raw !== "string")
-    return undefined;
-
-  const cleaned = raw.trim().toUpperCase().replace(/-/g, "");
-  if (!/^\d{7}[\dX]$/.test(cleaned) || [...cleaned].reduce((sum, char, index) => sum + (char === "X" ? 10 : Number(char)) * (8 - index), 0) % 11 !== 0)
-    return undefined;
-
-  return `${cleaned.slice(0, 4)}-${cleaned.slice(4)}`;
-}
-
 export interface ResolveISSNOptions {
   doi?: string;
   publicationTitle?: string;
+  expectedPublicationTitle?: string;
+  existingISSN?: string;
   signal?: AbortSignal;
   debug?: (msg: string) => void;
 }
@@ -77,10 +73,30 @@ export interface ResolveISSNResult {
   source: "OpenAlex" | "Crossref";
 }
 
+export interface ResolveJournalEntityResult extends ResolveISSNResult {
+  entity: JournalEntity;
+}
+
+function acceptResolvedEntity(
+  entity: JournalEntity | null,
+  opts: ResolveISSNOptions,
+): JournalEntity | undefined {
+  if (!entity?.preferredISSN)
+    return undefined;
+  const expectedTitle = opts.expectedPublicationTitle ?? opts.publicationTitle;
+  const assessment = assessJournalEntityStandardization(
+    { publicationTitle: expectedTitle, ISSN: opts.existingISSN },
+    entity,
+  );
+  if (assessment.status === "mismatch")
+    return undefined;
+  return entity;
+}
+
 /**
- * Query OpenAlex for journal ISSN via DOI or publicationTitle.
+ * Query OpenAlex for a validated journal entity via DOI or publicationTitle.
  */
-export async function fetchISSNFromOpenAlex(opts: ResolveISSNOptions): Promise<string | undefined> {
+export async function fetchJournalEntityFromOpenAlex(opts: ResolveISSNOptions): Promise<JournalEntity | undefined> {
   const { doi, publicationTitle, signal, debug } = opts;
   const cleanDOI = normalizeDOI(doi);
 
@@ -94,12 +110,10 @@ export async function fetchISSNFromOpenAlex(opts: ResolveISSNOptions): Promise<s
       }, signal);
       if (res && (res.status === 200 || res.status === undefined)) {
         const body = parseResponseJSON(res);
-        const source = normalizeDOI(body.doi) === cleanDOI ? body.primary_location?.source : undefined;
-        const candidate = source?.issn_l || source?.issn?.[0];
-        const normalized = normalizeISSN(candidate);
-        if (normalized) {
-          debug?.(`[OpenAlex] Resolved ISSN via DOI: ${normalized}`);
-          return normalized;
+        const entity = acceptResolvedEntity(extractJournalEntityFromOpenAlex(body, cleanDOI), opts);
+        if (entity?.preferredISSN) {
+          debug?.(`[OpenAlex] Resolved ISSN via DOI: ${entity.preferredISSN}`);
+          return entity;
         }
       }
     }
@@ -121,11 +135,13 @@ export async function fetchISSNFromOpenAlex(opts: ResolveISSNOptions): Promise<s
       if (res && (res.status === 200 || res.status === undefined)) {
         const body = parseResponseJSON(res);
         const source = body.results?.find((entry: any) => sameJournal(entry.display_name, publicationTitle));
-        const candidate = source?.issn_l || source?.issn?.[0];
-        const normalized = normalizeISSN(candidate);
-        if (normalized) {
-          debug?.(`[OpenAlex] Resolved ISSN via publicationTitle: ${normalized}`);
-          return normalized;
+        const entity = acceptResolvedEntity(
+          source ? extractJournalEntityFromOpenAlex({ primary_location: { source } }) : null,
+          opts,
+        );
+        if (entity?.preferredISSN) {
+          debug?.(`[OpenAlex] Resolved ISSN via publicationTitle: ${entity.preferredISSN}`);
+          return entity;
         }
       }
     }
@@ -139,9 +155,16 @@ export async function fetchISSNFromOpenAlex(opts: ResolveISSNOptions): Promise<s
 }
 
 /**
- * Query Crossref for journal ISSN via DOI or publicationTitle.
+ * Query OpenAlex for journal ISSN via DOI or publicationTitle.
  */
-export async function fetchISSNFromCrossref(opts: ResolveISSNOptions): Promise<string | undefined> {
+export async function fetchISSNFromOpenAlex(opts: ResolveISSNOptions): Promise<string | undefined> {
+  return (await fetchJournalEntityFromOpenAlex(opts))?.preferredISSN;
+}
+
+/**
+ * Query Crossref for a validated journal entity via DOI or publicationTitle.
+ */
+export async function fetchJournalEntityFromCrossref(opts: ResolveISSNOptions): Promise<JournalEntity | undefined> {
   const { doi, publicationTitle, signal, debug } = opts;
   const cleanDOI = normalizeDOI(doi);
 
@@ -153,12 +176,10 @@ export async function fetchISSNFromCrossref(opts: ResolveISSNOptions): Promise<s
       const res = await requestServiceGET("crossref", url, CROSSREF_WORK_OPTIONS, signal);
       if (res && (res.status === 200 || res.status === undefined)) {
         const body = parseResponseJSON(res);
-        const message = normalizeDOI(body.message?.DOI) === cleanDOI ? body.message : undefined;
-        const candidate = [...(message?.ISSN || []), ...(message?.["issn-type"] || []).map((entry: any) => entry.value)].find(value => normalizeISSN(value));
-        const normalized = normalizeISSN(candidate);
-        if (normalized) {
-          debug?.(`[Crossref] Resolved ISSN via DOI: ${normalized}`);
-          return normalized;
+        const entity = acceptResolvedEntity(extractJournalEntityFromCrossref(body.message, cleanDOI), opts);
+        if (entity?.preferredISSN) {
+          debug?.(`[Crossref] Resolved ISSN via DOI: ${entity.preferredISSN}`);
+          return entity;
         }
       }
     }
@@ -180,11 +201,10 @@ export async function fetchISSNFromCrossref(opts: ResolveISSNOptions): Promise<s
       if (res && (res.status === 200 || res.status === undefined)) {
         const body = parseResponseJSON(res);
         const journal = body.message?.items?.find((entry: any) => entry["container-title"]?.some((title: string) => sameJournal(title, publicationTitle)));
-        const candidate = [...(journal?.ISSN || []), ...(journal?.["issn-type"] || []).map((entry: any) => entry.value)].find(value => normalizeISSN(value));
-        const normalized = normalizeISSN(candidate);
-        if (normalized) {
-          debug?.(`[Crossref] Resolved ISSN via publicationTitle: ${normalized}`);
-          return normalized;
+        const entity = acceptResolvedEntity(extractJournalEntityFromCrossref(journal), opts);
+        if (entity?.preferredISSN) {
+          debug?.(`[Crossref] Resolved ISSN via publicationTitle: ${entity.preferredISSN}`);
+          return entity;
         }
       }
     }
@@ -197,24 +217,41 @@ export async function fetchISSNFromCrossref(opts: ResolveISSNOptions): Promise<s
   return undefined;
 }
 
+/**
+ * Query Crossref for journal ISSN via DOI or publicationTitle.
+ */
+export async function fetchISSNFromCrossref(opts: ResolveISSNOptions): Promise<string | undefined> {
+  return (await fetchJournalEntityFromCrossref(opts))?.preferredISSN;
+}
+
 function sameJournal(actual: unknown, expected: string | undefined) {
   const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   return typeof actual === "string" && Boolean(expected?.trim()) && normalize(actual) === normalize(expected!);
 }
 
 /** Prefer DOI evidence from either provider before searching journal names. */
-export async function resolveMissingISSN(opts: ResolveISSNOptions): Promise<ResolveISSNResult | null> {
+export async function resolveJournalEntity(opts: ResolveISSNOptions): Promise<ResolveJournalEntityResult | null> {
   opts.signal?.throwIfAborted();
-  for (const query of [{ ...opts, publicationTitle: undefined }, { ...opts, doi: undefined }]) {
+  const queries: ResolveISSNOptions[] = [
+    { ...opts, publicationTitle: undefined, expectedPublicationTitle: opts.expectedPublicationTitle ?? opts.publicationTitle },
+    { ...opts, doi: undefined },
+  ];
+  for (const query of queries) {
     if (!query.doi && !query.publicationTitle?.trim())
       continue;
-    const crossref = await fetchISSNFromCrossref(query);
-    if (crossref)
-      return { issn: crossref, source: "Crossref" };
+    const crossref = await fetchJournalEntityFromCrossref(query);
+    if (crossref?.preferredISSN)
+      return { entity: crossref, issn: crossref.preferredISSN, source: "Crossref" };
     opts.signal?.throwIfAborted();
-    const openalex = await fetchISSNFromOpenAlex(query);
-    if (openalex)
-      return { issn: openalex, source: "OpenAlex" };
+    const openalex = await fetchJournalEntityFromOpenAlex(query);
+    if (openalex?.preferredISSN)
+      return { entity: openalex, issn: openalex.preferredISSN, source: "OpenAlex" };
   }
   return null;
+}
+
+/** Prefer DOI evidence from either provider before searching journal names. */
+export async function resolveMissingISSN(opts: ResolveISSNOptions): Promise<ResolveISSNResult | null> {
+  const resolved = await resolveJournalEntity(opts);
+  return resolved ? { issn: resolved.issn, source: resolved.source } : null;
 }
