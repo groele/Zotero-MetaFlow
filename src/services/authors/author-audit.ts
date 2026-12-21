@@ -20,7 +20,7 @@ export interface AuthorAuditSummary {
   findings: AuthorAuditFinding[];
 }
 
-const ORG_NAME_RE = /\b(?:University|Universit[éy]|Institute|Institut|Lab|Laboratory|Consortium|Group|Committee|Organi[sz]ation|Ltd|Inc|LLC|GmbH|Corp|Corporation|Company|Center|Centre|Association|Society|Team|Project|Collaboration|Foundation|Agency|Department|Ministry|Council|Network|Hospital|College|School|Academy|Office|Bureau|Board|Initiative|Alliance|Working)\b/i;
+const ORG_NAME_RE = /\b(?:Universit[éy]|Institute|Institut|Lab|Laboratory|Consortium|Group|Committee|Organi[sz]ation|Ltd|Inc|LLC|GmbH|Corp|Corporation|Company|Center|Centre|Association|Society|Team|Project|Collaboration|Foundation|Agency|Department|Ministry|Council|Network|Hospital|College|School|Academy|Office|Bureau|Board|Initiative|Alliance|Working)\b/i;
 
 /** Matches given names that contain only initials, e.g. "W.", "J.-P.", "W.Z.", "JP". */
 export function isInitialsOnly(first: string): boolean {

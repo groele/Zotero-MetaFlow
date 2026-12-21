@@ -62,8 +62,9 @@ function syncAuthorColumns() {
     ["firstAuthor", "field-first-author", r => r.firstAuthor],
     ["lastAuthor", "field-last-author", r => r.lastAuthor],
   ];
-  if (showCount)
+  if (showCount) {
     defs.push(["authorCount", "field-author-count", r => (r.total > 0 ? String(r.total) : "")]);
+  }
   else if (authorColumnIDs.has("authorCount")) {
     const id = authorColumnIDs.get("authorCount")!;
     authorColumnIDs.delete("authorCount");

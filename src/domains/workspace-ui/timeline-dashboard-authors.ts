@@ -57,10 +57,10 @@ const AUTHOR_STYLE = `
 
 const AVATAR_COLORS = ["#2f6fed", "#0ea598", "#8b5cf6", "#e11d48", "#d97706", "#0284c7", "#10b981", "#6366f1"];
 const avatarColor = (name: string) => AVATAR_COLORS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % AVATAR_COLORS.length];
-const initials = (name: string) => {
+function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return parts.length >= 2 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
-};
+}
 
 function extractItemCreators(libraryID: number, itemKey: string): AuthorPaperCreator[] {
   try {
@@ -84,13 +84,13 @@ function renderActivityHeatmap(doc: Document, container: HTMLElement, authors: A
   const topPad = 22;
   const svg = svgEl(doc, "svg", { viewBox: `0 0 ${labelW + years.length * (cellW + gap) + 8} ${topPad + authors.length * (cellH + gap) + 6}`, class: "author-heat-svg", role: "img" });
   years.forEach((year, ci) => {
-    const text = svgEl(doc, "text", { x: String(labelW + ci * (cellW + gap) + cellW / 2), y: "13", "text-anchor": "middle", "font-size": "10", fill: "var(--muted)" });
+    const text = svgEl(doc, "text", { "x": String(labelW + ci * (cellW + gap) + cellW / 2), "y": "13", "text-anchor": "middle", "font-size": "10", "fill": "var(--muted)" });
     text.textContent = year.slice(-2);
     svg.append(text);
   });
   authors.forEach((author, ri) => {
     const y = topPad + ri * (cellH + gap);
-    const label = svgEl(doc, "text", { x: String(labelW - 8), y: String(y + 14), "text-anchor": "end", "font-size": "11", fill: "var(--text)", style: "cursor:pointer" });
+    const label = svgEl(doc, "text", { "x": String(labelW - 8), "y": String(y + 14), "text-anchor": "end", "font-size": "11", "fill": "var(--text)", "style": "cursor:pointer" });
     label.textContent = author.displayName.length > 13 ? `${author.displayName.slice(0, 12)}…` : author.displayName;
     label.addEventListener("click", () => onDrill(author));
     svg.append(label);
@@ -104,7 +104,7 @@ function renderActivityHeatmap(doc: Document, container: HTMLElement, authors: A
       rect.append(tip);
       if (count) {
         rect.addEventListener("click", () => onDrill(author));
-        const num = svgEl(doc, "text", { x: String(labelW + ci * (cellW + gap) + cellW / 2), y: String(y + 14), "text-anchor": "middle", "font-size": "10", "font-weight": "650", fill: ratio >= 0.55 ? "#ffffff" : "var(--text)", style: "pointer-events:none" });
+        const num = svgEl(doc, "text", { "x": String(labelW + ci * (cellW + gap) + cellW / 2), "y": String(y + 14), "text-anchor": "middle", "font-size": "10", "font-weight": "650", "fill": ratio >= 0.55 ? "#ffffff" : "var(--text)", "style": "pointer-events:none" });
         num.textContent = String(count);
         svg.append(rect, num);
       }
@@ -213,6 +213,10 @@ export function renderAuthorsSection(body: HTMLElement, libraryID: number, rows:
   const rightControls = add(toolbar, "div", "author-toolbar-right");
   type RoleFilter = "all" | "first" | "last" | "co";
   let roleFilter: RoleFilter = "all";
+  const rerender = (update: () => void) => () => {
+    update();
+    renderAll();
+  };
   const prefMin = Number(getPref("authors.stats.minPapers" as any, 1) || 1);
   let minPapers = prefMin >= 3 ? 3 : prefMin === 2 ? 2 : 1;
   if (minPapers > 1 && !summary.authors.some(a => a.totalPapers >= minPapers))
@@ -222,7 +226,7 @@ export function renderAuthorsSection(body: HTMLElement, libraryID: number, rows:
   for (const [role, labelKey] of [["all", "authorRoleAll"], ["first", "authorRoleFirst"], ["last", "authorRoleLast"], ["co", "authorRoleCo"]] as const) {
     const btn = add(roleWrap, "button", "year-preset", t(labelKey));
     btn.type = "button";
-    btn.onclick = () => { roleFilter = role; renderAll(); };
+    btn.onclick = rerender(() => (roleFilter = role));
     roleBtns.set(role, btn);
   }
   const minWrap = add(rightControls, "div", "year-presets");
@@ -230,7 +234,7 @@ export function renderAuthorsSection(body: HTMLElement, libraryID: number, rows:
   for (const [n, labelKey] of [[1, "authorMin1"], [2, "authorMin2"], [3, "authorMin3"]] as const) {
     const btn = add(minWrap, "button", "year-preset", t(labelKey));
     btn.type = "button";
-    btn.onclick = () => { minPapers = n; renderAll(); };
+    btn.onclick = rerender(() => (minPapers = n));
     minBtns.set(n, btn);
   }
 
@@ -253,31 +257,29 @@ export function renderAuthorsSection(body: HTMLElement, libraryID: number, rows:
     const label = t(labelKey);
     const th = add(headerRow, "th", sKey ? `${cls} author-th-sort`.trim() : cls, label);
     if (sKey) {
-      th.onclick = () => { asc = sortKey === sKey ? !asc : (sKey === "cycle"); sortKey = sKey; renderAll(); };
+      th.onclick = rerender(() => ([asc, sortKey] = [sortKey === sKey ? !asc : sKey === "cycle", sKey]));
       sortHeaders.set(sKey, { th, label });
     }
   }
   const tbody = add(table, "tbody", "");
   const emptyMsg = add(tableSection, "p", "muted", t("authorNoMatch"));
   emptyMsg.hidden = true;
-
   const labelMap: Record<AuthorLookupProvider, string> = { scholar: "Scholar", openalex: "OpenAlex", orcid: "ORCID", cnki: "CNKI" };
   const toProv = (raw: unknown): AuthorLookupProvider | null => (raw === "scholar" || raw === "openalex" || raw === "orcid" || raw === "cnki" ? raw : null);
   const primary = toProv(getPref("authors.lookup.provider" as any, "scholar")) ?? "scholar";
   const secondary = toProv(getPref("authors.lookup.secondary" as any, "openalex"));
   const providers = secondary && secondary !== primary ? [primary, secondary] : [primary];
-
   function renderAll() {
     for (const [role, btn] of roleBtns)
       btn.setAttribute("aria-pressed", String(roleFilter === role));
     for (const [n, btn] of minBtns)
       btn.setAttribute("aria-pressed", String(minPapers === n));
     for (const [k, { th, label }] of sortHeaders) {
-      if (k === sortKey) {
+      th.textContent = k === sortKey ? `${label} ${asc ? "▲" : "▼"}` : label;
+      if (k === sortKey)
         th.setAttribute("aria-sort", asc ? "ascending" : "descending");
-        th.textContent = `${label} ${asc ? "▲" : "▼"}`;
-      }
-      else { th.removeAttribute("aria-sort"); th.textContent = label; }
+      else
+        th.removeAttribute("aria-sort");
     }
     const query = search.value.trim().toLowerCase();
     const filtered = summary.authors.filter(a => a.totalPapers >= minPapers && (roleFilter !== "first" || a.firstAuthorCount > 0) && (roleFilter !== "last" || a.lastAuthorCount > 0) && (roleFilter !== "co" || a.coAuthorCount > 0) && (!query || a.displayName.toLowerCase().includes(query) || a.topJournals.some(j => j.name.toLowerCase().includes(query))));
@@ -341,7 +343,11 @@ export function renderAuthorsSection(body: HTMLElement, libraryID: number, rows:
         const btn = add(actions, "button", "author-view-btn", labelMap[prov]);
         btn.type = "button";
         btn.title = `${labelMap[prov]}: ${author.displayName}`;
-        btn.onclick = () => { const url = buildAuthorLookupURL(prov, author.displayName); if (url) Zotero.launchURL?.(url); };
+        btn.onclick = () => {
+          const url = buildAuthorLookupURL(prov, author.displayName);
+          if (url)
+            Zotero.launchURL?.(url);
+        };
       }
       const viewBtn = add(actions, "button", "author-view-btn author-view-primary", t("authorViewPapers"));
       viewBtn.type = "button";
