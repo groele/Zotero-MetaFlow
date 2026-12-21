@@ -35,7 +35,7 @@ it("makes all 61 ranking fields available without enabling writes or making API 
   for (const field of EASYSCHOLAR_FIELD_DEFINITIONS)
     mocks.preferences.set(`easyscholar.fields.${field.key}`, true);
   registerExtraColumns();
-  expect(columns.size).toBe(69);
+  expect(columns.size).toBe(72);
   for (const field of EASYSCHOLAR_FIELD_DEFINITIONS)
     expect(columns.has(field.key === "esi" ? "esiDiscipline" : `easyScholar-${field.key}`), field.key).toBe(true);
   expect(columns.get("easyScholar-impactFactor").columnPickerSubMenu).toBe(false);

@@ -25,10 +25,10 @@ describe("runner module boundaries", () => {
   it("assigns every template section to one task without nested disclosure controls", () => {
     const template = readFileSync("addon/content/preferences.xhtml", "utf8");
     const groups = template.match(/^ {2}<groupbox\b[^>]*>/gm)!;
-    expect(groups.filter(group => group.includes("data-task=\"rules\""))).toHaveLength(12);
+    expect(groups.filter(group => group.includes("data-task=\"rules\""))).toHaveLength(11);
     expect(groups[0]).toContain("data-task=\"overview\"");
     for (const group of groups)
-      expect(group).toMatch(/data-task="(?:overview|rules|online|journals|maintenance|duplicates|timeline|tools)"/);
+      expect(group).toMatch(/data-task="(?:overview|rules|authors|online|journals|maintenance|duplicates|timeline|tools)"/);
     expect(template).not.toContain("<html:details");
   });
 });
