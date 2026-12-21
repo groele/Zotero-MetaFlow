@@ -18,17 +18,19 @@ export function initials(name: string): string {
   return parts.length >= 2 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
 }
 
-export function extractAuthorItemMeta(libraryID: number, itemKey: string): { creators: AuthorPaperCreator[]; itemType?: string; doi?: string } {
+export function extractAuthorItemMeta(libraryID: number, itemKey: string): { creators: AuthorPaperCreator[]; itemType?: string; doi?: string; title?: string } {
   try {
     const item = Zotero.Items.getByLibraryAndKey?.(libraryID, itemKey);
     if (!item || item.deleted)
       return { creators: [] };
     const creators = item.getCreators?.();
     const doi = typeof item.getField === "function" ? String(item.getField("DOI") || "").trim() : "";
+    const title = typeof item.getField === "function" ? String(item.getField("title") || "").trim() : "";
     return {
       creators: Array.isArray(creators) ? creators : [],
       itemType: String(item.itemType || "") || undefined,
       doi: doi || undefined,
+      title: title || undefined,
     };
   }
   catch { return { creators: [] }; }
@@ -45,7 +47,7 @@ export function syncFallbackScope(libraryID: number, rows: Rows): LoadedAuthorSc
       libraryID,
       itemKey: row.entry.itemKey,
       itemType: meta.itemType || row.entry.itemType,
-      title: "",
+      title: meta.title || "",
       doi: meta.doi || row.entry.doi,
       journal: row.entry.journalTitle || "",
       year,

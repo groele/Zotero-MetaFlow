@@ -246,4 +246,24 @@ describe("computeAuthorStats", () => {
     const sorted = sortAuthorStats([...summary.authors], "cycle", true);
     expect(sorted.map(a => a.displayName)).toEqual(["Author Fast", "Author Slow", "Author Unknown"]);
   });
+
+  it("suppresses verifiedOrcid when conflicting valid ORCIDs appear under the same name key", () => {
+    const creators = [{ firstName: "Wei", lastName: "Wang", creatorType: "author" }];
+    const meta1 = extractResearchMetadataFromOpenAlex({
+      id: "https://openalex.org/W1",
+      doi: "https://doi.org/10.1000/o1",
+      authorships: [{ author_position: "first", is_corresponding: false, author: { id: "A1", display_name: "Wei Wang", orcid: "0000-0002-1825-0097" } }],
+    }, { expectedDOI: "10.1000/o1", creators });
+    const meta2 = extractResearchMetadataFromOpenAlex({
+      id: "https://openalex.org/W2",
+      doi: "https://doi.org/10.1000/o2",
+      authorships: [{ author_position: "first", is_corresponding: false, author: { id: "A2", display_name: "Wei Wang", orcid: "0000-0002-1694-233X" } }],
+    }, { expectedDOI: "10.1000/o2", creators });
+
+    const summary = computeAuthorStats([
+      { itemKey: "O1", journal: "Nature", year: "2024", span: 40, creators, researchMetadata: meta1 },
+      { itemKey: "O2", journal: "Science", year: "2025", span: 50, creators, researchMetadata: meta2 },
+    ]);
+    expect(summary.authors[0].verifiedOrcid).toBeNull();
+  });
 });

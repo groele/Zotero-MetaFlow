@@ -116,6 +116,25 @@ export const AUTHOR_STYLE = `
 .author-view-btn{padding:3px 7px;font-size:11.5px;border-radius:7px}
 .author-view-primary{background:var(--tint);border-color:var(--tint-border);color:var(--accent);font-weight:600}
 .author-empty-box{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--rule);margin-top:8px}
+.author-team-box{margin-top:12px;overflow-wrap:anywhere}
+.author-team-note{font-size:12px;line-height:1.5}
+.author-team-meta{gap:6px}
+.author-team-group{border:1px solid var(--rule);border-radius:10px;background:var(--paper);padding:8px 11px}
+.author-team-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;list-style:none}
+.author-team-body{display:flex;flex-direction:column;gap:10px;margin-top:10px;padding-top:9px;border-top:1px solid var(--rule)}
+.author-team-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px}
+@media(max-width:1050px){.author-team-grid{grid-template-columns:1fr}}
+.author-team-pane{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.author-team-list{display:flex;flex-direction:column;gap:6px}
+.author-team-row{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px 9px;border-radius:8px;border:1px solid var(--rule);background:var(--paper);text-align:start;color:inherit;white-space:normal;height:auto}
+.author-team-row:hover{background:var(--tint);border-color:var(--tint-border)}
+.author-team-row-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px}
+.author-team-row-name{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.author-team-row-sub{font-size:11.5px;color:var(--muted);line-height:1.45}
+.author-team-shift{display:flex;flex-direction:column;gap:3px;padding:7px 9px;border-radius:8px;background:var(--paper);border:1px dashed var(--rule-strong);font-size:11.5px}
+.author-team-tags{display:flex;flex-wrap:wrap;gap:4px}
+.author-team-chip{padding:1px 7px;border-radius:999px;font-size:11px;background:var(--surface-2);color:var(--text);border:1px solid var(--rule)}
+.author-team-chip-new{background:var(--tint);border-color:var(--tint-border);color:var(--accent);font-weight:600}
 `;
 
 export const COAUTHOR_STYLE = `

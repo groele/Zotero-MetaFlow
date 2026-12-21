@@ -129,3 +129,92 @@ it("disables dependent overview import steps, cards, and marks tabs when a subsy
   expect(onlineBody.inert).toBe(false);
   expect(onlineTab.dataset.subsystemOff).toBe("false");
 });
+
+it("syncs timeline.stageAnalysis and authors.team.enabled master-slave dependencies", async () => {
+  vi.stubGlobal("queueMicrotask", undefined);
+  const callbacks = new Map<symbol, () => void>();
+  const prefs: Record<string, boolean> = {
+    "subsystem.timeline": true,
+    "subsystem.authors": true,
+    "timeline.showStats": true,
+    "timeline.stageAnalysis": true,
+    "authors.team.enabled": true,
+  };
+  vi.stubGlobal("addon", { data: { alive: true, config: { prefsPrefix: "test" } } });
+  vi.stubGlobal("Zotero", { Prefs: {
+    get: (name: string) => {
+      const matched = Object.keys(prefs).find(k => name.endsWith(`.${k}`));
+      return matched ? prefs[matched] : true;
+    },
+    registerObserver: (_name: string, callback: () => void) => {
+      const id = Symbol("preference");
+      callbacks.set(id, callback);
+      return id;
+    },
+    unregisterObserver: vi.fn((id: symbol) => callbacks.delete(id)),
+  } });
+  const control = (name: string) => Object.assign(new EventTarget(), {
+    localName: "input",
+    type: "checkbox",
+    checked: prefs[name] ?? true,
+    disabled: false,
+    getAttribute: () => `test.${name}`,
+    closest: () => ({ classList: { toggle: vi.fn() } }),
+  });
+  const showStats = control("timeline.showStats");
+  const stageAnalysis = control("timeline.stageAnalysis");
+  const authorsTeam = control("authors.team.enabled");
+  const authorsBody = { parentElement: { dataset: { task: "authors" } }, inert: false, dataset: {} as Record<string, string> };
+  const authorsTab = { getAttribute: () => "authors", dataset: {} as Record<string, string> };
+  const pane = Object.assign(new EventTarget(), {
+    isConnected: true,
+    ownerDocument: { defaultView: { AbortController, Event } },
+    querySelectorAll: (selector: string) => {
+      if (selector === "[preference]")
+        return [showStats, stageAnalysis, authorsTeam];
+      if (selector.includes("details[data-task]"))
+        return [authorsBody];
+      if (selector === "[data-metaref-tab]")
+        return [authorsTab];
+      return [];
+    },
+  }) as unknown as Element;
+
+  const notifyAll = async () => {
+    for (const callback of callbacks.values())
+      callback();
+    await Promise.resolve();
+  };
+
+  setupDependencies(pane);
+  expect(stageAnalysis.disabled).toBe(false);
+  expect(authorsTeam.disabled).toBe(false);
+  expect(authorsBody.inert).toBe(false);
+  expect(authorsTab.dataset.subsystemOff).toBe("false");
+
+  prefs["timeline.showStats"] = false;
+  await notifyAll();
+  expect(stageAnalysis.disabled).toBe(true);
+  expect(authorsTeam.disabled).toBe(true);
+
+  prefs["timeline.showStats"] = true;
+  prefs["subsystem.authors"] = false;
+  await notifyAll();
+  expect(stageAnalysis.disabled).toBe(false);
+  expect(authorsTeam.disabled).toBe(true);
+  expect(authorsBody.inert).toBe(true);
+  expect(authorsTab.dataset.subsystemOff).toBe("true");
+
+  prefs["subsystem.authors"] = true;
+  prefs["subsystem.timeline"] = false;
+  await notifyAll();
+  expect(stageAnalysis.disabled).toBe(true);
+  expect(authorsTeam.disabled).toBe(true);
+  expect(authorsBody.inert).toBe(false);
+  expect(authorsTab.dataset.subsystemOff).toBe("false");
+
+  prefs["subsystem.timeline"] = true;
+  await notifyAll();
+  expect(stageAnalysis.disabled).toBe(false);
+  expect(authorsTeam.disabled).toBe(false);
+});

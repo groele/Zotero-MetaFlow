@@ -1,6 +1,8 @@
 import type { StoredTimelineEntry } from "../../services/publication-timeline/store";
 import type { Rows } from "./submission-patterns";
 import type { AuditFilter } from "./timeline-dashboard-records";
+import type { StageOptions } from "./timeline-stage-panel";
+import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { dashboardData, journalKey, matchesYearFilter } from "../../services/publication-timeline/dashboard-data";
 import { publishers, withLocalIssn } from "../../services/publication-timeline/publishers";
@@ -17,6 +19,7 @@ import { renderCoauthorsSection } from "./timeline-dashboard-coauthors";
 import { renderAuditSection } from "./timeline-dashboard-records";
 import { dashboardStyle } from "./timeline-dashboard-style";
 import { renderOverview } from "./timeline-overview";
+import { renderStagePanel } from "./timeline-stage-panel";
 
 type ViewMode = "overview" | "compare" | "audit" | "authors" | "coauthors";
 export function mountDashboard(host: HTMLElement, owner: Window, libraryID: number, journal: string, initialTab?: ViewMode, initialCollectionID?: number | null) {
@@ -30,8 +33,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   let entries: StoredTimelineEntry[] = [];
   let selected = journalKey(journal);
   let model = dashboardData([], libraryID);
-  const scopeName = () =>
-    selected.startsWith("publisher:") ? publishers[selected.slice(10)]?.[0] || t("unidentified") : selected === "?" ? t("unknown") : model.journals.get(selected) || t("all");
+  const scopeName = () => selected.startsWith("publisher:") ? publishers[selected.slice(10)]?.[0] || t("unidentified") : selected === "?" ? t("unknown") : model.journals.get(selected) || t("all");
   let viewMode: ViewMode = initialTab ?? "overview";
   let auditFilter: AuditFilter = "all";
   let generation = 0;
@@ -66,25 +68,16 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   const status = add(identity, "div", "status-bar", t("running"));
   const { tools, copyBtn, menu, download } = dashboardTools({ owner, header, root, status, scopeName, days, fmt, refresh, picks, state: () => ({ model, viewMode, filtered, subset, authorExport, coauthorExport }) });
   const split = add(root, "div", "split");
-  const updateList = journalBrowser(
-    split,
-    (key) => {
-      subset = undefined;
-      selected = key;
-      if (viewMode === "compare")
-        viewMode = "overview";
-      render(false);
-      host.scrollTo(0, 0);
-    },
-    libraryID,
-    picks,
-    (exit) => {
-      subset = undefined;
-      viewMode = exit ? "overview" : "compare";
-      render(false);
-      host.scrollTo(0, 0);
-    },
-  );
+  const openView = (mode: ViewMode) => {
+    subset = undefined;
+    viewMode = mode;
+    render(false);
+    host.scrollTo(0, 0);
+  };
+  const updateList = journalBrowser(split, (key) => {
+    selected = key;
+    openView(viewMode === "compare" ? "overview" : viewMode);
+  }, libraryID, picks, exit => openView(exit ? "overview" : "compare"));
   const side = button(identity, "sidebar", () => {
     side.setAttribute("aria-expanded", String(!split.classList.toggle("folded")));
   });
@@ -121,13 +114,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   addTab("coauthors", "tabCoauthors");
   const ctxBottom = add(contextBar, "div", "context-bottom");
   const presets = add(ctxBottom, "div", "year-presets");
-  const presetDefs = [
-    ["", "years"],
-    ["recent:1", "recent1"],
-    ["recent:2", "recent2"],
-    ["recent:3", "recent3"],
-    ["recent:5", "recent5"],
-  ] as const;
+  const presetDefs = [["", "years"], ["recent:1", "recent1"], ["recent:2", "recent2"], ["recent:3", "recent3"], ["recent:5", "recent5"]] as const;
   const presetButtons = new Map<string, HTMLButtonElement>();
   ctxBottom.append(status);
   const filters = add(ctxTop, "div", "filters");
@@ -153,9 +140,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   });
   imageBtn.prepend(icon(doc, ICONS.img));
   const body = add(right, "div", "layout");
-  const option = (select: HTMLSelectElement, key: string, text: string) => {
-    add(select, "option", "", text).value = key;
-  };
+  const option = (select: HTMLSelectElement, key: string, text: string) => (add(select, "option", "", text).value = key);
   option(axis, "received", t("axisReceived"));
   option(axis, "published", t("axisPublished"));
   function card(key: string, wide = false, note = "") {
@@ -165,6 +150,12 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     if (note)
       add(head, "span", "muted", note);
     return section;
+  }
+  const stageOptions: StageOptions = { stage: "cycle", annual: true };
+  const compareOptions: StageOptions = { stage: "cycle", annual: false };
+  function intervals(compare: boolean) {
+    if (getPref("timeline.stageAnalysis", true) !== false)
+      renderStagePanel(card("stagePanel", true), owner, model, compare ? picks : null, scopeName(), axis.selectedOptions?.[0]?.textContent || "", years.selectedOptions?.[0]?.textContent || "", compare ? compareOptions : stageOptions, drill);
   }
   function render(resetYears: boolean) {
     if (resetYears)
@@ -187,11 +178,8 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     }
     const authorsEnabled = isSubsystemEnabled("authors");
     authorSep.hidden = !authorsEnabled;
-    for (const m of ["authors", "coauthors"] as const) {
-      const btn = tabBtns.get(m);
-      if (btn)
-        btn.hidden = !authorsEnabled;
-    }
+    for (const m of ["authors", "coauthors"] as const)
+      tabBtns.get(m)!.hidden = !authorsEnabled;
     if ((viewMode === "authors" || viewMode === "coauthors") && !authorsEnabled)
       viewMode = "overview";
     for (const [m, btn] of tabBtns) btn.setAttribute("aria-pressed", String(viewMode === m));
@@ -254,26 +242,25 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
           host.scrollTo(0, 0);
         },
       );
+      intervals(true);
       comparison(card("compare", true), model, picks, drill);
       return;
     }
     if (viewMode === "audit") {
       const auditCard = add(body, "section", "wide records");
       const samples = subset ? [...rows.filter(r => subset!.keys.has(r.entry.itemKey)), ...(subset.extraRows ?? [])] : rows;
-      if (subset?.origin) {
-        const backTo = subset.origin;
-        button(auditCard, backTo === "authors" ? "tabAuthors" : "tabCoauthors", () => {
+      const back = (labelKey: string, nextMode?: ViewMode) => {
+        button(auditCard, labelKey, () => {
           subset = undefined;
-          viewMode = backTo;
+          if (nextMode)
+            viewMode = nextMode;
           render(false);
         }).classList.add("reset-samples");
-      }
-      if (subset) {
-        button(auditCard, "allSamples", () => {
-          subset = undefined;
-          render(false);
-        }).classList.add("reset-samples");
-      }
+      };
+      if (subset?.origin)
+        back(subset.origin === "authors" ? "tabAuthors" : "tabCoauthors", subset.origin);
+      if (subset)
+        back("allSamples");
       currentCount.textContent = `${subset ? `${subset.label} · ` : ""}n = ${samples.length}`;
       const batch = button(auditCard, "extractBatch", async () => {
         const items = filtered.map(r => Zotero.Items.getByLibraryAndKey(libraryID, r.entry.itemKey)).filter((x): x is Zotero.Item => !!x && !x.deleted);
@@ -292,15 +279,18 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       add(card("none", true), "p", "muted", t(model.records ? "emptyPeriod" : "emptyLibrary"));
       return;
     }
-    renderOverview({ model, body, card, drill, days, fmt, forecastDate, setForecast: (value) => {
+    const setForecast = (value: string) => {
       forecastDate = value;
       render(false);
-    }, audit: (target) => {
+    };
+    const audit = (target: AuditFilter) => {
       auditFilter = target;
       viewMode = "audit";
       render(false);
       host.scrollTo(0, 0);
-    } });
+    };
+    renderOverview({ model, body, card, drill, days, fmt, forecastDate, setForecast, audit });
+    intervals(false);
     const note = add(body, "details", "wide method");
     add(note, "summary", "", t("dataNote"));
     add(note, "p", "muted", `${t("scope")} ${insight(model)}`);
@@ -327,9 +317,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       copyBtn.disabled = true;
       return;
     }
-    entries = getAllTimelineEntriesSync()
-      .filter(e => e.libraryID === libraryID)
-      .map(withLocalIssn);
+    entries = getAllTimelineEntriesSync().filter(e => e.libraryID === libraryID).map(withLocalIssn);
     if (!selected.startsWith("publisher:") && !dashboardData(entries, libraryID).journals.has(selected))
       selected = "";
     render(false);
@@ -356,4 +344,5 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   void refresh().catch(() => {
     status.textContent = t("failed");
   });
+  return () => render(false);
 }

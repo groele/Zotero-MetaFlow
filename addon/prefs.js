@@ -12,6 +12,7 @@ pref("authors.lookup.provider", "scholar");
 pref("authors.lookup.secondary", "openalex");
 pref("authors.stats.minPapers", 1);
 pref("authors.stats.showAuditBanner", true);
+pref("authors.team.enabled", true);
 pref("subsystem.tools", true);
 // --------------------
 // Lint global settings
@@ -57,6 +58,7 @@ pref("menu.tool-replace-published-pdf", true);
 pref("menu.tool-download-supplementary", true);
 pref("timeline.showInPane", true);
 pref("timeline.showStats", true);
+pref("timeline.stageAnalysis", true);
 pref("timeline.publisherGroups", true);
 pref("timeline.showColumn", false);
 pref("timeline.fallbackColumnFormat", "asterisk");

@@ -21,6 +21,7 @@ declare namespace _ZoteroTypes {
       "authors.lookup.secondary": string;
       "authors.stats.minPapers": number;
       "authors.stats.showAuditBanner": boolean;
+      "authors.team.enabled": boolean;
       "subsystem.tools": boolean;
       "lint.onAdded": boolean;
       "metadata.repairCreators": boolean;
@@ -63,6 +64,7 @@ declare namespace _ZoteroTypes {
       "menu.tool-download-supplementary": boolean;
       "timeline.showInPane": boolean;
       "timeline.showStats": boolean;
+      "timeline.stageAnalysis": boolean;
       "timeline.publisherGroups": boolean;
       "timeline.showColumn": boolean;
       "timeline.fallbackColumnFormat": string;

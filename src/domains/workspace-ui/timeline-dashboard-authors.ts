@@ -13,6 +13,7 @@ import { renderAuthorDetailCard } from "./timeline-dashboard-author-detail";
 import { renderAlignedRoleBars, renderInstitutionComparisonPanel, renderJournalComparisonPanel, renderMultiAuthorHeatmap } from "./timeline-dashboard-author-groups";
 import { addToggleGroup, avatarColor, drillScopedKeys, initials, renderAuditBanner, renderAuthorKpiCards, renderAuthorTableRows, renderCoverageStrip, renderScopeBar, syncFallbackScope } from "./timeline-dashboard-author-panels";
 import { AUTHOR_STYLE, COAUTHOR_STYLE } from "./timeline-dashboard-author-style";
+import { renderResearchTeam } from "./timeline-dashboard-author-team";
 import { renderCoauthorNetwork, renderInferredTeamsGrid } from "./timeline-dashboard-coauthor-vis";
 
 export interface AuthorViewContext {
@@ -277,6 +278,8 @@ export function renderAuthorsSection(
           selectedAuthorKey = null;
           renderAll();
         }, onResetFilters: resetFilters, avatarColor, initials });
+        if (getPref("authors.team.enabled" as any, true) !== false)
+          renderResearchTeam(detailWrap, focused, inputs, creatorOptions.includeThesisAdvisor, drillKeys);
       }
       else {
         detailWrap.replaceChildren();

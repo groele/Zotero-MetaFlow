@@ -7,7 +7,7 @@ function csvCell(value: unknown): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, "\"\"")}"` : safe;
 }
 
-function csvLine(cells: readonly unknown[]): string {
+export function csvLine(cells: readonly unknown[]): string {
   return cells.map(csvCell).join(",");
 }
 

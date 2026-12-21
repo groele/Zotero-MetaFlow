@@ -6,16 +6,44 @@ import { t } from "../../services/publication-timeline/timeline-view";
 import { selectedCollections, selectedLibraryIDs } from "../../utils/selection";
 import { mountDashboard } from "./timeline-dashboard";
 
+type DashboardTab = "overview" | "compare" | "audit" | "authors" | "coauthors";
+type DashboardRefresh = () => void | Promise<void>;
+
+const OBSERVED_PREFS = [
+  "timeline.showStats",
+  "timeline.stageAnalysis",
+  "timeline.publisherGroups",
+  "subsystem.timeline",
+  "subsystem.authors",
+  "authors.team.enabled",
+  "authors.stats.showAuditBanner",
+  "authors.stats.minPapers",
+  "authors.columns.includeThesisAdvisor",
+  "authors.lookup.provider",
+  "authors.lookup.secondary",
+] as const;
+
+function extractRefresh(result: unknown): DashboardRefresh | undefined {
+  return typeof result === "function" ? result as DashboardRefresh : undefined;
+}
+
 export function bindStatisticsTab(win: Window) {
   const doc = win.document;
   const tabs = win.Zotero_Tabs;
   let current: { id: string; container: HTMLElement } | undefined;
+  let refreshDashboard: DashboardRefresh | undefined;
   let button: HTMLElement | undefined;
   let tabStyle: HTMLStyleElement | undefined;
   let timer: number | undefined;
   let attempts = 0;
+  let disposed = false;
+  let refreshQueued = false;
   const iconUrl = `${rootURI}content/icons/timeline-statistics.svg`;
-  const allowed = () => isSubsystemEnabled("timeline") && getPref("timeline.showStats" as any, true) !== false;
+  const allowed = () => isSubsystemEnabled("timeline") && getPref("timeline.showStats", true) !== false;
+  function clearCurrent() {
+    refreshDashboard = undefined;
+    current = undefined;
+  }
   function ensureTabIconStyle(tabID?: string) {
     let style = (tabStyle?.isConnected ? tabStyle : doc.getElementById("metaflow-statistics-tab-style")) as HTMLStyleElement | null;
     if (!style) {
@@ -43,8 +71,34 @@ export function bindStatisticsTab(win: Window) {
       }
     `;
   }
-  function open(target?: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors"; collectionID?: number | null }) {
-    if (!allowed())
+  function mount(container: HTMLElement, library: number, journal: string, tab?: DashboardTab, collectionID?: number | null) {
+    refreshDashboard = undefined;
+    const host = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
+    host.id = "metaflow-statistics-page";
+    host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
+    container.replaceChildren(host);
+    const mounted: unknown = mountDashboard(host, win, library, journal, tab, collectionID);
+    refreshDashboard = extractRefresh(mounted);
+  }
+  function scheduleRefresh() {
+    if (disposed || refreshQueued || !current?.container.isConnected || !refreshDashboard)
+      return;
+    refreshQueued = true;
+    void Promise.resolve().then(() => {
+      refreshQueued = false;
+      if (disposed || win.closed || !allowed())
+        return;
+      if (!current?.container.isConnected) {
+        clearCurrent();
+        return;
+      }
+      const fn = refreshDashboard;
+      if (fn)
+        void Promise.resolve(fn()).catch(() => {});
+    });
+  }
+  function open(target?: { libraryID: number; journal: string; tab?: DashboardTab; collectionID?: number | null }) {
+    if (disposed || !allowed())
       return;
     const pane = win.ZoteroPane;
     const item = pane.getSelectedItems()?.[0];
@@ -54,15 +108,11 @@ export function bindStatisticsTab(win: Window) {
     const journal = target ? target.journal : (parent?.itemType === "journalArticle" ? String(parent.getField("publicationTitle") || "") : "");
     if (current?.container.isConnected) {
       tabs.select(current.id);
-      if (target) {
-        const host = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
-        host.id = "metaflow-statistics-page";
-        host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
-        current.container.replaceChildren(host);
-        mountDashboard(host, win, library, journal, target.tab, collectionID);
-      }
+      if (target)
+        mount(current.container, library, journal, target.tab, collectionID);
       return;
     }
+    clearCurrent();
     const tab = tabs.add({
       type: "metaflow-statistics",
       title: t("panel"),
@@ -70,29 +120,29 @@ export function bindStatisticsTab(win: Window) {
       data: {},
       onClose: () => {
         if (current?.id === tab.id)
-          current = undefined;
+          clearCurrent();
       },
     });
     current = tab;
     ensureTabIconStyle(tab.id);
-    const host = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
-    host.id = "metaflow-statistics-page";
-    host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
     tab.container.style.overflow = "hidden";
-    tab.container.append(host);
-    mountDashboard(host, win, library, journal, target?.tab, collectionID);
+    mount(tab.container, library, journal, target?.tab, collectionID);
   }
   function remove() {
     win.clearTimeout?.(timer);
+    timer = undefined;
     button?.remove();
     button = undefined;
     tabStyle?.remove();
     tabStyle = undefined;
-    if (current?.container.isConnected)
-      tabs.close(current.id);
-    current = undefined;
+    const closing = current;
+    clearCurrent();
+    if (closing?.container.isConnected)
+      tabs.close(closing.id);
   }
   function sync() {
+    if (disposed)
+      return;
     if (!allowed()) {
       remove();
       return;
@@ -118,14 +168,20 @@ export function bindStatisticsTab(win: Window) {
     bar.insertBefore(btn, before || null);
     button = btn;
   }
-  const stop = observeHostPrefs(["timeline.showStats", "subsystem.timeline", "subsystem.authors"], sync);
-  const stopBus = resolveAddonHost()?.kernel?.bus?.on("timeline:open-stats", (payload: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors"; collectionID?: number | null; window?: Window }) => {
+  const onPrefChange = () => {
+    sync();
+    if (allowed())
+      scheduleRefresh();
+  };
+  const stop = observeHostPrefs(OBSERVED_PREFS, onPrefChange);
+  const stopBus = resolveAddonHost()?.kernel?.bus?.on("timeline:open-stats", (payload: { libraryID: number; journal: string; tab?: DashboardTab; collectionID?: number | null; window?: Window }) => {
     if (payload.window && payload.window !== win)
       return;
     open({ libraryID: payload.libraryID, journal: payload.journal, tab: payload.tab, collectionID: payload.collectionID });
   });
   sync();
   return () => {
+    disposed = true;
     stopBus?.();
     stop();
     remove();

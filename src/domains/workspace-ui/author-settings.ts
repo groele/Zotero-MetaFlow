@@ -18,11 +18,12 @@ export function setupAuthorSettings(pane: Element) {
   const primarySelect = pane.querySelector<HTMLSelectElement>("#metaref-authors-lookup-provider");
   const secondarySelect = pane.querySelector<HTMLSelectElement>("#metaref-authors-lookup-secondary");
   const minPapersSelect = pane.querySelector<HTMLSelectElement>("#metaref-authors-stats-min-papers");
+  const teamToggle = pane.querySelector<HTMLInputElement & { disabled?: boolean }>("#metaref-authors-team-enabled");
   const openDashboardBtn = pane.querySelector<HTMLElement>("#metaref-authors-open-dashboard");
   const subBox = pane.querySelector<HTMLElement>("#metaref-author-columns-options");
 
   const updateDependencies = () => {
-    const enabled = getPref("authors.columns.enabled" as any, true) !== false;
+    const enabled = getPref("authors.columns.enabled", true) !== false;
     if (subBox)
       subBox.setAttribute("data-disabled", String(!enabled));
     if (showCountToggle)
@@ -31,6 +32,12 @@ export function setupAuthorSettings(pane: Element) {
       advisorToggle.disabled = !enabled;
     if (formatSelect)
       formatSelect.disabled = !enabled;
+    if (teamToggle) {
+      const teamOff = getPref("subsystem.authors", true) === false
+        || getPref("subsystem.timeline", true) === false
+        || getPref("timeline.showStats", true) === false;
+      teamToggle.disabled = teamOff;
+    }
   };
 
   const sync = () => {

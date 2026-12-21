@@ -50,6 +50,9 @@ export function setupDependencies(pane: Element) {
   const hygieneTagTargetRow = typeof pane.querySelector === "function"
     ? pane.querySelector<HTMLElement>("#metaref-hygiene-tag-target-row")
     : null;
+  const timelineStatsParent = controls.find(control => key(control) === "timeline.showStats");
+  const timelineStageChild = controls.find(control => key(control) === "timeline.stageAnalysis");
+  const authorsTeamChild = controls.find(control => key(control) === "authors.team.enabled");
   const update = () => {
     if (signal.aborted || !pane.isConnected || !addon.data.alive)
       return;
@@ -108,6 +111,14 @@ export function setupDependencies(pane: Element) {
         hygieneTagTargetSelect.disabled = tagsOff;
       hygieneTagTargetRow?.classList.toggle("is-disabled", tagsOff);
     }
+    const timelineSubOff = getPref("subsystem.timeline", true) === false;
+    const authorsSubOff = getPref("subsystem.authors", true) === false;
+    const statsOff = timelineSubOff
+      || (timelineStatsParent ? !timelineStatsParent.checked : getPref("timeline.showStats", true) === false);
+    if (timelineStageChild)
+      timelineStageChild.disabled = statsOff;
+    if (authorsTeamChild)
+      authorsTeamChild.disabled = authorsSubOff || statsOff;
     for (const button of pane.querySelectorAll<HTMLButtonElement>("hbox button")) {
       if (button.closest("[data-busy='true']")) {
         button.disabled = true;
@@ -117,7 +128,7 @@ export function setupDependencies(pane: Element) {
       if (input)
         button.disabled = input.disabled || (button.dataset.resetPath === "true" && !getPref(key(input) as any));
     }
-    const tasks: Record<string, string> = { rules: "normalization", online: "enrichment", journals: "journals", duplicates: "duplicates", timeline: "timeline", tools: "tools" };
+    const tasks: Record<string, string> = { rules: "normalization", online: "enrichment", journals: "journals", duplicates: "duplicates", timeline: "timeline", authors: "authors", tools: "tools" };
     for (const body of pane.querySelectorAll<HTMLElement>("details[data-task] > :is(groupbox, .metaref-card-body)")) {
       const task = body.parentElement!.dataset.task!;
       const subsystem = tasks[task];
@@ -195,6 +206,9 @@ export function setupDependencies(pane: Element) {
     "preprint.pdfReplacement.mode",
     "supplementary.download.includeRelatedDatasets",
     "supplementary.download.maxFiles",
+    "subsystem.timeline",
+    "subsystem.authors",
+    "timeline.showStats",
     "timeline.concurrency",
     "timeline.fallbackColumnFormat",
   ];

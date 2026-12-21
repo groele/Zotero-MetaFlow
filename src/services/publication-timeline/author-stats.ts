@@ -44,6 +44,7 @@ function computeTrend(yearCounts: Record<string, number>, latestYear: number | n
 }
 
 export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorOptions?: PrimaryCreatorOptions): AuthorStatsSummary {
+  const conflictingOrcids = new Set<string>();
   const buckets = new Map<string, AuthorBucket>();
   const seenPaperKeys = new Set<string>();
   const exactPaperSpans: number[] = [];
@@ -141,8 +142,10 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorO
       const isVerifiedCorr = Boolean(verifiedAttr?.verifiedCorrespondingKeys.has(author.key));
       if (verifiedAuthor) {
         bucket.verifiedMetadataPaperCount++;
-        if (!bucket.verifiedOrcid)
-          bucket.verifiedOrcid = extractValidatedVerifiedOrcid(verifiedAuthor);
+        const orcid = extractValidatedVerifiedOrcid(verifiedAuthor);
+        if (orcid && bucket.verifiedOrcid && bucket.verifiedOrcid !== orcid)
+          conflictingOrcids.add(author.key);
+        bucket.verifiedOrcid ??= orcid;
         for (const aff of verifiedAuthor.affiliations) {
           const affKey = aff.name.toLowerCase();
           if (aff.name && !bucket.affiliations.has(affKey))
@@ -222,7 +225,7 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorO
       verifiedCorrespondingCount: b.verifiedCorrespondingCount,
       verifiedCorrespondingItemKeys: b.verifiedCorrespondingItemKeys,
       verifiedMetadataPaperCount: b.verifiedMetadataPaperCount,
-      verifiedOrcid: b.verifiedOrcid,
+      verifiedOrcid: conflictingOrcids.has(b.key) ? null : b.verifiedOrcid,
       affiliations: [...b.affiliations.values()].slice(0, 6),
       leadPaperCount,
       leadRatio: pct1(leadPaperCount, b.totalPapers),

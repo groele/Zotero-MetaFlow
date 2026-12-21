@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-[![Version](https://img.shields.io/badge/version-19.3.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.4.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 
 [简体中文](README.md) · [English](README.en.md)
 
