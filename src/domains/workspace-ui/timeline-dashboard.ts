@@ -99,7 +99,6 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   const viewTabs = add(header, "div", "view-tabs");
   header.insertBefore(viewTabs, tools);
   const tabBtns = new Map<ViewMode, HTMLButtonElement>();
-  let authorSep: HTMLElement | undefined;
   const addTab = (mode: ViewMode, key: string) => {
     const btn = add(viewTabs, "button", "view-tab", t(key));
     btn.type = "button";
@@ -113,7 +112,7 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   addTab("overview", "tabOverview");
   addTab("compare", "tabCompare");
   addTab("audit", "tabAudit");
-  authorSep = add(viewTabs, "span", "view-tab-sep");
+  const authorSep = add(viewTabs, "span", "view-tab-sep");
   authorSep.setAttribute("aria-hidden", "true");
   addTab("authors", "tabAuthors");
   addTab("coauthors", "tabCoauthors");
@@ -178,13 +177,13 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     currentName.textContent = scopeName();
     currentCount.textContent = `${t("valid")} ${cycle.n} / ${rows.length}`;
     currentCount.hidden = viewMode === "overview";
+    hintSlot.style.display = "none";
     if (cycle.n < 10 && viewMode === "overview") {
       hintSlot.style.display = "inline-flex";
       hintSlot.replaceChildren(icon(doc, ICONS.warn), doc.createTextNode(t(rows.length ? "limited" : "none")));
-    } else hintSlot.style.display = "none";
+    }
     const authorsEnabled = isSubsystemEnabled("authors");
-    if (authorSep)
-      authorSep.hidden = !authorsEnabled;
+    authorSep.hidden = !authorsEnabled;
     for (const m of ["authors", "coauthors"] as const) {
       const btn = tabBtns.get(m);
       if (btn)
@@ -213,9 +212,9 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
       hintSlot.style.display = "none";
       currentCount.textContent = `${rows.length}`;
       if (viewMode === "authors")
-        renderAuthorsSection(body, libraryID, rows, days, drill, (data) => { authorExport = data; download.disabled = !data?.rows.length; copyBtn.disabled = !data?.rows.length; });
+        renderAuthorsSection(body, libraryID, rows, days, drill, data => ([authorExport, download.disabled, copyBtn.disabled] = [data, !data?.rows.length, !data?.rows.length]));
       else
-        renderCoauthorsSection(body, libraryID, rows, days, drill, (data) => { coauthorExport = data; download.disabled = !data?.pairs.length; copyBtn.disabled = !data?.pairs.length; });
+        renderCoauthorsSection(body, libraryID, rows, days, drill, data => ([coauthorExport, download.disabled, copyBtn.disabled] = [data, !data?.pairs.length, !data?.pairs.length]));
       return;
     }
     if (viewMode === "compare") {

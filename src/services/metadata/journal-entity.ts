@@ -76,7 +76,7 @@ export function extractItemISSNs(rawISSN?: unknown): ParsedItemISSNs {
 
   const parts = rawISSN.split(/\s*[,;/\n]+\s*/).map(part => part.trim()).filter(Boolean);
   for (const part of parts) {
-    const labelMatch = part.match(/^(issn-?l|p-?issn|print(?:\s+issn)?|e-?issn|electronic(?:\s+issn)?|online(?:\s+issn)?|issn)\s*[:=\s]\s*(.+)$/i);
+    const labelMatch = part.match(/^(issn-?l|p-?issn|print(?:\s+issn)?|e-?issn|electronic(?:\s+issn)?|online(?:\s+issn)?|issn)(?:\s*[:=]\s*|\s+)(\S.*)$/i);
     const label = labelMatch?.[1]?.toLowerCase() || "";
     const candidate = (labelMatch?.[2] || part).trim();
     const normalized = normalizeISSN(candidate);

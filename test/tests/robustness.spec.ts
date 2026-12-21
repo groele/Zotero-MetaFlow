@@ -583,7 +583,7 @@ describe("data processing resilience in Zotero", function () {
     assert.equal(entries.length, 1, "the main menu is registered only once");
     assert.equal((Zotero.PreferencePanes as any).pluginPanes.filter((pane: any) => pane.pluginID === config.addonID).length, 1, "the settings sidebar contains only one MetaFlow entry");
     const columns = (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID });
-    assert.equal(columns.length, 31);
+    assert.equal(columns.length, 34);
     assert.equal(columns.filter((column: any) => column.dataKey.endsWith("metaHealth")).length, 1);
     const countESI = (menus: any[]): number => menus.reduce((count, menu) => count + (menu.l10nID === "metaref-rule-tool-query-esi-menu-item" ? 1 : 0) + countESI(menu.menus || []), 0);
     assert.equal(countESI(entries.flatMap((entry: any) => entry.menus)), 2, "one registered view per supported placement");

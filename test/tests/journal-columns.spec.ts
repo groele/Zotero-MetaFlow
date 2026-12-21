@@ -37,7 +37,7 @@ describe("complete journal metric columns", function () {
     await item.saveTx();
     created.push(item);
     const columns = (Zotero.ItemTreeManager as any).getCustomColumns(undefined, { pluginID: config.addonID });
-    assert.lengthOf(columns, 69);
+    assert.lengthOf(columns, 72);
     assert.lengthOf(columns.filter((column: any) => column.dataKey.endsWith("metaHealth")), 1);
     const request = Zotero.HTTP.request;
     let requests = 0;
@@ -112,7 +112,7 @@ describe("complete journal metric columns", function () {
         set(`easyscholar.fields.${field.key}`, ["casBasic", "impactFactor"].includes(field.key));
       set("insights.natureEnabled", false);
       set("easyscholar.clearExtraBeforeUpdate", true);
-      await wait(() => columns().length === 5);
+      await wait(() => columns().length === 8);
       assert.isFalse(columns().some((column: any) => column.dataKey.endsWith("easyScholar-jcr")));
       const win = Zotero.getMainWindow();
       await waitForItemTree(win);
@@ -131,7 +131,7 @@ describe("complete journal metric columns", function () {
       set("easyscholar.fields.jcr", false);
       set("easyscholar.fields.impactFactor", false);
       set("easyscholar.fields.casBasic", false);
-      await wait(() => columns().length === 3);
+      await wait(() => columns().length === 6);
       Zotero.HTTP.request = (async () => {
         requests++;
         throw new Error("Disabled metrics must not query services");
@@ -148,7 +148,7 @@ describe("complete journal metric columns", function () {
       Zotero.HTTP.request = request;
       for (const [key, value] of previous)
         Zotero.Prefs.set(`${config.prefsPrefix}.${key}`, value as boolean, true);
-      await wait(() => columns().length === 69);
+      await wait(() => columns().length === 72);
       await waitForItemTree(Zotero.getMainWindow());
     }
   });

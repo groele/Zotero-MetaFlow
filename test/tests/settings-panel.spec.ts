@@ -217,9 +217,9 @@ describe("settings panel layout and validation in Zotero", function () {
     assert.lengthOf(pane.querySelectorAll("details details"), 0, "settings expose a single disclosure level");
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-version-badge"));
     assert.isNotNull(pane.querySelector(".metaref-header #metaref-prefs-status"));
-    assert.lengthOf(pane.querySelectorAll(".metaref-tabs .metaref-tab-btn[data-metaref-tab]"), 8);
+    assert.lengthOf(pane.querySelectorAll(".metaref-tabs .metaref-tab-btn[data-metaref-tab]"), 9);
     assert.isNotNull(pane.querySelector("#metaref-overview-banner"));
-    assert.lengthOf(pane.querySelectorAll("#metaref-overview-banner .metaref-step[data-metaref-jump]"), 6);
+    assert.lengthOf(pane.querySelectorAll("#metaref-overview-banner .metaref-step[data-metaref-jump]"), 7);
     assert.isNotNull(pane.querySelector("#metaref-disabled-subsystem-banner"));
     assert.isNotNull(pane.querySelector("#metaref-settings-footer"));
     assert.isNotNull(sections[0].querySelector(":scope > summary [data-l10n-id$='subsystems-heading']"));
@@ -971,7 +971,7 @@ describe("settings panel layout and validation in Zotero", function () {
     win.resizeTo(815, 900);
     const tabs = [...pane.querySelectorAll<HTMLButtonElement>("button[data-metaref-tab]")];
     const cards = [...pane.querySelectorAll<HTMLDetailsElement>(":scope > details")];
-    assert.lengthOf(tabs, 8);
+    assert.lengthOf(tabs, 9);
     for (const button of tabs) {
       const task = button.dataset.metarefTab!;
       button.click();

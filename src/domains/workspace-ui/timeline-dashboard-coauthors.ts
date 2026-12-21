@@ -65,21 +65,21 @@ function renderTeamDonut(doc: Document, container: HTMLElement, buckets: TeamSiz
   const circ = 2 * Math.PI * radius;
   const total = Math.max(1, buckets.reduce((s, b) => s + b.count, 0));
   let offset = 0;
-  svg.append(svgEl(doc, "circle", { cx: "60", cy: "60", r: String(radius), fill: "none", stroke: "var(--surface-2)", "stroke-width": "14" }));
+  svg.append(svgEl(doc, "circle", { "cx": "60", "cy": "60", "r": String(radius), "fill": "none", "stroke": "var(--surface-2)", "stroke-width": "14" }));
   buckets.forEach((b, i) => {
     if (!b.count)
       return;
     const dash = (b.count / total) * circ;
-    const seg = svgEl(doc, "circle", { cx: "60", cy: "60", r: String(radius), fill: "none", stroke: DONUT_COLORS[i % DONUT_COLORS.length], "stroke-width": "14", "stroke-dasharray": `${dash} ${circ - dash}`, "stroke-dashoffset": String(-offset), transform: "rotate(-90 60 60)" });
+    const seg = svgEl(doc, "circle", { "cx": "60", "cy": "60", "r": String(radius), "fill": "none", "stroke": DONUT_COLORS[i % DONUT_COLORS.length], "stroke-width": "14", "stroke-dasharray": `${dash} ${circ - dash}`, "stroke-dashoffset": String(-offset), "transform": "rotate(-90 60 60)" });
     const tip = svgEl(doc, "title", {});
     tip.textContent = `${b.label} ${t("coauthorTeamUnit")}: ${b.count} (${b.share}%)`;
     seg.append(tip);
     svg.append(seg);
     offset += dash;
   });
-  const valText = svgEl(doc, "text", { x: "60", y: "58", "text-anchor": "middle", "font-size": "18", "font-weight": "720", fill: "var(--text)" });
+  const valText = svgEl(doc, "text", { "x": "60", "y": "58", "text-anchor": "middle", "font-size": "18", "font-weight": "720", "fill": "var(--text)" });
   valText.textContent = `${collaborationRate}%`;
-  const subText = svgEl(doc, "text", { x: "60", y: "73", "text-anchor": "middle", "font-size": "8.5", fill: "var(--muted)" });
+  const subText = svgEl(doc, "text", { "x": "60", "y": "73", "text-anchor": "middle", "font-size": "8.5", "fill": "var(--muted)" });
   subText.textContent = t("coauthorRate");
   svg.append(valText, subText);
   wrap.append(svg);
@@ -120,7 +120,7 @@ function renderCoauthorNetwork(doc: Document, container: HTMLElement, pairs: Coa
     const a = pos.get(edge.authorA)!;
     const b = pos.get(edge.authorB)!;
     const weight = edge.sharedPapers / maxEdge;
-    const line = svgEl(doc, "line", { x1: String(a.x), y1: String(a.y), x2: String(b.x), y2: String(b.y), stroke: "var(--accent-3)", "stroke-width": String(1.2 + weight * 4.2), "stroke-opacity": String(0.28 + weight * 0.62), "stroke-linecap": "round", style: "cursor:pointer" });
+    const line = svgEl(doc, "line", { "x1": String(a.x), "y1": String(a.y), "x2": String(b.x), "y2": String(b.y), "stroke": "var(--accent-3)", "stroke-width": String(1.2 + weight * 4.2), "stroke-opacity": String(0.28 + weight * 0.62), "stroke-linecap": "round", "style": "cursor:pointer" });
     const tip = svgEl(doc, "title", {});
     tip.textContent = `${edge.authorA} × ${edge.authorB}: ${edge.sharedPapers}`;
     line.append(tip);
@@ -130,13 +130,13 @@ function renderCoauthorNetwork(doc: Document, container: HTMLElement, pairs: Coa
   nodes.forEach(([name, deg], i) => {
     const p = pos.get(name)!;
     const nr = 7 + (deg / maxDeg) * 9;
-    const circle = svgEl(doc, "circle", { cx: String(p.x), cy: String(p.y), r: String(nr), fill: DONUT_COLORS[(i + 1) % DONUT_COLORS.length], stroke: "var(--paper)", "stroke-width": "2", style: "cursor:pointer" });
+    const circle = svgEl(doc, "circle", { "cx": String(p.x), "cy": String(p.y), "r": String(nr), "fill": DONUT_COLORS[(i + 1) % DONUT_COLORS.length], "stroke": "var(--paper)", "stroke-width": "2", "style": "cursor:pointer" });
     const tip = svgEl(doc, "title", {});
     tip.textContent = `${name} (${deg})`;
     circle.append(tip);
     circle.addEventListener("click", () => onFilterAuthor(name));
     const angle = Math.atan2(p.y - cy, p.x - cx);
-    const label = svgEl(doc, "text", { x: String(p.x + Math.cos(angle) * (nr + 12)), y: String(p.y + Math.sin(angle) * (nr + 12) + 3), "text-anchor": Math.cos(angle) > 0.25 ? "start" : Math.cos(angle) < -0.25 ? "end" : "middle", "font-size": "9.5", "font-weight": "560", fill: "var(--text)", style: "cursor:pointer" });
+    const label = svgEl(doc, "text", { "x": String(p.x + Math.cos(angle) * (nr + 12)), "y": String(p.y + Math.sin(angle) * (nr + 12) + 3), "text-anchor": Math.cos(angle) > 0.25 ? "start" : Math.cos(angle) < -0.25 ? "end" : "middle", "font-size": "9.5", "font-weight": "560", "fill": "var(--text)", "style": "cursor:pointer" });
     label.textContent = name.length > 14 ? `${name.slice(0, 13)}…` : name;
     label.addEventListener("click", () => onFilterAuthor(name));
     svg.append(circle, label);
@@ -248,13 +248,17 @@ export function renderCoauthorsSection(body: HTMLElement, libraryID: number, row
 
   type PairRoleFilter = "all" | "firstLast" | "first" | "last";
   let roleFilter: PairRoleFilter = "all";
+  const rerender = (update: () => void) => () => {
+    update();
+    renderRows();
+  };
   let minShared = summary.repeatCollabPairs > 0 ? 2 : 1;
   const roleWrap = add(rightControls, "div", "year-presets");
   const roleBtns = new Map<PairRoleFilter, HTMLButtonElement>();
   for (const [role, labelKey] of [["all", "coauthorRoleAll"], ["firstLast", "coauthorRoleFirstLast"], ["first", "coauthorRoleFirst"], ["last", "coauthorRoleLast"]] as const) {
     const btn = add(roleWrap, "button", "year-preset", t(labelKey));
     btn.type = "button";
-    btn.onclick = () => { roleFilter = role; renderRows(); };
+    btn.onclick = rerender(() => (roleFilter = role));
     roleBtns.set(role, btn);
   }
   const minWrap = add(rightControls, "div", "year-presets");
@@ -262,7 +266,7 @@ export function renderCoauthorsSection(body: HTMLElement, libraryID: number, row
   for (const [n, labelKey] of [[1, "authorMin1"], [2, "authorMin2"], [3, "authorMin3"]] as const) {
     const btn = add(minWrap, "button", "year-preset", t(labelKey));
     btn.type = "button";
-    btn.onclick = () => { minShared = n; renderRows(); };
+    btn.onclick = rerender(() => (minShared = n));
     minBtns.set(n, btn);
   }
 
@@ -282,7 +286,7 @@ export function renderCoauthorsSection(body: HTMLElement, libraryID: number, row
     const label = t(labelKey);
     const th = add(headerRow, "th", sKey ? `${cls} coauthor-th-sort`.trim() : cls, label);
     if (sKey) {
-      th.onclick = () => { asc = sortKey === sKey ? !asc : (sKey === "cycle"); sortKey = sKey; renderRows(); };
+      th.onclick = rerender(() => ([asc, sortKey] = [sortKey === sKey ? !asc : sKey === "cycle", sKey]));
       sortHeaders.set(sKey, { th, label });
     }
   }
@@ -296,11 +300,11 @@ export function renderCoauthorsSection(body: HTMLElement, libraryID: number, row
     for (const [n, btn] of minBtns)
       btn.setAttribute("aria-pressed", String(minShared === n));
     for (const [k, { th, label }] of sortHeaders) {
-      if (k === sortKey) {
+      th.textContent = k === sortKey ? `${label} ${asc ? "▲" : "▼"}` : label;
+      if (k === sortKey)
         th.setAttribute("aria-sort", asc ? "ascending" : "descending");
-        th.textContent = `${label} ${asc ? "▲" : "▼"}`;
-      }
-      else { th.removeAttribute("aria-sort"); th.textContent = label; }
+      else
+        th.removeAttribute("aria-sort");
     }
     const query = search.value.trim().toLowerCase();
     const filtered = summary.pairs.filter(p => p.sharedPapers >= minShared && (roleFilter !== "firstLast" || p.firstLastPapers > 0) && (roleFilter !== "first" || p.hasFirstAuthor) && (roleFilter !== "last" || p.hasLastAuthor) && (!query || p.authorA.toLowerCase().includes(query) || p.authorB.toLowerCase().includes(query) || p.topJournals.some(j => j.name.toLowerCase().includes(query))));
