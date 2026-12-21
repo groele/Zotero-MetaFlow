@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-19.1.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.3.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
 [![Tests](https://img.shields.io/badge/tests-1156%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
@@ -138,7 +138,7 @@ Alongside the five original modules above, MetaFlow provides a comprehensive fou
 | :-------------- | :----------------------------------------------------------------------------------------------------- |
 | **Zotero Host** | Declared **10.0 – 12.*** (developed on Zotero 10, forward-compatible with Zotero 11 / 12 & Gecko 153+) |
 | **Platforms**   | Windows 10/11, macOS, Linux                                                                            |
-| **Version**     | **v19.1.2** · See [Current Status & Verification Matrix](docs/CURRENT-STATUS.md)                       |
+| **Version**     | **v19.2.0** · See [Current Status & Verification Matrix](docs/CURRENT-STATUS.md)                       |
 | **Toolchain**   | Node.js 22+ · pnpm 12.3.4 · TypeScript 6 · esbuild (`minify: false` for auditability)                  |
 
 ---

@@ -18,14 +18,24 @@ export function buildAuthorStatsCSV(authors: readonly AuthorStatRow[]): string {
     "FirstAuthor",
     "LastAuthor",
     "CoAuthor",
+    "VerifiedCorresponding",
     "LeadRatioPct",
     "Trend",
     "JournalCount",
     "TopJournal",
     "TopJournalSharePct",
+    "ExactCycleSampleN",
     "MedianCycleDays",
+    "Q1CycleDays",
+    "Q3CycleDays",
+    "IQRCycleDays",
+    "FallbackCyclesExcluded",
     "ActiveYears",
     "PeakYear",
+    "VerifiedORCID",
+    "SoloPapers",
+    "FirstMultiAuthor",
+    "FractionalPapers",
   ];
   const lines = [csvLine(header)];
   for (const a of authors) {
@@ -38,14 +48,24 @@ export function buildAuthorStatsCSV(authors: readonly AuthorStatRow[]): string {
       a.firstAuthorCount,
       a.lastAuthorCount,
       a.coAuthorCount,
+      a.verifiedCorrespondingCount,
       a.leadRatio,
       a.trend,
       a.journalCount,
       a.topJournals[0]?.name ?? "",
       a.topJournalShare,
+      a.cycleCount,
       a.medianCycleDays ?? "",
+      a.q1CycleDays ?? "",
+      a.q3CycleDays ?? "",
+      a.iqrCycleDays ?? "",
+      a.fallbackCycleCount,
       years,
       a.peakYear ?? "",
+      a.verifiedOrcid ?? "",
+      a.soloPaperCount,
+      a.firstMultiAuthorCount,
+      a.fractionalPapers,
     ]));
   }
   return lines.join("\r\n");
@@ -65,6 +85,12 @@ export function buildCoauthorStatsCSV(pairs: readonly CoauthorPairStat[]): strin
     "Repeat",
     "CrossYear",
     "CrossJournal",
+    "ExactCycleSampleN",
+    "Q1CycleDays",
+    "Q3CycleDays",
+    "IQRCycleDays",
+    "FallbackCyclesExcluded",
+    "VerifiedCorrespondingPapers",
   ];
   const lines = [csvLine(header)];
   for (const p of pairs) {
@@ -84,19 +110,32 @@ export function buildCoauthorStatsCSV(pairs: readonly CoauthorPairStat[]): strin
       p.isRepeat ? "yes" : "no",
       p.isCrossYear ? "yes" : "no",
       p.isCrossJournal ? "yes" : "no",
+      p.cycleCount,
+      p.q1CycleDays ?? "",
+      p.q3CycleDays ?? "",
+      p.iqrCycleDays ?? "",
+      p.fallbackCycleCount,
+      p.verifiedCorrespondingPapers,
     ]));
   }
   return lines.join("\r\n");
 }
 
 export function buildAuthorSummaryMarkdown(summary: AuthorStatsSummary, scope: string, rows: readonly AuthorStatRow[], topN = 10): string {
+  const cov = summary.coverage;
+  const timelinePart = cov.papersWithoutTimeline > 0
+    ? ` | With timeline: ${cov.papersWithTimeline}, regular without timeline: ${cov.papersWithoutTimeline}`
+    : "";
   const lines = [
     `### ${scope} — Author Publication Summary`,
-    `- Authors: ${summary.totalAuthors} | Papers: ${summary.totalPapers} | Multi-paper authors: ${summary.multiPaperAuthors} | Avg authors/paper: ${summary.avgAuthorsPerPaper} | Avg lead ratio: ${summary.avgLeadRatio}%`,
+    `- Authors: ${summary.totalAuthors} | Papers: ${summary.totalPapers}/${cov.scopedPapers} (missing authors: ${cov.papersMissingAuthors}${timelinePart}) | Multi-paper authors: ${summary.multiPaperAuthors} | Avg authors/paper: ${summary.avgAuthorsPerPaper} | Avg lead ratio: ${summary.avgLeadRatio}%`,
+    `- Attribution coverage: verified corresponding ${cov.papersWithVerifiedCorresponding}/${cov.papersWithAuthors} (${cov.correspondingCoveragePct}%, unverified: ${cov.papersMissingCorresponding}) | Exact cycles: n=${cov.exactCyclePapers} (fallback excluded: ${cov.fallbackCyclePapers}, missing: ${cov.missingCyclePapers})`,
   ];
   for (const a of rows.slice(0, topN)) {
-    const cycle = a.medianCycleDays !== null ? `, median ${a.medianCycleDays}d` : "";
-    lines.push(`- ${a.displayName}: ${a.totalPapers} papers (1st/Last/Co: ${a.firstAuthorCount}/${a.lastAuthorCount}/${a.coAuthorCount}, lead ${a.leadRatio}%${cycle})`);
+    const iqr = a.q1CycleDays !== null && a.q3CycleDays !== null ? ` IQR ${a.q1CycleDays}–${a.q3CycleDays}` : "";
+    const cycle = a.medianCycleDays !== null ? `, exact median ${a.medianCycleDays}d (n=${a.cycleCount}${iqr})` : "";
+    const corr = a.verifiedCorrespondingCount > 0 ? `, verified corr: ${a.verifiedCorrespondingCount}` : "";
+    lines.push(`- ${a.displayName}: ${a.totalPapers} papers (frac ${a.fractionalPapers}; Solo/1st/Mid/Last: ${a.soloPaperCount}/${a.firstMultiAuthorCount}/${a.coAuthorCount}/${a.lastAuthorCount}${corr}, lead ${a.leadRatio}%${cycle})`);
   }
   return lines.join("\n");
 }
@@ -107,9 +146,9 @@ export function buildCoauthorSummaryMarkdown(summary: CoauthorStatsSummary, scop
     `- Collaboration rate: ${summary.collaborationRate}% (${summary.collaborativePapers}/${summary.totalPapers}) | Pairs: ${summary.uniquePairs} | Repeat rate: ${summary.repeatCollabRate}% | Avg/Max team: ${summary.avgTeamSize}/${summary.maxTeamSize}`,
   ];
   if (summary.collabCycleMedian !== null || summary.soloCycleMedian !== null)
-    lines.push(`- Review cycle median: collaborative ${summary.collabCycleMedian ?? "—"}d vs solo ${summary.soloCycleMedian ?? "—"}d`);
+    lines.push(`- Exact review cycle median: collaborative ${summary.collabCycleMedian ?? "—"}d (n=${summary.collabCycleCount}) vs solo ${summary.soloCycleMedian ?? "—"}d (n=${summary.soloCycleCount}) · fallback excluded: ${summary.fallbackCycleExcludedCount}`);
   for (const p of pairs.slice(0, topN)) {
-    const cycle = p.medianCycleDays !== null ? `, median ${p.medianCycleDays}d` : "";
+    const cycle = p.medianCycleDays !== null ? `, exact median ${p.medianCycleDays}d (n=${p.cycleCount})` : "";
     lines.push(`- ${p.authorA} × ${p.authorB}: ${p.sharedPapers} shared papers (${p.journalCount} journals${cycle})`);
   }
   return lines.join("\n");

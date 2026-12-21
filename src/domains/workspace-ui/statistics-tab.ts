@@ -3,7 +3,7 @@ import { observeHostPrefs } from "../../kernel/pref-service";
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { t } from "../../services/publication-timeline/timeline-view";
-import { selectedLibraryIDs } from "../../utils/selection";
+import { selectedCollections, selectedLibraryIDs } from "../../utils/selection";
 import { mountDashboard } from "./timeline-dashboard";
 
 export function bindStatisticsTab(win: Window) {
@@ -43,13 +43,14 @@ export function bindStatisticsTab(win: Window) {
       }
     `;
   }
-  function open(target?: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors" }) {
+  function open(target?: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors"; collectionID?: number | null }) {
     if (!allowed())
       return;
     const pane = win.ZoteroPane;
     const item = pane.getSelectedItems()?.[0];
     const parent = item?.parentItem || item;
     const library = target?.libraryID ?? parent?.libraryID ?? selectedLibraryIDs(pane)[0] ?? Zotero.Libraries.userLibraryID;
+    const collectionID = target && "collectionID" in target ? (target.collectionID ?? null) : (selectedCollections(pane)[0]?.id ?? null);
     const journal = target ? target.journal : (parent?.itemType === "journalArticle" ? String(parent.getField("publicationTitle") || "") : "");
     if (current?.container.isConnected) {
       tabs.select(current.id);
@@ -58,7 +59,7 @@ export function bindStatisticsTab(win: Window) {
         host.id = "metaflow-statistics-page";
         host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
         current.container.replaceChildren(host);
-        mountDashboard(host, win, library, journal, target.tab);
+        mountDashboard(host, win, library, journal, target.tab, collectionID);
       }
       return;
     }
@@ -79,7 +80,7 @@ export function bindStatisticsTab(win: Window) {
     host.style.cssText = "display:block;flex:1;min-width:0;min-height:0;width:100%;height:100%;overflow:auto";
     tab.container.style.overflow = "hidden";
     tab.container.append(host);
-    mountDashboard(host, win, library, journal, target?.tab);
+    mountDashboard(host, win, library, journal, target?.tab, collectionID);
   }
   function remove() {
     win.clearTimeout?.(timer);
@@ -118,10 +119,10 @@ export function bindStatisticsTab(win: Window) {
     button = btn;
   }
   const stop = observeHostPrefs(["timeline.showStats", "subsystem.timeline", "subsystem.authors"], sync);
-  const stopBus = resolveAddonHost()?.kernel?.bus?.on("timeline:open-stats", (payload: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors"; window?: Window }) => {
+  const stopBus = resolveAddonHost()?.kernel?.bus?.on("timeline:open-stats", (payload: { libraryID: number; journal: string; tab?: "overview" | "compare" | "audit" | "authors" | "coauthors"; collectionID?: number | null; window?: Window }) => {
     if (payload.window && payload.window !== win)
       return;
-    open({ libraryID: payload.libraryID, journal: payload.journal, tab: payload.tab });
+    open({ libraryID: payload.libraryID, journal: payload.journal, tab: payload.tab, collectionID: payload.collectionID });
   });
   sync();
   return () => {

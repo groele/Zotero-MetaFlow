@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { extractResearchMetadataFromOpenAlex } from "../metadata/research-metadata";
 import { computeAuthorStats, sortAuthorStats } from "./author-stats";
 
 describe("computeAuthorStats", () => {
@@ -46,9 +47,14 @@ describe("computeAuthorStats", () => {
     const zhang = result.authors.find(a => a.displayName === "Wei Zhang");
     expect(zhang).toBeDefined();
     expect(zhang?.totalPapers).toBe(3);
+    expect(zhang?.fractionalPapers).toBe(1.33);
+    expect(zhang?.soloPaperCount).toBe(0);
+    expect(zhang?.firstMultiAuthorCount).toBe(2);
     expect(zhang?.firstAuthorCount).toBe(2);
     expect(zhang?.lastAuthorCount).toBe(1);
     expect(zhang?.coAuthorCount).toBe(0);
+    expect(zhang!.soloPaperCount + zhang!.firstMultiAuthorCount + zhang!.coAuthorCount + zhang!.lastAuthorCount).toBe(zhang!.totalPapers);
+    expect(zhang?.verifiedCorrespondingCount).toBe(0);
     expect(zhang?.leadPaperCount).toBe(3);
     expect(zhang?.leadRatio).toBe(100);
     expect(zhang?.journalCount).toBe(2);
@@ -61,17 +67,25 @@ describe("computeAuthorStats", () => {
     expect(zhang?.trend).toBe("rising");
     expect(zhang?.cycleCount).toBe(2);
     expect(zhang?.medianCycleDays).toBe(80);
+    expect(zhang?.q1CycleDays).toBe(70);
+    expect(zhang?.q3CycleDays).toBe(90);
+    expect(zhang?.iqrCycleDays).toBe(20);
     expect(zhang?.avgCycleDays).toBe(80);
     expect(zhang?.fastestCycleDays).toBe(60);
     expect(zhang?.slowestCycleDays).toBe(100);
     expect(zhang?.itemKeys).toEqual(["P1", "P2", "P3"]);
+    expect(zhang?.annualBreakdown.map(y => y.year)).toEqual(["2023", "2024", "2025"]);
+    expect(zhang?.topCoauthors.find(c => c.displayName === "Alice Smith")).toMatchObject({
+      sharedPapers: 2,
+      itemKeys: ["P1", "P3"],
+    });
 
     const chen = result.authors.find(a => a.displayName === "Lin Chen");
     expect(chen?.coAuthorCount).toBe(1);
     expect(result.authors.find(a => a.displayName.includes("Editor"))).toBeUndefined();
   });
 
-  it("handles single-author papers, diacritics, and duplicate authors within one paper", () => {
+  it("deduplicates duplicate itemKeys and duplicate authors within one paper", () => {
     const result = computeAuthorStats([
       {
         itemKey: "S1",
@@ -83,13 +97,103 @@ describe("computeAuthorStats", () => {
           { firstName: "Jose", lastName: "Garcia", creatorType: "author" },
         ],
       },
+      {
+        itemKey: "S1",
+        journal: "Science",
+        year: "2024",
+        span: 45,
+        creators: [
+          { firstName: "José", lastName: "García", creatorType: "author" },
+        ],
+      },
     ]);
 
+    expect(result.coverage.scopedPapers).toBe(1);
     expect(result.totalAuthors).toBe(1);
     expect(result.authors[0].totalPapers).toBe(1);
+    expect(result.authors[0].itemKeys).toEqual(["S1"]);
     expect(result.authors[0].firstAuthorCount).toBe(1);
     expect(result.authors[0].lastAuthorCount).toBe(0);
     expect(result.authors[0].coAuthorCount).toBe(0);
+  });
+
+  it("distinguishes verified corresponding authors from positional first/last and excludes fallback cycles from median/IQR", () => {
+    const p1Creators = [
+      { firstName: "Wei", lastName: "Zhang", creatorType: "author" },
+      { firstName: "Lin", lastName: "Chen", creatorType: "author" },
+      { firstName: "Alice", lastName: "Smith", creatorType: "author" },
+    ];
+    const verified = extractResearchMetadataFromOpenAlex({
+      id: "https://openalex.org/W10",
+      doi: "https://doi.org/10.1000/p1",
+      authorships: [
+        { author_position: "first", is_corresponding: false, author: { id: "A1", display_name: "Wei Zhang" } },
+        {
+          author_position: "middle",
+          is_corresponding: true,
+          author: { id: "A2", display_name: "Lin Chen", orcid: "https://orcid.org/0000-0002-1825-0097" },
+          institutions: [{ display_name: "Peking University", country_code: "CN" }],
+        },
+        { author_position: "last", is_corresponding: false, author: { id: "A3", display_name: "Alice Smith" } },
+      ],
+    }, { expectedDOI: "10.1000/p1", creators: p1Creators });
+
+    const summary = computeAuthorStats([
+      { itemKey: "P1", journal: "Nature", year: "2024", span: 40, exactCycleDays: 40, cycleKind: "exact", creators: p1Creators, researchMetadata: verified },
+      { itemKey: "P2", journal: "Nature", year: "2025", span: 80, exactCycleDays: 80, cycleKind: "exact", creators: [{ firstName: "Lin", lastName: "Chen" }, { firstName: "Alice", lastName: "Smith" }] },
+      { itemKey: "P3", journal: "Small", year: "2025", span: 300, exactCycleDays: null, cycleKind: "fallback", creators: [{ firstName: "Lin", lastName: "Chen" }, { firstName: "Alice", lastName: "Smith" }] },
+      { itemKey: "P4", journal: "Small", year: "2025", span: null, exactCycleDays: null, cycleKind: "missing", creators: [] },
+    ]);
+
+    expect(summary.coverage).toEqual({
+      scopedPapers: 4,
+      papersWithTimeline: 3,
+      papersWithoutTimeline: 1,
+      papersWithAuthors: 3,
+      papersMissingAuthors: 1,
+      authorCoveragePct: 75,
+      papersMissingYear: 0,
+      papersWithInstitution: 1,
+      papersMissingInstitution: 3,
+      institutionCoveragePct: 25,
+      papersWithJournal: 4,
+      papersMissingJournal: 0,
+      journalCoveragePct: 100,
+      papersWithVerifiedMetadata: 1,
+      papersWithVerifiedCorresponding: 1,
+      papersMissingCorresponding: 2,
+      correspondingCoveragePct: 33.3,
+      exactCyclePapers: 2,
+      fallbackCyclePapers: 1,
+      missingCyclePapers: 0,
+      exactCycleCoveragePct: 66.7,
+      exactCycleMedianDays: 60,
+      exactCycleQ1Days: 50,
+      exactCycleQ3Days: 70,
+      exactCycleIqrDays: 20,
+    });
+
+    const chen = summary.authors.find(a => a.displayName === "Lin Chen")!;
+    const smith = summary.authors.find(a => a.displayName === "Alice Smith")!;
+
+    // Middle author is verified corresponding; last author is NOT guessed as corresponding.
+    expect(chen.verifiedCorrespondingCount).toBe(1);
+    expect(chen.verifiedCorrespondingItemKeys).toEqual(["P1"]);
+    expect(chen.verifiedOrcid).toBe("0000-0002-1825-0097");
+    expect(chen.affiliations).toEqual(["Peking University"]);
+    expect(smith.lastAuthorCount).toBe(3);
+    expect(smith.verifiedCorrespondingCount).toBe(0);
+
+    // Fallback span (300d) is excluded from robust median/IQR (40, 80 -> median 60, IQR 20).
+    expect(chen.cycleCount).toBe(2);
+    expect(chen.fallbackCycleCount).toBe(1);
+    expect(chen.medianCycleDays).toBe(60);
+    expect(chen.q1CycleDays).toBe(50);
+    expect(chen.q3CycleDays).toBe(70);
+    expect(chen.iqrCycleDays).toBe(20);
+
+    const byCorr = sortAuthorStats([...summary.authors], "corresponding", false);
+    expect(byCorr[0].displayName).toBe("Lin Chen");
   });
 
   it("returns empty summary for empty input and sorts missing cycle days last", () => {
@@ -103,6 +207,33 @@ describe("computeAuthorStats", () => {
       risingAuthors: 0,
       latestLibraryYear: null,
       topAuthor: null,
+      coverage: {
+        scopedPapers: 0,
+        papersWithTimeline: 0,
+        papersWithoutTimeline: 0,
+        papersWithAuthors: 0,
+        papersMissingAuthors: 0,
+        authorCoveragePct: 0,
+        papersMissingYear: 0,
+        papersWithInstitution: 0,
+        papersMissingInstitution: 0,
+        institutionCoveragePct: 0,
+        papersWithJournal: 0,
+        papersMissingJournal: 0,
+        journalCoveragePct: 0,
+        papersWithVerifiedMetadata: 0,
+        papersWithVerifiedCorresponding: 0,
+        papersMissingCorresponding: 0,
+        correspondingCoveragePct: 0,
+        exactCyclePapers: 0,
+        fallbackCyclePapers: 0,
+        missingCyclePapers: 0,
+        exactCycleCoveragePct: 0,
+        exactCycleMedianDays: null,
+        exactCycleQ1Days: null,
+        exactCycleQ3Days: null,
+        exactCycleIqrDays: null,
+      },
       authors: [],
     });
 

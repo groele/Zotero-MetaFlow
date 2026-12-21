@@ -199,7 +199,8 @@ export function renderAuditSection(
         add(subRow, "span", "muted", row.entry.doi || row.entry.itemKey);
         if (row.view.revisions.length)
           add(subRow, "span", "tag-rev", `R${row.view.revisions.length}`);
-        add(subRow, "span", "tag-src", t(row.source));
+        const hasTimelineData = Boolean(row.entry.auto || row.entry.manual);
+        add(subRow, "span", "tag-src", hasTimelineData ? t(row.source) : t("authorNoTimelineBadge"));
 
         add(idCol, "span", "journal-inline", row.entry.journalTitle || t("unknown"));
         add(line, "span", "muted", row.entry.journalTitle || t("unknown"));

@@ -49,4 +49,21 @@ describe("author-export", () => {
     expect(md).toContain("Collaboration rate: 100%");
     expect(md).toContain("2 shared papers");
   });
+
+  it("includes exact cycle sample/IQR, fallback exclusion, and attribution coverage in exports", () => {
+    const summary = computeAuthorStats([
+      { itemKey: "E1", journal: "Nature", year: "2024", span: 40, exactCycleDays: 40, cycleKind: "exact", creators: [{ firstName: "Wei", lastName: "Zhang" }] },
+      { itemKey: "E2", journal: "Nature", year: "2025", span: 80, exactCycleDays: 80, cycleKind: "exact", creators: [{ firstName: "Wei", lastName: "Zhang" }] },
+      { itemKey: "F1", journal: "Small", year: "2025", span: 200, exactCycleDays: null, cycleKind: "fallback", creators: [{ firstName: "Wei", lastName: "Zhang" }] },
+    ]);
+    const csv = buildAuthorStatsCSV(summary.authors);
+    expect(csv.split("\r\n")[0]).toContain("VerifiedCorresponding");
+    expect(csv.split("\r\n")[0]).toContain("ExactCycleSampleN,MedianCycleDays,Q1CycleDays,Q3CycleDays,IQRCycleDays,FallbackCyclesExcluded");
+    expect(csv).toContain(",2,60,50,70,20,1,");
+
+    const md = buildAuthorSummaryMarkdown(summary, "All", summary.authors);
+    expect(md).toContain("Attribution coverage: verified corresponding 0/3 (0%, unverified: 3)");
+    expect(md).toContain("fallback excluded: 1");
+    expect(md).toContain("exact median 60d (n=2 IQR 50–70)");
+  });
 });

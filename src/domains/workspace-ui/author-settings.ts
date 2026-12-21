@@ -1,6 +1,7 @@
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getPref, setPref } from "../../services/preferences/prefs";
+import { selectedCollections, selectedLibraryIDs } from "../../utils/selection";
 import { flashSavedFeedback } from "./settings-bridgeflow-ui";
 
 const VALID_FORMATS = new Set(["full", "last-name", "cjk-compact"]);
@@ -72,8 +73,9 @@ export function setupAuthorSettings(pane: Element) {
   if (openDashboardBtn) {
     listen(openDashboardBtn, "command", () => {
       const mainWin = Zotero.getMainWindow?.();
-      const libID = mainWin?.ZoteroPane?.getSelectedLibraryID?.() ?? Zotero.Libraries.userLibraryID;
-      resolveAddonHost()?.kernel?.bus?.emit("timeline:open-stats", { libraryID: libID, journal: "", tab: "authors", window: mainWin || undefined });
+      const libID = selectedLibraryIDs(mainWin?.ZoteroPane)[0] ?? Zotero.Libraries.userLibraryID;
+      const collectionID = selectedCollections(mainWin?.ZoteroPane)[0]?.id ?? null;
+      resolveAddonHost()?.kernel?.bus?.emit("timeline:open-stats", { libraryID: libID, journal: "", tab: "authors", collectionID, window: mainWin || undefined });
       mainWin?.focus?.();
     });
   }

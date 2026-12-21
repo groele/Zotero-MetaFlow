@@ -1,260 +1,260 @@
-import { normalizeAuthorName } from "../metadata/research-metadata";
-import { quantile } from "./stats";
+import type { PrimaryCreatorOptions } from "../authors/primary-creators";
+import type { AuthorBucket } from "./author-bucket";
+import type {
+  AuthorActivityTrend,
+  AuthorCoauthorStat,
+  AuthorPaperInput,
+  AuthorSortKey,
+  AuthorStatRow,
+  AuthorStatsSummary,
+  AuthorYearBreakdown,
+} from "./author-stats-types";
+import {
+  extractDedupedPaperAuthors,
+  extractValidatedVerifiedOrcid,
+  pickPreferredAuthorDisplayName,
+  resolvePaperExactCycle,
+  resolveVerifiedPaperAttribution,
+} from "../authors/author-attribution";
+import { createBucket } from "./author-bucket";
+import { hasPaperTimeline, pct1, round2, summarizeExactCycles } from "./author-stats-types";
 
-export interface AuthorPaperCreator {
-  firstName?: string;
-  lastName?: string;
-  name?: string;
-  creatorType?: string;
-  fieldMode?: number;
-}
+export type {
+  AuthorActivityTrend,
+  AuthorCoauthorStat,
+  AuthorCreditMode,
+  AuthorDataCoverage,
+  AuthorJournalStat,
+  AuthorPaperCreator,
+  AuthorPaperInput,
+  AuthorSortKey,
+  AuthorStatRow,
+  AuthorStatsSummary,
+  AuthorYearBreakdown,
+} from "./author-stats-types";
 
-export interface AuthorPaperInput {
-  itemKey: string;
-  journal: string;
-  year: string;
-  span: number | null;
-  creators: readonly AuthorPaperCreator[];
-}
-
-export interface AuthorJournalStat {
-  name: string;
-  count: number;
-}
-
-export type AuthorActivityTrend = "rising" | "steady" | "declining" | "new";
-
-export interface AuthorStatRow {
-  key: string;
-  displayName: string;
-  totalPapers: number;
-  soloPaperCount: number;
-  firstAuthorCount: number;
-  lastAuthorCount: number;
-  coAuthorCount: number;
-  leadPaperCount: number;
-  leadRatio: number;
-  journalCount: number;
-  topJournalShare: number;
-  topJournals: AuthorJournalStat[];
-  yearCounts: Record<string, number>;
-  firstYear: string | null;
-  latestYear: string | null;
-  peakYear: string | null;
-  peakCount: number;
-  recentPapers2Y: number;
-  trend: AuthorActivityTrend;
-  cycleCount: number;
-  medianCycleDays: number | null;
-  avgCycleDays: number | null;
-  fastestCycleDays: number | null;
-  slowestCycleDays: number | null;
-  itemKeys: string[];
-}
-
-export interface AuthorStatsSummary {
-  totalAuthors: number;
-  totalPapers: number;
-  multiPaperAuthors: number;
-  avgAuthorsPerPaper: number;
-  avgLeadRatio: number;
-  risingAuthors: number;
-  latestLibraryYear: number | null;
-  topAuthor: AuthorStatRow | null;
-  authors: AuthorStatRow[];
-}
-
-export type AuthorSortKey = "total" | "first" | "last" | "lead" | "cycle" | "year";
-
-function formatCreatorDisplay(creator: AuthorPaperCreator): string {
-  const single = String(creator.name || "").trim();
-  if (single)
-    return single.replace(/\s+/g, " ");
-  return [String(creator.firstName || "").trim(), String(creator.lastName || "").trim()]
-    .filter(Boolean)
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function normalizeDisplayKey(creator: AuthorPaperCreator, displayName: string): string {
-  const first = String(creator.firstName || "").trim();
-  const last = String(creator.lastName || "").trim();
-  if (first && last) {
-    const tokens = [first, last].map(normalizeAuthorName).filter(Boolean).sort();
-    if (tokens.length === 2)
-      return tokens.join("|");
-  }
-  const normalized = normalizeAuthorName(displayName);
-  return normalized ? normalized.split(" ").filter(Boolean).sort().join("|") : "";
-}
-
-function pickBetterDisplayName(current: string, candidate: string): string {
-  if (!current)
-    return candidate;
-  const currentHasFull = /\b[a-z]{2,}\b/i.test(current) && !/\b[A-Z]\.?$/.test(current);
-  const candidateHasFull = /\b[a-z]{2,}\b/i.test(candidate) && !/\b[A-Z]\.?$/.test(candidate);
-  if (candidateHasFull && !currentHasFull)
-    return candidate;
-  return candidate.length > current.length && candidateHasFull === currentHasFull ? candidate : current;
-}
-
-function computeTrend(yearCounts: Record<string, number>, latestLibraryYear: number | null, totalPapers: number): { recentPapers2Y: number; trend: AuthorActivityTrend } {
-  if (latestLibraryYear === null)
+function computeTrend(yearCounts: Record<string, number>, latestYear: number | null, totalPapers: number): { recentPapers2Y: number; trend: AuthorActivityTrend } {
+  if (latestYear === null)
     return { recentPapers2Y: 0, trend: "new" };
-  const recent = (yearCounts[String(latestLibraryYear)] || 0) + (yearCounts[String(latestLibraryYear - 1)] || 0);
-  const prior = (yearCounts[String(latestLibraryYear - 2)] || 0) + (yearCounts[String(latestLibraryYear - 3)] || 0);
+  const recent = (yearCounts[String(latestYear)] || 0) + (yearCounts[String(latestYear - 1)] || 0);
+  const prior = (yearCounts[String(latestYear - 2)] || 0) + (yearCounts[String(latestYear - 3)] || 0);
   if (totalPapers <= 1 || (prior === 0 && recent > 0))
     return { recentPapers2Y: recent, trend: "new" };
-  if (recent > prior)
-    return { recentPapers2Y: recent, trend: "rising" };
-  if (recent < prior)
-    return { recentPapers2Y: recent, trend: "declining" };
-  return { recentPapers2Y: recent, trend: "steady" };
+  return { recentPapers2Y: recent, trend: recent > prior ? "rising" : recent < prior ? "declining" : "steady" };
 }
 
-interface AuthorBucket {
-  key: string;
-  displayName: string;
-  totalPapers: number;
-  soloPaperCount: number;
-  firstAuthorCount: number;
-  lastAuthorCount: number;
-  coAuthorCount: number;
-  journals: Map<string, number>;
-  years: Map<string, number>;
-  spans: number[];
-  itemKeys: string[];
-}
-
-export function computeAuthorStats(papers: readonly AuthorPaperInput[]): AuthorStatsSummary {
+export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorOptions?: PrimaryCreatorOptions): AuthorStatsSummary {
   const buckets = new Map<string, AuthorBucket>();
+  const seenPaperKeys = new Set<string>();
+  const exactPaperSpans: number[] = [];
+  let scopedPapers = 0;
+  let papersWithTimeline = 0;
   let papersWithAuthors = 0;
+  let papersMissingYear = 0;
+  let papersWithInstitution = 0;
+  let papersWithJournal = 0;
+  let papersWithVerifiedMetadata = 0;
+  let papersWithVerifiedCorresponding = 0;
+  let fallbackCyclePapers = 0;
+  let missingCyclePapers = 0;
   let totalAuthorLinks = 0;
   let latestLibraryYear: number | null = null;
 
   for (const paper of papers) {
-    const validAuthors: Array<{ key: string; displayName: string }> = [];
-    const seenInPaper = new Set<string>();
-    for (const creator of paper.creators || []) {
-      if (creator.creatorType && creator.creatorType !== "author")
+    const paperKey = String(paper.itemKey || "").trim();
+    if (paperKey) {
+      if (seenPaperKeys.has(paperKey))
         continue;
-      const displayName = formatCreatorDisplay(creator);
-      if (!displayName)
-        continue;
-      const key = normalizeDisplayKey(creator, displayName);
-      if (!key || seenInPaper.has(key))
-        continue;
-      seenInPaper.add(key);
-      validAuthors.push({ key, displayName });
+      seenPaperKeys.add(paperKey);
     }
+    scopedPapers++;
+    if (hasPaperTimeline(paper))
+      papersWithTimeline++;
+    const journalName = String(paper.journal || "").trim();
+    const hasJournal = Boolean(journalName && journalName !== "?");
+    if (hasJournal)
+      papersWithJournal++;
+    const yearValue = /^\d{4}$/.test(paper.year) ? paper.year : "";
+    if (!yearValue)
+      papersMissingYear++;
+
+    const validAuthors = extractDedupedPaperAuthors(paper.creators, paper.itemType, creatorOptions);
     if (!validAuthors.length)
       continue;
 
     papersWithAuthors++;
     totalAuthorLinks += validAuthors.length;
     const isMultiAuthor = validAuthors.length > 1;
-    const journalName = String(paper.journal || "").trim();
-    const yearValue = /^\d{4}$/.test(paper.year) ? paper.year : "";
+    const fracCredit = 1 / validAuthors.length;
     if (yearValue) {
       const yNum = Number(yearValue);
       if (latestLibraryYear === null || yNum > latestLibraryYear)
         latestLibraryYear = yNum;
     }
-    const validSpan = paper.span !== null && Number.isFinite(paper.span) && paper.span >= 0 ? paper.span : null;
+
+    const cycle = resolvePaperExactCycle(paper);
+    if (cycle.kind === "exact" && cycle.days !== null)
+      exactPaperSpans.push(cycle.days);
+    else if (cycle.kind === "fallback")
+      fallbackCyclePapers++;
+    else
+      missingCyclePapers++;
+
+    const verifiedAttr = resolveVerifiedPaperAttribution(validAuthors, paper.researchMetadata);
+    if (verifiedAttr) {
+      papersWithVerifiedMetadata++;
+      if (verifiedAttr.verifiedCorrespondingKeys.size > 0)
+        papersWithVerifiedCorresponding++;
+      if ([...verifiedAttr.matchedByKey.values()].some(v => v.affiliations.length > 0))
+        papersWithInstitution++;
+    }
 
     validAuthors.forEach((author, index) => {
       let bucket = buckets.get(author.key);
       if (!bucket) {
-        bucket = {
-          key: author.key,
-          displayName: author.displayName,
-          totalPapers: 0,
-          soloPaperCount: 0,
-          firstAuthorCount: 0,
-          lastAuthorCount: 0,
-          coAuthorCount: 0,
-          journals: new Map(),
-          years: new Map(),
-          spans: [],
-          itemKeys: [],
-        };
+        bucket = createBucket(author.key, author.displayName);
         buckets.set(author.key, bucket);
       }
-
-      bucket.displayName = pickBetterDisplayName(bucket.displayName, author.displayName);
+      bucket.displayName = pickPreferredAuthorDisplayName(bucket.displayName, author.displayName);
       bucket.totalPapers++;
+      bucket.fractionalSum += fracCredit;
       bucket.itemKeys.push(paper.itemKey);
-      if (!isMultiAuthor)
+      const role: "solo" | "firstMulti" | "last" | "co" = !isMultiAuthor
+        ? "solo"
+        : index === 0 ? "firstMulti" : index === validAuthors.length - 1 ? "last" : "co";
+      if (role === "solo") {
         bucket.soloPaperCount++;
-      if (index === 0)
         bucket.firstAuthorCount++;
-      else if (isMultiAuthor && index === validAuthors.length - 1)
+      }
+      else if (role === "firstMulti") {
+        bucket.firstMultiAuthorCount++;
+        bucket.firstAuthorCount++;
+      }
+      else if (role === "last") {
         bucket.lastAuthorCount++;
-      else
+      }
+      else {
         bucket.coAuthorCount++;
+      }
 
-      if (journalName && journalName !== "?")
+      const verifiedAuthor = verifiedAttr?.matchedByKey.get(author.key);
+      const isVerifiedCorr = Boolean(verifiedAttr?.verifiedCorrespondingKeys.has(author.key));
+      if (verifiedAuthor) {
+        bucket.verifiedMetadataPaperCount++;
+        if (!bucket.verifiedOrcid)
+          bucket.verifiedOrcid = extractValidatedVerifiedOrcid(verifiedAuthor);
+        for (const aff of verifiedAuthor.affiliations) {
+          const affKey = aff.name.toLowerCase();
+          if (aff.name && !bucket.affiliations.has(affKey))
+            bucket.affiliations.set(affKey, aff.name);
+        }
+      }
+      if (isVerifiedCorr) {
+        bucket.verifiedCorrespondingCount++;
+        bucket.verifiedCorrespondingItemKeys.push(paper.itemKey);
+      }
+      if (hasJournal)
         bucket.journals.set(journalName, (bucket.journals.get(journalName) ?? 0) + 1);
-      if (yearValue)
-        bucket.years.set(yearValue, (bucket.years.get(yearValue) ?? 0) + 1);
-      if (validSpan !== null)
-        bucket.spans.push(validSpan);
+      if (yearValue) {
+        const yb = bucket.years.get(yearValue) ?? { total: 0, solo: 0, firstMulti: 0, first: 0, last: 0, co: 0, verifiedCorresponding: 0, itemKeys: [] };
+        yb.total++;
+        yb[role]++;
+        if (role === "solo" || role === "firstMulti")
+          yb.first++;
+        if (isVerifiedCorr)
+          yb.verifiedCorresponding++;
+        yb.itemKeys.push(paper.itemKey);
+        bucket.years.set(yearValue, yb);
+      }
+      if (cycle.kind === "exact" && cycle.days !== null)
+        bucket.spans.push(cycle.days);
+      else if (cycle.kind === "fallback")
+        bucket.fallbackCycleCount++;
+      else
+        bucket.missingCycleCount++;
+
+      for (const peer of validAuthors) {
+        if (peer.key === author.key)
+          continue;
+        const existing = bucket.coauthors.get(peer.key);
+        if (existing) {
+          existing.displayName = pickPreferredAuthorDisplayName(existing.displayName, peer.displayName);
+          existing.itemKeys.push(paper.itemKey);
+        }
+        else {
+          bucket.coauthors.set(peer.key, { displayName: peer.displayName, itemKeys: [paper.itemKey] });
+        }
+      }
     });
   }
 
-  const authors: AuthorStatRow[] = [...buckets.values()].map((bucket) => {
-    const topJournals = [...bucket.journals.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-    const yearCounts = Object.fromEntries([...bucket.years.entries()].sort((a, b) => a[0].localeCompare(b[0])));
-    const numericYears = Object.keys(yearCounts).sort();
+  const authors: AuthorStatRow[] = [...buckets.values()].map((b) => {
+    const topJournals = [...b.journals.entries()].map(([name, count]) => ({ name, count })).sort((a, c) => c.count - a.count || a.name.localeCompare(c.name));
+    const annualBreakdown: AuthorYearBreakdown[] = [...b.years.entries()].sort((a, c) => a[0].localeCompare(c[0])).map(([year, yb]) => ({ year, ...yb }));
+    const yearCounts = Object.fromEntries(annualBreakdown.map(y => [y.year, y.total]));
+    const numericYears = annualBreakdown.map(y => y.year);
     let peakYear: string | null = null;
     let peakCount = 0;
-    for (const [y, c] of Object.entries(yearCounts)) {
-      if (c > peakCount || (c === peakCount && peakYear && y > peakYear)) {
-        peakYear = y;
-        peakCount = c;
+    for (const row of annualBreakdown) {
+      if (row.total > peakCount || (row.total === peakCount && peakYear && row.year > peakYear)) {
+        peakYear = row.year;
+        peakCount = row.total;
       }
     }
-    const { recentPapers2Y, trend } = computeTrend(yearCounts, latestLibraryYear, bucket.totalPapers);
-    const sortedSpans = [...bucket.spans].sort((a, b) => a - b);
-    const cycleCount = sortedSpans.length;
-    const leadPaperCount = bucket.firstAuthorCount + bucket.lastAuthorCount;
-    const leadRatio = bucket.totalPapers ? Math.round((leadPaperCount / bucket.totalPapers) * 1000) / 10 : 0;
-    const topJournalShare = topJournals.length && bucket.totalPapers ? Math.round((topJournals[0].count / bucket.totalPapers) * 1000) / 10 : 0;
+    const { recentPapers2Y, trend } = computeTrend(yearCounts, latestLibraryYear, b.totalPapers);
+    const dist = summarizeExactCycles(b.spans);
+    const leadPaperCount = b.firstAuthorCount + b.lastAuthorCount;
+    const topCoauthors: AuthorCoauthorStat[] = [...b.coauthors.entries()]
+      .map(([key, c]) => ({ key, displayName: pickPreferredAuthorDisplayName(c.displayName, buckets.get(key)?.displayName || c.displayName), sharedPapers: c.itemKeys.length, itemKeys: c.itemKeys }))
+      .sort((a, c) => c.sharedPapers - a.sharedPapers || a.displayName.localeCompare(c.displayName));
 
     return {
-      key: bucket.key,
-      displayName: bucket.displayName,
-      totalPapers: bucket.totalPapers,
-      soloPaperCount: bucket.soloPaperCount,
-      firstAuthorCount: bucket.firstAuthorCount,
-      lastAuthorCount: bucket.lastAuthorCount,
-      coAuthorCount: bucket.coAuthorCount,
+      key: b.key,
+      displayName: b.displayName,
+      totalPapers: b.totalPapers,
+      fractionalPapers: round2(b.fractionalSum),
+      soloPaperCount: b.soloPaperCount,
+      firstMultiAuthorCount: b.firstMultiAuthorCount,
+      collaborativePaperCount: b.totalPapers - b.soloPaperCount,
+      firstAuthorCount: b.firstAuthorCount,
+      lastAuthorCount: b.lastAuthorCount,
+      coAuthorCount: b.coAuthorCount,
+      verifiedCorrespondingCount: b.verifiedCorrespondingCount,
+      verifiedCorrespondingItemKeys: b.verifiedCorrespondingItemKeys,
+      verifiedMetadataPaperCount: b.verifiedMetadataPaperCount,
+      verifiedOrcid: b.verifiedOrcid,
+      affiliations: [...b.affiliations.values()].slice(0, 6),
       leadPaperCount,
-      leadRatio,
-      journalCount: bucket.journals.size,
-      topJournalShare,
+      leadRatio: pct1(leadPaperCount, b.totalPapers),
+      journalCount: b.journals.size,
+      topJournalShare: topJournals.length ? pct1(topJournals[0].count, b.totalPapers) : 0,
       topJournals,
+      uniqueCoauthorCount: b.coauthors.size,
+      topCoauthors,
       yearCounts,
+      annualBreakdown,
       firstYear: numericYears[0] ?? null,
       latestYear: numericYears[numericYears.length - 1] ?? null,
       peakYear,
       peakCount,
       recentPapers2Y,
       trend,
-      cycleCount,
-      medianCycleDays: cycleCount ? quantile(sortedSpans, 0.5) : null,
-      avgCycleDays: cycleCount ? Math.round((sortedSpans.reduce((sum, v) => sum + v, 0) / cycleCount) * 10) / 10 : null,
-      fastestCycleDays: cycleCount ? sortedSpans[0] : null,
-      slowestCycleDays: cycleCount ? sortedSpans[cycleCount - 1] : null,
-      itemKeys: bucket.itemKeys,
+      cycleCount: dist.n,
+      fallbackCycleCount: b.fallbackCycleCount,
+      missingCycleCount: b.missingCycleCount,
+      medianCycleDays: dist.median,
+      q1CycleDays: dist.q1,
+      q3CycleDays: dist.q3,
+      iqrCycleDays: dist.iqr,
+      avgCycleDays: dist.avg,
+      fastestCycleDays: dist.min,
+      slowestCycleDays: dist.max,
+      itemKeys: b.itemKeys,
     };
   });
 
   sortAuthorStats(authors, "total", false);
-
+  const overallDist = summarizeExactCycles(exactPaperSpans);
   return {
     totalAuthors: authors.length,
     totalPapers: papersWithAuthors,
@@ -264,6 +264,33 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[]): AuthorS
     risingAuthors: authors.filter(a => a.trend === "rising").length,
     latestLibraryYear,
     topAuthor: authors[0] ?? null,
+    coverage: {
+      scopedPapers,
+      papersWithTimeline,
+      papersWithoutTimeline: scopedPapers - papersWithTimeline,
+      papersWithAuthors,
+      papersMissingAuthors: scopedPapers - papersWithAuthors,
+      authorCoveragePct: pct1(papersWithAuthors, scopedPapers),
+      papersMissingYear,
+      papersWithInstitution,
+      papersMissingInstitution: scopedPapers - papersWithInstitution,
+      institutionCoveragePct: pct1(papersWithInstitution, scopedPapers),
+      papersWithJournal,
+      papersMissingJournal: scopedPapers - papersWithJournal,
+      journalCoveragePct: pct1(papersWithJournal, scopedPapers),
+      papersWithVerifiedMetadata,
+      papersWithVerifiedCorresponding,
+      papersMissingCorresponding: papersWithAuthors - papersWithVerifiedCorresponding,
+      correspondingCoveragePct: pct1(papersWithVerifiedCorresponding, papersWithAuthors),
+      exactCyclePapers: overallDist.n,
+      fallbackCyclePapers,
+      missingCyclePapers,
+      exactCycleCoveragePct: pct1(overallDist.n, papersWithAuthors),
+      exactCycleMedianDays: overallDist.median,
+      exactCycleQ1Days: overallDist.q1,
+      exactCycleQ3Days: overallDist.q3,
+      exactCycleIqrDays: overallDist.iqr,
+    },
     authors,
   };
 }
@@ -271,10 +298,14 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[]): AuthorS
 export function sortAuthorStats(rows: AuthorStatRow[], sortKey: AuthorSortKey, asc = false): AuthorStatRow[] {
   const dir = asc ? 1 : -1;
   return rows.sort((a, b) => {
+    if (sortKey === "fractional")
+      return (a.fractionalPapers - b.fractionalPapers) * dir || b.totalPapers - a.totalPapers || a.displayName.localeCompare(b.displayName);
     if (sortKey === "first")
       return (a.firstAuthorCount - b.firstAuthorCount) * dir || b.totalPapers - a.totalPapers || a.displayName.localeCompare(b.displayName);
     if (sortKey === "last")
       return (a.lastAuthorCount - b.lastAuthorCount) * dir || b.totalPapers - a.totalPapers || a.displayName.localeCompare(b.displayName);
+    if (sortKey === "corresponding")
+      return (a.verifiedCorrespondingCount - b.verifiedCorrespondingCount) * dir || b.totalPapers - a.totalPapers || a.displayName.localeCompare(b.displayName);
     if (sortKey === "lead")
       return (a.leadRatio - b.leadRatio) * dir || b.leadPaperCount - a.leadPaperCount || a.displayName.localeCompare(b.displayName);
     if (sortKey === "cycle") {

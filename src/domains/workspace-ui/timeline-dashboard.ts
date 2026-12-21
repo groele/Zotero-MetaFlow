@@ -19,7 +19,7 @@ import { dashboardStyle } from "./timeline-dashboard-style";
 import { renderOverview } from "./timeline-overview";
 
 type ViewMode = "overview" | "compare" | "audit" | "authors" | "coauthors";
-export function mountDashboard(host: HTMLElement, owner: Window, libraryID: number, journal: string, initialTab?: ViewMode) {
+export function mountDashboard(host: HTMLElement, owner: Window, libraryID: number, journal: string, initialTab?: ViewMode, initialCollectionID?: number | null) {
   const doc = owner.document;
   const shadow = host.attachShadow({ mode: "open" });
   const content = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
@@ -38,14 +38,17 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
   let forecastDate = "";
   const picks = new Set<string>();
   let filtered: Rows = [];
+  let authorCollectionID: number | null = initialCollectionID ?? null;
   let authorExport: any = null;
   let coauthorExport: any = null;
 
-  let subset: { keys: Set<string>; label: string } | undefined;
-  function drill(data: Rows, label: string) {
+  let subset: { keys: Set<string>; label: string; extraRows?: Rows; origin?: "authors" | "coauthors" } | undefined;
+  function drill(data: Rows, label: string, origin?: "authors" | "coauthors") {
     if (viewMode === "compare")
       selected = "";
-    subset = { keys: new Set(data.map(r => r.entry.itemKey)), label };
+    const existingKeys = new Set(model.rows.map(r => r.entry.itemKey));
+    const extraRows = data.filter(r => !existingKeys.has(r.entry.itemKey));
+    subset = { keys: new Set(data.map(r => r.entry.itemKey)), label, extraRows, origin };
     auditFilter = "all";
     viewMode = "audit";
     render(false);
@@ -207,14 +210,31 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     copyBtn.hidden = viewMode === "compare" || viewMode === "audit";
     download.disabled = viewMode === "compare" ? !model.period.length : !rows.length;
     copyBtn.disabled = !rows.length;
+    authorExport = null;
+    coauthorExport = null;
     if (viewMode === "authors" || viewMode === "coauthors") {
       currentName.textContent = scopeName();
       hintSlot.style.display = "none";
-      currentCount.textContent = `${rows.length}`;
-      if (viewMode === "authors")
-        renderAuthorsSection(body, libraryID, rows, days, drill, data => ([authorExport, download.disabled, copyBtn.disabled] = [data, !data?.rows.length, !data?.rows.length]));
-      else
-        renderCoauthorsSection(body, libraryID, rows, days, drill, data => ([coauthorExport, download.disabled, copyBtn.disabled] = [data, !data?.pairs.length, !data?.pairs.length]));
+      currentCount.textContent = t("running");
+      const authorCtx = { collectionID: authorCollectionID, onCollectionChange: (id: number | null) => (authorCollectionID = id), journalFilter: selected, publisherByJournal: model.publisherByJournal, yearFilter: year };
+      const bindExport = (ready: boolean, scopedCount?: number) => {
+        download.disabled = !ready;
+        copyBtn.disabled = !ready;
+        if (scopedCount !== undefined)
+          currentCount.textContent = String(scopedCount);
+      };
+      if (viewMode === "authors") {
+        renderAuthorsSection(body, libraryID, rows, days, (items, label) => drill(items, label, "authors"), (data) => {
+          authorExport = data;
+          bindExport(Boolean(data?.rows.length), data?.summary.coverage.scopedPapers);
+        }, undefined, authorCtx);
+      }
+      else {
+        renderCoauthorsSection(body, libraryID, rows, days, (items, label) => drill(items, label, "coauthors"), (data) => {
+          coauthorExport = data;
+          bindExport(Boolean(data?.pairs.length), data?.summary.scopedPapers);
+        }, authorCtx);
+      }
       return;
     }
     if (viewMode === "compare") {
@@ -239,7 +259,15 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     }
     if (viewMode === "audit") {
       const auditCard = add(body, "section", "wide records");
-      const samples = rows.filter(r => !subset || subset.keys.has(r.entry.itemKey));
+      const samples = subset ? [...rows.filter(r => subset!.keys.has(r.entry.itemKey)), ...(subset.extraRows ?? [])] : rows;
+      if (subset?.origin) {
+        const backTo = subset.origin;
+        button(auditCard, backTo === "authors" ? "tabAuthors" : "tabCoauthors", () => {
+          subset = undefined;
+          viewMode = backTo;
+          render(false);
+        }).classList.add("reset-samples");
+      }
       if (subset) {
         button(auditCard, "allSamples", () => {
           subset = undefined;
@@ -253,47 +281,26 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
           await addon.hooks.onLintInBatch("tool-extract-publication-timeline", items, { automatic: true, force: true } as any);
         await refresh();
       });
-      renderAuditSection(
-        auditCard,
-        owner,
-        libraryID,
-        samples,
-        auditFilter,
-        (next) => {
-          auditFilter = next;
-        },
-        (matched) => {
-          filtered = matched;
-          batch.disabled = !matched.length;
-          download.disabled = !matched.length;
-        },
-        refresh,
-      );
+      renderAuditSection(auditCard, owner, libraryID, samples, auditFilter, next => (auditFilter = next), (matched) => {
+        filtered = matched;
+        batch.disabled = !matched.length;
+        download.disabled = !matched.length;
+      }, refresh);
       return;
     }
     if (!rows.length) {
       add(card("none", true), "p", "muted", t(model.records ? "emptyPeriod" : "emptyLibrary"));
       return;
     }
-    renderOverview({
-      model,
-      body,
-      card,
-      drill,
-      days,
-      fmt,
-      forecastDate,
-      setForecast(value) {
-        forecastDate = value;
-        render(false);
-      },
-      audit(target) {
-        auditFilter = target;
-        viewMode = "audit";
-        render(false);
-        host.scrollTo(0, 0);
-      },
-    });
+    renderOverview({ model, body, card, drill, days, fmt, forecastDate, setForecast: (value) => {
+      forecastDate = value;
+      render(false);
+    }, audit: (target) => {
+      auditFilter = target;
+      viewMode = "audit";
+      render(false);
+      host.scrollTo(0, 0);
+    } });
     const note = add(body, "details", "wide method");
     add(note, "summary", "", t("dataNote"));
     add(note, "p", "muted", `${t("scope")} ${insight(model)}`);
@@ -302,17 +309,11 @@ export function mountDashboard(host: HTMLElement, owner: Window, libraryID: numb
     const trendCard = card("trend", true, t("trendNote"));
     trendCard.classList.add("annual");
     const activeFilter = years.value;
-    renderTrendChart(
-      doc,
-      trendCard,
-      trends,
-      y => Boolean(activeFilter) && matchesYearFilter(y, activeFilter, model.latestYear),
-      (targetYear) => {
-        years.value = years.value === targetYear ? "" : targetYear;
-        render(false);
-        host.scrollTo(0, 0);
-      },
-    );
+    renderTrendChart(doc, trendCard, trends, y => Boolean(activeFilter) && matchesYearFilter(y, activeFilter, model.latestYear), (targetYear) => {
+      years.value = years.value === targetYear ? "" : targetYear;
+      render(false);
+      host.scrollTo(0, 0);
+    });
   }
   async function refresh() {
     const version = ++generation;
