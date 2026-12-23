@@ -1,31 +1,25 @@
 import type { dashboardData } from "../../services/publication-timeline/dashboard-data";
+import type { JournalSort } from "./journal-browser-helpers";
 import { getPref } from "../../services/preferences/prefs";
-import { journalKey } from "../../services/publication-timeline/dashboard-data";
 import { publishers } from "../../services/publication-timeline/publishers";
 import { add, t } from "../../services/publication-timeline/timeline-view";
+import {
+  bindJournalListKeyboard,
+  compareJournalStats,
+  journalMatches,
+  loadJournalListState,
+  saveJournalListState,
+} from "./journal-browser-helpers";
 import { icon } from "./timeline-dashboard-charts";
 
+export { journalMatches };
+
 type Model = ReturnType<typeof dashboardData>;
-type Sort = "name" | "n" | "total" | "median";
 
 const SEARCH_ICON = "M7.2 2.4a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6ZM10.8 10.8 13.6 13.6";
 
-export function journalMatches(title: string, query: string) {
-  const words = journalKey(title)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-  const tokens = journalKey(query)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
-  const initials = words
-    .filter(w => !["of", "and", "the", "in", "for"].includes(w))
-    .map(w => w[0])
-    .join("");
-  return tokens.every(s => words.some(w => w.includes(s))) || initials.includes(tokens.join("")) || words.join("").includes(tokens.join(""));
-}
-
 export function journalBrowser(parent: HTMLElement, choose: (key: string) => void, library: number, picks: Set<string>, compare: (exit?: boolean) => void) {
-  let sort: Sort = "n";
+  let sort: JournalSort = "n";
   let ascending = false;
   let onlyValid = false;
   let model: Model;
@@ -54,23 +48,11 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
     redraw(false);
   };
   const pref = `extensions.zotero.metaflow.journalList.${library}`;
-  let favorites: string[] = [];
-  let recent: string[] = [];
   const enabled = getPref("timeline.publisherGroups", true) !== false;
-  let grouped = enabled;
-  let expanded = new Set<string>();
-  try {
-    const data = JSON.parse(String(Zotero.Prefs.get(pref, true) || "{}"));
-    grouped = enabled && data.grouped !== false;
-    if (Array.isArray(data.expanded))
-      expanded = new Set(data.expanded.filter((k: unknown) => typeof k === "string"));
-    if (Array.isArray(data.favorites))
-      favorites = data.favorites;
-    if (Array.isArray(data.recent))
-      recent = data.recent;
-  }
-  catch {}
-  const save = () => Zotero.Prefs.set(pref, JSON.stringify({ favorites, recent, grouped, expanded: [...expanded] }), true);
+  const prefState = loadJournalListState(pref, enabled);
+  let { favorites, recent, grouped } = prefState;
+  const expanded = prefState.expanded;
+  const save = () => saveJournalListState(pref, { favorites, recent, grouped, expanded });
   const modes = add(panel, "div", "year-presets library-nav publisher-nav");
   modes.hidden = !enabled;
   for (const key of ["byJournal", "byPublisher"]) {
@@ -101,8 +83,8 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
   search.placeholder = t("find");
   search.setAttribute("aria-label", t("find"));
   const columns = add(panel, "div", "journal-columns");
-  const sorts = new Map<Sort, HTMLButtonElement>();
-  function sorter(parent: HTMLElement, key: Sort, label: string) {
+  const sorts = new Map<JournalSort, HTMLButtonElement>();
+  function sorter(parent: HTMLElement, key: JournalSort, label: string) {
     const b = add(parent, "button", "sort-col", t(label));
     b.dataset.sort = key;
     b.title = `${t(`sort-${key}`)} · ${t("sortOrder")}`;
@@ -173,10 +155,7 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
         return recent.indexOf(a.name) - recent.indexOf(b.name);
       if (favorites.includes(a.name) !== favorites.includes(b.name))
         return favorites.includes(a.name) ? -1 : 1;
-      if (sort === "median" && (a.median === null || b.median === null))
-        return Number(a.median === null) - Number(b.median === null);
-      const diff = sort === "name" ? title(a.name).localeCompare(title(b.name)) : Number(a[sort]) - Number(b[sort]);
-      return (ascending ? diff : -diff) || title(a.name).localeCompare(title(b.name));
+      return compareJournalStats(a, b, sort, ascending, title);
     });
     list.replaceChildren();
     function row(key: string, name: string, n: number, total: number, median: number | null) {
@@ -280,12 +259,7 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
         buckets.set(key, bucket);
       }
       const groups = model.publisherStats.filter(g => buckets.has(g.name));
-      groups.sort((a, b) => {
-        if (sort === "median" && (a.median === null || b.median === null))
-          return Number(a.median === null) - Number(b.median === null);
-        const diff = sort === "name" ? groupName(a.name).localeCompare(groupName(b.name)) : Number(a[sort]) - Number(b[sort]);
-        return (ascending ? diff : -diff) || groupName(a.name).localeCompare(groupName(b.name));
-      });
+      groups.sort((a, b) => compareJournalStats(a, b, sort, ascending, groupName));
       for (const g of groups) {
         const key = g.name;
         const open = !!query || expanded.has(key);
@@ -328,23 +302,7 @@ export function journalBrowser(parent: HTMLElement, choose: (key: string) => voi
     if ((e as KeyboardEvent).key === "Enter")
       list.querySelector<HTMLButtonElement>("button[data-journal]:not([data-journal='']):not([data-journal^='publisher:'])")?.click();
   };
-  list.onkeydown = (e) => {
-    const key = (e as KeyboardEvent).key;
-    const current = e.target as HTMLElement;
-    const group = current.closest(".journal-item");
-    if ((key === "ArrowRight" || key === "ArrowLeft") && group?.classList.contains("publisher-row")) {
-      const toggle = group.querySelector<HTMLButtonElement>(".publisher-toggle");
-      if (toggle && !toggle.disabled && toggle.getAttribute("aria-expanded") !== String(key === "ArrowRight")) {
-        e.preventDefault();
-        toggle.click();
-      }
-      return;
-    }
-    if (key !== "ArrowDown" && key !== "ArrowUp")
-      return;
-    e.preventDefault();
-    (key === "ArrowDown" ? group?.nextElementSibling : group?.previousElementSibling)?.querySelector<HTMLElement>("[data-journal]")?.focus();
-  };
+  bindJournalListKeyboard(list);
   return (data: Model, key: string, comparing = false) => {
     panel.classList.toggle("selecting", comparing);
     chooseMany.setAttribute("aria-pressed", String(panel.classList.contains("selecting")));

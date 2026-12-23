@@ -34,15 +34,15 @@ export async function onLintInBatch(
     }
   }
 
+  const requested = [...toArray(ruleIDs)].filter(subsystemAllowsRule);
+  const acceptsAttachments = requested.some(id => id !== "standard" && Rules.getByID(id)?.scope === "attachment");
   items = items.filter(
     (item): item is Zotero.Item =>
       Boolean(item)
-      && item.isRegularItem()
+      && (item.isRegularItem() || (acceptsAttachments && Boolean(item.isAttachment?.())))
       && isWritableItem(item),
   );
   items = [...new Map(items.map(item => [item.id || item, item])).values()];
-
-  const requested = [...toArray(ruleIDs)].filter(subsystemAllowsRule);
   if (!context.automatic && ((context.core && requested.includes("standard")) || ((context.core || context.review) && requested.includes("tool-update-metadata"))))
     return runCoreWorkflow(requested.includes("standard") ? "check" : "update", items);
   const reviewPort = resolveAddonHost()?.kernel?.ports?.get?.("review-duplicates");

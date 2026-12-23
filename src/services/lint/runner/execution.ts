@@ -21,15 +21,33 @@ export { createAbortController };
 
 const logger = createLogger("Runner");
 
-function shouldApplyRule(rule: Rule<any>, item: Zotero.Item): boolean {
-  // attachment rules are not implemented
+export function shouldApplyRule(rule: Rule<any>, item: Zotero.Item): boolean {
+  if (!isWritableItem(item)) {
+    return false;
+  }
+
+  if (rule.scope === "attachment") {
+    if (!item.isAttachment?.()) {
+      return false;
+    }
+    if (rule.targetContentTypes?.length) {
+      const contentType = item.attachmentContentType || "";
+      if (!rule.targetContentTypes.includes(contentType)) {
+        logger.debug(`Skip ${rule.id}: contentType ${contentType || "unknown"} not supported`);
+        return false;
+      }
+    }
+    if (rule.targetLinkModes?.length && !rule.targetLinkModes.includes(item.attachmentLinkMode)) {
+      logger.debug(`Skip ${rule.id}: linkMode ${item.attachmentLinkMode} not supported`);
+      return false;
+    }
+    return true;
+  }
+
   if (rule.scope !== "item" && rule.scope !== "field" && rule.scope !== "tag") {
     return false;
   }
   if (!item.isRegularItem()) {
-    return false;
-  }
-  if (!isWritableItem(item)) {
     return false;
   }
 

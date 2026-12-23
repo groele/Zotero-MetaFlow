@@ -1,4 +1,4 @@
-import type { Rule, RuleForRegularItemScopeItem, RuleForRegularScopeField } from "./rule-base";
+import type { Rule, RuleForAttachment, RuleForRegularItemScopeItem, RuleForRegularScopeField } from "./rule-base";
 import { getPref } from "../preferences/prefs";
 
 type StandardRuleID = Exclude<ID, `tool-${string}`>;
@@ -34,6 +34,7 @@ export class Rules {
 
   static getByType(scope: "item"): RuleForRegularItemScopeItem[];
   static getByType(scope: "field"): RuleForRegularScopeField[];
+  static getByType(scope: "attachment"): RuleForAttachment[];
   static getByType(type: Rule["scope"]) {
     return this.getStandard().filter(rule => rule.scope === type);
   }

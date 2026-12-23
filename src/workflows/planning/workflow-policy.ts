@@ -11,7 +11,33 @@ export function commandPrimary(key: string, compact: boolean, configured: boolea
   return compact ? CORE_COMMANDS.has(key) : configured;
 }
 
-export function ruleSupportsItems(rule: { scope: string; targetItemTypes?: readonly string[]; ignoreItemTypes?: readonly string[] }, items: { itemType: string }[]): boolean {
+export function ruleSupportsItems(
+  rule: {
+    scope: string;
+    targetItemTypes?: readonly string[];
+    ignoreItemTypes?: readonly string[];
+    targetContentTypes?: readonly string[];
+    targetLinkModes?: readonly number[];
+  },
+  items: {
+    itemType: string;
+    isAttachment?: () => boolean;
+    attachmentContentType?: string;
+    attachmentLinkMode?: number;
+  }[],
+): boolean {
+  if (rule.scope === "attachment") {
+    return items.some((item) => {
+      const isAtt = item.isAttachment ? item.isAttachment() : item.itemType === "attachment";
+      if (!isAtt)
+        return false;
+      if (rule.targetContentTypes?.length && !rule.targetContentTypes.includes(item.attachmentContentType || ""))
+        return false;
+      if (rule.targetLinkModes?.length && (item.attachmentLinkMode === undefined || !rule.targetLinkModes.includes(item.attachmentLinkMode)))
+        return false;
+      return true;
+    });
+  }
   return (rule.scope === "item" || rule.scope === "field" || rule.scope === "tag")
     && items.some(item => (!rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType)) && !rule.ignoreItemTypes?.includes(item.itemType));
 }

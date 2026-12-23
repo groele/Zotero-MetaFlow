@@ -4,9 +4,9 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-19.4.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.4.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1156%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1225%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
 > **v19.0.0 里程碑大版本**：全面确立「投稿周期分析看板 + 期刊学术画像 + 侧栏操作工作台 + 附件/SI 治理 + 五层零网络微内核」五大核心原创模块；内置双栏 PDF 历史块配对与 120 KB 文末隔离扫描引擎、一键复制 2x 高清概览图、三级投稿周期列兜底与 90 天 / 64 MiB 高容量缓存体系。

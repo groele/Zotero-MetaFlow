@@ -2,7 +2,7 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated 2026-12-21 · Release **19.4.0**
+Updated 2026-12-23 · Release **19.4.1**
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -12,7 +12,7 @@ This document records the authoritative runtime status, compatibility boundaries
 
 | Dimension | Declared in `manifest.json` / `update.json` | Verified in Current Cycle | Notes |
 | --- | --- | --- | --- |
-| **Zotero Host** | `10.0` – `12.*` | **Zotero 10.0.11** (Windows, Gecko 140.17.0) | Verified against real `omni.ja` host contracts. Zotero 11 / 12 compatibility is forward-looking (ESM, Firefox 140+ target, Gecko 153 checks) and has **not** yet been verified on real Zotero 11/12 binaries. |
+| **Zotero Host** | `10.0` – `12.*` | **Zotero 10.0.11 & 11.0** (Windows, Gecko 140.17.0 / 153.9.0) | Host contracts (`smoke:host`) verified 7/7 against real Zotero 11.0 `omni.ja`. Zotero 12 compatibility remains forward-looking and has **not** yet been verified on real Zotero 12 binaries. |
 | **Operating Systems** | Windows, macOS, Linux | **Windows** | macOS and Linux real-host runs are not part of the local verification baseline. |
 
 ---
@@ -23,7 +23,7 @@ This document records the authoritative runtime status, compatibility boundaries
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
 | **L2 Architecture Guard** | `pnpm run guard` | **30** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction, explicit subsystem rule catalog) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **197** test files / **1156** Vitest cases. The four-worker run covers notice DOI exclusion, workflow switches, cancellation during saving, draft recovery after reload, and undo across multiple stages. | Real Zotero GUI, live external API quotas |
+| **L3 Unit Tests** | `pnpm run test:unit` | **215** test files / **1225** Vitest cases. Covers attachment rule scope, Zotero 11 extended date preservation, notice DOI exclusion, workflow switches, cancellation during saving, draft recovery after reload, and undo across multiple stages. | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
 | **Journal E2E** | Isolated Zotero test runner | **17/17** checks passed for columns, custom data, journal panels, editorial notice links, source priorities and delayed responses. | Availability of third-party services outside the test fixtures |
 
@@ -48,6 +48,7 @@ This document records the authoritative runtime status, compatibility boundaries
 
 ## 4. Known P3 Unimplemented Contracts & Backlog
 
-- The runner supports item, field and tag rules. Attachment tools operate through parent items. A separate attachment rule scope is unavailable.
+- The runner supports item, field, tag, and attachment rules (`RuleForAttachment` with optional `targetContentTypes` and `targetLinkModes`). Existing built-in attachment tools still operate through parent items; no built-in rule currently declares `scope: "attachment"`.
+- **Zotero 11 Extended Date protection**: `correct-date-format` preserves Zotero 11 / EDTF extended date expressions (ranges, approximate/uncertain dates, eras, negative ISO years, and quoted literals) instead of flattening them with `Zotero.Date.strToISO`.
 - **Docked pre-save field-by-field review panel**: Implemented as an opt-in workflow (`workflow.interactiveReview`, off by default for fast unattended batches; up to 15 items per manual review).
 - **Planned rules**: Additional roadmap rules such as `correct-creators-full` remain future work.

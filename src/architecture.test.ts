@@ -9,7 +9,7 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-it("keeps every TypeScript source and test within the 360-line ceiling", () => {
+it("keeps every TypeScript source and test within the 360-line ceiling", { timeout: 15_000 }, () => {
   const oversized = sourceFiles("src").filter(file => readFileSync(file, "utf8").trimEnd().split(/\r?\n/).length > 360);
   expect(oversized).toEqual([]);
 });

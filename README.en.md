@@ -4,9 +4,9 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-19.4.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.4.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1156%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1225%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
 > **v19.0.0 Major Release**: Establishes MetaFlow's five signature original modules—Publication Timeline Analytics, Journal Insights & Integrity Checks, Meta Health & Actions Workbench, Attachment/SI Hygiene, and a Five-Layer Zero-Network Microkernel—complete with columnar PDF history pairing, 120 KB pre-References tail scanning, one-click 2x PNG overview copy, three-tier cycle column fallbacks, and a 90-day / 64 MiB tiered cache.

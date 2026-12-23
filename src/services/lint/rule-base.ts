@@ -46,10 +46,8 @@ interface RuleBase<Option = object> {
   descriptionKey?: FluentMessageId;
   /**
    * The type of the rule.
-   *
-   * Attachment scope is not part of the public rule type.
    */
-  scope: "field" | "item" | "tag";
+  scope: "field" | "item" | "tag" | "attachment";
   /**
    * Whether the rule is a tool.
    *
@@ -142,6 +140,18 @@ export interface RuleForRegularItemScopeTag<Option = object> extends RuleForRegu
   scope: "tag";
 }
 
+export interface RuleForAttachment<Option = object> extends RuleBase<Option> {
+  scope: "attachment";
+  /**
+   * Restrict attachment execution to specific MIME content types (e.g. "application/pdf").
+   */
+  targetContentTypes?: readonly string[];
+  /**
+   * Restrict attachment execution to specific Zotero link modes.
+   */
+  targetLinkModes?: readonly number[];
+}
+
 export interface RuleForRegularScopeField<Option = object> extends RuleForRegularItem<Option> {
   scope: "field";
   targetItemField: _ZoteroTypes.Item.ItemField | "creators";
@@ -177,7 +187,8 @@ export interface RuleForRegularScopeField<Option = object> extends RuleForRegula
 export type Rule<Option = object>
   = | RuleForRegularItemScopeItem<Option>
     | RuleForRegularItemScopeTag<Option>
-    | RuleForRegularScopeField<Option>;
+    | RuleForRegularScopeField<Option>
+    | RuleForAttachment<Option>;
 
 // We overide id's type to string, so that
 // we can supress type error when add new rule.

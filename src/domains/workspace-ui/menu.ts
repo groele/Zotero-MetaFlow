@@ -147,8 +147,17 @@ function registerItemMenus() {
       l10nID,
       onShowing(_event, context) {
         context.setVisible(isMenuVisible(key) && isPrimaryMenu(key) === primary);
-        const eligible = context.items?.filter(item => item.isRegularItem() && !isTrashedItem(item) && (indexing || item.isEditable())
-          && (!(rule?.scope === "item" || rule?.scope === "field" || rule?.scope === "tag") || !rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType)));
+        const eligible = context.items?.filter((item) => {
+          if (isTrashedItem(item) || (!indexing && !item.isEditable()))
+            return false;
+          if (rule?.scope === "attachment") {
+            return Boolean(item.isAttachment?.())
+              && (!rule.targetContentTypes?.length || rule.targetContentTypes.includes(item.attachmentContentType || ""))
+              && (!rule.targetLinkModes?.length || rule.targetLinkModes.includes(item.attachmentLinkMode));
+          }
+          return item.isRegularItem()
+            && (!(rule?.scope === "item" || rule?.scope === "field" || rule?.scope === "tag") || !rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType));
+        });
         context.setEnabled((directory || (context.items ? !!eligible?.length : hasMenuItems(context)))
           && !(custom?.mutiltipleItems === false && (context.items?.length ?? 0) > 1));
       },
