@@ -24,12 +24,38 @@ interface StageDisplayRow {
 const STAGE_PANEL_CSS = `
 .stage-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .stage-controls .mf-small[aria-pressed="true"]{background:var(--tint);border-color:var(--tint-border);color:var(--accent);font-weight:620}
-.stage-note{margin:0 0 10px;line-height:1.55}
-.stage-trend-box{margin:0 0 12px;padding:12px 14px;background:var(--surface);border:1px solid var(--rule);border-radius:11px}
-.stage-trend-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}
-.stage-trend-head strong{font-size:12.5px;font-weight:640}
-.stage-trend-svg{display:block;max-height:205px}
+.stage-note{margin:0 0 12px;line-height:1.65;font-size:12px;color:var(--muted)}
+.stage-note summary{cursor:pointer;list-style-position:inside}
+.stage-note p{margin:5px 0 0;padding-inline-start:15px}
+.stage-trend-box{margin:0 0 14px;min-width:0;padding:14px 16px 10px;background:var(--surface);border:1px solid var(--rule);border-radius:11px;font-variant-numeric:tabular-nums}
+.stage-trend-head,.stage-key,.stage-foot{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.stage-trend-head,.stage-foot{justify-content:space-between}
+.stage-trend-head strong{font-size:13.5px;font-weight:640}
+.stage-range,.stage-key,.stage-foot{color:var(--muted);font-size:12px;font-weight:400}
+.stage-range{display:inline-block;margin-inline-start:12px}
+.stage-key>span{display:inline-flex;align-items:center;gap:6px}
+.stage-key>span:before{content:"";background:var(--accent);width:9px;height:9px;border-radius:10px}
+.stage-key>.stage-key-bar:before{width:7px;height:16px;opacity:.32}
+.stage-key .stage-compact{font-size:12px;min-height:26px;padding:3px 9px}
+.stage-compact[aria-pressed=true]{color:var(--accent);background:var(--tint);border-color:var(--tint-border)}
+.stage-frame{display:grid;grid-template-columns:42px minmax(0,1fr);margin:6px 0 0}
+.stage-axis{position:relative;color:var(--muted);font-size:11.5px}
+.stage-axis span{position:absolute;right:10px;transform:translateY(-50%)}
+.stage-viewport{overflow-x:auto;scrollbar-width:thin;direction:rtl}
+.stage-viewport{mask-image:linear-gradient(to right,transparent,#000 12px,#000 calc(100% - 12px),transparent)}
+.stage-plot{direction:ltr;position:relative;height:224px}
+.stage-trend-svg{display:block;overflow:visible}
 .stage-trend-svg circle{cursor:pointer}
+.stage-trend-svg circle:is(:hover,:focus-visible){stroke:var(--text);outline:none}
+.stage-tick,.stage-value{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:12px;font-weight:600}
+.stage-tick{top:182px}
+.stage-tick small{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+.stage-value{background:var(--surface);padding:0 3px;color:var(--accent);pointer-events:none;border-radius:4px}
+.stage-break{position:absolute;top:24px;height:148px;border-inline:1px dashed var(--rule-strong);background:repeating-linear-gradient(-45deg,transparent 0 6px,var(--rule) 6px 7px);display:grid;place-items:center;color:var(--muted)}
+.stage-break span{background:var(--surface);padding:2px 6px;font-weight:600}
+.stage-gap{color:var(--muted);font-size:11.5px;font-weight:400}
+.stage-foot:not(:empty){border-top:1px solid var(--rule);margin-top:6px;padding-top:8px;font-size:11.5px}
+.stage-gap-note{margin-inline-start:auto}
 .stage-table-wrap{overflow-x:auto;scrollbar-width:thin}
 .stage-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
 .stage-table th,.stage-table td{padding:7px 9px;border-bottom:1px solid var(--rule);text-align:end}
@@ -138,7 +164,9 @@ export function renderStagePanel(
     }
   });
 
-  add(card, "p", "muted stage-note", t("stageNote"));
+  const note = add(card, "details", "stage-note");
+  add(note, "summary", "", t("stageReading"));
+  add(note, "p", "", t("stageNote"));
   const trendSlot = add(card, "div", "");
   const wrap = add(card, "div", "stage-table-wrap");
   const table = add(wrap, "table", "stage-table");

@@ -1,3 +1,6 @@
+import { QUICK_CHIP_CSS } from "./actions-pane-chip-style";
+import { ITEM_REPORT_CSS } from "./actions-pane-report-style";
+
 export const ACTIONS_PANE_ID = "metaref-actions";
 const STYLE_ID = "metaref-actions-pane-styles";
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
@@ -178,6 +181,7 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
       white-space: nowrap !important;
       box-sizing: border-box !important;
     }
+    ${ITEM_REPORT_CSS}
     .metaref-actions-pane-wrap {
       padding: 6px 12px 10px; display: flex; flex-direction: column; gap: 7px;
       width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box;
@@ -186,22 +190,22 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
     .metaref-actions-pane-wrap * { box-sizing: border-box; }
     .metaref-actions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; width: 100%; min-width: 0; }
     @container (max-width: 248px) { .metaref-actions-grid { grid-template-columns: 1fr; } }
+    .metaref-action-btn[data-metaref-action="check"] { --mf-action-tone: light-dark(#8654df, #be99ff); }
+    .metaref-action-btn[data-metaref-action="update"] { --mf-action-tone: light-dark(#089cc9, #62d2ff); }
     .metaref-actions-pane-wrap .metaref-action-btn {
       appearance: none; -moz-appearance: none; display: flex; align-items: center; gap: 8px;
       width: 100%; min-width: 0; height: auto !important; min-height: 0 !important; max-height: none !important;
       margin: 0 !important; padding: 8px 10px !important; border-radius: 8px !important;
       border: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 12%, transparent) !important;
-      background: var(--material-background, #ffffff) !important; background-image: none !important;
+      background: color-mix(in srgb, var(--mf-action-tone) var(--mf-action-tint, 9%), var(--material-background, #fff)) padding-box !important;
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important; color: var(--fill-primary);
       text-align: left; cursor: pointer; font: inherit;
       transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
     }
-    .metaref-actions-pane-wrap .metaref-action-btn:hover:not(:disabled) {
-      background: color-mix(in srgb, var(--material-background, #ffffff) 95%, var(--fill-primary, #000000) 5%) !important;
-      border-color: rgba(99, 102, 241, 0.36) !important; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05) !important;
-    }
-    .metaref-actions-pane-wrap .metaref-action-btn[data-metaref-action="update"]:hover:not(:disabled) { border-color: rgba(14, 165, 233, 0.38) !important; }
-    .metaref-actions-pane-wrap .metaref-action-btn:active:not(:disabled) { transform: translateY(0.5px); }
+    .metaref-action-btn:hover:enabled { --mf-action-tint: 15%; }
+    .metaref-action-btn:active:enabled { --mf-action-tint: 19%; transform: translateY(0.5px); }
+    .metaref-action-btn:disabled { --mf-action-tint: 0%; }
+    @media (forced-colors: active) { .metaref-actions-pane-wrap .metaref-action-btn { background: ButtonFace !important; color: ButtonText !important; } }
     .metaref-actions-pane-wrap .metaref-action-btn:focus-visible,
     .metaref-actions-pane-wrap .metaref-actions-status-card:focus-visible { outline: 2px solid var(--accent-blue, #245ac7); outline-offset: 2px; }
     .metaref-actions-pane-wrap .metaref-action-btn:disabled,
@@ -327,24 +331,7 @@ export function ensureActionsPaneStyles(doc?: Document | null) {
     .metaref-actions-pane-wrap .metaref-undo-pill:active:not(:disabled) { transform: translateY(0.5px); }
     .metaref-actions-pane-wrap .metaref-undo-pill:focus-visible { outline: 2px solid var(--accent-blue, #245ac7); outline-offset: 2px; }
     .metaref-actions-pane-wrap .metaref-undo-pill:disabled { opacity: 0.55; cursor: default; }
-    .metaref-quick-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; min-width: 0; }
-    .metaref-actions-pane-wrap .metaref-quick-chip {
-      appearance: none; -moz-appearance: none; flex: 1 1 auto;
-      height: auto !important; min-height: 0 !important; max-height: none !important;
-      margin: 0 !important; padding: 4px 8px !important; border-radius: 7px !important;
-      border: 1px solid color-mix(in srgb, var(--fill-primary, currentColor) 12%, transparent) !important;
-      background: color-mix(in srgb, var(--material-background, #ffffff) 96%, var(--fill-primary, #000000) 4%) !important;
-      background-image: none !important; box-shadow: none !important;
-      color: var(--fill-secondary) !important; font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1.35;
-      cursor: pointer; white-space: nowrap; text-align: center;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    }
-    .metaref-actions-pane-wrap .metaref-quick-chip:hover:not(:disabled) {
-      background: var(--material-background, #ffffff) !important;
-      border-color: color-mix(in srgb, var(--accent-blue, #2563eb) 36%, transparent) !important;
-      color: var(--accent-blue, #2563eb) !important;
-    }
-    .metaref-actions-pane-wrap .metaref-quick-chip:disabled { opacity: 0.5; cursor: default; }
+    ${QUICK_CHIP_CSS}
   `;
   (doc.head || doc.documentElement)?.append(style);
 }

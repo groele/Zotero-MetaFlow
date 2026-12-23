@@ -1,15 +1,24 @@
 import type { BatchResult } from "../lint/runner";
 import type { RuntimeData, RuntimeItem, RuntimeRun, RuntimeStage } from "./runtime-data-policy";
 import { resolveZoteroHost } from "../../kernel/host-globals";
+import { getPref } from "../preferences/prefs";
 import { recordCacheAuditEvent } from "./cache-audit";
 import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
 import { cacheMutation } from "./cache-mutation";
 import { metaflowCacheDirectory, OPERATION_HISTORY_FILE } from "./cache-paths";
+import { ItemHistoryIndex } from "./item-history-index";
 import { boundRuntimeRuns, normalizeRuntimeRun, RUNTIME_HISTORY_BYTES } from "./runtime-data-policy";
 
 const logger = { debug: (...args: unknown[]) => resolveZoteroHost()?.debug?.(`[MetaFlow runtime-data] ${args.map(String).join(" ")}`) };
 
 export class RuntimeDataStore {
+  private readonly history = new ItemHistoryIndex();
+
+  public async itemHistory(libraryID: number, key: string) {
+    await this.load();
+    return this.history.lookup(this.runs, libraryID, key);
+  }
+
   private ready?: Promise<void>;
   private runs: RuntimeRun[] = [];
   private timer?: ReturnType<typeof setTimeout>;
@@ -172,6 +181,12 @@ function runtimeStore() {
   }
   return store;
 }
+export async function readItemHistory(libraryID: number, key: string) {
+  const current = runtimeStore();
+  const item = await current.itemHistory(libraryID, key);
+  return store === current ? item : undefined;
+}
+
 export const readRuntimeData = () => runtimeStore().read();
 export const getRuntimeDataStatus = () => runtimeStore().status();
 export const clearRuntimeData = cacheMutation(() => runtimeStore().clear());
@@ -195,7 +210,18 @@ async function recordRuntimeResultImpl(result: BatchResult, kind = "rules", oper
     const rows = result.records.slice(0, 200);
     const changes = result.changes.slice(0, 200);
     const items = new Map<number, RuntimeItem>();
-    for (const id of new Set([...rows.map(row => row.itemID), ...changes.map(change => change.itemID)])) {
+    const ids = new Set([...rows.map(row => row.itemID), ...changes.map(change => change.itemID)]);
+    // Give existing records priority. Include processed papers even when a clean check has no notes.
+    if (getPref("workflow.actionsPane.showItemHistory", true) && getPref("workflow.actionsPane.showBatchReport", true)
+      && getPref("workflow.showActionsPane", true)) {
+      for (const outcome of result.itemOutcomes ?? []) {
+        if (ids.size > 50)
+          break;
+        if (outcome.processed && outcome.applicable && !outcome.failed && !outcome.changed)
+          ids.add(outcome.itemID);
+      }
+    }
+    for (const id of ids) {
       if (id <= 0 || items.size >= 50)
         continue;
       const item = host.Items.get(id);
@@ -203,7 +229,7 @@ async function recordRuntimeResultImpl(result: BatchResult, kind = "rules", oper
         items.set(id, { libraryID: item.libraryID, key: item.key, saved: changes.some(change => change.itemID === id && change.saved) || rows.some(row => row.itemID === id && ["duplicate-merged", "duplicate-related"].includes(row.code || "")), fields: [...new Set(changes.filter(change => change.itemID === id).map(change => change.field))], reasons: [...new Set(rows.filter(row => row.itemID === id).map(row => row.code || row.level || "info"))] });
     }
     const existing = operationID ? (await runtimeStore().read()).runs.find(run => run.id === operationID) : undefined;
-    const entry: RuntimeRun = { ...existing, id: operationID || runIDs.get(result)!, at: existing?.at || Date.now(), kind, total: result.total, processed: result.processed, saved: result.saved, failed: result.failed, warnings: result.warnings, cancelled: result.cancelled, durationMs: result.durationMs || 0, rules: [...new Set([...rows.map(row => row.ruleID), ...changes.map(change => change.ruleID), ...(existing?.rules || [])])], reasons: [...new Set([...rows.map(row => row.code || row.level || "info"), ...(existing?.reasons || [])])], items: [...items.values()], status: result.cancelled ? "cancelled" : result.failed || result.preparationFailed ? "failed" : "completed", stages: existing?.stages || [], truncated: result.records.length > 200 || result.changes.length > 200 || new Set([...rows.map(row => row.itemID), ...changes.map(change => change.itemID)]).size > 50 || existing?.truncated || false };
+    const entry: RuntimeRun = { ...existing, id: operationID || runIDs.get(result)!, at: existing?.at || Date.now(), kind, total: result.total, processed: result.processed, saved: result.saved, failed: result.failed, warnings: result.warnings, cancelled: result.cancelled, durationMs: result.durationMs || 0, rules: [...new Set([...rows.map(row => row.ruleID), ...changes.map(change => change.ruleID), ...(existing?.rules || [])])], reasons: [...new Set([...rows.map(row => row.code || row.level || "info"), ...(existing?.reasons || [])])], items: [...items.values()], status: result.cancelled ? "cancelled" : result.failed || result.preparationFailed ? "failed" : "completed", stages: existing?.stages || [], truncated: result.records.length > 200 || result.changes.length > 200 || ids.size > 50 || existing?.truncated || false };
     await runtimeStore().append(entry);
     if (operationID)
       await runtimeStore().flush();

@@ -58,7 +58,6 @@ class FakeNode {
   onchange: (() => void) | null = null;
   onkeydown: ((e: any) => void) | null = null;
   private listeners = new Map<string, Array<(e?: any) => void>>();
-
   constructor(tag: string, doc: FakeDocument) {
     this.tagName = tag.toUpperCase();
     this.ownerDocument = doc;
@@ -249,13 +248,11 @@ describe("timeline-stage-panel and dashboard toggle", () => {
     });
 
     const nodes = walkAll(card);
-    // Annual trend SVG rendered for 2023 + 2024 valid years
     const circles = nodes.filter(n => n.tagName === "CIRCLE");
     expect(circles).toHaveLength(2);
     await circles[0].click();
     expect(drilled[0].keys).toEqual(["p1"]);
 
-    // Missing and excluded drill-down buttons for 2024
     const missingBtn = nodes.find(n => n.classList.contains("is-warn"))!;
     const excludedBtn = nodes.find(n => n.classList.contains("is-bad"))!;
     await missingBtn.click();
@@ -263,7 +260,6 @@ describe("timeline-stage-panel and dashboard toggle", () => {
     expect(drilled[1].keys).toEqual(["p3"]);
     expect(drilled[2].keys).toEqual(["p4"]);
 
-    // Export CSV exports 2 year groups x 6 stages = 12 data rows with BOM
     const csvBtn = nodes.find(n => n.textContent === "quick-stageCSV")!;
     await csvBtn.click();
     expect(putContentsAsync).toHaveBeenCalledTimes(1);
@@ -272,7 +268,6 @@ describe("timeline-stage-panel and dashboard toggle", () => {
     expect(csvContent.trim().split("\r\n")).toHaveLength(13);
     expect(csvBtn.textContent).toBe("quick-saved · 12");
 
-    // Switch to "all" stages with annual disabled -> 6 rows for Nature
     const select = nodes.find(n => n.tagName === "SELECT")!;
     select.value = "all";
     select.onchange?.();
@@ -294,19 +289,43 @@ describe("timeline-stage-panel and dashboard toggle", () => {
 
     const tbody = card.querySelectorAll("tbody")[0];
     expect(tbody.children).toHaveLength(2);
-    // Sort by P50 descending -> Science (55) before Nature (35)
     const p50Sort = walkAll(card).find(n => n.classList.contains("stage-sort") && n.textContent === "P50")!;
     await p50Sort.click();
     await p50Sort.click();
     expect(tbody.children[0].children[0].textContent).toBe("Science");
 
-    // Toggle annual in compare mode -> multi-journal SVG trend with 4 points (2 journals x 2 years)
     const annualBtn = walkAll(card).find(n => n.textContent.includes("quick-stageAnnual"))!;
     await annualBtn.click();
     const circles = walkAll(card).filter(n => n.tagName === "CIRCLE");
     expect(circles).toHaveLength(4);
     await circles[0].click();
     expect(drilled[0].length).toBeGreaterThan(0);
+  });
+
+  it("separates long empty periods, keeps adjacent recent years and toggles calendar spacing", async () => {
+    const doc = new FakeDocument();
+    const card = new FakeNode("section", doc);
+    const years = [1993, 2012, 2013, 2016, 2024, 2025, 2026];
+    const data = dashboardData(years.map(y => paper(String(y), "Nature", {
+      updatedAt: 1,
+      received: `${y}-01-01`,
+      accepted: `${y}-02-01`,
+    })), 1);
+    const drill = vi.fn();
+    renderStagePanel(card as unknown as HTMLElement, { document: doc } as unknown as Window, data, null, "All", "Received", "All years", { stage: "cycle", annual: true }, drill);
+    const plot = card.querySelector(".stage-plot")!;
+    const compactWidth = Number.parseFloat(plot.style.minWidth);
+    expect(card.querySelectorAll(".stage-gap").map(n => n.textContent)).toEqual(["1994–2011", "2014–2015", "2017–2023"]);
+    expect(card.querySelectorAll(".stage-tick").slice(-3).map(n => n.textContent)).toEqual(["2024", "2025", "2026"]);
+    const toggle = card.querySelector(".stage-compact")!;
+    await toggle.click();
+    expect(Number.parseFloat(plot.style.minWidth)).toBe(34 * 58);
+    expect(Number.parseFloat(plot.style.minWidth)).toBeGreaterThan(compactWidth);
+    await toggle.click();
+    expect(Number.parseFloat(plot.style.minWidth)).toBe(compactWidth);
+    expect(card.querySelectorAll("circle")).toHaveLength(years.length);
+    await card.querySelectorAll("circle").at(-1)!.click();
+    expect(drill.mock.calls[0][0][0].entry.itemKey).toBe("2026");
   });
 
   it("reads timeline.stageAnalysis pref (default true) and mountDashboard returns () => render(false) callback", async () => {
@@ -325,12 +344,10 @@ describe("timeline-stage-panel and dashboard toggle", () => {
     await new Promise(r => setTimeout(r, 10));
     expect(walkAll(host).some(n => n.textContent === "quick-stagePanel")).toBe(true);
 
-    // Flip pref to false and call returned callback -> stagePanel removed immediately
     stageAnalysisPref = false;
     refreshView();
     expect(walkAll(host).some(n => n.textContent === "quick-stagePanel")).toBe(false);
 
-    // Flip pref back to true and call returned callback -> stagePanel restored
     stageAnalysisPref = true;
     refreshView();
     expect(walkAll(host).some(n => n.textContent === "quick-stagePanel")).toBe(true);

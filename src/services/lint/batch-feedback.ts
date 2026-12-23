@@ -6,6 +6,7 @@ import { getPref } from "../preferences/prefs";
 import { ensureMetaFlowCacheDirectory, metaflowCacheDirectory } from "../storage/cache-paths";
 import { RUNTIME_HISTORY_BYTES, runtimeHistoryDays, runtimeHistoryLimit } from "../storage/runtime-data-policy";
 import { flushRuntimeData, readRuntimeData, runtimeDataPath } from "../storage/runtime-data-storage";
+import { needsAttention } from "./attention";
 import { canUndoLastBatch, undoLastBatch } from "./batch-undo";
 import { configureCompletionNotice } from "./completion-notice";
 import { createReporter, ProgressUI } from "./reporter";
@@ -110,7 +111,7 @@ export function closeCoreFeedback() {
 }
 
 export function showCoreCompletionToast(result: BatchResult) {
-  if (!getPref("lint.notify")) {
+  if (!getPref("lint.notify") || (getPref("lint.quiet", false) && !needsAttention(result))) {
     closeCoreFeedback();
     return;
   }

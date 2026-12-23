@@ -5,6 +5,8 @@ import { ClipboardHelper } from "zotero-plugin-toolkit";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
+import { openReportTabs, reportWindow } from "../host/report-tabs";
+import { getPref } from "../preferences/prefs";
 import { canUndoLastBatch, revertSingleFieldChange, undoLastBatch } from "./batch-undo";
 import { createReportSummaryBar, formatDiffValue, formatReportCSV, formatReportMarkdown } from "./report-export";
 
@@ -241,6 +243,33 @@ export function createReportActionButtons(infos: ReportInfo[], changes: FieldCha
       .map(info => info.itemID),
   )];
   if (failedIDs.length > 0) {
+    const win = reportWindow();
+    if (win && getPref("report.libraryTabs", true)) {
+      buttons.push({
+        tag: "button",
+        properties: {
+          id: "metaref-report-open-tabs",
+          type: "button",
+          textContent: getString("report-open-tabs"),
+          onclick: async (event: Event) => {
+            const btn = event.currentTarget as HTMLButtonElement | null;
+            if (!btn || btn.disabled || !getPref("report.libraryTabs", true))
+              return;
+            btn.disabled = true;
+            try {
+              const args = await openReportTabs(win, failedIDs);
+              btn.textContent = args.selected ? getString("report-tabs-selected", { args }) : getString("report-tabs-failed");
+            }
+            catch {
+              btn.textContent = getString("report-tabs-failed");
+            }
+            finally {
+              btn.disabled = false;
+            }
+          },
+        },
+      });
+    }
     buttons.push({
       tag: "button",
       properties: {

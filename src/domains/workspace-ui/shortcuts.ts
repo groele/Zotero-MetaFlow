@@ -31,7 +31,10 @@ export function registerShortcuts(win: Window): () => void {
 
     const editor = getTitleEditor(win);
     if (["lint", "chemicalFormula", "easyScholar", "titleSentence", "publicationCase"].includes(action)) {
-      if (!target?.closest?.("#zotero-items-tree"))
+      const tree = target?.closest?.("#zotero-items-tree, .zotero-items-tree");
+      const view = tree?.closest?.("library-view");
+      const pane = (win as unknown as { ZoteroPane?: { libraryView?: Element } }).ZoteroPane;
+      if (!tree || (view && view !== pane?.libraryView))
         return;
       if (target?.closest?.("input, textarea, [contenteditable='true'], editable-text"))
         return;

@@ -11,19 +11,19 @@ export const PUBLIC_CACHE_BYTES = 4 * 1024 * 1024;
 export const SERVICE_MEMORY_BYTES = 64 * 1024 * 1024;
 
 export function easyScholarCacheDays(): number {
-  return readIntPref("cache.easyScholarDays", 90, 1, 3650);
+  return readIntPref("cache.easyScholarDays");
 }
 
 export function semanticScholarCacheDays(): number {
-  return readIntPref("cache.semanticScholarDays", 90, 1, 3650);
+  return readIntPref("cache.semanticScholarDays");
 }
 
 export function serviceCacheMaxMiB(): number {
-  return readIntPref("cache.maxMiB", 64, 1, 512);
+  return readIntPref("cache.maxMiB");
 }
 
 export function serviceCacheLimit(): number {
-  return readIntPref("cache.maxEntries", SERVICE_CACHE_LIMIT, 64, 100_000);
+  return readIntPref("cache.maxEntries");
 }
 
 export function serviceCacheBytes(): number {

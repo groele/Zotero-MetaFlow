@@ -5,11 +5,11 @@ export const RUNTIME_HISTORY_TTL = 90 * 24 * 60 * 60 * 1000;
 export const RUNTIME_HISTORY_BYTES = 8 * 1024 * 1024;
 
 export function runtimeHistoryDays(): number {
-  return readIntPref("cache.historyDays", 90, 1, 3650);
+  return readIntPref("cache.historyDays");
 }
 
 export function runtimeHistoryLimit(): number {
-  return readIntPref("cache.historyLimit", RUNTIME_HISTORY_LIMIT, 20, 5000);
+  return readIntPref("cache.historyLimit");
 }
 
 export function runtimeHistoryTTL(): number {

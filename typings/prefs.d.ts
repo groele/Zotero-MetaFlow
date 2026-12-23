@@ -57,8 +57,10 @@ declare namespace _ZoteroTypes {
       "preprint.pdfReplacement.createMigrationNote": boolean;
       "supplementary.download.pdfOnly": boolean;
       "supplementary.download.allowPublisherPage": boolean;
+      "supplementary.download.allowPublisherPage.expand": boolean;
       "supplementary.download.includeRelatedDatasets": boolean;
       "supplementary.download.maxFiles": number;
+      "supplementary.download.maxFileMiB": number;
       "menu.tool-audit-attachment-hygiene": boolean;
       "menu.tool-replace-published-pdf": boolean;
       "menu.tool-download-supplementary": boolean;
@@ -76,6 +78,7 @@ declare namespace _ZoteroTypes {
       "metadata.updateJournalInfo": boolean;
       "lint.onGroup": boolean;
       "lint.notify": boolean;
+      "lint.quiet": boolean;
       "lint.numConcurrent": number;
       "lint.delayOnAdded": number;
       "richtext.toolBar": boolean;
@@ -187,6 +190,8 @@ declare namespace _ZoteroTypes {
       "rule.require-doi": boolean;
       "rule.require-creators": boolean;
       "rule.correct-title-sentence-case": boolean;
+      "rule.correct-title-sentence-case.materials": boolean;
+      "rule.correct-title-sentence-case.personal": string;
       "rule.correct-title-sentence-case.custom-term-path": string;
       "rule.correct-title-sentence-case.disabled-languages": string;
       "rule.correct-title-chemical-formula": boolean;
@@ -305,9 +310,12 @@ declare namespace _ZoteroTypes {
       "menu.tool-review-duplicates": boolean;
       "menu.primary.tool-review-duplicates": boolean;
       "menu.compact": boolean;
+      "report.libraryTabs": boolean;
       "workflow.remoteAuthorsOnCheck": boolean;
       "workflow.showActionsPane": boolean;
       "workflow.actionsPanePosition": string;
+      "workflow.actionsPane.showBatchReport": boolean;
+      "workflow.actionsPane.showItemHistory": boolean;
       "workflow.actionsPane.showQuickChips": boolean;
       "workflow.actionsPane.chip.supplementary": boolean;
       "workflow.actionsPane.chip.timeline": boolean;

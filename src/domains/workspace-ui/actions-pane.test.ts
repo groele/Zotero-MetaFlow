@@ -236,6 +236,8 @@ describe("actions-pane module", () => {
     expect(statusText?.textContent).toBe("actions-pane-status-idle");
     expect(statusText?.parentElement?.children[2]?.className).toBe("metaref-action-chevron");
     expect(doc.head.children.find((el: any) => el.id === "metaref-actions-pane-styles")?.textContent).toContain("max-height: none !important");
+    expect(doc.getElementById("metaref-actions-pane-styles")?.textContent?.match(/--mf-action-tone: light-dark/g)).toHaveLength(2);
+    expect(doc.getElementById("metaref-actions-pane-styles")?.textContent).toContain(".metaref-action-btn:disabled { --mf-action-tint: 0%; }");
 
     checkBtn.click();
     await vi.waitFor(() => expect(mocks.runBatch).toHaveBeenCalledTimes(1));

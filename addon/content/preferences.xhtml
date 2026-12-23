@@ -165,6 +165,18 @@
         />
       </html:select>
     </hbox>
+    <checkbox
+      class="indented-pref"
+      data-l10n-id="workflow-actions-pane-batch-report"
+      preference="workflow.actionsPane.showBatchReport"
+      native="true"
+    />
+    <checkbox
+      class="indented-pref"
+      data-l10n-id="workflow-actions-pane-history"
+      preference="workflow.actionsPane.showItemHistory"
+      native="true"
+    />
     <vbox class="indented-pref" id="metaref-actions-pane-chips-options">
       <checkbox
         id="metaref-actions-pane-show-quick-chips"
@@ -396,7 +408,7 @@
             type="number"
             min="20"
             max="5000"
-            step="10"
+            step="1"
             preference="cache.historyLimit"
             aria-labelledby="metaref-cache-history-limit-label"
           />
@@ -426,7 +438,7 @@
             type="number"
             min="64"
             max="100000"
-            step="64"
+            step="1"
             preference="cache.maxEntries"
             aria-labelledby="metaref-cache-max-entries-label"
           />
@@ -739,6 +751,11 @@
     </groupbox>
     <groupbox>
       <label><html:h3 data-l10n-id="batch-feedback-heading" /></label>
+      <checkbox
+        data-l10n-id="report-library-tabs"
+        preference="report.libraryTabs"
+        native="true"
+      />
       <description
         data-l10n-id="batch-feedback-description"
         class="metaref-pref-description"
@@ -798,6 +815,15 @@
         native="true"
       />
 
+      <checkbox
+        data-l10n-id="lint-quiet"
+        preference="lint.quiet"
+        native="true"
+      />
+      <description
+        data-l10n-id="lint-quiet-help"
+        class="indented-pref metaref-pref-description"
+      />
       <!-- lint.numConcurrent -->
       <hbox align="center">
         <label
@@ -826,8 +852,8 @@
         <html:input
           type="number"
           min="100"
-          max="5000"
-          step="100"
+          max="60000"
+          step="1"
           preference="lint.delayOnAdded"
           aria-labelledby="__addonRef__-delayOnAdded-label"
         />
@@ -1186,6 +1212,27 @@
       native="true"
     />
     <vbox class="indented-pref">
+      <checkbox
+        data-l10n-id="title-materials"
+        preference="rule.correct-title-sentence-case.materials"
+        native="true"
+      />
+      <hbox align="center">
+        <label
+          data-l10n-id="title-personal"
+          control="__addonRef__-title-personal"
+        />
+        <html:input
+          id="__addonRef__-title-personal"
+          type="text"
+          style="flex: 1"
+          preference="rule.correct-title-sentence-case.personal"
+        />
+      </hbox>
+      <description
+        data-l10n-id="title-personal-help"
+        class="metaref-pref-description"
+      />
       <hbox align="center">
         <label data-l10n-id="rule-correct-title-sentence-option-custom-term" />
         <html:input
@@ -2244,6 +2291,13 @@
       native="true"
     />
     <checkbox
+      id="metaref-supplementary-expand"
+      class="indented-pref"
+      data-l10n-id="supplementary-expand"
+      preference="supplementary.download.allowPublisherPage.expand"
+      native="true"
+    />
+    <checkbox
       id="metaref-supplementary-include-datasets"
       data-l10n-id="supplementary-include-datasets"
       preference="supplementary.download.includeRelatedDatasets"
@@ -2266,6 +2320,27 @@
         preference="supplementary.download.maxFiles"
       />
     </hbox>
+    <hbox align="center" class="metaref-inline-field-row">
+      <label
+        id="metaref-supplementary-max-mib-label"
+        control="metaref-supplementary-max-mib"
+        data-l10n-id="supplementary-max-mib-label"
+      />
+      <html:input
+        id="metaref-supplementary-max-mib"
+        type="number"
+        min="1"
+        max="100"
+        step="1"
+        style="width: 84px"
+        aria-labelledby="metaref-supplementary-max-mib-label"
+        preference="supplementary.download.maxFileMiB"
+      />
+    </hbox>
+    <description
+      class="metaref-pref-description"
+      data-l10n-id="supplementary-size-help"
+    />
   </groupbox>
 
   <groupbox id="metaref-duplicate-settings" data-task="duplicates">

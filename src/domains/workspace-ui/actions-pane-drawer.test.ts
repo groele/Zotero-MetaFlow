@@ -137,7 +137,7 @@ describe("actions-pane-drawer", () => {
       onToggleDrawer,
       onUndoDone,
     });
-    expect(els).toHaveLength(3);
+    expect(els).toHaveLength(4);
     const toggle = els[0] as any;
     expect(toggle.className).toBe("metaref-defects-toggle");
     const drawer = els[1] as any;
@@ -146,7 +146,8 @@ describe("actions-pane-drawer", () => {
     fixBtn.click();
     expect(onFixAction).toHaveBeenCalledWith("update");
 
-    const undoBar = els[2] as any;
+    expect(els[2].className).toBe("metaref-item-report");
+    const undoBar = els[3] as any;
     expect(undoBar.children[0].className).toBe("metaref-undo-pill");
     expect(undoBar.children[0].textContent).toContain("(1)");
   });
@@ -178,7 +179,7 @@ describe("actions-pane-drawer", () => {
       onUndoDone,
       onUndoEnd,
     });
-    const undoBtn = (els[0] as any).children[0];
+    const undoBtn = (els.find(el => el.className === "metaref-undo-bar") as any).children[0];
     undoBtn.click();
     await vi.waitFor(() => expect(onUndoEnd).toHaveBeenCalledTimes(1));
     expect(onUndoStart).toHaveBeenCalledTimes(1);

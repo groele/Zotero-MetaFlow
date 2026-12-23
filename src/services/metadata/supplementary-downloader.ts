@@ -1,6 +1,6 @@
 import type { SupplementaryFileCandidate, SupplementaryFileFilter, SupplementaryKind } from "./supplementary-patterns";
 import { parseResponseJSON, requestGET, requestServiceGET } from "../network/http";
-import { downloadAndAttachSupplementary, SUPPLEMENTARY_BROWSER_UA } from "./supplementary-attach";
+import { downloadAndAttachSupplementary } from "./supplementary-attach";
 import {
   discoverFromDryadSearch,
   discoverFromEuropePmcZip,
@@ -20,7 +20,7 @@ import {
   discoverFromFigshareId,
   discoverFromNcbiPmcJats,
   discoverFromZenodoId,
-  probeSpringerCdnDirect,
+  probePublisherCdnDirect,
 } from "./supplementary-sources";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
@@ -40,6 +40,8 @@ export interface SupplementaryDiscoveryDiagnostics {
 const ZENODO_DOI_RE = /^10\.5281\/zenodo\.(\d+)$/i;
 const FIGSHARE_DOI_RE = /^10\.6084\/m9\.figshare\.(\d+)/i;
 const SOURCE_PRIORITY: Record<string, number> = {
+  "pmc-open": 1,
+  "rsc-direct": 1,
   "springer-cdn": 1,
   "elsevier-cdn": 1,
   "aps-direct": 1,
@@ -109,10 +111,9 @@ async function scrapePublisherPage(
   try {
     const res = await requestGET(targetUrl, {
       responseType: "text",
-      timeout: 25_000,
+      timeout: 12_000,
       headers: {
-        "User-Agent": SUPPLEMENTARY_BROWSER_UA,
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
       },
     }, signal);
     const html = String(res?.responseText || res?.response || "");
@@ -123,8 +124,7 @@ async function scrapePublisherPage(
       return { candidates: [], blockedReason: `Publisher anti-bot challenge (${new URL(finalUrl).hostname})` };
     return {
       candidates: extractSupplementaryLinksFromHTML(html, finalUrl, filter, "publisher-html")
-        .slice(0, 25)
-        .map(c => ({ ...c, kind: "supplementary" as const })),
+        .slice(0, 25),
     };
   }
   catch (error: any) {
@@ -148,10 +148,11 @@ export async function discoverSupplementaryWithDiagnostics(input: {
   localText?: string;
   filter: SupplementaryFileFilter;
   allowPublisherScrape: boolean;
+  searchBeyondMirrors?: boolean;
   includeRelatedDatasets?: boolean;
   maxFiles?: number;
 }, signal?: AbortSignal): Promise<SupplementaryDiscoveryDiagnostics> {
-  const cleanDoi = input.doi ? normalizeDOI(input.doi) : undefined;
+  const cleanDoi = normalizeDOI(input.doi) || normalizeDOI(input.landingUrl);
   const includeDatasets = input.includeRelatedDatasets === true;
   const allFound: SupplementaryFileCandidate[] = [];
   const seenUrls = new Set<string>();
@@ -199,13 +200,17 @@ export async function discoverSupplementaryWithDiagnostics(input: {
   let knownPmcId: string | undefined;
   let crossrefPublisherUrl: string | undefined;
   if (cleanDoi && !signal?.aborted) {
-    triedSources.push("ncbi-pmc", "springer-cdn", "crossref");
+    triedSources.push("ncbi-pmc", "crossref");
+    if (/^10\.(?:1007|1038|1186)\//.test(cleanDoi))
+      triedSources.push("springer-cdn");
+    if (cleanDoi.startsWith("10.1039/"))
+      triedSources.push("rsc-direct");
     const isAps = /^10\.1103\//.test(cleanDoi);
     if (isAps)
       triedSources.push("aps-direct");
     const [ncbi, springerDirect, crossref, apsDirect] = await Promise.all([
       discoverFromNcbiPmcJats(cleanDoi, input.filter, signal),
-      probeSpringerCdnDirect(cleanDoi, input.filter, 6, signal),
+      probePublisherCdnDirect(cleanDoi, input.filter, 6, signal),
       resolveCrossRefInfo(cleanDoi, signal),
       isAps ? discoverFromApsSupplemental(cleanDoi, input.filter, signal) : Promise.resolve({ candidates: [], error: undefined }),
     ]);
@@ -229,7 +234,7 @@ export async function discoverSupplementaryWithDiagnostics(input: {
       recordError(els.error);
     }
 
-    for (const suppDoi of crossref.supplementDOIs.slice(0, 4)) {
+    for (const suppDoi of [...new Set(crossref.supplementDOIs)].slice(0, 4)) {
       if (signal?.aborted)
         break;
       const zenodoMatch = suppDoi.match(ZENODO_DOI_RE);
@@ -254,12 +259,15 @@ export async function discoverSupplementaryWithDiagnostics(input: {
 
   // Layer 3: Zero-WAF open repository mirrors in parallel.
   if (cleanDoi && !signal?.aborted) {
-    triedSources.push("figshare", "zenodo", "dryad", "europepmc");
+    triedSources.push("figshare", "zenodo", "dryad");
+    triedSources.push(allFound.some(c => c.source === "pmc-open" || c.alternateUrl) ? "pmc-open" : "europepmc");
     const [figshare, zenodo, dryad, epmcZip] = await Promise.all([
       discoverFromFigshareSearch(cleanDoi, input.filter, signal),
       discoverFromZenodoSearch(cleanDoi, input.filter, signal),
       discoverFromDryadSearch(cleanDoi, input.filter, signal),
-      discoverFromEuropePmcZip(cleanDoi, knownPmcId, signal),
+      allFound.some(c => c.source === "pmc-open" || c.alternateUrl)
+        ? Promise.resolve({ candidates: [], error: undefined })
+        : discoverFromEuropePmcZip(cleanDoi, knownPmcId, signal),
     ]);
     for (const r of [figshare, zenodo, dryad, epmcZip]) {
       pushUnique(r.candidates);
@@ -267,9 +275,8 @@ export async function discoverSupplementaryWithDiagnostics(input: {
     }
   }
 
-  // Avoid a redundant publisher request when ACS supplied a matching public deposit.
-  const acsFound = /^10\.1021\//.test(cleanDoi || "") && allFound.some(c => c.source === "figshare" && c.kind === "supplementary");
-  if (!acsFound && input.allowPublisherScrape && !signal?.aborted) {
+  const hasSI = allFound.some(c => c.kind === "supplementary");
+  if ((!hasSI || input.searchBeyondMirrors) && input.allowPublisherScrape && !signal?.aborted) {
     const candidateUrls: string[] = [];
     for (const u of [input.landingUrl, crossrefPublisherUrl, cleanDoi ? `https://doi.org/${encodeURI(cleanDoi)}` : undefined]) {
       if (u && isSafeHttpUrl(u) && !candidateUrls.includes(u))
@@ -283,7 +290,8 @@ export async function discoverSupplementaryWithDiagnostics(input: {
         const scraped = await scrapePublisherPage(url, input.filter, signal);
         if (scraped.candidates.length) {
           pushUnique(scraped.candidates);
-          break;
+          if (scraped.candidates.some(c => c.kind !== "related-dataset"))
+            break;
         }
         if (scraped.blockedReason) {
           blockedSources.push(scraped.blockedReason);
@@ -299,6 +307,9 @@ export async function discoverSupplementaryWithDiagnostics(input: {
     const kindOrder = (a.kind === "related-dataset" ? 1 : 0) - (b.kind === "related-dataset" ? 1 : 0);
     if (kindOrder !== 0)
       return kindOrder;
+    const pdf = Number(/\.pdf$/i.test(b.filename)) - Number(/\.pdf$/i.test(a.filename));
+    if (pdf)
+      return pdf;
     return (SOURCE_PRIORITY[a.source] ?? 9) - (SOURCE_PRIORITY[b.source] ?? 9);
   });
 
@@ -322,6 +333,7 @@ export async function discoverSupplementaryFiles(input: {
   localText?: string;
   filter: SupplementaryFileFilter;
   allowPublisherScrape: boolean;
+  searchBeyondMirrors?: boolean;
   includeRelatedDatasets?: boolean;
   maxFiles?: number;
 }, signal?: AbortSignal): Promise<SupplementaryFileCandidate[]> {

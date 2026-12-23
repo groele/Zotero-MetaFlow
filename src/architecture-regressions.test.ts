@@ -106,7 +106,7 @@ describe("architecture deep-audit regression guards", () => {
     expect(subSpy.mock.calls[0][0].ids).toEqual([101]);
   });
 
-  it("bug 3: LintEngineDomainModule delegates batch format to addon.hooks.onLintInBatch override", async () => {
+  it.each([100, 500, 6000])("dispatches once after the configured import delay of %i ms", async (delay) => {
     const customHook = vi.fn().mockResolvedValue({ cancelled: false });
     const kernel = new PluginKernel();
     const services = new ServiceContainer(kernel);
@@ -120,7 +120,7 @@ describe("architecture deep-audit regression guards", () => {
           if (k.endsWith("lint.onAdded") || k.endsWith("workflow.formatOnAdded") || k.endsWith("subsystem.normalization"))
             return true;
           if (k.endsWith("lint.delayOnAdded"))
-            return 500;
+            return delay;
           return false;
         },
       },
@@ -150,8 +150,11 @@ describe("architecture deep-audit regression guards", () => {
       bridge.start();
       await kernel.notifier.dispatch({ event: "add", type: "item", ids: [7] });
       const flushPromise = bridge.flushPendingIngest();
-      await vi.advanceTimersByTimeAsync(600);
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(customHook).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
       await flushPromise;
+      expect(customHook).toHaveBeenCalledTimes(1);
       expect(customHook).toHaveBeenCalledWith("standard", expect.any(Array), { automatic: true });
       await lintDomain.stop();
       bridge.stop();

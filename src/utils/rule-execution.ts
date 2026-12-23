@@ -13,10 +13,11 @@ export function createAbortController(): AbortController {
 }
 
 export async function runWithDeadline<T>(
-  operation: (signal: AbortSignal) => Promise<T>,
+  operation: (signal: AbortSignal, progress: () => void) => Promise<T>,
   signal: AbortSignal | undefined,
   timeoutMs: number,
   timeoutMessage: string,
+  maxDurationMs = timeoutMs,
 ): Promise<T> {
   signal?.throwIfAborted();
   const controller = createAbortController();
@@ -26,13 +27,27 @@ export async function runWithDeadline<T>(
   if (signal?.aborted)
     onParentAbort();
 
+  // Fixed by default. Streaming callers may extend only the idle deadline.
+  const started = Date.now();
+  const hardStop = started + Math.max(timeoutMs, maxDurationMs);
+  let expires = started + timeoutMs;
+  const progress = () => {
+    if (maxDurationMs > timeoutMs && !controller.signal.aborted)
+      expires = Math.min(hardStop, Date.now() + timeoutMs);
+  };
   const deadline = timeoutMs > 0
     ? new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
+        const check = () => {
+          const remaining = expires - Date.now();
+          if (remaining > 0 && maxDurationMs > timeoutMs) {
+            timer = setTimeout(check, remaining);
+            return;
+          }
           const error = new Error(timeoutMessage);
           controller.abort(error);
           reject(error);
-        }, timeoutMs);
+        };
+        timer = setTimeout(check, timeoutMs);
       })
     : undefined;
 
@@ -51,7 +66,7 @@ export async function runWithDeadline<T>(
   try {
     const task = Promise.resolve().then(() => {
       controller.signal.throwIfAborted();
-      return operation(controller.signal);
+      return operation(controller.signal, progress);
     });
     const racers: Promise<T>[] = [task];
     if (deadline)

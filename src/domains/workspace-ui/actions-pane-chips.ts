@@ -16,6 +16,8 @@ const XHTML_NS = "http://www.w3.org/1999/xhtml";
 export const ACTIONS_PANE_OBSERVED_PREFS = [
   "workflow.showActionsPane",
   "workflow.actionsPanePosition",
+  "workflow.actionsPane.showBatchReport",
+  "workflow.actionsPane.showItemHistory",
   "workflow.actionsPane.showQuickChips",
   "workflow.actionsPane.chip.supplementary",
   "workflow.actionsPane.chip.timeline",

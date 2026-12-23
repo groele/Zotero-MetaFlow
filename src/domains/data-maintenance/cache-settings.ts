@@ -1,4 +1,5 @@
 import { resolveAddonHost } from "../../kernel/host-globals";
+import { parseNumericSetting } from "../../services/preferences/numeric-policy";
 import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getPref, setPref } from "../../services/preferences/prefs";
 import { recordCacheAuditEvent } from "../../services/storage/cache-audit";
@@ -32,18 +33,16 @@ interface CacheNumericSpec {
     | "cache.historyLimit"
     | "cache.maxMiB"
     | "cache.maxEntries";
-  min: number;
-  max: number;
   get: () => number;
 }
 
 const CACHE_NUMERIC_SPECS: readonly CacheNumericSpec[] = [
-  { id: "metaref-cache-easyscholar-days", key: "cache.easyScholarDays", min: 1, max: 3650, get: easyScholarCacheDays },
-  { id: "metaref-cache-semanticscholar-days", key: "cache.semanticScholarDays", min: 1, max: 3650, get: semanticScholarCacheDays },
-  { id: "metaref-cache-history-days", key: "cache.historyDays", min: 1, max: 3650, get: runtimeHistoryDays },
-  { id: "metaref-cache-history-limit", key: "cache.historyLimit", min: 20, max: 5000, get: runtimeHistoryLimit },
-  { id: "metaref-cache-max-mib", key: "cache.maxMiB", min: 1, max: 512, get: serviceCacheMaxMiB },
-  { id: "metaref-cache-max-entries", key: "cache.maxEntries", min: 64, max: 100000, get: serviceCacheLimit },
+  { id: "metaref-cache-easyscholar-days", key: "cache.easyScholarDays", get: easyScholarCacheDays },
+  { id: "metaref-cache-semanticscholar-days", key: "cache.semanticScholarDays", get: semanticScholarCacheDays },
+  { id: "metaref-cache-history-days", key: "cache.historyDays", get: runtimeHistoryDays },
+  { id: "metaref-cache-history-limit", key: "cache.historyLimit", get: runtimeHistoryLimit },
+  { id: "metaref-cache-max-mib", key: "cache.maxMiB", get: serviceCacheMaxMiB },
+  { id: "metaref-cache-max-entries", key: "cache.maxEntries", get: serviceCacheLimit },
 ];
 
 export function syncCachePathDisplay(pane: Element) {
@@ -202,6 +201,14 @@ function setupCacheDirectory(pane: Element) {
 
 function setupCachePolicyInputs(pane: Element) {
   const listen = preferenceListeners(pane);
+  // Coalesce edits before scanning cache files. Commit and audit on change.
+  let pendingRefresh: ReturnType<typeof setTimeout> | undefined;
+  const cancelRefresh = () => clearTimeout(pendingRefresh);
+  const scheduleRefresh = () => {
+    cancelRefresh();
+    pendingRefresh = setTimeout(() => void refreshCacheUsage(pane), 160);
+  };
+  preferenceLifetime(pane).addEventListener("abort", cancelRefresh, { once: true });
   for (const spec of CACHE_NUMERIC_SPECS) {
     const input = pane.querySelector<HTMLInputElement>(`#${spec.id}`);
     if (!input)
@@ -210,13 +217,14 @@ function setupCachePolicyInputs(pane: Element) {
     const validate = (event: Event) => {
       event.stopImmediatePropagation();
       const raw = input.value.trim();
-      const parsed = Number(raw);
-      if (!raw || !Number.isInteger(parsed) || parsed < spec.min || parsed > spec.max) {
+      const parsed = parseNumericSetting(spec.key, raw);
+      if (parsed === null) {
         input.setAttribute("aria-invalid", "true");
         return;
       }
       input.removeAttribute("aria-invalid");
       setPref(spec.key, parsed);
+      cancelRefresh();
       if (event.type === "change") {
         void recordCacheAuditEvent({
           category: "policy",
@@ -228,7 +236,7 @@ function setupCachePolicyInputs(pane: Element) {
         }).then(() => cleanExpiredCaches("user")).then(() => refreshCacheUsage(pane));
       }
       else {
-        void refreshCacheUsage(pane);
+        scheduleRefresh();
       }
     };
     listen(input, "input", validate, true);
@@ -247,12 +255,17 @@ function setupCachePolicyInputs(pane: Element) {
     });
   }
   listen(pane, "metaref-preferences-synced", () => {
+    let changed = false;
     for (const spec of CACHE_NUMERIC_SPECS) {
       const input = pane.querySelector<HTMLInputElement>(`#${spec.id}`);
-      if (input && !input.hasAttribute("aria-invalid"))
-        input.value = String(spec.get());
+      const value = String(spec.get());
+      if (input && !input.hasAttribute("aria-invalid") && input.value !== value) {
+        input.value = value;
+        changed = true;
+      }
     }
-    void refreshCacheUsage(pane);
+    if (changed)
+      scheduleRefresh();
   });
 }
 

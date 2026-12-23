@@ -205,7 +205,7 @@ describe("core command execution and optional costs", function () {
     const notice = notices()[0];
     assert.strictEqual(notice, running!, "completion updates the same native window without reopening it");
     assert.isFalse(notice.document.documentElement!.hasAttribute("data-metaref-core-progress"));
-    assert.equal(notice.document.querySelector("#metaref-core-task-action")?.getAttribute("hidden"), "true");
+    assert.isTrue(notice.document.querySelector<HTMLElement>("#metaref-core-task-action")?.hidden);
     const content = notice.document.getElementById("zotero-progress-text-box")!;
     content.dispatchEvent(new (notice as any).KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     for (let attempt = 0; attempt < 100 && plugin().data.dialogs.size === before; attempt++)

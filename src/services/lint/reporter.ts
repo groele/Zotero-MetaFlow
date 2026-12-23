@@ -4,8 +4,11 @@ import { useDialog } from "../../utils/dialog";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
 import { reportPage } from "../../utils/report-view";
+import { getPref } from "../preferences/prefs";
+import { attentionRank } from "./attention";
 import { canUndoLastBatch } from "./batch-undo";
 import { createReportActionButtons, createReportSummaryBar, createVisualDiffDetails } from "./report-diff";
+import { REPORT_CSS } from "./report-style";
 import { Rules } from "./rule-registry";
 
 export interface FieldChange {
@@ -50,49 +53,67 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
 
   const indexed = [...entries.values()].map(entry => ({
     ...entry,
+    priority: attentionRank({ records: entry.infos, changes: entry.changes }),
     search: [entry.itemID, entry.title, ...entry.infos.flatMap(info => [info.ruleID, info.message, info.source]), ...entry.changes.flatMap(change => [change.field, change.source])].join(" ").normalize("NFKC").toLowerCase(),
   }));
+  if (getPref("lint.quiet", false))
+    indexed.sort((a, b) => b.priority - a.priority);
   let page = 0;
   const initial = reportPage(indexed);
 
   const { dialog, openAndWaitClose, close } = useDialog(new ztoolkit.Dialog(1, 1));
+  const actions = createReportActionButtons(infos, changes, summary, batch, refresh);
+  const exportIDs = new Set(["metaref-report-export-md", "metaref-report-save-md", "metaref-report-export-csv"]);
+  const isExport = (action: TagElementProps) => exportIDs.has(String(action.properties?.id));
+  const review = actions.filter(action => !isExport(action));
+  const exports = actions.filter(isExport);
   dialog.addCell(0, 0, {
     tag: "div",
     styles: {
       display: "flex",
       flexDirection: "column",
-      gap: "16px",
-      fontFamily: "Segoe UI, sans-serif",
+      gap: "10px",
+      width: "760px",
+      maxWidth: "100%",
+      color: "var(--fill-primary, CanvasText)",
+      fontFamily: "system-ui, \"Microsoft YaHei UI\", sans-serif",
       fontSize: "14px",
     },
-    children: [...(summary ? [{ tag: "p", properties: { textContent: summary } } satisfies TagElementProps] : []), createReportSummaryBar(infos, changes), {
+    properties: { id: "metaref-report-body" },
+    children: [{ tag: "style", properties: { textContent: REPORT_CSS } }, ...(summary ? [{ tag: "p", properties: { textContent: summary } } satisfies TagElementProps] : []), createReportSummaryBar(infos, changes), {
       tag: "div",
       styles: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" },
-      children: [...createReportActionButtons(infos, changes, summary, batch, refresh), {
-        tag: "button",
-        properties: {
-          id: "metaref-report-export",
-          textContent: getString("report-export"),
-          onclick: async (event: Event) => {
-            const button = event.currentTarget as HTMLButtonElement;
-            button.disabled = true;
-            try {
-              const path = await new ztoolkit.FilePicker(getString("report-export"), "save", [["JSON", "*.json"]], "metaflow-report.json").open();
-              if (path)
-                await Zotero.File.putContentsAsync(path, JSON.stringify({ reports: infos.map(({ action, ...info }) => info), changes }, null, 2));
-            }
-            catch (error) {
-              button.textContent = getString("report-export-failed");
-              createLogger("reporter").error("Report export failed:", error);
-            }
-            finally {
-              button.disabled = false;
-            }
+      properties: { id: "metaref-report-actions" },
+      children: [...review, {
+        tag: "details",
+        properties: { id: "metaref-report-exports" },
+        children: [{ tag: "summary", properties: { textContent: getString("report-export") } }, ...exports, {
+          tag: "button",
+          properties: {
+            id: "metaref-report-export",
+            textContent: "JSON",
+            onclick: async (event: Event) => {
+              const button = event.currentTarget as HTMLButtonElement;
+              button.disabled = true;
+              try {
+                const path = await new ztoolkit.FilePicker(getString("report-export"), "save", [["JSON", "*.json"]], "metaflow-report.json").open();
+                if (path)
+                  await Zotero.File.putContentsAsync(path, JSON.stringify({ reports: infos.map(({ action, ...info }) => info), changes }, null, 2));
+              }
+              catch (error) {
+                button.textContent = getString("report-export-failed");
+                createLogger("reporter").error("Report export failed:", error);
+              }
+              finally {
+                button.disabled = false;
+              }
+            },
           },
-        },
+        }],
       }],
     }, {
       tag: "div",
+      properties: { id: "metaref-report-filter-row" },
       styles: { display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" },
       children: [{
         tag: "input",
@@ -158,23 +179,24 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
       tag: "div",
       attributes: { "data-metaref-report-item": String(entry.itemID) },
       styles: {
-        border: "var(--material-border)",
+        border: "1px solid var(--color-border, color-mix(in srgb, CanvasText 14%, transparent))",
         borderRadius: "8px",
-        padding: "10px",
-        backgroundColor: "var(--material-background)",
+        padding: "12px 14px 9px",
+        backgroundColor: "var(--color-background, Canvas)",
       },
       children: [
         {
           tag: "button",
           attributes: { type: "button" },
           properties: {
-            textContent: entry.itemID ? `${entry.itemID} - ${entry.title}` : entry.title,
+            textContent: entry.title,
+            title: entry.itemID ? `#${entry.itemID}` : entry.title,
           },
           styles: {
-            fontWeight: "bold",
+            fontWeight: "600",
             marginBottom: "8px",
             display: "block",
-            fontSize: "15px",
+            fontSize: "14px",
             color: "var(--fill-primary)",
             textDecoration: "none",
             textAlign: "left",
@@ -204,17 +226,18 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
       tag: "div",
       styles: {
         display: "flex",
-        alignItems: "center",
-        gap: "8px",
-        padding: "6px 8px",
-        borderRadius: "6px",
-        minHeight: "2rem",
+        alignItems: "baseline",
+        flexWrap: "wrap",
+        gap: "4px 8px",
+        padding: "6px 10px",
+        borderRadius: "5px",
+        minHeight: "22px",
         backgroundColor:
           info.level === "info"
             ? "transparent"
             : info.level === "error"
-              ? "rgba(255, 0, 0, 0.08)"
-              : "rgba(255, 165, 0, 0.08)",
+              ? "color-mix(in srgb, var(--accent-red, #d43c46) 7%, transparent)"
+              : "color-mix(in srgb, var(--accent-gold, #bd8000) 9%, transparent)",
         marginBottom: "6px",
       },
       children: [
@@ -225,9 +248,11 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
           // href: `https://github.com/groele/Zotero-MetaFlow/blob/main/docs/rules/${info.ruleID}.md`,
           },
           styles: {
-            fontWeight: "bold",
-            color: info.level === "info" ? "var(--fill-primary)" : info.level === "error" ? "var(--accent-red)" : "var(--accent-orange)",
-            minWidth: "80px",
+            fontWeight: "600",
+            color: info.level === "info" ? "var(--fill-secondary, CanvasText)" : info.level === "error" ? "var(--color-invalid, #b81d29)" : "light-dark(#855600, #ffd585)",
+            flex: "0 1 155px",
+            fontSize: "13px",
+            overflowWrap: "anywhere",
             textDecoration: "none",
           },
         },
@@ -237,10 +262,12 @@ export function createReporter(infos: ReportInfo[], changes: FieldChange[] = [],
             textContent: info.message,
           },
           styles: {
-            flex: "1",
+            flex: "1 1 210px",
+            minWidth: "0",
             color: "var(--fill-primary)",
             fontSize: "13px",
-            lineHeight: "1.4",
+            lineHeight: "1.55",
+            overflowWrap: "anywhere",
             whiteSpace: "pre-line",
           },
         },

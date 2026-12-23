@@ -66,7 +66,7 @@ export const ToolExtractPublicationTimeline = defineRule({
   scope: "item",
   async prepare() {
     await loadTimelineStore();
-    const limit = readIntPref("timeline.concurrency" as any, 1, 1, 4);
+    const limit = readIntPref("timeline.concurrency");
     return { ready: true, runLimited: createConcurrencyLimiter(limit) };
   },
   async apply({ item, options, signal, report }) {

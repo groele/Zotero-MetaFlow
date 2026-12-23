@@ -9,8 +9,9 @@ vi.mock("../../utils/locale", () => ({
   getString: (id: string) => id,
 }));
 
+const mode = vi.hoisted(() => ({ quiet: false }));
 vi.mock("../preferences/prefs", () => ({
-  getPref: (key: string) => key === "lint.notify",
+  getPref: (key: string) => key === "lint.notify" || (key === "lint.quiet" && mode.quiet),
 }));
 
 vi.mock("../../utils/wait", () => ({
@@ -65,7 +66,31 @@ describe("progressUI staged-commit notice", () => {
 
   afterEach(() => {
     closeCoreFeedback();
+    mode.quiet = false;
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("suppresses brief clean tasks, keeps errors and shows progress only for slow tasks", async () => {
+    mode.quiet = true;
+    vi.useFakeTimers();
+    addon.data.alive = true;
+    const ui = new ProgressUI();
+    await ui.init();
+    ui.showFinished(1, 0, 0.1);
+    await vi.advanceTimersByTimeAsync(900);
+    expect(createdLines).toHaveLength(0);
+    await ui.init();
+    ui.showFinished(0, 1, 0.1);
+    expect(createdLines).toHaveLength(3);
+    await ui.init();
+    await vi.advanceTimersByTimeAsync(851);
+    expect(createdLines).toHaveLength(6);
+    ui.showFinished(1, 0, 1);
+    await ui.init();
+    ui.close();
+    await vi.advanceTimersByTimeAsync(900);
+    expect(createdLines).toHaveLength(6);
   });
 
   it("displays coreSubtext on idx 1 during staged workflow and clears it on finish", async () => {

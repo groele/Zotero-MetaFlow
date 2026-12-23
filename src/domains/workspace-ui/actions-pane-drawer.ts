@@ -4,6 +4,7 @@ import { canUndoLastBatch, fieldWasReverted, resolveUndoTargetResult, undoLastBa
 import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
+import { createItemReport } from "./actions-pane-report";
 
 export type DrawerActionKind = "check" | "update" | "preprint";
 const logger = createLogger("actions-pane-drawer");
@@ -191,6 +192,10 @@ export function createActionsDrawerElements(doc: Document, options: ActionsDrawe
       elements.push(drawer);
     }
   }
+
+  const report = createItemReport(doc, item);
+  if (report)
+    elements.push(report);
 
   if (canUndoLastBatch()) {
     const undoTarget = resolveUndoTargetResult();

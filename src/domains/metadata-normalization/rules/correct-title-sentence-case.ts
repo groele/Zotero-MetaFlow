@@ -7,6 +7,7 @@ import { escapeRegex, functionWords, normalizeBcp47Locale, normalizeLanguageTag 
 import { applyTitleTerms, compileTitleTerms, loadTitleTerms } from "../../../utils/title-terms";
 import { formatPart } from "./correct-title-chemical-formula";
 import { SCIENTIFIC_TITLE_TERMS } from "./correct-title-sentence-case-terms";
+import { restoreResearchTerms } from "./research-terms";
 
 /** =============================  Special Words Begin  ============================= */
 
@@ -292,7 +293,9 @@ function createCorrectTitleSentenceCaseRule(targetItemField: "title" | "shortTit
       const lang = item.getField("language") || "en-US";
       let title = oldTitle;
       const disabledLanguagesList = getPref("rule.correct-title-sentence-case.disabled-languages") || "zh";
-      title = keepOriginalTitle(lang, disabledLanguagesList) ? title : toSentenceCase(title, lang);
+      if (!keepOriginalTitle(lang, disabledLanguagesList)) {
+        title = restoreResearchTerms(toSentenceCase(title, lang), getPref("rule.correct-title-sentence-case.materials", false), getPref("rule.correct-title-sentence-case.personal", ""));
+      }
 
       const terms = options.terms ?? (options.data && compileTitleTerms(options.data));
       if (terms)

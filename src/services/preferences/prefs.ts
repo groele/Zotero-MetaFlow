@@ -1,5 +1,7 @@
+import type { NumericKey } from "./numeric-policy";
 import { config } from "../../../package.json";
 import { resolveAddonHost } from "../../kernel/host-globals";
+import { parseNumericSetting } from "./numeric-policy";
 import { DEFAULT_PREFS } from "./preference-defaults";
 
 const PREFS_PREFIX = config.prefsPrefix;
@@ -40,11 +42,10 @@ export function clearPref(key: string) {
   return Zotero.Prefs.clear(`${PREFS_PREFIX}.${key}`, true);
 }
 
-export function readIntPref(key: string, fallback: number, min: number, max: number): number {
+export function readIntPref(key: NumericKey): number {
+  const fallback = DEFAULT_PREFS[key]!;
   try {
-    const value = (Zotero as any)?.Prefs?.get?.(`${PREFS_PREFIX}.${key}`, true);
-    const num = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
-    return Number.isInteger(num) && num >= min && num <= max ? num : fallback;
+    return parseNumericSetting(key, getPref(key)) ?? fallback;
   }
   catch {
     return fallback;

@@ -1,25 +1,46 @@
 import { resolveZoteroHost } from "../../kernel/host-globals";
+import { runWithDeadline } from "../../utils/rule-execution";
 import { requestGET, requestHEAD } from "../network/http";
+import { readIntPref } from "../preferences/prefs";
+import { resolveDownloadName } from "./supplementary-mime";
 
-export const SUPPLEMENTARY_BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+export function supplementaryFileLimitBytes(): number {
+  return readIntPref("supplementary.download.maxFileMiB") * 1024 * 1024;
+}
+
+// The generic verified importer also handles published PDFs outside the SI workflow.
 export const MAX_SINGLE_FILE_BYTES = 50 * 1024 * 1024;
 export const MAX_ZIP_ARCHIVE_BYTES = 80 * 1024 * 1024;
 export const MAX_ZIP_TOTAL_EXTRACTED_BYTES = 120 * 1024 * 1024;
 
 const HIGH_RISK_BLIND_EXT_RE = /\.(?:zip|tar|gz|mp4)(?:$|[?#])/i;
 
+function knownNonPdf(disposition: string, contentType: string) {
+  const name = resolveDownloadName("file.pending", disposition, contentType.split(";")[0].trim(), new Uint8Array());
+  return Boolean(name && !/\.pdf$/i.test(name));
+}
+
 export async function checkRemoteSizeLimit(
   url: string,
   maxBytes: number,
   headers: Record<string, string>,
   signal?: AbortSignal,
-): Promise<{ oversized?: string; contentLength?: number }> {
+  pdfOnly = false,
+): Promise<{ oversized?: string; contentLength?: number; filtered?: boolean }> {
   try {
     const head = await requestHEAD(url, { timeout: 8_000, headers }, signal);
-    const len = Number((head as any)?.getResponseHeader?.("Content-Length") || 0);
+    if (!head || head.status < 200 || head.status >= 300)
+      return {};
+    if (pdfOnly && knownNonPdf(
+      head.getResponseHeader?.("Content-Disposition") || "",
+      head.getResponseHeader?.("Content-Type") || "",
+    )) {
+      return { filtered: true };
+    }
+    const len = Number(head.getResponseHeader?.("Content-Length") || 0);
     if (Number.isFinite(len) && len > 0) {
       if (len > maxBytes)
-        return { oversized: `File size ${(len / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(maxBytes / (1024 * 1024))} MiB)`, contentLength: len };
+        return { oversized: tooLarge(len, maxBytes).reason, contentLength: len };
       return { contentLength: len };
     }
   }
@@ -29,6 +50,56 @@ export async function checkRemoteSizeLimit(
   return {};
 }
 
+type TransferResult = { ok: true; bytes: Uint8Array; contentType: string; disposition?: string } | { ok: false; reason: string; cancelled?: boolean; filtered?: boolean };
+
+function tooLarge(size: number, limit: number) {
+  return { ok: false as const, reason: `File size ${(size / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(limit / (1024 * 1024))} MiB)` };
+}
+
+async function readBoundedStream(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  length: number,
+  maxBytes: number,
+  signal: AbortSignal,
+  progress: () => void,
+): Promise<{ ok: true; bytes: Uint8Array } | { ok: false; reason: string }> {
+  // A trusted allocation bound still requires checking every received chunk.
+  const buffer = Number.isSafeInteger(length) && length > 0 && length <= maxBytes ? new Uint8Array(length) : undefined;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      signal.throwIfAborted();
+      const { done, value } = await reader.read();
+      if (done)
+        break;
+      if (value.byteLength)
+        progress();
+      total += value.byteLength;
+      if (total > maxBytes || (buffer && total > buffer.length)) {
+        void reader.cancel().catch(() => {});
+        return { ok: false, reason: total > maxBytes ? `Download exceeded ${Math.round(maxBytes / (1024 * 1024))} MiB limit while streaming` : "Download size does not match Content-Length" };
+      }
+      if (buffer)
+        buffer.set(value, total - value.byteLength);
+      else
+        chunks.push(value);
+    }
+    if (buffer)
+      return total === buffer.length ? { ok: true, bytes: buffer } : { ok: false, reason: "Incomplete download (Content-Length mismatch)" };
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { ok: true, bytes };
+  }
+  finally {
+    reader.releaseLock();
+  }
+}
+
 export async function downloadBytesWithSizeCap(
   url: string,
   maxBytes: number,
@@ -36,8 +107,13 @@ export async function downloadBytesWithSizeCap(
   signal?: AbortSignal,
   preferStreamingFetch = false,
   timeoutMs = 60_000,
-): Promise<{ ok: true; bytes: Uint8Array; contentType: string } | { ok: false; reason: string; cancelled?: boolean }> {
-  const headCheck = await checkRemoteSizeLimit(url, maxBytes, headers, signal);
+  pdfOnly = false,
+): Promise<TransferResult> {
+  if (signal?.aborted)
+    return { ok: false, reason: "Cancelled", cancelled: true };
+  const headCheck = await checkRemoteSizeLimit(url, maxBytes, headers, signal, pdfOnly);
+  if (headCheck.filtered)
+    return { ok: false, filtered: true, reason: "Non-PDF" };
   if (headCheck.oversized)
     return { ok: false, reason: headCheck.oversized };
   if (signal?.aborted)
@@ -48,85 +124,39 @@ export async function downloadBytesWithSizeCap(
   const fetchFn = typeof (globalThis as any).fetch === "function"
     ? (globalThis as any).fetch.bind(globalThis)
     : (typeof mainWin?.fetch === "function" ? mainWin.fetch.bind(mainWin) : undefined);
-  const AbortCtrl = (globalThis as any).AbortController ?? mainWin?.AbortController;
-  const setTimer = typeof (globalThis as any).setTimeout === "function"
-    ? (globalThis as any).setTimeout.bind(globalThis)
-    : (typeof mainWin?.setTimeout === "function" ? mainWin.setTimeout.bind(mainWin) : undefined);
-  const clearTimer = typeof (globalThis as any).clearTimeout === "function"
-    ? (globalThis as any).clearTimeout.bind(globalThis)
-    : (typeof mainWin?.clearTimeout === "function" ? mainWin.clearTimeout.bind(mainWin) : undefined);
   const nativeFile = /^https:\/\/api\.figshare\.com\/v2\/file\/download\/\d+$/.test(url) && !!headCheck.contentLength;
   const useStreamFetch = !nativeFile && Boolean(fetchFn) && (preferStreamingFetch || Boolean(mainWin));
 
   if (useStreamFetch && fetchFn) {
-    const ctrl = typeof AbortCtrl === "function" ? new AbortCtrl() : undefined;
-    let timedOut = false;
-    const onAbort = () => ctrl?.abort();
-    signal?.addEventListener("abort", onAbort, { once: true });
-    const timer = timeoutMs > 0 && setTimer && ctrl
-      ? setTimer(() => {
-          timedOut = true;
-          ctrl.abort();
-        }, timeoutMs)
-      : undefined;
+    const timeoutMessage = `Download timed out (${Math.round(timeoutMs / 1000)}s idle or ${Math.round(timeoutMs * 4 / 1000)}s total)`;
     try {
-      const resp = await fetchFn(url, { headers, signal: ctrl?.signal ?? signal, redirect: "follow" });
-      if (!resp || resp.status < 200 || resp.status >= 400)
-        return { ok: false, reason: `HTTP ${resp?.status || "error"}` };
-      const contentType = String(resp.headers?.get?.("content-type") || "").split(";")[0].trim();
-      const declaredLen = Number(resp.headers?.get?.("content-length") || 0);
-      if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
-        ctrl?.abort();
-        return { ok: false, reason: `File size ${(declaredLen / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(maxBytes / (1024 * 1024))} MiB)` };
-      }
-      if (resp.body?.getReader) {
-        const reader = resp.body.getReader();
-        const chunks: Uint8Array[] = [];
-        let total = 0;
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done)
-            break;
-          if (ArrayBuffer.isView(value)) {
-            total += value.byteLength;
-            if (total > maxBytes) {
-              ctrl?.abort();
-              try {
-                await reader.cancel();
-              }
-              catch {
-                // Ignore reader cancel errors
-              }
-              return { ok: false, reason: `Download exceeded ${Math.round(maxBytes / (1024 * 1024))} MiB limit while streaming` };
-            }
-            chunks.push(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
-          }
+      return await runWithDeadline<TransferResult>(async (streamSignal, progress) => {
+        const resp = await fetchFn(url, { headers, signal: streamSignal, redirect: "follow" });
+        if (!resp || resp.status < 200 || resp.status >= 300)
+          return { ok: false, reason: `HTTP ${resp?.status || "error"}` };
+        const contentType = String(resp.headers?.get?.("content-type") || "").split(";")[0].trim();
+        const disposition = String(resp.headers?.get?.("content-disposition") || "");
+        if (pdfOnly && knownNonPdf(disposition, contentType))
+          return { ok: false, filtered: true, reason: "Non-PDF" };
+        const declaredLen = Number(resp.headers?.get?.("content-length") || 0);
+        if (declaredLen > maxBytes)
+          return tooLarge(declaredLen, maxBytes);
+        if (resp.body?.getReader) {
+          const encoding = resp.headers?.get?.("content-encoding");
+          const length = !encoding || encoding === "identity" ? declaredLen : 0;
+          const payload = await readBoundedStream(resp.body.getReader(), length, maxBytes, streamSignal, progress);
+          return payload.ok ? { ...payload, contentType, disposition } : payload;
         }
-        const merged = new Uint8Array(total);
-        let offset = 0;
-        for (const chunk of chunks) {
-          merged.set(chunk, offset);
-          offset += chunk.byteLength;
-        }
-        return { ok: true, bytes: merged, contentType };
-      }
-      const buf = await resp.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      if (bytes.byteLength > maxBytes)
-        return { ok: false, reason: `File size ${(bytes.byteLength / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(maxBytes / (1024 * 1024))} MiB)` };
-      return { ok: true, bytes, contentType };
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        return bytes.byteLength > maxBytes ? tooLarge(bytes.byteLength, maxBytes) : { ok: true, bytes, contentType, disposition };
+      }, signal, timeoutMs, timeoutMessage, timeoutMs * 4);
     }
-    catch {
-      if (timedOut)
-        return { ok: false, reason: `Download timed out after ${Math.round(timeoutMs / 1000)}s` };
+    catch (error) {
       if (signal?.aborted)
         return { ok: false, reason: "Cancelled", cancelled: true };
-      // Fall through to Zotero.HTTP.request fallback so host proxy/cookies/mock transport still work.
-    }
-    finally {
-      if (timer !== undefined && clearTimer)
-        clearTimer(timer);
-      signal?.removeEventListener("abort", onAbort);
+      if (error instanceof Error && error.message === timeoutMessage)
+        return { ok: false, reason: timeoutMessage };
+      // Preserve the host proxy and cookie fallback when fetch is unavailable.
     }
   }
 
@@ -144,12 +174,12 @@ export async function downloadBytesWithSizeCap(
         : (raw && typeof raw === "object" && typeof raw.byteLength === "number" && typeof raw.slice === "function")
             ? new Uint8Array(raw)
             : null;
-    if (status < 200 || status >= 400 || !bytes)
+    if (status < 200 || status >= 300 || !bytes)
       return { ok: false, reason: `HTTP ${status || "error"}` };
     if (bytes.byteLength > maxBytes)
-      return { ok: false, reason: `File size ${(bytes.byteLength / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(maxBytes / (1024 * 1024))} MiB)` };
+      return tooLarge(bytes.byteLength, maxBytes);
     const contentType = String((res as any).getResponseHeader?.("Content-Type") || "").split(";")[0].trim();
-    return { ok: true, bytes, contentType };
+    return { ok: true, bytes, contentType, disposition: (res as any).getResponseHeader?.("Content-Disposition") || "" };
   }
   catch (error: any) {
     if (signal?.aborted)

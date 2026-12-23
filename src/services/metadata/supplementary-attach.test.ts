@@ -55,7 +55,7 @@ describe("supplementary hardening: dedup, size caps, strict DOI matching, and tr
       },
     });
 
-    const item = { id: 7, libraryID: 1 } as any;
+    const item = { id: 7, libraryID: 1, isEditable: () => true } as any;
     const existingHashes = new Set<string>(hashA ? [hashA] : []);
     const existingTitles = new Set<string>(["[si] table.pdf"]);
 
@@ -83,7 +83,7 @@ describe("supplementary hardening: dedup, size caps, strict DOI matching, and tr
       url: "https://example.org/huge.pdf",
       filename: "huge.pdf",
       source: "zenodo",
-    }, "[SI] huge.pdf", undefined, { existingHashes, existingTitles });
+    }, "[SI] huge.pdf", undefined, { existingHashes, existingTitles, maxBytes: 50 * 1024 * 1024 });
     expect(oversized.ok).toBe(false);
     if (!oversized.ok)
       expect(oversized.reason).toContain("exceeds limit");
@@ -94,7 +94,7 @@ describe("supplementary hardening: dedup, size caps, strict DOI matching, and tr
     vi.stubGlobal("Zotero", {
       Attachments: { importFromURL },
     });
-    const res = await downloadAndAttachSupplementary({ id: 9, libraryID: 1 } as any, {
+    const res = await downloadAndAttachSupplementary({ id: 9, libraryID: 1, isEditable: () => true } as any, {
       url: "https://example.org/si.pdf",
       filename: "si.pdf",
       source: "publisher-html",

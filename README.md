@@ -4,9 +4,9 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-19.4.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.9.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1225%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1284%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
 > **v19.0.0 里程碑大版本**：全面确立「投稿周期分析看板 + 期刊学术画像 + 侧栏操作工作台 + 附件/SI 治理 + 五层零网络微内核」五大核心原创模块；内置双栏 PDF 历史块配对与 120 KB 文末隔离扫描引擎、一键复制 2x 高清概览图、三级投稿周期列兜底与 90 天 / 64 MiB 高容量缓存体系。
@@ -14,6 +14,16 @@
 [核心原创模块](#original-modules) · [双核流水线](#pipelines) · [完整功能矩阵](#features) · [快速上手](#quick-start) · [下载安装](#installation) · [架构与安全](#architecture) · [开发与验证](#development) · [常见问题](#faq) · [系列插件](#series) · [致谢与许可](#license)
 
 ---
+
+在元数据操作侧栏展开“本篇处理记录”，查看最近处理时间、最近保存时间及涉及字段。该摘要复用本地操作历史，不保存题名、字段值或报错正文。保留期限和批次数沿用历史设置，每批最多记录 50 篇，优先保留有变更或提示的条目。没有记录不代表从未处理。可在设置中关闭跨批次摘要，当前批次报告仍可单独使用。
+
+Zotero 11 的批次报告可在新文库标签页选中异常条目，每库一页，保留原页检索和选区。可在批次反馈设置中关闭此入口。题目句首大写默认改用 Ctrl+Alt+T（macOS 为 Cmd+Option+T），留出原生新建文库标签快捷键。已有自定义键位保留。
+
+在反馈与性能设置中开启「批处理安静模式」，短于 850 毫秒的正常任务不弹出进度，长任务保留停止按钮。发生错误、警告、编辑公告、不可逆改名或取消时仍显示结果。
+
+科研题名词表 · 可选恢复材料化学式和表征缩写的大小写。个人词表可在设置中直接填写，已有 CSV 仍最后应用。
+
+元数据操作侧栏 · 当前条目有批次记录时，可展开查看上次提示和字段前后值，或打开完整报告。可在设置中独立关闭。
 
 ## 为什么选择 Zotero MetaFlow
 
@@ -138,7 +148,7 @@ MetaFlow 将全部能力划分为两条互不交叉的流水线，所有子系�
 | :----------- | :------------------------------------------------------------------------------------------------ |
 | **宿主兼容** | 声明兼容 **Zotero 10.0 – 12.***（基于 Zotero 10 开发完善，前瞻适配 Zotero 11 / 12 与 Gecko 153+） |
 | **操作系统** | Windows 10/11、macOS、Linux                                                                       |
-| **当前版本** | **v19.2.0** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
+| **当前版本** | **v19.9.0** · 详见 [当前状态与验证矩阵](docs/CURRENT-STATUS.md)                                   |
 | **开发工具** | Node.js 22+ · pnpm 12.3.4 · TypeScript 6 · esbuild（生产包 `minify: false` 保持可审计）           |
 
 ---
@@ -150,7 +160,7 @@ MetaFlow 将全部能力划分为两条互不交叉的流水线，所有子系�
 ```bash
 pnpm install              # 安装依赖
 pnpm build                # 类型检查 + 生产打包 + 生成确定性 XPI 与哈希 + 30 项架构守卫
-pnpm test:unit            # 运行 1156 项 Vitest 单元测试
+pnpm test:unit            # 运行 1284 项 Vitest 单元测试
 pnpm run guard            # 运行 30 项架构守卫
 pnpm run smoke:host       # 校验真实 Zotero omni.ja 宿主契约
 pnpm run audit:dist       # 审计 XPI 产物与依赖边界

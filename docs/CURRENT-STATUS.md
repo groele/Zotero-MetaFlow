@@ -1,8 +1,12 @@
-> Current architecture (6 subsystems, 8 settings tabs, 80 rules, 30 architecture guards): [MetaFlow 18.1.1+](subsystems.md). Verified on Zotero 10.0.11 (Gecko 140.17.0).
+> Current architecture (7 subsystems, 8 settings tabs, 80 rules, 30 architecture guards): [MetaFlow 18.1.1+](subsystems.md). Verified on Zotero 10.0.11 (Gecko 140.17.0).
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated 2026-12-23 · Release **19.4.1**
+Updated 2026-12-23 · Candidate **19.9.0**
+
+The 19.9.0 candidate uses the B1 icon in the item pane header and navigation. The main add-on and menu icons are unchanged. Numeric settings share range checks. The automatic import delay accepts 100–60,000 ms and defaults to 500 ms.
+
+Supplementary files default to 80 MiB each, configurable from 1 to 100 MiB. Europe PMC bundles retain their 80 MiB archive and 120 MiB total extraction limits. Streaming transfers allow up to 60 seconds of inactivity and four minutes in total, subject to a five-minute per-item rule budget. The generic published-PDF importer retains its own 50 MiB default.
 
 This document records the authoritative runtime status, compatibility boundaries, verification coverage, and known unimplemented contracts for Zotero MetaFlow.
 
@@ -10,7 +14,7 @@ This document records the authoritative runtime status, compatibility boundaries
 
 ## 1. Compatibility: Declared Range vs. Verified Host Matrix
 
-| Dimension | Declared in `manifest.json` / `update.json` | Verified in Current Cycle | Notes |
+| Dimension | Declared in `manifest.json` / `update.json` | Verification history | Notes |
 | --- | --- | --- | --- |
 | **Zotero Host** | `10.0` – `12.*` | **Zotero 10.0.11 & 11.0** (Windows, Gecko 140.17.0 / 153.9.0) | Host contracts (`smoke:host`) verified 7/7 against real Zotero 11.0 `omni.ja`. Zotero 12 compatibility remains forward-looking and has **not** yet been verified on real Zotero 12 binaries. |
 | **Operating Systems** | Windows, macOS, Linux | **Windows** | macOS and Linux real-host runs are not part of the local verification baseline. |
@@ -23,16 +27,16 @@ This document records the authoritative runtime status, compatibility boundaries
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
 | **L2 Architecture Guard** | `pnpm run guard` | **30** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction, explicit subsystem rule catalog) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **215** test files / **1225** Vitest cases. Covers attachment rule scope, Zotero 11 extended date preservation, notice DOI exclusion, workflow switches, cancellation during saving, draft recovery after reload, and undo across multiple stages. | Real Zotero GUI, live external API quotas |
+| **L3 Unit Tests** | `pnpm run test:unit` | **223** test files / **1284** Vitest cases. Covers attachment rule scope, Zotero 11 extended date preservation, notice DOI exclusion, workflow switches, cancellation during saving, draft recovery after reload, and undo across multiple stages. | Real Zotero GUI, live external API quotas |
 | **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
-| **Journal E2E** | Isolated Zotero test runner | **17/17** checks passed for columns, custom data, journal panels, editorial notice links, source priorities and delayed responses. | Availability of third-party services outside the test fixtures |
+| **Journal E2E (previous baseline)** | Isolated Zotero test runner | **17/17** checks passed for columns, custom data, journal panels, editorial notice links, source priorities and delayed responses. | Availability of third-party services outside the test fixtures |
 
 ---
 
 ## 3. Pipeline & Security Disclosures
 
 1. **Local Offline Pipeline (100% Zero-Network, Machine-Guarded)**:
-   - `scripts/architecture-guard.mjs` enforces that standard rules under `src/domains/lint-engine/rules/` touching any network primitive must strictly equal `REMOTE_STANDARD_RULES` (`require-doi`, `correct-doi-long`), and both `core-workflow.ts` and `batch-dispatch.ts` filter `REMOTE_STANDARD_RULES` out of local execution.
+   - `scripts/architecture-guard.mjs` enforces that standard rules under `src/domains/` touching any network primitive must strictly equal `REMOTE_STANDARD_RULES` (`require-doi`, `correct-doi-long`), and both `core-workflow.ts` and `batch-dispatch.ts` filter `REMOTE_STANDARD_RULES` out of local execution.
    - `addon.api.getJournalInsights(item, options)` is strictly local unless `{ queryAPI: true }` is explicitly passed.
 2. **NJAU 2024 Supplemental Source (Plaintext HTTP, Off by Default)**:
    - `http://phq.njau.edu.cn/admin_getJournal2024.action` is an upstream plaintext HTTP endpoint (no valid HTTPS available).

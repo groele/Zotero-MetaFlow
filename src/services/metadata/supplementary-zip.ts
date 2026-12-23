@@ -4,14 +4,15 @@ import { resolveZoteroHost } from "../../kernel/host-globals";
 import {
   computeSha256Hex,
   disambiguateTitle,
-  downloadBytesWithSizeCap,
   importLocalSupplementaryFile,
-  MAX_SINGLE_FILE_BYTES,
+} from "./supplementary-local";
+import { guessMimeType, looksLikeHtmlErrorPage, matchesSupplementaryFilter } from "./supplementary-patterns";
+import {
+  downloadBytesWithSizeCap,
   MAX_ZIP_ARCHIVE_BYTES,
   MAX_ZIP_TOTAL_EXTRACTED_BYTES,
-  SUPPLEMENTARY_BROWSER_UA,
-} from "./supplementary-attach";
-import { guessMimeType, looksLikeHtmlErrorPage, matchesSupplementaryFilter } from "./supplementary-patterns";
+  supplementaryFileLimitBytes,
+} from "./supplementary-transfer";
 import { extractSafeZipEntries } from "./supplementary-zip-inspect";
 
 export async function downloadAndUnpackEuropePmcZip(
@@ -37,8 +38,7 @@ export async function downloadAndUnpackEuropePmcZip(
   const partialErrors: string[] = [];
 
   try {
-    const headers = { "User-Agent": SUPPLEMENTARY_BROWSER_UA };
-    const dl = await downloadBytesWithSizeCap(candidate.url, MAX_ZIP_ARCHIVE_BYTES, headers, signal);
+    const dl = await downloadBytesWithSizeCap(candidate.url, MAX_ZIP_ARCHIVE_BYTES, {}, signal);
     if (!dl.ok)
       return dl;
     if (looksLikeHtmlErrorPage(dl.bytes, dl.contentType, candidate.filename))
@@ -47,7 +47,7 @@ export async function downloadAndUnpackEuropePmcZip(
     // Extract safely in memory via native DecompressionStream (no Zotero.File.unzip, no Zip-Slip risk).
     const unpacked = await extractSafeZipEntries(
       dl.bytes,
-      MAX_SINGLE_FILE_BYTES,
+      options.maxBytes ?? supplementaryFileLimitBytes(),
       MAX_ZIP_TOTAL_EXTRACTED_BYTES,
       (basename, fullName) => matchesSupplementaryFilter(fullName, basename, filter),
     );
@@ -75,6 +75,10 @@ export async function downloadAndUnpackEuropePmcZip(
       const entry = unpacked.entries[idx];
       let tmpFile = "";
       try {
+        if (looksLikeHtmlErrorPage(entry.bytes, guessMimeType(entry.name), entry.name)) {
+          partialErrors.push(`${entry.name}: invalid payload`);
+          continue;
+        }
         const sha256 = await computeSha256Hex(entry.bytes);
         if (sha256 && options.existingHashes?.has(sha256)) {
           skippedCount++;
@@ -83,6 +87,8 @@ export async function downloadAndUnpackEuropePmcZip(
         const safeName = `${Date.now()}_${idx}_${entry.name.replace(/[<>:"/\\|?*]+/g, "_")}`;
         tmpFile = pathUtils?.join ? pathUtils.join(tmpDir, safeName) : `${tmpDir}/${safeName}`;
         await io.write(tmpFile, entry.bytes);
+        if (signal?.aborted)
+          break;
 
         const fileTitle = disambiguateTitle(`[SI] ${entry.name}`, options.existingTitles);
         await importLocalSupplementaryFile(zotero, item, tmpFile, fileTitle, guessMimeType(entry.name), {

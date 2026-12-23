@@ -1,4 +1,5 @@
 import { assert } from "chai";
+import { config } from "../../package.json";
 import { computeSha256Hex, downloadBytesWithSizeCap } from "../../src/services/metadata/supplementary-attach";
 import { extractSafeZipEntries, inspectZipBuffer } from "../../src/services/metadata/supplementary-zip-inspect";
 
@@ -73,6 +74,32 @@ describe("supplementary host security and runtime capabilities in Zotero 10", fu
     const maliciousZip = buildStoredZip([{ name: "../escape.pdf", content: pdfPayload }]);
     const badInspect = inspectZipBuffer(maliciousZip, 10 * 1024 * 1024);
     assert.isFalse(badInspect.ok, "Zip-Slip archive must be rejected before extraction");
+  });
+
+  it("discovers an exact open JATS asset via the running add-on and ignores an unrelated figure", async function () {
+    const api = (Zotero as any)[config.addonInstance].api;
+    const transport = api.testing.useHTTPTransport(async (_method: string, url: string) => {
+      let responseText = "{}";
+      if (url.includes("/tools/idconv/"))
+        responseText = JSON.stringify({ records: [{ pmcid: "PMC12371329" }] });
+      if (url.includes("list-type=2"))
+        responseText = ["PMC12371329.1.xml", "body.jpg", "table.xlsx"].map(name => `<Key>PMC12371329.1/${name}</Key>`).join("");
+      if (url.endsWith(".xml"))
+        responseText = `<article-id pub-id-type="doi">10.1093/bioadv/vbaf155</article-id><supplementary-material><media xlink:href="table.xlsx"/></supplementary-material>`;
+      return { responseText, status: 200, getResponseHeader: () => "" };
+    });
+    try {
+      const result = await api.enrichment.discoverSupplementaryWithDiagnostics({
+        doi: "10.1093/bioadv/vbaf155",
+        filter: "all",
+        allowPublisherScrape: false,
+      });
+      assert.lengthOf(result.candidates, 1);
+      assert.equal(result.candidates[0].url, "https://pmc-oa-opendata.s3.amazonaws.com/PMC12371329.1/table.xlsx");
+    }
+    finally {
+      transport();
+    }
   });
 
   it("supports native streaming fetch size-cap abort and AbortSignal cancellation in Zotero 10", async function () {

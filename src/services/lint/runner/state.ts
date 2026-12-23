@@ -30,7 +30,20 @@ export class RunnerState {
   protected lastProgressPhase?: RunnerStats["phase"];
   protected progressCallback?: (current: number, total: number, phase: RunnerStats["phase"]) => void;
   protected checkpoint = createWorkCheckpoint();
-  public lastResult?: BatchResult;
+  private latest?: BatchResult;
+
+  public get lastResult() { return this.latest; }
+
+  public set lastResult(value: BatchResult | undefined) {
+    this.latest = value;
+    // Also refresh when a read-only batch replaces a report without saving any items.
+    void Promise.resolve().then(() => {
+      const host = resolveAddonHost();
+      if (host?.data?.alive && host.runner === this && this.latest === value)
+        return host.kernel?.ports?.get?.("workspace-ui")?.refreshActionsPane?.();
+    }).catch(error => logger.error("Cannot refresh the item report", error));
+  }
+
   public lastUndoableResult?: BatchResult;
   protected readonly ui = new ProgressUI({
     onCancel: () => this.cancel(),

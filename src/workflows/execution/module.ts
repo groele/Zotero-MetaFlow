@@ -8,7 +8,7 @@ import { getJournalInsights } from "../../services/journals/journal-insights";
 import { hasEnabledJournalMetrics } from "../../services/journals/journal-permissions";
 import { undoLastBatch } from "../../services/lint/batch-undo";
 import { clearSemanticScholarCache } from "../../services/metadata/tool-update-metadata/services/semantic-scholar-service";
-import { getPref } from "../../services/preferences/prefs";
+import { getPref, readIntPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { redrawItemValues } from "../../utils/item-value-refresh";
@@ -45,10 +45,7 @@ export class LintEngineDomainModule implements DomainModule {
   ) {
     this.automaticItems = new AutomaticItems(
       ids => this.processAddedItems(ids),
-      () => {
-        const configuredDelay = getPref("lint.delayOnAdded");
-        return Number.isFinite(configuredDelay) ? Math.max(500, Math.min(60_000, configuredDelay)) : 500;
-      },
+      () => readIntPref("lint.delayOnAdded"),
     );
   }
 

@@ -102,7 +102,8 @@ describe("native flat menu commands", function () {
     popup.hidePopup();
     await wait(() => popup.state === "closed", "previous popup closing");
     await menuCleanup();
-    (win as any).windowUtils.sendMouseEvent("mousemove", 0, 0, 0, 0, 0);
+    // Optional hover reset. Actual menu opening, popupshown and command execution are still verified below.
+    (win as any).windowUtils?.sendMouseEvent?.("mousemove", 0, 0, 0, 0, 0);
     await win.ZoteroPane.buildItemContextMenu();
     const show = async (target: any, open: () => void, label: string) => {
       let listener: (event: Event) => void;

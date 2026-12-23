@@ -1,3 +1,5 @@
+import { parseNumericSetting } from "./numeric-policy";
+
 export function settingsTokens(query: string): string[] {
   return query.normalize("NFKC").toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
 }
@@ -8,8 +10,5 @@ export function matchesSettings(text: string, tokens: string[]): boolean {
 }
 
 export function validConcurrency(raw: string): number | null {
-  if (!raw.trim())
-    return null;
-  const value = Number(raw);
-  return Number.isInteger(value) && value >= 1 && value <= 16 ? value : null;
+  return parseNumericSetting("lint.numConcurrent", raw);
 }

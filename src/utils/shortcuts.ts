@@ -7,7 +7,7 @@ export const SHORTCUT_DEFAULTS = {
   lint: "accel,alt,L",
   chemicalFormula: "accel,alt,S",
   easyScholar: "accel,J",
-  titleSentence: "accel,T",
+  titleSentence: "accel,alt,T",
   publicationCase: "accel,U",
   dataDirectory: "alt,D",
   profileDirectory: "alt,P",

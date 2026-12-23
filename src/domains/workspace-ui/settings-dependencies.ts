@@ -26,6 +26,8 @@ export function setupDependencies(pane: Element) {
   const actionsPanePositionRow = typeof pane.querySelector === "function"
     ? pane.querySelector<HTMLElement>("#metaref-actions-pane-position-row")
     : null;
+  const sidebarReport = controls.find(control => key(control) === "workflow.actionsPane.showBatchReport");
+  const itemHistory = controls.find(control => key(control) === "workflow.actionsPane.showItemHistory");
   const quickChipsParent = controls.find(control => key(control) === "workflow.actionsPane.showQuickChips");
   const quickChipChildren = controls.filter(control => key(control).startsWith("workflow.actionsPane.chip."));
   const quickChipsBox = typeof pane.querySelector === "function"
@@ -84,6 +86,10 @@ export function setupDependencies(pane: Element) {
       actionsPanePositionSelect.disabled = !actionsPaneParent.checked;
       actionsPanePositionRow?.classList.toggle("is-disabled", !actionsPaneParent.checked);
     }
+    if (actionsPaneParent && sidebarReport)
+      sidebarReport.disabled = !actionsPaneParent.checked;
+    if (itemHistory)
+      itemHistory.disabled = !actionsPaneParent?.checked || !sidebarReport?.checked;
     if (actionsPaneParent && quickChipsParent) {
       quickChipsParent.disabled = !actionsPaneParent.checked;
       if (quickChipsBox)

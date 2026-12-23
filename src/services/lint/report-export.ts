@@ -144,10 +144,10 @@ export function createReportSummaryBar(infos: ReportInfo[], changes: FieldChange
       display: "inline-flex",
       alignItems: "center",
       padding: "2px 8px",
-      borderRadius: "999px",
-      fontSize: "12px",
+      borderRadius: "5px",
+      fontSize: "13px",
       fontWeight: "600",
-      border: `1px solid ${color}`,
+      backgroundColor: `color-mix(in srgb, ${color} 8%, transparent)`,
       color,
     },
   });
@@ -156,10 +156,10 @@ export function createReportSummaryBar(infos: ReportInfo[], changes: FieldChange
     properties: { id: "metaref-report-summary-bar" },
     styles: { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" },
     children: [
-      chip(getString("report-stat-items", { args: { count: itemIDs.size } }), "var(--fill-primary)"),
-      chip(getString("report-stat-changes", { args: { count: saved } }), "#16a34a"),
-      chip(getString("report-stat-warnings", { args: { count: warnings } }), "#d97706"),
-      chip(getString("report-stat-errors", { args: { count: errors } }), "#dc2626"),
+      chip(getString("report-stat-items", { args: { count: itemIDs.size } }), "var(--fill-primary, CanvasText)"),
+      chip(getString("report-stat-changes", { args: { count: saved } }), "light-dark(#237545, #83d4a4)"),
+      chip(getString("report-stat-warnings", { args: { count: warnings } }), "light-dark(#855600, #ffd585)"),
+      chip(getString("report-stat-errors", { args: { count: errors } }), "var(--color-invalid, #b81d29)"),
     ],
   };
 }

@@ -4,9 +4,9 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-19.4.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.9.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero](https://img.shields.io/badge/Zotero-10.0--12.*-0ea598?style=flat-square)](https://www.zotero.org/)
-[![Tests](https://img.shields.io/badge/tests-1225%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Tests](https://img.shields.io/badge/tests-1284%20unit%20%7C%2030%20guards-10b981?style=flat-square)](docs/CURRENT-STATUS.md)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-f59e0b?style=flat-square)](LICENSE)
 
 > **v19.0.0 Major Release**: Establishes MetaFlow's five signature original modules—Publication Timeline Analytics, Journal Insights & Integrity Checks, Meta Health & Actions Workbench, Attachment/SI Hygiene, and a Five-Layer Zero-Network Microkernel—complete with columnar PDF history pairing, 120 KB pre-References tail scanning, one-click 2x PNG overview copy, three-tier cycle column fallbacks, and a 90-day / 64 MiB tiered cache.
@@ -14,6 +14,16 @@
 [Original Core Modules](#original-modules) · [Dual Pipelines](#pipelines) · [Full Feature Matrix](#features) · [Quick Start](#quick-start) · [Installation](#installation) · [Compatibility](#architecture) · [Development](#development) · [FAQ](#faq) · [Flow Series](#series) · [Credits & License](#license)
 
 ---
+
+Expand Item history in the actions pane for the latest recorded operation, last save and fields involved. The local operation log retains no titles, field values or error messages. History respects retention settings and covers up to 50 items per batch, prioritizing changes and messages. No record does not imply the paper was never processed. Disable cross-batch summaries independently in settings.
+
+Optional quiet processing skips progress for tasks under 850 ms and dismisses clean results. Warnings, errors, cancellations and sensitive changes still surface.
+
+In Zotero 11, the batch report can select flagged items in separate library tabs, one per library. The original tab keeps its search and selection. Disable this shortcut in batch feedback settings. Sentence case now defaults to Ctrl+Alt+T (Cmd+Option+T on macOS), leaving the native new library tab shortcut free. Existing custom bindings remain unchanged.
+
+Scientific title terms · Optionally restore materials notation and personal terms during sentence casing. The CSV file remains the final override.
+
+The metadata actions pane includes an expandable last-batch summary for the current item, with a link to the full batch report.
 
 ## Why Zotero MetaFlow
 
@@ -138,7 +148,7 @@ Alongside the five original modules above, MetaFlow provides a comprehensive fou
 | :-------------- | :----------------------------------------------------------------------------------------------------- |
 | **Zotero Host** | Declared **10.0 – 12.*** (developed on Zotero 10, forward-compatible with Zotero 11 / 12 & Gecko 153+) |
 | **Platforms**   | Windows 10/11, macOS, Linux                                                                            |
-| **Version**     | **v19.2.0** · See [Current Status & Verification Matrix](docs/CURRENT-STATUS.md)                       |
+| **Version**     | **v19.9.0** · See [Current Status & Verification Matrix](docs/CURRENT-STATUS.md)                       |
 | **Toolchain**   | Node.js 22+ · pnpm 12.3.4 · TypeScript 6 · esbuild (`minify: false` for auditability)                  |
 
 ---
@@ -150,7 +160,7 @@ Alongside the five original modules above, MetaFlow provides a comprehensive fou
 ```bash
 pnpm install              # Install dependencies
 pnpm build                # Typecheck + production bundle + deterministic XPI + 30 architecture guards
-pnpm test:unit            # Run 1156 Vitest unit tests
+pnpm test:unit            # Run 1284 Vitest unit tests
 pnpm run guard            # Run 30 architecture guards
 pnpm run smoke:host       # Verify real Zotero omni.ja host contracts
 pnpm run audit:dist       # Audit XPI contents and dependency boundaries

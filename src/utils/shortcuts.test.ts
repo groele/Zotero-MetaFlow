@@ -14,6 +14,14 @@ function event(overrides = {}) {
 }
 
 describe("shortcut matching and recording", () => {
+  it("leaves the native new library tab accelerator free on Windows and macOS", () => {
+    for (const mac of [false, true]) {
+      const native = event({ key: "t", code: "KeyT", ctrlKey: !mac, metaKey: mac });
+      expect(Object.values(SHORTCUT_DEFAULTS).some(keys => matchesShortcut(native, keys, mac))).toBe(false);
+      expect(matchesShortcut({ ...native, altKey: true }, SHORTCUT_DEFAULTS.titleSentence, mac)).toBe(true);
+    }
+  });
+
   it("records shifted '=' consistently using the physical key", () => {
     const shifted = event({ key: "+", shiftKey: true });
     expect(recordShortcut(shifted)).toBe("accel,shift,=");

@@ -6,6 +6,7 @@ import {
   discoverSupplementaryWithDiagnostics,
   downloadAndAttachSupplementary,
 } from "../../../services/metadata/supplementary-downloader";
+import { supplementaryFileLimitBytes } from "../../../services/metadata/supplementary-transfer";
 import { getPref, readIntPref } from "../../../services/preferences/prefs";
 import { redrawItemValues } from "../../../utils/item-value-refresh";
 import { getString } from "../../../utils/locale";
@@ -23,7 +24,7 @@ function isSupplementaryAttachment(att: any): boolean {
   });
 }
 
-async function collectLocalItemText(item: Zotero.Item): Promise<string> {
+async function collectLocalItemText(item: Zotero.Item, signal?: AbortSignal): Promise<string> {
   const parts: string[] = [
     String(item.getField("extra") || ""),
     String(item.getField("abstractNote") || ""),
@@ -34,6 +35,8 @@ async function collectLocalItemText(item: Zotero.Item): Promise<string> {
     const mainPdfs: any[] = [];
     const otherPdfs: any[] = [];
     for (const attID of item.getAttachments?.() || []) {
+      if (signal?.aborted)
+        break;
       try {
         const att = await zotero.Items.getAsync(attID);
         if (!att || att.deleted || (att as any).inTrash || att.attachmentContentType !== "application/pdf")
@@ -49,7 +52,7 @@ async function collectLocalItemText(item: Zotero.Item): Promise<string> {
     }
     let readCount = 0;
     for (const att of [...mainPdfs, ...otherPdfs]) {
-      if (readCount >= 3)
+      if (signal?.aborted || readCount >= 3)
         break;
       try {
         const cachePath = zotero.Fulltext.getItemCacheFile(att)?.path;
@@ -71,11 +74,13 @@ export const ToolDownloadSupplementary = defineRule({
   id: "tool-download-supplementary",
   category: "tool",
   scope: "item",
-  timeout: 120_000,
+  timeout: 300_000,
   async apply({ item, signal, report }) {
     const doi = String(item.getField("DOI") || "").trim();
     const landingUrl = String(item.getField("url") || "").trim();
-    const localText = await collectLocalItemText(item);
+    const localText = await collectLocalItemText(item, signal);
+    if (signal?.aborted)
+      return;
     if (!doi && !landingUrl && !localText) {
       report({ level: "warning", message: getString("si-report-missing-id" as any) });
       return;
@@ -84,7 +89,8 @@ export const ToolDownloadSupplementary = defineRule({
     const filter: SupplementaryFileFilter = getPref("supplementary.download.pdfOnly" as any, false) === true ? "pdf-only" : "all";
     const allowPublisherScrape = getPref("supplementary.download.allowPublisherPage" as any, true) !== false;
     const includeRelatedDatasets = getPref("supplementary.download.includeRelatedDatasets" as any, false) === true;
-    const maxFiles = readIntPref("supplementary.download.maxFiles" as any, 5, 1, 20);
+    const maxBytes = supplementaryFileLimitBytes();
+    const maxFiles = readIntPref("supplementary.download.maxFiles");
 
     const {
       candidates,
@@ -98,6 +104,7 @@ export const ToolDownloadSupplementary = defineRule({
       localText,
       filter,
       allowPublisherScrape,
+      searchBeyondMirrors: getPref("supplementary.download.allowPublisherPage.expand", false) === true,
       includeRelatedDatasets,
     }, signal);
 
@@ -120,16 +127,13 @@ export const ToolDownloadSupplementary = defineRule({
       return;
     }
 
-    const existingTitles = new Set<string>();
-    for (const attID of item.getAttachments?.() || []) {
-      const att = await Zotero.Items.getAsync(attID);
-      if (att && !att.deleted && !(att as any).inTrash)
-        existingTitles.add(String(att.getField?.("title") || "").toLowerCase());
-    }
-    const hashAudit = await collectExistingAttachmentHashes(item);
+    const hashAudit = await collectExistingAttachmentHashes(item, maxBytes, signal);
+    if (signal?.aborted)
+      return;
 
     let downloaded = 0;
     let skipped = 0;
+    let filtered = 0;
     let zipTruncated = 0;
     let zipOversizedSkipped = 0;
     let remainingCandidates = 0;
@@ -152,16 +156,19 @@ export const ToolDownloadSupplementary = defineRule({
       const outcome = await downloadAndAttachSupplementary(item, candidate, title, signal, {
         filter,
         maxFiles: Math.max(1, maxFiles - downloaded),
-        existingTitles,
+        maxBytes,
+        existingTitles: hashAudit.titles,
         existingHashes: hashAudit.hashes,
       });
       if (outcome.ok) {
         downloaded += outcome.attachedCount;
+        if (outcome.filtered)
+          filtered++;
         skipped += outcome.skippedCount;
         zipTruncated += outcome.truncatedCount || 0;
         zipOversizedSkipped += outcome.oversizedSkippedCount || 0;
         if (outcome.attachedCount > 0)
-          usedSources.add(candidate.source);
+          usedSources.add(outcome.via || candidate.source);
         if (outcome.partialError)
           failures.push(`${candidate.filename}: ${outcome.partialError}`);
         if (outcome.cancelled)
@@ -177,6 +184,12 @@ export const ToolDownloadSupplementary = defineRule({
     }
 
     const notes: string[] = [];
+    if (filtered)
+      notes.push(getString("si-filtered" as any, { args: { count: filtered } }));
+    if (filtered && !downloaded && !skipped && !failures.length) {
+      report({ level: "info", message: notes[0] });
+      return;
+    }
     if (remainingCandidates > 0)
       notes.push(getString("si-note-remaining-limit" as any, { args: { remaining: remainingCandidates, limit: maxFiles } }));
     if (zipTruncated > 0)
@@ -193,7 +206,7 @@ export const ToolDownloadSupplementary = defineRule({
       notes.push(getString("si-note-cancelled" as any));
     const suffix = notes.length ? ` [${notes.join("; ")}]` : "";
     const sourceLabel = [...usedSources].join(", ") || candidates[0].source;
-    const failureSummary = failures.slice(0, 3).join("; ");
+    const failureSummary = failures.slice(0, 3).join("; ").replace(/https?:\/\/\S+/gi, "[URL]").replaceAll(".pending", "").replaceAll("Publisher returned invalid/HTML payload instead of file", getString("si-invalid-file" as any));
 
     if (downloaded > 0 || skipped > 0) {
       if (downloaded > 0)

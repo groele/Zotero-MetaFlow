@@ -3,6 +3,7 @@ import type { FieldChange, ReportInfo } from "./reporter";
 import { getString } from "../../utils/locale";
 import { waitUtilAsync } from "../../utils/wait";
 import { getPref } from "../preferences/prefs";
+import { needsAttention } from "./attention";
 import { configureCompletionNotice } from "./completion-notice";
 
 import { createReporter } from "./reporter";
@@ -11,12 +12,18 @@ export class ProgressUI {
   private progressWindow?: ProgressWindowHelper;
   private _onCancel?: () => void;
   private running = false;
+  private cancelPending?: () => void;
+  private quiet = false;
+  private stagedText?: string;
 
   constructor(options?: { onCancel?: () => void }) {
     this._onCancel = options?.onCancel;
   }
 
   public close(): void {
+    this.cancelPending?.();
+    this.cancelPending = undefined;
+    this.stagedText = undefined;
     this.progressWindow?.close();
     this.progressWindow = undefined;
     this.running = false;
@@ -28,6 +35,20 @@ export class ProgressUI {
     if (slient || !getPref("lint.notify"))
       return;
 
+    this.quiet = getPref("lint.quiet", false);
+    if (this.quiet) {
+      const timer = setTimeout(() => {
+        this.cancelPending = undefined;
+        if (addon.data.alive && getPref("lint.notify"))
+          void this.open(this.stagedText || coreStatus, coreSubtext).catch(error => Zotero.logError(error));
+      }, 850);
+      this.cancelPending = () => clearTimeout(timer);
+      return;
+    }
+    await this.open(coreStatus, coreSubtext);
+  }
+
+  private async open(coreStatus?: string, coreSubtext?: string): Promise<void> {
     this.running = true;
     this.progressWindow = new ztoolkit.ProgressWindow(addon.data.config.addonName, {
       closeOnClick: false,
@@ -54,7 +75,7 @@ export class ProgressUI {
     const helper = this.progressWindow;
     const lines = (helper as unknown as { lines: { _itemText?: Element; _hbox?: Element }[] }).lines;
     await waitUtilAsync(() => this.progressWindow !== helper || Boolean(lines[2]?._itemText));
-    if (this.progressWindow !== helper)
+    if (this.progressWindow !== helper || !this.running)
       return;
     const stop = lines[2]?._hbox;
     if (stop) {
@@ -75,10 +96,13 @@ export class ProgressUI {
   }
 
   public updateCoreProgress(text: string, progress?: number): void {
+    this.stagedText = text;
     this.progressWindow?.changeLine({ text, ...(progress !== undefined ? { progress } : {}), idx: 0 });
   }
 
   public showCoreFinished(text: string, failed: boolean, openReport: () => Promise<void>): boolean {
+    this.cancelPending?.();
+    this.cancelPending = undefined;
     const helper = this.progressWindow;
     if (!helper)
       return false;
@@ -124,6 +148,19 @@ export class ProgressUI {
   }
 
   public showFinished(successCount: number, errorCount: number, duration: number, cancelled = false, skipped = 0, preparationFailed = 0, details?: { saved: number; unchanged: number; notApplicable: number; warnings: number; records?: ReportInfo[]; changes?: FieldChange[] }): void {
+    if (this.quiet) {
+      const important = needsAttention({ ...details, failed: errorCount, preparationFailed, cancelled });
+      if (!important || !getPref("lint.notify")) {
+        this.close();
+        return;
+      }
+      if (this.cancelPending) {
+        this.close();
+        // open() creates the helper before its first await. Do not attach a stop
+        // handler after a fast task has already completed.
+        void this.open().catch(error => Zotero.logError(error));
+      }
+    }
     if (!this.progressWindow)
       return;
 

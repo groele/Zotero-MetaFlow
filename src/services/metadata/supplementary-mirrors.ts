@@ -8,7 +8,6 @@ import {
   isSafeHttpUrl,
   matchesSupplementaryFilter,
 } from "./supplementary-patterns";
-import { SUPPLEMENTARY_BROWSER_UA } from "./supplementary-transfer";
 import { normalizeDOI } from "./tool-update-metadata/policy";
 
 const ZENODO_ALLOWED_RELATIONS = new Set([
@@ -195,7 +194,7 @@ export async function discoverFromZenodoSearch(
         ? "supplementary"
         : "related-dataset";
       for (const file of (hit?.files || []).slice(0, 25)) {
-        const dl = (file?.links?.self || file?.links?.download || "").trim();
+        const dl = (file?.links?.download || file?.links?.self || "").trim().replace(/^(https:\/\/zenodo\.org\/api\/records\/\d+\/files\/[^/?#]+)$/, "$1/content");
         const name = file?.key?.trim() || deriveFilename(dl, out.length + 1);
         if (!dl || !isSafeHttpUrl(dl) || !matchesSupplementaryFilter(dl, name, filter))
           continue;
@@ -336,8 +335,7 @@ export async function probeElsevierCdnByPii(
       const res = await requestHEAD(probe.url, {
         timeout: 8_000,
         headers: {
-          "User-Agent": SUPPLEMENTARY_BROWSER_UA,
-          "Referer": "https://www.sciencedirect.com/",
+          Referer: "https://www.sciencedirect.com/",
         },
       }, signal);
       const status = Number(res?.status || 0);

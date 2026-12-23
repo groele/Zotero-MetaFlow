@@ -182,7 +182,7 @@ describe("supplementary material downloader", () => {
       },
     });
 
-    const item = { id: 42, libraryID: 1 } as any;
+    const item = { id: 42, libraryID: 1, isEditable: () => true } as any;
     const ok = await downloadAndAttachSupplementary(item, {
       url: "https://static-content.springer.com/esm/test_MOESM1_ESM.pdf",
       filename: "test_MOESM1_ESM.pdf",

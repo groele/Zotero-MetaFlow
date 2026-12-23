@@ -45,10 +45,6 @@ export function ensureTimelineStyles(doc: Document) {
     .metaref-quick-chips .mf-heading svg { color:var(--mf-accent); }
     .metaref-quick-chips [data-level=error] .mf-heading svg { color:var(--accent-red,#d94242); }
     .metaref-quick-chips [data-level=warning] .mf-heading svg { color:var(--accent-orange,#cb7900); }
-    .metaref-actions-pane-wrap .metaref-quick-chips .metaref-quick-chip { display:inline-flex; justify-content:center; gap:4px; align-items:center; }
-    .metaref-actions-pane-wrap .metaref-quick-chips .metaref-quick-chip[data-selected] { color:var(--accent-blue,#2865e7)!important;
-      background:color-mix(in srgb,var(--accent-blue,#2865e7) 8%,transparent)!important; border-color:color-mix(in srgb,var(--accent-blue,#2865e7) 30%,transparent)!important; }
-    @container (max-width:270px) { .metaref-quick-chip svg { display:none; } }
   `;
   host.append(style);
 }

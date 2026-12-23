@@ -43,6 +43,23 @@ describe("local runtime data persistence", function () {
     await IOUtils.remove(directory, { recursive: true });
   });
 
+  it("recovers per-library history after a restart and forgets summaries on explicit clear", async function () {
+    const source = instance();
+    const first = entry("first");
+    await source.append(first);
+    await source.append({ ...entry("second"), at: first.at + 1, items: [{ ...first.items[0], saved: false, fields: [] }] });
+    await source.flush();
+    const reloaded = instance();
+    const row = await reloaded.itemHistory(1, "ABCDEFGH");
+    assert.equal(row?.latest.at, first.at + 1);
+    assert.equal(row?.saved?.at, first.at);
+    assert.deepEqual(row?.saved?.fields, ["language"]);
+    assert.isUndefined(await reloaded.itemHistory(2, "ABCDEFGH"));
+    await reloaded.clear();
+    assert.isUndefined(await reloaded.itemHistory(1, "ABCDEFGH"));
+    assert.isUndefined(await instance().itemHistory(1, "ABCDEFGH"));
+  });
+
   it("atomically persists bounded records and reloads them in a fresh instance", async function () {
     const store = instance();
     const original = { ...entry("one"), message: "private-token", before: "private-value" };
