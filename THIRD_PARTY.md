@@ -46,15 +46,15 @@ SOFTWARE.
 
 These names and version _ranges_ were read from the MetaFlow package manifest on 2026-11-14; ranges are not necessarily the versions resolved for a particular release. Record exact versions, actual bundled status and the verified license text at build time using the lockfile and XPI contents.
 
-| Package               | Manifest requirement | License/status                         |
-| --------------------- | -------------------- | -------------------------------------- |
-| csvtojson             | ^2.0.14              | MIT; verify resolved package's LICENSE |
-| es-toolkit            | ^1.52.0              | MIT; verify resolved package's LICENSE |
-| p-throttle            | ^8.1.0               | MIT; verify resolved package's LICENSE |
-| quote-quote           | ^1.4.0               | MIT; verify resolved package's LICENSE |
-| tiny-pinyin           | ^1.3.2               | MIT; verify resolved package's LICENSE |
-| tinyld                | ^1.3.4               | MIT; verify resolved package's LICENSE |
-| zotero-plugin-toolkit | ^5.2.0               | MIT; verify resolved package's LICENSE |
+| Package               | Manifest requirement | License/status                                      |
+| --------------------- | -------------------- | --------------------------------------------------- |
+| csvtojson             | ^2.0.14              | MIT; verify resolved package's LICENSE              |
+| es-toolkit            | ^1.52.0              | MIT; verify resolved package's LICENSE              |
+| p-throttle            | ^8.1.0               | MIT; verify resolved package's LICENSE              |
+| quote-quote           | ^1.4.0               | MIT; verify resolved package's LICENSE              |
+| tiny-pinyin           | ^1.3.2               | MIT; verify resolved package's LICENSE              |
+| tinyld                | ^1.3.4               | MIT; verify resolved package's LICENSE              |
+| zotero-plugin-toolkit | 7.0.0                | [MIT](addon/licenses/Zotero-Plugin-Toolkit-MIT.txt) |
 
 The original upstream NOTICE also lists **abbrevIso** and **iso-locales** as dependencies of the upstream bundle. They are preserved in that historical notice, **not asserted here to be bundled in the current MetaFlow XPI**.
 

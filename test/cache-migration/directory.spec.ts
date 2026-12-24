@@ -29,8 +29,10 @@ describe("directory migration in Zotero", function () {
 
   it("rejects a Windows junction before writing into its target", async function () {
     const junction = Zotero.Prefs.get("metaref.test.cacheJunction", true);
-    if (typeof junction !== "string" || !junction)
+    if (typeof junction !== "string" || !junction) {
+      assert.isFalse(Zotero.isWin, "Windows requires the isolated test:cache-paths fixture");
       return this.skip();
+    }
     const history = PathUtils.join(junction, "operation-history.json");
     const before = await IOUtils.exists(history) ? await IOUtils.computeHexDigest(history, "sha256") : undefined;
     let failure: unknown;

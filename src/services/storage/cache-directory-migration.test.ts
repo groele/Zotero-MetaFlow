@@ -55,9 +55,11 @@ afterEach(async () => {
 
 it("moves verified snapshots into service while retaining original and legacy files", async () => {
   const { switchCacheDirectory } = await import("./cache-directory-migration");
+  const parent = vi.spyOn(PathUtils, "parent");
   const source = files.get(`${current}/api-cache.json`);
   await expect(switchCacheDirectory(destination)).resolves.toEqual({ auditSaved: true });
   expect(custom).toBe(destination);
+  expect(parent).not.toHaveBeenCalledWith("/");
   expect(files.get(`${destination}/api-cache.json`)).toBe(source);
   expect(files.get(`${current}/api-cache.json`)).toBe(source);
   expect(files.has(`${destination}/operation-history.json`)).toBe(false);

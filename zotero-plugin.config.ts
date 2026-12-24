@@ -120,6 +120,7 @@ export default defineConfig({
       ...env.METAREF_TEST_TRANSPORT_BASE_URL && { "metaref.test.transportBaseURL": env.METAREF_TEST_TRANSPORT_BASE_URL },
       [`${pkg.config.prefsPrefix}.metadata.repairCreators`]: false,
       [`${pkg.config.prefsPrefix}.metadata.updateJournalInfo`]: false,
+      ...env.METAREF_TEST_CACHE_JUNCTION && { "metaref.test.cacheJunction": env.METAREF_TEST_CACHE_JUNCTION },
       ...env.METAREF_TEST_PLATFORM && { "metaref.test.expectedPlatform": Number(env.METAREF_TEST_PLATFORM) },
       ...env.METAREF_TEST_PACKAGE_PATH && { "metaref.test.packagePath": env.METAREF_TEST_PACKAGE_PATH },
       ...env.METAREF_TEST_LOCALE && { "intl.locale.requested": env.METAREF_TEST_LOCALE },

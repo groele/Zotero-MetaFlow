@@ -1,4 +1,4 @@
-import { windowsFileAttributes } from "../host/windows-file-attributes";
+import { isDirectEntry, isMissingWindowsEntry } from "../host/cache-entry";
 import { flushJournalRankingIndex, resetJournalRankingIndex } from "../journals/journal-ranking-index";
 import { setPref } from "../preferences/prefs";
 import { flushTimelineStore, resetTimelineMemoryForTests } from "../publication-timeline/store";
@@ -44,24 +44,20 @@ export class CacheDirectoryError extends Error {
 
 async function inspectPath(path: string, expected: "directory" | "regular"): Promise<boolean> {
   const windows = /^[a-z]:[\\/]/i.test(path);
-  const attributes = windows ? windowsFileAttributes(path) : undefined;
-  if (attributes !== undefined && attributes !== 0xFFFFFFFF && (attributes & 0x400))
-    throw new CacheDirectoryError("unsafe-path");
+  let kind;
   try {
-    const stat = await IOUtils.stat(path);
-    if (attributes === 0xFFFFFFFF)
-      throw new CacheDirectoryError("unsafe-path");
-    if (stat.type !== expected)
-      throw new CacheDirectoryError("unsafe-path");
-    if (!windows && await IOUtils.getFile(path).then(file => file.isSymlink()))
-      throw new CacheDirectoryError("unsafe-path");
-    return true;
+    kind = (await IOUtils.stat(path)).type;
   }
   catch (error) {
-    if ((error as { name?: string } | null)?.name === "NotFoundError")
-      return false;
-    throw error;
+    if ((error as { name?: string } | null)?.name !== "NotFoundError")
+      throw error;
+    if (windows && !await isMissingWindowsEntry(path))
+      throw new CacheDirectoryError("unsafe-path");
+    return false;
   }
+  if (kind !== expected || !await isDirectEntry(path).catch(() => false))
+    throw new CacheDirectoryError("unsafe-path");
+  return true;
 }
 
 async function safeDirectory(path: string): Promise<string> {
@@ -73,8 +69,8 @@ async function safeDirectory(path: string): Promise<string> {
   // Check both spellings: normalization may resolve an alias before stat sees it.
   for (const candidate of new Set([path, canonical])) {
     let dir: string | null = candidate;
-    // Gecko represents the Windows volume boundary as D: when walking parents.
-    while (dir && !/^[a-z]:[\\/]?$/i.test(dir)) {
+    // Never ask Gecko to walk above a POSIX or Windows volume root.
+    while (dir && dir !== "/" && !/^[a-z]:[\\/]?$/i.test(dir)) {
       await inspectPath(dir, "directory");
       const parent: string | null = PathUtils.parent(dir);
       dir = parent === dir ? null : parent;
@@ -157,6 +153,7 @@ async function migrate(target: string) {
   await IOUtils.makeDirectory(destination, { createAncestors: true, ignoreExisting: true });
   await safeDirectory(destination);
   const published: (typeof copies[number] & { backup?: string })[] = [];
+  let committed = false;
   const staging = await IOUtils.createUniqueDirectory(destination, ".metaflow-migration", 0o700);
   try {
     for (const [index, copy] of copies.entries()) {
@@ -180,6 +177,7 @@ async function migrate(target: string) {
     setPref("cache.customDirectory", preference);
     if (customMetaFlowCacheDirectory() !== preference)
       throw new CacheDirectoryError("io-error");
+    committed = true;
   }
   catch (error) {
     for (const copy of published) {
@@ -194,7 +192,8 @@ async function migrate(target: string) {
   }
   finally {
     for (const copy of published) {
-      if (copy.backup)
+      // A failed restoration must leave the previous bytes available for recovery.
+      if (committed && copy.backup)
         await IOUtils.remove(copy.backup, { ignoreAbsent: true }).catch(() => {});
     }
     await IOUtils.remove(staging, { ignoreAbsent: true }).catch(() => {});

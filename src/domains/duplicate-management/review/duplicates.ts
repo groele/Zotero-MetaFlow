@@ -3,6 +3,7 @@ import type { DuplicatePair, DuplicateRecord } from "./duplicate-matching";
 import type { MasterStrategy } from "./duplicate-policy";
 import { resolveAddonHost } from "../../../kernel/host-globals";
 import { isNonDuplicate, markNonDuplicate, transferNonDuplicates } from "../../../services/duplicates/non-duplicates";
+import { refreshAfterRelationRollback } from "../../../services/host/relation-cache";
 import { assertReviewFresh } from "../../../services/metadata/review-apply";
 import { REVIEW_FIELDS } from "../../../services/metadata/review-policy";
 import { extractIdentifiers, isPreprint } from "../../../services/metadata/tool-update-metadata/identifiers";
@@ -195,6 +196,7 @@ export async function applyDuplicateDecision(decision: DuplicateDecision, signal
   signal?.throwIfAborted();
   assertReviewFresh(left, pair.left.data);
   assertReviewFresh(right, pair.right.data);
+  let mergeStarted = false;
   const relatedMutations = new Set<Zotero.Item>();
   try {
     if (decision.action === "relate") {
@@ -262,13 +264,17 @@ export async function applyDuplicateDecision(decision: DuplicateDecision, signal
           master.setField("extra", [currentExtra, ...missing].filter(Boolean).join("\n"));
       }
       // The native merge opens its own transaction; wrapping it queues a transaction against itself.
+      mergeStarted = true;
       await Zotero.Items.merge(master, [other]);
+      mergeStarted = false;
       transferNonDuplicates(master, other);
       await redrawItemValues([master.id]);
       await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane?.([master.id]);
     }
   }
   catch (error) {
+    if (relatedMutations.size || mergeStarted)
+      await refreshAfterRelationRollback();
     if (decision.action === "relate") {
       for (const item of relatedMutations)
         await item.reload(["primaryData", "relations"], true);

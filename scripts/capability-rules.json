@@ -1,0 +1,6 @@
+{
+  "database schema changes": "\\b(?:create|drop|alter)\\s+(?:temp(?:orary)?\\s+)?table\\b",
+  "plugin installation bridge": "zotero:\\/\\/plugin\\b|\\bPluginBridge\\b|installTemporaryAddon\\s*\\(",
+  "debug protocol": "zotero:\\/\\/ztoolkit-debug\\b|\\bDebugBridge\\b",
+  "native library loading": "\\bctypes\\b|kernel32\\.dll|GetFileAttributesW"
+}

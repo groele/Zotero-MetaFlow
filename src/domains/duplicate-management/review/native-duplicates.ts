@@ -1,5 +1,7 @@
 import type { MasterStrategy } from "./duplicate-policy";
 import { isNonDuplicate, transferNonDuplicates } from "../../../services/duplicates/non-duplicates";
+import { nativeDuplicateGroups } from "../../../services/host/duplicate-groups";
+import { refreshAfterRelationRollback } from "../../../services/host/relation-cache";
 import { getPref } from "../../../services/preferences/prefs";
 import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { getString } from "../../../utils/locale";
@@ -29,32 +31,18 @@ export async function planNativeDuplicates(libraryID: number, signal?: AbortSign
   const library = Zotero.Libraries.get(libraryID);
   if (!library || !library.editable)
     throw new Error(getString("review-blocked"));
-  const detector = new (Zotero as any).Duplicates(libraryID);
-  const search: Zotero.Search = await detector.getSearchObject();
-  let ids: number[];
-  try {
-    ids = await search.search();
-  }
-  finally {
-    // getSearchObject creates a host temporary table normally owned by the item tree.
-    for (const condition of Object.values(search.getConditions())) {
-      if (condition.condition === "tempTable" && /^tmpDuplicates_[a-z0-9]+$/i.test(String(condition.value)))
-        await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${condition.value}`);
-    }
-  }
-  const seen = new Set<number>();
   const groups: NativeDuplicatePlan["groups"] = [];
-  for (const id of ids) {
+  for (const groupIDs of await nativeDuplicateGroups(libraryID, signal)) {
     signal?.throwIfAborted();
-    if (seen.has(id))
-      continue;
-    const groupIDs: number[] = detector.getSetItemsByItemID(id);
-    groupIDs.forEach(id => seen.add(id));
     const items = await Zotero.Items.getAsync(groupIDs);
-    if (items.length > 1)
+    signal?.throwIfAborted();
+    if (items.length === groupIDs.length && items.every((item, i) =>
+      item && item.id === groupIDs[i] && item.libraryID === libraryID && item.isRegularItem() && !item.deleted)) {
       groups.push({ ids: groupIDs, snapshots: items.map(snapshot) });
+    }
     await Zotero.Promise.delay(0);
   }
+  signal?.throwIfAborted();
   const configured = getPref("duplicates.masterStrategy" as any, "oldest") as MasterStrategy;
   return { libraryID, strategy: ["oldest", "newest", "modified", "detailed"].includes(configured) ? configured : "oldest", groups };
 }
@@ -88,6 +76,7 @@ export async function mergeNativeDuplicates(plan: NativeDuplicatePlan, signal: A
         result.skipped++;
       }
       else {
+        let mergeStarted = false;
         try {
           for (const other of others) {
             for (const [field, value] of Object.entries(other.toJSON())) {
@@ -100,12 +89,16 @@ export async function mergeNativeDuplicates(plan: NativeDuplicatePlan, signal: A
           const extra = items.flatMap(item => String(item.getField("extra") || "").split(/\r?\n/)).filter(Boolean);
           master.setField("extra", [...new Set(extra)].join("\n"));
           // This host API owns attachments, notes, relations, tags, collections and Undo.
+          mergeStarted = true;
           await Zotero.Items.merge(master, others);
+          mergeStarted = false;
           result.merged += others.length;
           for (const other of others)
             transferNonDuplicates(master, other);
         }
         catch (error) {
+          if (mergeStarted)
+            await refreshAfterRelationRollback();
           result.errors.push(`${group.ids.join(", ")}: ${String(error)}`);
           for (const item of [...items, ...children])
             await item.reload(["primaryData", "itemData", "creators", "relations", "tags", "collections", "childItems"], true);

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { checkPackage } from "./check-package-capabilities.mjs";
 
 const require = createRequire(import.meta.resolve("zotero-plugin-scaffold"));
 const AdmZip = require("adm-zip");
@@ -40,13 +41,17 @@ export function writeReleaseMetadata(directory, promote = false) {
   if (manifest.version !== pkg.version || manifest.applications.zotero.id !== "metaflow@groele")
     throw new Error("Built package identity/version mismatch");
   const bytes = readFileSync(path.join(directory, "zotero-metaflow.xpi"));
+  checkPackage(bytes, pkg.version);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const sha512 = createHash("sha512").update(bytes).digest("hex");
   const feed = { addons: { "metaflow@groele": { updates: [{ version: pkg.version, update_link: `https://github.com/groele/Zotero-MetaFlow/releases/download/v${pkg.version}/zotero-metaflow.xpi`, update_hash: `sha512:${sha512}`, applications: { zotero: { strict_min_version: "10.0", strict_max_version: "12.*" } } }] } } };
   const verification = { version: pkg.version, addon_id: "metaflow@groele", name: "Zotero MetaFlow", bytes: bytes.length, sha256, sha512, archive: "zotero-metaflow.xpi", strict_min_version: "10.0", strict_max_version: "12.*" };
   write(path.join(directory, "update.json"), feed);
   write(path.join(directory, "verification.json"), verification);
-  if (promote) {
+  const product = json("docs/brand/product.json");
+  if (product.version !== pkg.version || !["released", "unreleased"].includes(product.releaseStatus))
+    throw new Error("Unexpected product version or release status");
+  if (promote && product.releaseStatus === "released") {
     mkdirSync("dist", { recursive: true });
     for (const name of ["zotero-metaflow.xpi", "update.json", "verification.json"])
       copyFileSync(path.join(directory, name), path.join("dist", name));

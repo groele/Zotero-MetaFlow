@@ -5,9 +5,8 @@ import process from "node:process";
 const AdmZip = createRequire(import.meta.resolve("zotero-plugin-scaffold"))("adm-zip");
 
 const strictCommercial = process.argv.includes("--strict-commercial");
-const xpiPath = existsSync("dist/zotero-metaflow.xpi")
-  ? "dist/zotero-metaflow.xpi"
-  : ".scaffold/build/zotero-metaflow.xpi";
+const product = JSON.parse(readFileSync("docs/brand/product.json", "utf8"));
+const xpiPath = product.releaseStatus === "unreleased" ? ".scaffold/build/zotero-metaflow.xpi" : "dist/zotero-metaflow.xpi";
 
 if (!existsSync(xpiPath)) {
   console.error(`Missing XPI artifact at ${xpiPath}. Run "pnpm build" first.`);
@@ -15,7 +14,10 @@ if (!existsSync(xpiPath)) {
 }
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-const entries = new AdmZip(readFileSync(xpiPath)).getEntries().map(entry => entry.entryName);
+const zip = new AdmZip(readFileSync(xpiPath));
+if (JSON.parse(zip.readAsText("manifest.json")).version !== pkg.version)
+  throw new Error("Distribution does not match the current source version");
+const entries = zip.getEntries().map(entry => entry.entryName);
 
 const requiredLicenses = [
   "licenses/",

@@ -16,12 +16,18 @@ const relSrc = file => path.relative("src", file).replaceAll("\\", "/");
 const prefs = read("addon/content/preferences.xhtml");
 const feed = file => json(file).addons[pkg.config.addonID].updates[0];
 
+const product = json("docs/brand/product.json");
+const published = json("scripts/architecture-baseline.json").lastReleasedVersion;
+
 export function checkVersionAlignment() {
+  assert.ok(["unreleased", "released"].includes(product.releaseStatus));
+  assert.equal(product.version, pkg.version);
+  assert.equal(published === pkg.version, product.releaseStatus === "released");
+  assert.match(pkg.dependencies["zotero-plugin-toolkit"], /^7\.\d+\.\d+$/);
+  assert.equal(json("node_modules/zotero-plugin-toolkit/package.json").version, pkg.dependencies["zotero-plugin-toolkit"]);
   for (const file of ["update.json", "dist/update.json"])
-    assert.equal(feed(file).version, pkg.version, file);
-  for (const file of ["docs/brand/product.json", "dist/verification.json"])
-    assert.equal(json(file).version, pkg.version, file);
-  assert.equal(json("scripts/architecture-baseline.json").lastReleasedVersion, pkg.version);
+    assert.equal(feed(file).version, published, file);
+  assert.equal(json("dist/verification.json").version, published);
   assert.equal(json("addon/manifest.json").version, "__buildVersion__");
   assert.match(prefs, /"version":"__buildVersion__"/);
   for (const file of ["README.md", "README.zh-CN.md", "README.en.md"])
@@ -86,7 +92,7 @@ test("manifest compatibility", () => {
 test("update compatibility and asset URL", () => {
   for (const file of ["update.json", "dist/update.json"]) {
     assert.deepEqual(feed(file).applications.zotero, { strict_min_version: "10.0", strict_max_version: "12.*" });
-    assert.equal(feed(file).update_link, `https://github.com/groele/Zotero-MetaFlow/releases/download/v${pkg.version}/zotero-metaflow.xpi`);
+    assert.equal(feed(file).update_link, `https://github.com/groele/Zotero-MetaFlow/releases/download/v${published}/zotero-metaflow.xpi`);
   }
 });
 test("deterministic XPI paths, timestamps and checksums", () => {

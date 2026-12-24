@@ -128,10 +128,40 @@ MetaFlow 可以独立安装。下面列出每项能力用到了什么，以及�
 
 ## 安装与上手
 
-1. 从 [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases/latest) 下载 **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)**。
+<!-- release:begin -->
+
+**[v19.9.3](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.3)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.3/zotero-metaflow.xpi) · 3,551,960 字节
+
+清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
+
+<details>
+<summary>核对安装包</summary>
+
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.3/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.3/dist/verification.json)
+
+```text
+SHA-256  23c4624471855137656b75422a376a5af2364a7fbaa37b885a4c55c7ee69c141
+SHA-512  3581706093c864ae534de48a9a0d7700088fb6663e973594ca94c2571f5623ff9935012362a1b12ed57f2d83032fba79d24f1f919987ab0ad8868ad2c268dc28
+```
+
+PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
+
+macOS · `shasum -a 256 zotero-metaflow.xpi`
+
+Linux · `sha256sum zotero-metaflow.xpi`
+
+</details>
+
+<!-- release:end -->
+
+1. 下载上方的 XPI，展开「核对安装包」比对 SHA-256。校验值不一致时请停止安装。
 2. 打开 Zotero 的「工具 → 插件」，点击齿轮菜单，选择「从文件安装插件」，选中下载的 XPI。
 3. 在「设置 → Zotero MetaFlow → 总览」选择要启用的功能。先对少量条目执行「检查并修复」，确认结果后再多选条目批量运行。
 4. 需要查缺补漏时执行「更新元数据」。要同时下载 SI，请在「在线更新」里打开对应选项。
+
+**第三方代码检查**
+
+[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 
 <a id="faq"></a>
 
@@ -166,7 +196,7 @@ MetaFlow 可以独立安装。下面列出每项能力用到了什么，以及�
 
 </details>
 
-**支持哪些版本？** 插件声明支持 Zotero 10–12。项目已有 Windows 上 Zotero 10 和 11 的验证记录，Zotero 12 尚未完成实机验证。详见[兼容性与测试记录](docs/CURRENT-STATUS.md)。
+**哪些版本经过实测？** [Windows 测试记录](docs/CURRENT-STATUS.md)覆盖 Zotero 10.0.11 和 11.0。[v19.9.3 发布说明](docs/releases/metaflow-v19.9.3.md)记录了在 Zotero 11.0 上重复选择条目、折叠再展开期刊面板及切换期刊的验证。Zotero 12 尚待实机验证。
 
 <a id="series"></a>
 
@@ -189,6 +219,8 @@ pnpm run test:unit
 pnpm run test:e2e
 python scripts/verify-release.py
 ```
+
+准备好发布包后，运行 `python scripts/verify-release.py --write-readmes` 同步安装信息和版本徽章。CI 只核对已保存的内容。第三方评级及实测记录需按各自证据单独更新。
 
 宿主测试需要本机安装 Zotero。[模块说明](docs/subsystems.md) · [出版历程存储](docs/publication-timeline-storage.md) · [贡献指南](docs/CONTRIBUTING.md)
 

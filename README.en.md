@@ -128,10 +128,40 @@ MetaFlow works as a standalone add-on. The following integrations serve differen
 
 ## Installation and quick start
 
-1. Download **[zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** from [GitHub Releases](https://github.com/groele/Zotero-MetaFlow/releases/latest).
+<!-- release:begin -->
+
+**[v19.9.3](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.3)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.3/zotero-metaflow.xpi) · 3,551,960 bytes
+
+Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
+
+<details>
+<summary>Verify the installer</summary>
+
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.3/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.3/dist/verification.json)
+
+```text
+SHA-256  23c4624471855137656b75422a376a5af2364a7fbaa37b885a4c55c7ee69c141
+SHA-512  3581706093c864ae534de48a9a0d7700088fb6663e973594ca94c2571f5623ff9935012362a1b12ed57f2d83032fba79d24f1f919987ab0ad8868ad2c268dc28
+```
+
+PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
+
+macOS · `shasum -a 256 zotero-metaflow.xpi`
+
+Linux · `sha256sum zotero-metaflow.xpi`
+
+</details>
+
+<!-- release:end -->
+
+1. Download the XPI above. Compare its SHA-256 with the value under **Verify the installer**. Stop if the values differ.
 2. In Zotero, open **Tools → Plugins**, click the gear and choose **Install Plugin From File**. Select the XPI.
 3. Choose your modules in **Settings → Zotero MetaFlow → Overview**. Run **Check & Fix** on a few papers and review the results before selecting a larger batch.
 4. Choose **Update** to look up missing data. To fetch supplements during updates, enable that option under **Online update**.
+
+**Third-party code review**
+
+[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 
 <a id="faq"></a>
 
@@ -166,7 +196,7 @@ Check for an existing copy and review PDF-only filtering, file size and the per-
 
 </details>
 
-**Which versions are supported?** The manifest declares Zotero 10–12. The project has recorded tests on Windows with Zotero 10 and 11. Zotero 12 still awaits host testing. See the [compatibility matrix](docs/CURRENT-STATUS.md).
+**Which versions have been tested?** The [Windows test history](docs/CURRENT-STATUS.md) covers Zotero 10.0.11 and 11.0. The [v19.9.3 release notes](docs/releases/metaflow-v19.9.3.md) record tests on Zotero 11.0 for reselecting an item, collapsing and reopening Journal Insights, and switching journals. Zotero 12 still awaits real-host testing.
 
 <a id="series"></a>
 
@@ -189,6 +219,8 @@ pnpm run test:unit
 pnpm run test:e2e
 python scripts/verify-release.py
 ```
+
+After preparing a release, run `python scripts/verify-release.py --write-readmes` to refresh the installer details and version badges. CI checks the committed files without rewriting them. Review the grade and host evidence separately.
 
 Host tests require a local Zotero installation. [Subsystems](docs/subsystems.md) · [Timeline storage](docs/publication-timeline-storage.md) · [Contributing](docs/CONTRIBUTING.md)
 

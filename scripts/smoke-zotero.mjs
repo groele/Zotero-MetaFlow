@@ -20,6 +20,7 @@ const ZIP_LOCAL_SIG = 0x04034B50;
 const ZIP_EOCD_MIN_LEN = 22;
 
 export const HOST_CONTRACTS = Object.freeze([
+  { id: "duplicateGroups", entries: ["chrome/content/zotero/xpcom/duplicates.js"], symbols: ["_findDuplicates", "_sets.findAll", "getSetItemsByItemID"] },
   { id: "itemTreeManager", entries: ["chrome/content/zotero/xpcom/pluginAPI/itemTreeManager.js"], symbols: ["registerColumn", "unregisterColumn", "isCustomColumn"] },
   { id: "itemPaneManager", entries: ["chrome/content/zotero/xpcom/pluginAPI/itemPaneManager.js"], symbols: ["registerSection", "unregisterSection", "registerInfoRow", "unregisterInfoRow", "refreshInfoRow"] },
   { id: "preferencePanes", entries: ["chrome/content/zotero/xpcom/preferencePanes.js"], symbols: ["pluginPanes", "register", "unregister"] },

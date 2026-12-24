@@ -65,7 +65,8 @@ describe("native duplicate pane batch merge", function () {
     pref("duplicates.nonDuplicatePairs", "[]");
   });
 
-  after(function () {
+  after(async function () {
+    await win().ZoteroPane.collectionsView.selectByID(`L${Zotero.Libraries.userLibraryID}`);
     for (const [key, value] of prefs) {
       if (value === undefined)
         Zotero.Prefs.clear(key, true);
@@ -74,7 +75,7 @@ describe("native duplicate pane batch merge", function () {
     }
   });
 
-  it("uses native ISBN groups and releases the detector's temporary tables", async function () {
+  it("uses native ISBN groups without leaving temporary tables", async function () {
     const a = await create("isbn-a", "book");
     const b = await create("isbn-b", "book");
     const sql = "SELECT COUNT(*) FROM sqlite_temp_master WHERE name LIKE ?";
