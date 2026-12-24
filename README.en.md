@@ -130,18 +130,18 @@ MetaFlow works as a standalone add-on. The following integrations serve differen
 
 <!-- release:begin -->
 
-**[v19.9.3](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.3)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.3/zotero-metaflow.xpi) · 3,551,960 bytes
+**[v19.9.4](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.4)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.4/zotero-metaflow.xpi) · 3,551,866 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.3/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.3/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.4/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.4/dist/verification.json)
 
 ```text
-SHA-256  23c4624471855137656b75422a376a5af2364a7fbaa37b885a4c55c7ee69c141
-SHA-512  3581706093c864ae534de48a9a0d7700088fb6663e973594ca94c2571f5623ff9935012362a1b12ed57f2d83032fba79d24f1f919987ab0ad8868ad2c268dc28
+SHA-256  df0e676dd8eb9ae2e0592ec2b6ab123802d06e5ab9f356de93823ea264a32d6e
+SHA-512  b63ae60a6f1740d55de45dc5ca0f29a8da1aacd4296f481fcf364b11aeac06c3b99dc4a9218f24f141d6ae849a72e0462b95e06cdae8cc846cdcaa1a1f52bcaa
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -162,6 +162,8 @@ Linux · `sha256sum zotero-metaflow.xpi`
 **Third-party code review**
 
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
+
+The [v19.9.4 installer](docs/releases/metaflow-v19.9.4.md) earned **A** in a local run of the Zotero Plugins code checker. The badge shows the latest public assessment. Open it to confirm which version was reviewed.
 
 <a id="faq"></a>
 
@@ -207,7 +209,7 @@ Check for an existing copy and review PDF-only filtering, file size and the per-
 
 ## Development and verification
 
-Source version [![Version](https://img.shields.io/badge/version-19.9.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [Published releases](https://github.com/groele/Zotero-MetaFlow/releases)
+Source version [![Version](https://img.shields.io/badge/version-19.9.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [Published releases](https://github.com/groele/Zotero-MetaFlow/releases)
 
 The project has 7 independently configurable subsystems, 80 governance rules and 30 architecture guards. Use the pnpm version specified in the project.
 

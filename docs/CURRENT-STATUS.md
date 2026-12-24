@@ -2,7 +2,9 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated 2026-12-24 · Release **19.9.3**
+[Release **19.9.4**](releases/metaflow-v19.9.4.md) · 2026-12-25
+
+The packaged installer passed 34 focused tests on each of Zotero 10.0 and 11.0 on Linux. Both Windows distributions passed static host contract checks. The Windows path model passed 16 tests. Live Windows junction checks remain outstanding. The matrix below includes earlier test runs and does not certify every platform for this release.
 
 19.9.3 preserves journal cards when Zotero reassigns the same item and restores empty sections on expansion.
 

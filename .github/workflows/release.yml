@@ -4,25 +4,51 @@ on:
   push:
     tags:
       - v**
+    branches:
+      - main
 
 permissions:
   contents: write
 
 jobs:
   publish-verified-package:
+    # Only the reviewed v19.9.4 transition can start from main. Future
+    # releases continue to require an annotated tag push.
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.repository == 'groele/Zotero-MetaFlow' &&
+       github.event.before == '7788f25d66aa00275978330ea3297dcd430b1c09' &&
+       github.event.head_commit.message == 'chore(release): v19.9.4')
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v19.9.4' }}
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Verify annotated tag and committed release artifact
+      - name: Verify committed release artifact
         run: |
-          git fetch --no-tags origin "+refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          python3 scripts/release-tags.py --tag "$GITHUB_REF_NAME"
-          python3 scripts/verify-release.py
+          python3 scripts/verify-release.py --require-release
+          python3 scripts/check-release-capabilities.py dist/zotero-metaflow.xpi
+      - name: Tag the reviewed 19.9.4 installer
+        if: github.ref_type == 'branch'
+        run: |
+          test "$(git rev-parse HEAD^)" = "070ce54b8e7b54f139dd1c4f1a0e7797468d1c9e"
+          echo 'df0e676dd8eb9ae2e0592ec2b6ab123802d06e5ab9f356de93823ea264a32d6e  dist/zotero-metaflow.xpi' | sha256sum --check
+          if ! git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            export GIT_COMMITTER_NAME='github-actions[bot]'
+            export GIT_COMMITTER_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
+            python3 scripts/release-tags.py --create-tag "$RELEASE_TAG"
+            git push origin "refs/tags/$RELEASE_TAG"
+          fi
+      - name: Verify the remote annotated tag
+        run: |
+          git fetch --no-tags origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          python3 scripts/release-tags.py --tag "$RELEASE_TAG"
       - name: Publish the verified installer unchanged
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" dist/zotero-metaflow.xpi --verify-tag --title "Zotero MetaFlow ${version}" --notes-file "docs/releases/metaflow-v${version}.md"
+          version="${RELEASE_TAG#v}"
+          gh release create "$RELEASE_TAG" dist/zotero-metaflow.xpi --verify-tag --title "Zotero MetaFlow ${version}" --notes-file "docs/releases/metaflow-v${version}.md"
