@@ -38,6 +38,7 @@ export { ensureJournalPaneStyles } from "./styles";
 let sectionID: string | undefined;
 let stopPrefObserver: (() => void) | undefined;
 const refreshers = new Map<HTMLElement, () => Promise<void>>();
+const sectionItems = new WeakMap<HTMLElement, number>();
 const renders = new WeakMap<HTMLElement, object>();
 const queryMessages = new Map<number, { level?: string; message: string }[]>();
 const navigationListeners = new Map<Document, EventListener>();
@@ -99,6 +100,7 @@ export function registerJournalPane() {
     },
     onDestroy({ body }) {
       refreshers.delete(body);
+      sectionItems.delete(body);
       renders.delete(body);
       const doc = body.ownerDocument;
       if (doc && ![...refreshers.keys()].some(node => node.ownerDocument === doc)) {
@@ -109,10 +111,14 @@ export function registerJournalPane() {
       }
     },
     onItemChange({ item, body, setEnabled }) {
-      renders.delete(body);
-      body.replaceChildren();
-      body.style.cssText = "padding:0;margin:0;box-sizing:border-box;";
       const enabled = supportsSection(item);
+      // Zotero may set the same item again and then skip both render hooks.
+      if (!enabled || !item?.id || sectionItems.get(body) !== item.id) {
+        renders.delete(body);
+        body.replaceChildren();
+        sectionItems.delete(body);
+      }
+      body.style.cssText = "padding:0;margin:0;box-sizing:border-box;";
       setEnabled(enabled);
       ensureJournalPaneStyles(body.ownerDocument);
       const summary = (body.closest("collapsible-section") || body.parentElement)?.querySelector<HTMLElement>(".head .title-box .summary, .summary");
@@ -133,6 +139,7 @@ export function registerJournalPane() {
         body.replaceChildren();
         return;
       }
+      sectionItems.set(body, item.id);
       if (body.firstElementChild?.classList?.contains("metaref-journal-pane-wrap") && item && cachedJournalInsights(item))
         return;
       if (doc) {
@@ -144,6 +151,13 @@ export function registerJournalPane() {
       else {
         body.textContent = getString("journal-insights-loading");
       }
+    },
+    onToggle(context) {
+      const { body, item } = context;
+      if (!body.closest("collapsible-section")?.hasAttribute("open") || body.firstElementChild || !item || !supportsSection(item))
+        return;
+      sectionItems.set(body, item.id);
+      void renderJournalPaneCard(context, { queryMessages, renders, refreshJournalPane }).catch(error => logger.error(error));
     },
     onAsyncRender: (context) => {
       return renderJournalPaneCard(context, {

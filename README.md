@@ -177,7 +177,7 @@ MetaFlow 可以独立安装。下面列出每项能力用到了什么，以及�
 
 ## 开发与验证
 
-源码版本 [![Version](https://img.shields.io/badge/version-19.9.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [正式版发布记录](https://github.com/groele/Zotero-MetaFlow/releases)
+源码版本 [![Version](https://img.shields.io/badge/version-19.9.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [正式版发布记录](https://github.com/groele/Zotero-MetaFlow/releases)
 
 7 个可独立启停的子系统，80 项治理规则，30 项架构守卫。使用项目指定版本的 pnpm，按以下顺序构建和验证。
 

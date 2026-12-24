@@ -177,7 +177,7 @@ Check for an existing copy and review PDF-only filtering, file size and the per-
 
 ## Development and verification
 
-Source version [![Version](https://img.shields.io/badge/version-19.9.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [Published releases](https://github.com/groele/Zotero-MetaFlow/releases)
+Source version [![Version](https://img.shields.io/badge/version-19.9.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [Published releases](https://github.com/groele/Zotero-MetaFlow/releases)
 
 The project has 7 independently configurable subsystems, 80 governance rules and 30 architecture guards. Use the pnpm version specified in the project.
 

@@ -14,4 +14,4 @@
 | 了解外部数据源、开源项目和 API 密钥要求 | [功能整合与来源](README.md#features)                            |
 | 安装插件、配置联网选项和确认兼容性      | [安装与上手](README.md#quick-start)                             |
 
-源码版本 [![Version](https://img.shields.io/badge/version-19.9.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [验证记录](docs/CURRENT-STATUS.md) · [历史参考指南](docs/reference/README.zh-CN.md)
+源码版本 [![Version](https://img.shields.io/badge/version-19.9.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [验证记录](docs/CURRENT-STATUS.md) · [历史参考指南](docs/reference/README.zh-CN.md)

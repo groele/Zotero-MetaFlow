@@ -2,7 +2,9 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated 2026-12-24 · Release **19.9.2**
+Updated 2026-12-24 · Release **19.9.3**
+
+19.9.3 preserves journal cards when Zotero reassigns the same item and restores empty sections on expansion.
 
 19.9.2 expands the illustrated guides with batch review, action-specific troubleshooting and navigation checks. It corrects the date lookup setting label in both languages and the English batch count wording. The existing default allows Crossref lookups when dates are missing. The offline Check & Fix workflow bypasses that lookup.
 

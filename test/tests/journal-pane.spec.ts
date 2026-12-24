@@ -72,6 +72,27 @@ describe("independent journal insights in Zotero", function () {
     assert.equal(section.item?.id, item.id, "the native item pane has applied the selection");
   };
 
+  it("keeps the journal card on repeated selection and recovers an empty section on expand", async function () {
+    const item = await create("Nature");
+    const win = Zotero.getMainWindow();
+    await selectItem(win, item);
+    const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-journal-insights']") as any;
+    section.open = true;
+    await section._handleRefresh();
+    const card = section.querySelector(".metaref-journal-pane-wrap");
+    assert.include(card.textContent, "Nature");
+    section.item = item;
+    section.render();
+    await section.asyncRender();
+    assert.strictEqual(section.querySelector(".metaref-journal-pane-wrap"), card);
+    section.open = false;
+    card.remove();
+    section.open = true;
+    for (let i = 0; i < 40 && !section.textContent.includes("Nature"); i++)
+      await Zotero.Promise.delay(50);
+    assert.include(section.textContent, "Nature");
+  });
+
   it("renders each editorial notice with its own DOI link", async function () {
     const item = await create("Physical Review Letters");
     const doi = "10.1234/metaflow-editorial-original";
