@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
+import { checkReadmeLinks } from "./check-readme.mjs";
 
 const read = file => readFileSync(file, "utf8");
 const json = file => JSON.parse(read(file));
@@ -330,7 +331,8 @@ test("workflow.searchTitle and workflow.updateVersions defaults match prefs.js",
   }
 });
 
-test("README rule and guard counts stay synchronized", () => {
+test("README navigation, illustrations, rule and guard counts stay synchronized", () => {
+  checkReadmeLinks();
   const ruleCount = [...read("typings/rules.d.ts").matchAll(/\|\s*"([^"]+)"/g)].length;
   const guardCount = [...read("scripts/architecture-guard.mjs").matchAll(/^test\(/gm)].length;
   const readmeZh = read("README.md");

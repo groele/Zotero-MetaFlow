@@ -1,10 +1,12 @@
-> Current architecture (7 subsystems, 8 settings tabs, 80 rules, 30 architecture guards): [MetaFlow 18.1.1+](subsystems.md). Verified on Zotero 10.0.11 (Gecko 140.17.0).
+> Current architecture (7 subsystems, 9 settings tabs, 80 rules, 30 architecture guards): [MetaFlow 18.1.1+](subsystems.md). Verified on Zotero 10.0.11 (Gecko 140.17.0).
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-Updated 2026-12-23 · Candidate **19.9.0**
+Updated 2026-12-24 · Release **19.9.2**
 
-The 19.9.0 candidate uses the B1 icon in the item pane header and navigation. The main add-on and menu icons are unchanged. Numeric settings share range checks. The automatic import delay accepts 100–60,000 ms and defaults to 500 ms.
+19.9.2 expands the illustrated guides with batch review, action-specific troubleshooting and navigation checks. It corrects the date lookup setting label in both languages and the English batch count wording. The existing default allows Crossref lookups when dates are missing. The offline Check & Fix workflow bypasses that lookup.
+
+The B1 icon appears in the item pane header and navigation. The main add-on and menu icons are unchanged. Numeric settings share range checks. The automatic import delay accepts 100–60,000 ms and defaults to 500 ms.
 
 Supplementary files default to 80 MiB each, configurable from 1 to 100 MiB. Europe PMC bundles retain their 80 MiB archive and 120 MiB total extraction limits. Streaming transfers allow up to 60 seconds of inactivity and four minutes in total, subject to a five-minute per-item rule budget. The generic published-PDF importer retains its own 50 MiB default.
 

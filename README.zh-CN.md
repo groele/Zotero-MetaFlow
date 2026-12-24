@@ -1,7 +1,17 @@
-# Zotero MetaFlow
+![Zotero MetaFlow · 整理文献，找回补充材料，读懂出版历程](docs/assets/cover-zh-CN.svg)
 
-[![Version](https://img.shields.io/badge/version-19.9.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+# Zotero MetaFlow 中文指南
 
-[简体中文](README.md) · [English](README.en.md)
+**[阅读完整中文图文介绍](README.md)** · [English](README.en.md) · [下载正式版 XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)
 
-中文主文档已统一维护于 [README.md](README.md)。历史完整参考文档保留在 [参考指南](docs/reference/README.zh-CN.md)。
+| 想完成的任务                            | 从这里开始                                                      |
+| --------------------------------------- | --------------------------------------------------------------- |
+| 修正题名、作者和刊名，保留科研术语      | [本地检查与联网更新](README.md#pipelines)                       |
+| 核对一批修改，恢复其中一篇              | [上次批次与撤销](README.md#review)                              |
+| 选刊与追踪作者                          | [投稿周期](README.md#intervals) · [作者发文](README.md#authors) |
+| 获取支撑材料与实验数据                  | [补充材料设置](README.md#supplements)                           |
+| 排查缺失的按钮、空白图表或下载结果      | [联网与常见问题](README.md#faq)                                 |
+| 了解外部数据源、开源项目和 API 密钥要求 | [功能整合与来源](README.md#features)                            |
+| 安装插件、配置联网选项和确认兼容性      | [安装与上手](README.md#quick-start)                             |
+
+源码版本 [![Version](https://img.shields.io/badge/version-19.9.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [验证记录](docs/CURRENT-STATUS.md) · [历史参考指南](docs/reference/README.zh-CN.md)
