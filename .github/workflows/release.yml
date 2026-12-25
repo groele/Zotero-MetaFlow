@@ -54,7 +54,7 @@ jobs:
         if: github.ref_type == 'branch'
         run: |
           test "$(git rev-parse HEAD^)" = "17d1d4d1a46b207d566e23facb3393321ba066dd"
-          echo '6d9b2db185f4954efb1b4315ce6c3b7314fd7815b0d9b5166abc757b1ae941db  dist/zotero-metaflow.xpi' | sha256sum --check
+          echo '05b84e60240600e695851471982e5350406dc3c8657c2985e58410dbdafddfca  dist/zotero-metaflow.xpi' | sha256sum --check
           if ! git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
             export GIT_COMMITTER_NAME='github-actions[bot]'
             export GIT_COMMITTER_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'

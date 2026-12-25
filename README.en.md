@@ -130,7 +130,7 @@ MetaFlow works as a standalone add-on. The following integrations serve differen
 
 <!-- release:begin -->
 
-**[v19.9.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.5/zotero-metaflow.xpi) · 3,551,907 bytes
+**[v19.9.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.5/zotero-metaflow.xpi) · 3,551,909 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
@@ -140,8 +140,8 @@ Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed]
 [SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/verification.json)
 
 ```text
-SHA-256  6d9b2db185f4954efb1b4315ce6c3b7314fd7815b0d9b5166abc757b1ae941db
-SHA-512  cefe6c6694f8fe9f34de63bd87ed9584d939b75ec115562619cba722797d665556dbf3c89dae73978877313a3fdd650c0369a20b4dbf0b44c6f7c1ea35ee5ca2
+SHA-256  05b84e60240600e695851471982e5350406dc3c8657c2985e58410dbdafddfca
+SHA-512  3a5ad9e3f0e91025288382d9665015814beb50355a6e944d2580d51f5c17216be34c0cb5cce4a3a01a5cc88f9c62237f8d9f6ac7c88fa5dc3af022211beb2d34
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
