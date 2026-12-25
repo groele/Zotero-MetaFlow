@@ -1,5 +1,5 @@
 import { preferenceListeners } from "../../services/preferences/preference-listeners";
-import { setPref } from "../../services/preferences/prefs";
+import { getPref, setPref } from "../../services/preferences/prefs";
 import { switchCacheDirectory } from "../../services/storage/cache-directory-migration";
 import { metaflowCacheDirectory } from "../../services/storage/cache-paths";
 import { builtinAbbreviationPath } from "../../utils/builtin-abbreviation-file";
@@ -35,6 +35,13 @@ export function setupCustomDataReset(pane: Element) {
             source.value = "auto";
         }
         else if (key === "cache.customDirectory") {
+          const row = input.parentElement as HTMLElement;
+          const buttons = [...row.querySelectorAll<HTMLButtonElement>("button")];
+          row.setAttribute("data-busy", "true");
+          row.setAttribute("aria-busy", "true");
+          buttons.forEach(btn => btn.disabled = true);
+          if (status)
+            status.textContent = getString("settings-file-working");
           void switchCacheDirectory("").then(async ({ auditSaved }) => {
             syncCachePathDisplay(pane);
             if (status)
@@ -46,6 +53,10 @@ export function setupCustomDataReset(pane: Element) {
             syncCachePathDisplay(pane);
             if (status)
               status.textContent = cacheDirectoryErrorMessage(error);
+          }).finally(() => {
+            row.removeAttribute("data-busy");
+            row.removeAttribute("aria-busy");
+            buttons.forEach(btn => btn.disabled = input.disabled || (btn.dataset.resetPath === "true" && !getPref("cache.customDirectory")));
           });
         }
         else { setPref(key as any, ""); }

@@ -420,6 +420,7 @@ groupbox:has(#metaref) > label:first-child {
 
 #metaref .metaref-subtitle {
   margin: 4px 0 0;
+  line-height: 1.6;
   color: var(--metaref-p-muted);
   font-size: 13px;
 }
@@ -438,7 +439,7 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 #metaref .metaref-tab-btn {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   text-align: center;
   appearance: none;
@@ -449,11 +450,12 @@ groupbox:has(#metaref) > label:first-child {
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  padding: 6px 6px;
+  padding: 6px 3px;
   margin-bottom: -1px;
   cursor: pointer;
   border-radius: 6px 6px 0 0;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transition:
     color 0.14s ease,
     background-color 0.14s ease,
@@ -483,56 +485,69 @@ groupbox:has(#metaref) > label:first-child {
   outline-offset: -2px;
 }
 
-/* BridgeFlow-style Overview Banner & Quick Subsystem Pills */
-#metaref .metaref-banner {
-  padding: 10px 14px;
-  margin: 0 0 8px;
-  border-radius: 9px;
-  border: 1px solid var(--metaref-p-banner-border);
-  background: var(--metaref-p-banner-bg);
+#metaref .metaref-module-row {
+  display: grid;
+  grid-template-columns: minmax(9em, 25%) minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding-block: 6px;
 }
 
-#metaref .metaref-banner[hidden] {
-  display: none !important;
+#metaref .metaref-module-row + .metaref-module-row {
+  border-top: 1px solid var(--metaref-p-divider);
 }
 
-#metaref .metaref-banner-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--metaref-p-text);
-  margin-bottom: 2px;
+#metaref .metaref-module-row > .metaref-check-option {
+  align-items: center;
+  font-weight: 500;
 }
 
-#metaref .metaref-banner-desc {
-  font-size: 12.5px;
+#metaref .metaref-module-hint {
+  font-size: 13px;
   line-height: 1.5;
   color: var(--metaref-p-muted);
-}
-
-#metaref .metaref-steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 7px;
+  overflow-wrap: anywhere;
 }
 
 #metaref .metaref-step {
   appearance: none;
-  padding: 2px 8px;
-  border-radius: 999px;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 6px;
   font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.35;
-  border: 1px solid transparent;
-  background: color-mix(in srgb, var(--metaref-p-accent) 13%, transparent);
+  line-height: 1.4;
+  border: 1px solid var(--metaref-p-divider);
+  background: transparent;
   color: var(--metaref-p-accent);
   cursor: pointer;
-  transition:
-    background-color 0.14s ease,
-    border-color 0.14s ease,
-    opacity 0.14s ease,
-    transform 0.1s ease;
+}
+
+#metaref .metaref-step:focus-visible {
+  outline: 2px solid var(--metaref-p-accent);
+}
+
+@container metaref-settings (max-width: 46em) {
+  #metaref .metaref-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container metaref-settings (max-width: 36em) {
+  #metaref .metaref-module-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  #metaref .metaref-module-hint {
+    grid-column: 1;
+    margin-inline-start: 24px;
+  }
+
+  #metaref .metaref-step {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
 }
 
 #metaref .metaref-step:hover {
@@ -545,7 +560,6 @@ groupbox:has(#metaref) > label:first-child {
 }
 
 #metaref .metaref-step[data-subsystem-off="true"] {
-  opacity: 0.56;
   background: color-mix(in srgb, currentColor 6%, transparent);
   color: var(--metaref-p-muted);
   border-color: var(--metaref-p-border);
@@ -1214,6 +1228,7 @@ groupbox:has(#metaref) > label:first-child {
   margin-block: 2px 6px;
 }
 
+#metaref #metaref-preprint-mode-options hbox,
 #metaref #metaref-tldr-target-row,
 #metaref #metaref-actions-pane-position-row {
   display: flex;
@@ -1230,6 +1245,7 @@ groupbox:has(#metaref) > label:first-child {
   margin: 0;
 }
 
+#metaref #metaref-preprint-mode-select,
 #metaref #metaref-tldr-target-row > select,
 #metaref #metaref-actions-pane-position-row > select {
   font-size: 13px;
@@ -1671,11 +1687,6 @@ groupbox:has(#metaref) > label:first-child {
 #metaref #metaref-supplementary-engine-settings > .metaref-choice-grid {
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-}
-
-#metaref #metaref-subsystems-settings > .metaref-choice-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 12px;
 }
 
 #metaref .metaref-key-row,

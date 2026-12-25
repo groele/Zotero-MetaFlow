@@ -317,6 +317,116 @@
     </groupbox>
   </groupbox>
 
+  <groupbox id="metaref-batch-feedback" data-task="maintenance">
+    <label><html:h2 data-l10n-id="batch-feedback-heading" /></label>
+    <checkbox
+      data-l10n-id="report-library-tabs"
+      preference="report.libraryTabs"
+      native="true"
+    />
+    <description
+      data-l10n-id="batch-feedback-description"
+      class="metaref-pref-description"
+    />
+    <html:div class="metaref-cache-status-card">
+      <html:div
+        id="metaref-last-batch-status"
+        class="metaref-pref-description"
+        role="status"
+        aria-live="polite"
+      />
+      <html:div class="metaref-action-row">
+        <button
+          id="metaref-last-batch-report"
+          data-l10n-id="batch-feedback-view-report"
+          native="true"
+        />
+        <button
+          id="metaref-last-batch-undo"
+          data-l10n-id="batch-feedback-undo"
+          native="true"
+          disabled="true"
+        />
+        <button
+          id="__addonRef__-integration-status"
+          data-l10n-id="integration-status-button"
+          native="true"
+        />
+        <button
+          id="metaref-copy-diagnostics"
+          data-l10n-id="diagnostic-report-copy"
+          native="true"
+        />
+        <button
+          id="metaref-export-diagnostics"
+          data-l10n-id="diagnostic-report-export"
+          native="true"
+        />
+      </html:div>
+      <html:div
+        id="metaref-diagnostic-status"
+        class="metaref-pref-description metaref-diagnostic-status"
+        role="status"
+        aria-live="polite"
+      />
+    </html:div>
+    <description
+      data-l10n-id="integration-undo-description"
+      class="metaref-pref-description"
+    />
+  </groupbox>
+  <groupbox id="metaref-feedback-performance" data-task="maintenance">
+    <label><html:h2 data-l10n-id="feedback-performance-heading" /></label>
+    <checkbox
+      data-l10n-id="notify-on-lint"
+      preference="lint.notify"
+      native="true"
+    />
+
+    <checkbox data-l10n-id="lint-quiet" preference="lint.quiet" native="true" />
+    <description
+      data-l10n-id="lint-quiet-help"
+      class="indented-pref metaref-pref-description"
+    />
+    <!-- lint.numConcurrent -->
+    <hbox align="center">
+      <label
+        id="__addonRef__-concurrency-label"
+        data-l10n-id="lint-numConcurrent"
+      />
+      <html:input
+        type="number"
+        min="1"
+        max="16"
+        step="1"
+        preference="lint.numConcurrent"
+        aria-labelledby="__addonRef__-concurrency-label"
+      />
+      <description
+        data-l10n-id="lint-numConcurrent-description"
+        class="metaref-pref-description"
+      />
+    </hbox>
+    <!-- lint.delayOnAdded -->
+    <hbox align="center" style="margin-top: 6px">
+      <label
+        id="__addonRef__-delayOnAdded-label"
+        data-l10n-id="lint-delayOnAdded"
+      />
+      <html:input
+        type="number"
+        min="100"
+        max="60000"
+        step="1"
+        preference="lint.delayOnAdded"
+        aria-labelledby="__addonRef__-delayOnAdded-label"
+      />
+      <description
+        data-l10n-id="lint-delayOnAdded-description"
+        class="metaref-pref-description"
+      />
+    </hbox>
+  </groupbox>
   <groupbox id="metaref-data-settings" data-task="maintenance">
     <label><html:h2 data-l10n-id="data-settings-heading" /></label>
     <description
@@ -749,120 +859,6 @@
         class="metaref-pref-description"
       />
     </groupbox>
-    <groupbox>
-      <label><html:h3 data-l10n-id="batch-feedback-heading" /></label>
-      <checkbox
-        data-l10n-id="report-library-tabs"
-        preference="report.libraryTabs"
-        native="true"
-      />
-      <description
-        data-l10n-id="batch-feedback-description"
-        class="metaref-pref-description"
-      />
-      <html:div class="metaref-cache-status-card">
-        <html:div
-          id="metaref-last-batch-status"
-          class="metaref-pref-description"
-          role="status"
-          aria-live="polite"
-        />
-        <html:div class="metaref-action-row">
-          <button
-            id="metaref-last-batch-report"
-            data-l10n-id="batch-feedback-view-report"
-            native="true"
-          />
-          <button
-            id="metaref-last-batch-undo"
-            data-l10n-id="batch-feedback-undo"
-            native="true"
-            disabled="true"
-          />
-          <button
-            id="__addonRef__-integration-status"
-            data-l10n-id="integration-status-button"
-            native="true"
-          />
-          <button
-            id="metaref-copy-diagnostics"
-            data-l10n-id="diagnostic-report-copy"
-            native="true"
-          />
-          <button
-            id="metaref-export-diagnostics"
-            data-l10n-id="diagnostic-report-export"
-            native="true"
-          />
-        </html:div>
-        <html:div
-          id="metaref-diagnostic-status"
-          class="metaref-pref-description metaref-diagnostic-status"
-          role="status"
-          aria-live="polite"
-        />
-      </html:div>
-      <description
-        data-l10n-id="integration-undo-description"
-        class="metaref-pref-description"
-      />
-    </groupbox>
-    <groupbox id="metaref-feedback-performance">
-      <label><html:h3 data-l10n-id="feedback-performance-heading" /></label>
-      <checkbox
-        data-l10n-id="notify-on-lint"
-        preference="lint.notify"
-        native="true"
-      />
-
-      <checkbox
-        data-l10n-id="lint-quiet"
-        preference="lint.quiet"
-        native="true"
-      />
-      <description
-        data-l10n-id="lint-quiet-help"
-        class="indented-pref metaref-pref-description"
-      />
-      <!-- lint.numConcurrent -->
-      <hbox align="center">
-        <label
-          id="__addonRef__-concurrency-label"
-          data-l10n-id="lint-numConcurrent"
-        />
-        <html:input
-          type="number"
-          min="1"
-          max="16"
-          step="1"
-          preference="lint.numConcurrent"
-          aria-labelledby="__addonRef__-concurrency-label"
-        />
-        <description
-          data-l10n-id="lint-numConcurrent-description"
-          class="metaref-pref-description"
-        />
-      </hbox>
-      <!-- lint.delayOnAdded -->
-      <hbox align="center" style="margin-top: 6px">
-        <label
-          id="__addonRef__-delayOnAdded-label"
-          data-l10n-id="lint-delayOnAdded"
-        />
-        <html:input
-          type="number"
-          min="100"
-          max="60000"
-          step="1"
-          preference="lint.delayOnAdded"
-          aria-labelledby="__addonRef__-delayOnAdded-label"
-        />
-        <description
-          data-l10n-id="lint-delayOnAdded-description"
-          class="metaref-pref-description"
-        />
-      </hbox>
-    </groupbox>
   </groupbox>
 
   <groupbox id="metaref-tool-center" data-task="tools">
@@ -1108,12 +1104,6 @@
     <description
       data-l10n-id="section-item-description"
       class="metaref-pref-description"
-    />
-    <!-- 检测是否存在重复条目 -->
-    <checkbox
-      data-l10n-id="rule-no-item-duplication"
-      preference="rule.no-item-duplication"
-      native="true"
     />
     <!-- 检测网页条目 -->
     <checkbox
@@ -2044,94 +2034,36 @@
       data-l10n-id="metadata-update-snapshots-description"
       class="metaref-pref-description"
     />
-    <groupbox id="metaref-integrity-oa-settings">
-      <label><html:h3 data-l10n-id="integrity-oa-heading" /></label>
-      <description
-        data-l10n-id="integrity-oa-description"
-        class="metaref-pref-description"
-      />
-      <checkbox
-        id="metaref-integrity-audit-on-update"
-        data-l10n-id="workflow-audit-integrity-on-update"
-        preference="workflow.auditIntegrityOnUpdate"
-        native="true"
-      />
-      <checkbox
-        id="metaref-oa-grants-on-update"
-        data-l10n-id="workflow-enrich-oa-grants-on-update"
-        preference="workflow.enrichOAGrantsOnUpdate"
-        native="true"
-      />
-      <checkbox
-        id="metaref-integrity-write-extra"
-        data-l10n-id="integrity-audit-write-extra"
-        preference="integrity.audit.writeToExtra"
-        native="true"
-      />
-      <checkbox
-        id="metaref-integrity-add-tag"
-        data-l10n-id="integrity-audit-add-tag"
-        preference="integrity.audit.addRiskTag"
-        native="true"
-      />
-      <checkbox
-        id="metaref-oa-write-status"
-        data-l10n-id="metadata-oa-write-status"
-        preference="metadata.oa.writeStatus"
-        native="true"
-      />
-      <checkbox
-        id="metaref-oa-add-tag"
-        data-l10n-id="metadata-oa-add-tag"
-        preference="metadata.oa.addTag"
-        native="true"
-      />
-      <checkbox
-        id="metaref-grants-write-funding"
-        data-l10n-id="metadata-grants-write-funding"
-        preference="metadata.grants.writeFunding"
-        native="true"
-      />
-    </groupbox>
-    <groupbox id="metaref-pdf-si-settings">
-      <label><html:h3 data-l10n-id="pdf-si-heading" /></label>
-      <description
-        data-l10n-id="pdf-si-description"
-        class="metaref-pref-description"
-      />
-      <checkbox
-        id="metaref-published-pdf-on-update"
-        data-l10n-id="workflow-replace-published-pdf-on-update"
-        preference="workflow.replacePublishedPdfOnUpdate"
-        native="true"
-      />
+    <groupbox id="metaref-preprint-mode-options" class="indented-pref">
       <hbox align="center">
         <label
-          control="metaref-published-pdf-mode"
-          data-l10n-id="published-pdf-mode-label"
+          id="metaref-preprint-mode-label"
+          data-l10n-id="workflow-preprint-mode-label"
+          control="metaref-preprint-mode-select"
         />
-        <html:select id="metaref-published-pdf-mode">
+        <html:select
+          id="metaref-preprint-mode-select"
+          aria-labelledby="metaref-preprint-mode-label"
+        >
           <html:option
-            value="side-by-side"
-            data-l10n-id="published-pdf-mode-side-by-side"
+            value="related"
+            data-l10n-id="workflow-preprint-mode-related"
           />
           <html:option
-            value="replace-if-no-annotations"
-            data-l10n-id="published-pdf-mode-replace-clean"
-          />
-          <html:option
-            value="assess-only"
-            data-l10n-id="published-pdf-mode-assess-only"
+            value="in-place"
+            data-l10n-id="workflow-preprint-mode-inplace"
           />
         </html:select>
       </hbox>
-      <checkbox
-        id="metaref-published-pdf-migration-note"
-        data-l10n-id="published-pdf-migration-note"
-        preference="preprint.pdfReplacement.createMigrationNote"
-        native="true"
+      <description
+        data-l10n-id="workflow-preprint-mode-desc"
+        class="metaref-pref-description"
       />
     </groupbox>
+  </vbox>
+
+  <groupbox id="metaref-tldr-settings" data-task="online">
+    <label><html:h2 data-l10n-id="journal-insights-tldr-heading" /></label>
     <checkbox
       id="metaref-metadata-update-tldr"
       data-l10n-id="metadata-update-tldr"
@@ -2173,99 +2105,95 @@
         </html:select>
       </hbox>
     </vbox>
+  </groupbox>
+  <groupbox id="metaref-integrity-oa-settings" data-task="online">
+    <label><html:h2 data-l10n-id="integrity-oa-heading" /></label>
     <description
-      data-l10n-id="rule-tool-update-metadata-dialog-note-rate-limit"
+      data-l10n-id="integrity-oa-description"
       class="metaref-pref-description"
     />
+    <checkbox
+      id="metaref-integrity-audit-on-update"
+      data-l10n-id="workflow-audit-integrity-on-update"
+      preference="workflow.auditIntegrityOnUpdate"
+      native="true"
+    />
+    <checkbox
+      id="metaref-oa-grants-on-update"
+      data-l10n-id="workflow-enrich-oa-grants-on-update"
+      preference="workflow.enrichOAGrantsOnUpdate"
+      native="true"
+    />
+    <checkbox
+      id="metaref-integrity-write-extra"
+      data-l10n-id="integrity-audit-write-extra"
+      preference="integrity.audit.writeToExtra"
+      native="true"
+    />
+    <checkbox
+      id="metaref-integrity-add-tag"
+      data-l10n-id="integrity-audit-add-tag"
+      preference="integrity.audit.addRiskTag"
+      native="true"
+    />
+    <checkbox
+      id="metaref-oa-write-status"
+      data-l10n-id="metadata-oa-write-status"
+      preference="metadata.oa.writeStatus"
+      native="true"
+    />
+    <checkbox
+      id="metaref-oa-add-tag"
+      data-l10n-id="metadata-oa-add-tag"
+      preference="metadata.oa.addTag"
+      native="true"
+    />
+    <checkbox
+      id="metaref-grants-write-funding"
+      data-l10n-id="metadata-grants-write-funding"
+      preference="metadata.grants.writeFunding"
+      native="true"
+    />
+  </groupbox>
+  <groupbox id="metaref-pdf-si-settings" data-task="online">
+    <label><html:h2 data-l10n-id="pdf-si-heading" /></label>
     <description
-      data-l10n-id="rule-tool-update-metadata-dialog-note-type-change"
+      data-l10n-id="pdf-si-description"
       class="metaref-pref-description"
     />
-
-    <groupbox id="metaref-preprint-mode-options">
-      <hbox align="center">
-        <label
-          id="metaref-preprint-mode-label"
-          data-l10n-id="workflow-preprint-mode-label"
-          control="metaref-preprint-mode-select"
-        />
-        <html:select
-          id="metaref-preprint-mode-select"
-          aria-labelledby="metaref-preprint-mode-label"
-        >
-          <html:option
-            value="related"
-            data-l10n-id="workflow-preprint-mode-related"
-          />
-          <html:option
-            value="in-place"
-            data-l10n-id="workflow-preprint-mode-inplace"
-          />
-        </html:select>
-      </hbox>
-      <description
-        data-l10n-id="workflow-preprint-mode-desc"
-        class="metaref-pref-description"
+    <checkbox
+      id="metaref-published-pdf-on-update"
+      data-l10n-id="workflow-replace-published-pdf-on-update"
+      preference="workflow.replacePublishedPdfOnUpdate"
+      native="true"
+    />
+    <hbox align="center">
+      <label
+        control="metaref-published-pdf-mode"
+        data-l10n-id="published-pdf-mode-label"
       />
-    </groupbox>
-    <!-- Semantic Scholar Token -->
-    <groupbox id="metaref-metadata-provider-options">
-      <label><html:h3 data-l10n-id="metadata-provider-options" /></label>
-      <hbox align="center">
-        <label
-          id="metaref-s2-token-label"
-          data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken"
+      <html:select id="metaref-published-pdf-mode">
+        <html:option
+          value="side-by-side"
+          data-l10n-id="published-pdf-mode-side-by-side"
         />
-        <html:input
-          style="flex: 1"
-          type="password"
-          size="30"
-          autocomplete="new-password"
-          spellcheck="false"
-          aria-labelledby="metaref-s2-token-label"
-          data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken"
-          preference="semanticScholarToken"
+        <html:option
+          value="replace-if-no-annotations"
+          data-l10n-id="published-pdf-mode-replace-clean"
         />
-        <button
-          id="metaref-s2-test-btn"
-          data-l10n-id="metadata-s2-test-button"
+        <html:option
+          value="assess-only"
+          data-l10n-id="published-pdf-mode-assess-only"
         />
-        <label
-          data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken-link"
-          is="zotero-text-link"
-          class="zotero-text-link"
-          href="https://www.semanticscholar.org/product/api#api-key"
-        />
-      </hbox>
-      <description
-        id="metaref-s2-test-status"
-        class="metaref-pref-description"
-      />
-      <description
-        data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken-desc"
-        class="metaref-pref-description"
-      />
-      <hbox align="center">
-        <label
-          id="metaref-polite-email-label"
-          data-l10n-id="metadata-polite-email-label"
-        />
-        <html:input
-          id="metaref-polite-email-input"
-          style="flex: 1"
-          type="email"
-          spellcheck="false"
-          aria-labelledby="metaref-polite-email-label"
-          preference="metadata.politeEmail"
-        />
-      </hbox>
-      <description
-        data-l10n-id="metadata-polite-email-desc"
-        class="metaref-pref-description"
-      />
-    </groupbox>
-  </vbox>
-
+      </html:select>
+    </hbox>
+    <checkbox
+      id="metaref-published-pdf-migration-note"
+      data-l10n-id="published-pdf-migration-note"
+      preference="preprint.pdfReplacement.createMigrationNote"
+      native="true"
+    />
+  </groupbox>
   <groupbox id="metaref-supplementary-engine-settings" data-task="online">
     <label><html:h2 data-l10n-id="supplementary-engine-heading" /></label>
     <description
@@ -2343,11 +2271,66 @@
     />
   </groupbox>
 
+  <groupbox id="metaref-metadata-provider-options" data-task="online">
+    <label><html:h2 data-l10n-id="metadata-provider-options" /></label>
+    <hbox align="center">
+      <label
+        id="metaref-s2-token-label"
+        data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken"
+      />
+      <html:input
+        style="flex: 1"
+        type="password"
+        size="30"
+        autocomplete="new-password"
+        spellcheck="false"
+        aria-labelledby="metaref-s2-token-label"
+        data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken"
+        preference="semanticScholarToken"
+      />
+      <button id="metaref-s2-test-btn" data-l10n-id="metadata-s2-test-button" />
+      <label
+        data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken-link"
+        is="zotero-text-link"
+        class="zotero-text-link"
+        href="https://www.semanticscholar.org/product/api#api-key"
+      />
+    </hbox>
+    <description id="metaref-s2-test-status" class="metaref-pref-description" />
+    <description
+      data-l10n-id="rule-tool-update-metadata-option-semanticScholarToken-desc"
+      class="metaref-pref-description"
+    />
+    <hbox align="center">
+      <label
+        id="metaref-polite-email-label"
+        data-l10n-id="metadata-polite-email-label"
+      />
+      <html:input
+        id="metaref-polite-email-input"
+        style="flex: 1"
+        type="email"
+        spellcheck="false"
+        aria-labelledby="metaref-polite-email-label"
+        preference="metadata.politeEmail"
+      />
+    </hbox>
+    <description
+      data-l10n-id="metadata-polite-email-desc"
+      class="metaref-pref-description"
+    />
+  </groupbox>
   <groupbox id="metaref-duplicate-settings" data-task="duplicates">
     <label><html:h2 data-l10n-id="duplicates-heading" /></label>
     <description
       data-l10n-id="duplicates-description"
       class="metaref-pref-description"
+    />
+    <!-- 检测是否存在重复条目 -->
+    <checkbox
+      data-l10n-id="rule-no-item-duplication"
+      preference="rule.no-item-duplication"
+      native="true"
     />
     <groupbox>
       <label><html:h3 data-l10n-id="duplicates-default-heading" /></label>

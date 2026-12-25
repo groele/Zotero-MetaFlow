@@ -103,7 +103,7 @@ function buildHeader(doc: Document): HTMLElement {
     alt: "",
   });
 
-  const h1 = createEl(doc, "h1", { "data-l10n-id": "metaref-settings-header-title" });
+  const h1 = createEl(doc, "h1", { "id": "metaref-settings-title", "data-l10n-id": "metaref-settings-header-title" });
   h1.textContent = localizeText("settings-header-title");
 
   const badge = createEl(doc, "span", {
@@ -139,7 +139,7 @@ function buildTablist(doc: Document): HTMLElement {
   const nav = createEl(doc, "nav", {
     "class": "metaref-tabs",
     "role": "tablist",
-    "aria-label": "Zotero MetaFlow Preferences",
+    "aria-labelledby": "metaref-settings-title",
   });
   for (const [index, tab] of SETTINGS_TABS.entries()) {
     const active = index === 0;
@@ -167,6 +167,12 @@ export function selectSettingsTab(
 ) {
   const validTab = (SETTINGS_TABS.some(t => t.id === tabId) ? tabId : "overview") as SettingsTabId;
   pane.setAttribute("data-active-tab", validTab);
+  const subtitle = pane.querySelector(".metaref-subtitle");
+  if (subtitle) {
+    const key = validTab === "overview" ? "settings-header-subtitle" : `settings-guide-${validTab}`;
+    subtitle.setAttribute("data-l10n-id", `metaref-${key}`);
+    subtitle.textContent = localizeText(key);
+  }
 
   const tabButtons = [...pane.querySelectorAll<HTMLButtonElement>("[data-metaref-tab]")];
   for (const btn of tabButtons) {
@@ -211,7 +217,7 @@ export function setupHorizontalTabs(pane: Element) {
   const tablist = buildTablist(doc);
   const overviewBanner = buildOverviewBanner(
     doc,
-    tabId => selectSettingsTab(pane, tabId, { focusTab: false, userInitiated: true }),
+    tabId => selectSettingsTab(pane, tabId, { focusTab: true, userInitiated: true }),
     listen,
   );
   const disabledBanner = buildDisabledSubsystemBanner(doc, listen, () => {
@@ -224,6 +230,23 @@ export function setupHorizontalTabs(pane: Element) {
     firstChild.before(header, tablist, overviewBanner, disabledBanner);
   else
     pane.append(header, tablist, overviewBanner, disabledBanner);
+  const modules = pane.querySelector("#metaref-subsystems-settings");
+  if (modules) {
+    const grid = modules.querySelector(".metaref-choice-grid");
+    for (const link of overviewBanner.querySelectorAll<HTMLElement>("[data-metaref-subsystem]")) {
+      const key = link.dataset.metarefSubsystem!;
+      const input = modules.querySelector(`input[preference$=".subsystem.${key}"]`);
+      const label = input?.closest(".metaref-check-option");
+      if (!input || !label)
+        continue;
+      label.id = `metaref-caption-${key}`;
+      input.setAttribute("aria-describedby", `metaref-hint-${key}`);
+      link.parentElement!.prepend(label);
+    }
+    if (grid && !grid.childElementCount)
+      grid.remove();
+    modules.append(overviewBanner);
+  }
   pane.append(buildSettingsFooter(doc));
   setupSaveFeedback(pane);
 
@@ -248,7 +271,7 @@ export function setupHorizontalTabs(pane: Element) {
   for (const btn of tabButtons) {
     listen(btn, "click", () => {
       const targetTab = btn.getAttribute("data-metaref-tab") || "overview";
-      selectSettingsTab(pane, targetTab, { focusTab: false, userInitiated: true });
+      selectSettingsTab(pane, targetTab, { focusTab: true, userInitiated: true });
     });
   }
 
@@ -271,19 +294,30 @@ export function setupHorizontalTabs(pane: Element) {
 
   listen(tablist, "keydown", (event: Event) => {
     const keyEvent = event as KeyboardEvent;
-    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(keyEvent.key))
+    if (!["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"].includes(keyEvent.key))
       return;
     const activeTab = pane.getAttribute("data-active-tab") || "overview";
     const currentIndex = Math.max(0, tabButtons.findIndex(b => b.getAttribute("data-metaref-tab") === activeTab));
     let nextIndex = currentIndex;
-    if (keyEvent.key === "ArrowRight")
+    if (keyEvent.key === "ArrowUp" || keyEvent.key === "ArrowDown") {
+      const columns = tabButtons.findIndex(btn => btn.offsetTop !== tabButtons[0].offsetTop);
+      if (columns < 1)
+        return;
+      const delta = keyEvent.key === "ArrowDown" ? columns : -columns;
+      nextIndex = (currentIndex + delta + tabButtons.length) % tabButtons.length;
+    }
+    else if (keyEvent.key === "ArrowRight") {
       nextIndex = (currentIndex + 1) % tabButtons.length;
-    else if (keyEvent.key === "ArrowLeft")
+    }
+    else if (keyEvent.key === "ArrowLeft") {
       nextIndex = (currentIndex - 1 + tabButtons.length) % tabButtons.length;
-    else if (keyEvent.key === "Home")
+    }
+    else if (keyEvent.key === "Home") {
       nextIndex = 0;
-    else if (keyEvent.key === "End")
+    }
+    else if (keyEvent.key === "End") {
       nextIndex = tabButtons.length - 1;
+    }
 
     keyEvent.preventDefault();
     const nextTab = tabButtons[nextIndex]?.getAttribute("data-metaref-tab") || "overview";

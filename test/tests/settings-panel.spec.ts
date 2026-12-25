@@ -88,7 +88,7 @@ describe("settings panel layout and validation in Zotero", function () {
     const steps = ["lint.onGroup", "metadata.autoUpdateOnAdded", "easyscholar.autoUpdateOnAdded"].map(key => find(key) as HTMLInputElement);
     const values = steps.map(step => step.checked);
     const general = auto.closest(".metaref-section-card")!;
-    const data = pane.querySelector("#metaref-data-settings")!;
+    const data = pane.querySelector("details[data-task=maintenance] > #metaref-feedback-performance")!;
     assert.isTrue(data.contains(find("lint.notify")));
     assert.isTrue(data.contains(find("lint.numConcurrent")));
     assert.isTrue(steps.every(step => general.contains(step)));
@@ -266,10 +266,10 @@ describe("settings panel layout and validation in Zotero", function () {
     }
   });
 
-  it("groups cache and runtime controls together without expanding advanced rules by default", async function () {
+  it("separates cache policies from batch reports without expanding advanced rules by default", async function () {
     const data = pane.querySelector("#metaref-data-settings")!;
-    assert.isNotNull(data.querySelector("#metaref-runtime-data-open"));
-    assert.isNotNull(data.querySelector("#metaref-last-batch-report"));
+    assert.isNotNull(pane.querySelector("details[data-task=maintenance] > #metaref-batch-feedback #metaref-runtime-data-open"));
+    assert.isNotNull(pane.querySelector("details[data-task=maintenance] > #metaref-batch-feedback #metaref-last-batch-report"));
     assert.isNotNull(data.querySelector("#metaref-clear-api-cache"));
     assert.isNotNull(data.querySelector("#metaref-open-cache-folder"));
     const cacheInput = data.querySelector<HTMLInputElement>("#metaref-cache-custom-path")!;
@@ -325,10 +325,16 @@ describe("settings panel layout and validation in Zotero", function () {
     const chooseBtn = data.querySelector<HTMLButtonElement>("#metaref-cache-choose-directory")!;
     const resetBtn = data.querySelector<HTMLButtonElement>("#metaref-cache-directory-row [data-reset-path='true']")!;
     try {
+      const row = data.querySelector("#metaref-cache-directory-row")!;
+      const waitForDirectory = async () => {
+        for (let attempt = 0; attempt < 400 && row.hasAttribute("data-busy"); attempt++)
+          await Zotero.Promise.delay(25);
+        assert.isFalse(row.hasAttribute("data-busy"), "directory migration completed");
+        assert.isFalse(row.hasAttribute("aria-busy"));
+      };
       picker.open = async () => customCacheDir;
       chooseBtn.dispatchEvent(new win.Event("command", { bubbles: true }));
-      for (let attempt = 0; attempt < 100 && data.querySelector("#metaref-cache-directory-row")?.hasAttribute("data-busy"); attempt++)
-        await Zotero.Promise.delay(25);
+      await waitForDirectory();
       assert.equal(Zotero.Prefs.get(pref("cache.customDirectory"), true), customCacheDir);
       assert.equal(cacheInput.value, customCacheDir);
       assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, customCacheDir);
@@ -336,10 +342,14 @@ describe("settings panel layout and validation in Zotero", function () {
       await plugin.api.cache.runtimeData.flush();
       assert.isTrue(await IOUtils.exists(PathUtils.join(customCacheDir, "operation-history.json")), "runtime history writes to custom directory");
       resetBtn.dispatchEvent(new win.Event("command", { bubbles: true }));
-      for (let attempt = 0; attempt < 40 && !cacheInput.value.includes("metaflow-data"); attempt++)
-        await Zotero.Promise.delay(25);
+      assert.isTrue(resetBtn.disabled && chooseBtn.disabled);
+      assert.equal(row.getAttribute("aria-busy"), "true");
+      await waitForDirectory();
+      assert.isFalse(chooseBtn.disabled);
+      assert.isTrue(resetBtn.disabled);
       assert.equal(Zotero.Prefs.get(pref("cache.customDirectory"), true), "");
       assert.include(cacheInput.value, "metaflow-data");
+      assert.isTrue(await IOUtils.exists(PathUtils.join(cacheInput.value, "operation-history.json")));
       assert.include(data.querySelector("#metaref-cache-folder-path")!.textContent!, "metaflow-data");
     }
     finally {
@@ -968,11 +978,86 @@ describe("settings panel layout and validation in Zotero", function () {
     await IOUtils.write(PathUtils.join(PathUtils.tempDir, `metaref-settings-${Zotero.locale}.png`), bytes);
   });
 
-  it("captures the seven task pages and verifies their live task boundaries", async function () {
+  it("restores a disabled module and keeps dependent preprint choices intact", async function () {
+    const master = find("subsystem.enrichment") as HTMLInputElement;
+    const versions = find("workflow.updateVersions") as HTMLInputElement;
+    const mode = pane.querySelector<HTMLSelectElement>("#metaref-preprint-mode-select")!;
+    const original = [master.checked, versions.checked];
+    const value = mode.value;
+    try {
+      if (master.checked)
+        master.click();
+      await Zotero.Promise.delay(60);
+      pane.querySelector<HTMLButtonElement>("#metaref-tab-online")!.click();
+      const banner = pane.querySelector<HTMLElement>("#metaref-disabled-subsystem-banner")!;
+      assert.isFalse(banner.hidden);
+      assert.isTrue(pane.querySelector<HTMLElement>("#metaref-pdf-si-settings")!.inert);
+      pane.querySelector<HTMLButtonElement>("#metaref-enable-subsystem-btn")!.click();
+      await Zotero.Promise.delay(60);
+      assert.isTrue(master.checked);
+      assert.isTrue(banner.hidden);
+      assert.isFalse(pane.querySelector<HTMLElement>("#metaref-pdf-si-settings")!.inert);
+      assert.isFalse(versions.disabled);
+      versions.click();
+      assert.equal(mode.disabled, !versions.checked);
+      versions.click();
+      assert.equal(mode.disabled, !versions.checked);
+      assert.equal(mode.value, value);
+    }
+    finally {
+      Zotero.Prefs.set(pref("subsystem.enrichment"), original[0], true);
+      Zotero.Prefs.set(pref("workflow.updateVersions"), original[1], true);
+      pane.querySelector<HTMLButtonElement>("#metaref-tab-overview")!.click();
+      await Zotero.Promise.delay(60);
+    }
+  });
+
+  it("pairs each subsystem switch with its own accessible destination and exposes online policies", async function () {
+    assert.isNotNull(find("rule.no-item-duplication").closest("details[data-task=duplicates]"));
+    assert.isNotNull(find("workflow.tldrEnabled").closest("#metaref-tldr-settings"));
+    const rows = [...pane.querySelectorAll<HTMLElement>("#metaref-subsystems-settings .metaref-module-row")];
+    assert.lengthOf(rows, 7);
+    for (const row of rows) {
+      const link = row.querySelector("[data-metaref-jump]") as HTMLButtonElement;
+      const input = row.querySelector("input") as HTMLInputElement;
+      assert.equal(input.getAttribute("preference"), pref(`subsystem.${link.dataset.metarefSubsystem}`));
+      assert.equal(input.getAttribute("aria-describedby"), row.querySelector(".metaref-module-hint")!.id);
+      const before = input.checked;
+      link.click();
+      assert.equal(pane.dataset.activeTab, link.dataset.metarefJump);
+      assert.equal(win.document.activeElement?.id, `metaref-tab-${link.dataset.metarefJump}`);
+      assert.equal(input.checked, before);
+      pane.querySelector<HTMLButtonElement>("#metaref-tab-overview")!.click();
+    }
+    pane.querySelector<HTMLButtonElement>("#metaref-tab-online")!.click();
+    for (const id of ["integrity-oa-settings", "pdf-si-settings", "preprint-mode-select", "metadata-provider-options"]) {
+      const control = pane.querySelector<HTMLElement>(`#metaref-${id}`)!;
+      const card = control.closest("details[data-task=online]") as HTMLDetailsElement;
+      assert.isNotNull(card, id);
+      const before = card.open;
+      card.open = true;
+      assert.isAbove(control.getBoundingClientRect().height, 0, id);
+      card.open = before;
+    }
+    assert.isNull(pane.querySelector("#metaref-update-staging :is(input, select, button)"));
+    pane.querySelector<HTMLButtonElement>("#metaref-tab-overview")!.click();
+    await Zotero.Promise.delay(50);
+  });
+
+  it("captures the nine task pages and verifies their live task boundaries", async function () {
     win.resizeTo(815, 900);
     const tabs = [...pane.querySelectorAll<HTMLButtonElement>("button[data-metaref-tab]")];
     const cards = [...pane.querySelectorAll<HTMLDetailsElement>(":scope > details")];
     assert.lengthOf(tabs, 9);
+    await Zotero.Promise.delay(100);
+    tabs[0].click();
+    const columns = tabs.findIndex(tab => tab.offsetTop !== tabs[0].offsetTop);
+    if (columns > 0) {
+      tabs[0].dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      assert.equal(pane.dataset.activeTab, tabs[columns].dataset.metarefTab);
+      tabs[columns].dispatchEvent(new win.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+      assert.equal(pane.dataset.activeTab, "overview");
+    }
     for (const button of tabs) {
       const task = button.dataset.metarefTab!;
       button.click();
@@ -983,6 +1068,13 @@ describe("settings panel layout and validation in Zotero", function () {
       pane.scrollIntoView({ block: "start" });
       await Zotero.Promise.delay(200);
       assert.equal(pane.dataset.activeTab, task);
+      const subtitle = pane.querySelector(".metaref-subtitle")!;
+      const guide = task === "overview" ? "settings-header-subtitle" : `settings-guide-${task}`;
+      assert.equal(subtitle.getAttribute("data-l10n-id"), `metaref-${guide}`);
+      assert.isNotEmpty(subtitle.textContent!.trim());
+      assert.notInclude(subtitle.textContent!, guide);
+      assert.isAtMost(pane.scrollWidth, pane.clientWidth + 1, task);
+      assert.isTrue(tabs.every(tab => tab.scrollWidth <= tab.clientWidth + 1), task);
       assert.isAbove(visible[0].getBoundingClientRect().height, 0, task);
       const body = visible[0].querySelector(":scope > .metaref-card-body, :scope > groupbox")!;
       const style = win.getComputedStyle(body)!;
@@ -997,7 +1089,8 @@ describe("settings panel layout and validation in Zotero", function () {
       const rect = pane.getBoundingClientRect();
       const canvas = win.document.createElementNS("http://www.w3.org/1999/xhtml", "canvas") as HTMLCanvasElement;
       canvas.width = Math.ceil(rect.width);
-      canvas.height = Math.min(800, Math.ceil(rect.height));
+      const captureHeight = task === "overview" ? visible[0].getBoundingClientRect().bottom - rect.top + 9 : rect.height;
+      canvas.height = Math.min(Math.ceil(captureHeight), Math.floor(win.innerHeight - rect.top), 800);
       (canvas.getContext("2d") as any).drawWindow(win, rect.left, rect.top, canvas.width, canvas.height, "rgb(245,245,245)");
       const bytes = Uint8Array.from(win.atob(canvas.toDataURL("image/png").split(",")[1]), char => char.charCodeAt(0));
       await IOUtils.write(PathUtils.join(PathUtils.tempDir, `metaflow-preview-${task}.png`), bytes);

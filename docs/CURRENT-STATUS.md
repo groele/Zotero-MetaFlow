@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **19.9.6**](releases/metaflow-v19.9.6.md) · 2026-12-25
+
+The overview pairs each module switch with a direct settings link. Online update exposes preprint, integrity, funding and published PDF options. Batch reports and undo are the first group under Data.
+
 [Release **19.9.5**](releases/metaflow-v19.9.5.md) · 2026-12-25
 
 The dependency patch pins pnpm 12.10.0 and locks es-toolkit to 1.54.0. The production audit passed locally with the existing high-severity threshold. Platform results below refer to the versions tested.

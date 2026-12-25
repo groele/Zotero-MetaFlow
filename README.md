@@ -130,18 +130,18 @@ MetaFlow 可以独立安装。下面列出每项能力用到了什么，以及�
 
 <!-- release:begin -->
 
-**[v19.9.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.5/zotero-metaflow.xpi) · 3,551,909 字节
+**[v19.9.6](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.6)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.6/zotero-metaflow.xpi) · 3,553,116 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.6/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.6/dist/verification.json)
 
 ```text
-SHA-256  05b84e60240600e695851471982e5350406dc3c8657c2985e58410dbdafddfca
-SHA-512  3a5ad9e3f0e91025288382d9665015814beb50355a6e944d2580d51f5c17216be34c0cb5cce4a3a01a5cc88f9c62237f8d9f6ac7c88fa5dc3af022211beb2d34
+SHA-256  9fe6a9d2ee5729de10a703d53e3d69d07ce75f43f856838733cfde07c9ce34b3
+SHA-512  316a1190d4f561b254cf8e7e66533ef3ae93da7518b17dc62e9b891304ed00f6c9a32e11e3dac960b42ad12092a116fe481d58422845438990688e0e652df256
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -158,6 +158,16 @@ Linux · `sha256sum zotero-metaflow.xpi`
 2. 打开 Zotero 的「工具 → 插件」，点击齿轮菜单，选择「从文件安装插件」，选中下载的 XPI。
 3. 在「设置 → Zotero MetaFlow → 总览」选择要启用的功能。先对少量条目执行「检查并修复」，确认结果后再多选条目批量运行。
 4. 需要查缺补漏时执行「更新元数据」。要同时下载 SI，请在「在线更新」里打开对应选项。
+
+### 常用设置在哪里
+
+[查看九个页面的功能分组与设置示例](docs/subsystems.md)
+
+<p align="center"><img src="docs/assets/settings-zh-CN.png" width="578" alt="MetaFlow 总览中的七个模块开关、用途说明与设置入口"></p>
+
+- **总览**决定哪些模块可以运行。点击每行右侧的「设置」调整规则。要在导入时联网，另行打开「自动导入与后台处理」中的对应开关。
+- **在线更新**将预印本处理和正式版 PDF 替换分开。前者决定如何处理书目条目，后者决定如何处理附件。
+- **查重治理**集中管理重复检测与合并。需要查看最近的批次报告或撤销可恢复的更改时，打开「数据维护」。
 
 **第三方代码检查**
 
@@ -209,7 +219,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 ## 开发与验证
 
-源码版本 [![Version](https://img.shields.io/badge/version-19.9.5-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [正式版发布记录](https://github.com/groele/Zotero-MetaFlow/releases)
+源码版本 [![Version](https://img.shields.io/badge/version-19.9.6-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [正式版发布记录](https://github.com/groele/Zotero-MetaFlow/releases)
 
 7 个可独立启停的子系统，80 项治理规则，30 项架构守卫。使用项目指定版本的 pnpm，按以下顺序构建和验证。
 

@@ -204,11 +204,11 @@ section-conference = 会议论文
 section-thesis = 学位论文
 section-book = 图书与章节
 section-patent = 专利
-section-identifier = 标识符
+section-identifier = DOI、ISSN 与 ISBN
 section-others = 其他字段
 section-updateMetadata = 元数据来源与采纳偏好
 metadata-update-defaults = 字段采纳偏好与自动补全策略
-metadata-provider-options = 数据服务设置
+metadata-provider-options = 数据服务与访问凭据
 section-about = 关于
 
 
@@ -257,7 +257,7 @@ journal-database-export =
     .label = 导出内置 JSON
 
 ## 设置导航与校验
-section-rules = 元数据规则
+section-rules = 条目类型与字段检查
 settings-search-clear =
     .label = 清空
     .tooltiptext = 清空搜索并恢复原来的规则展开状态
@@ -321,8 +321,8 @@ integration-state-skipped = 已跳过
 
 settings-group-count = 已选 { $selected } / { $total } 项
 
-workflow-heading = 检查并修复元数据（纯本地离线）
-workflow-description = 纯本地瞬时清洗，零网络通信。标准化标题大小写与化学式、规范作者拼音、推断 ISO 4 刊名缩写及附件 (SI) 角色解耦。
+workflow-heading = 检查并修复元数据（离线）
+workflow-description = 按字段批量切换规则。部分选中表示组内只启用了部分规则。查重、日期提取和附件体检可单独选择。
 workflow-metadata = 先联网核验并自动补全书目信息（包含作者核验）
 workflow-rankings = 最后更新期刊分区与评级
 workflow-title = 标题与短标题格式化（大小写、化学式、标点）
@@ -361,7 +361,7 @@ metadata-tldr-extra-format-tldr =
     .label = TLDR: (标准学术前缀)
 
 menu-placement-none = 无（隐藏）
-batch-feedback-heading = 运行反馈与报告
+batch-feedback-heading = 批次报告、撤销与诊断
 batch-feedback-description = 完成后仅显示简短状态提示，需要时可手动打开完整报告（题名、正文与错误详情不落盘）。
 batch-feedback-view-report =
     .label = 查看上次运行报告
@@ -477,7 +477,7 @@ workflow-run-tool = 对主窗口所选文献执行
 workflow-tool-no-selection = 请先在主窗口选中可编辑的文献。
 workflow-tool-running = 正在执行所选工具…
 workflow-tool-finished = 工具已结束，可在最近批次报告中查看结果。
-duplicates-heading = 去重设置
+duplicates-heading = 重复检查与合并策略
 duplicates-description = 导入去重与本地校验共用队列；默认保留全部，仅在选定保留策略后自动合并 DOI 一致的条目。
 duplicates-default-heading = 默认操作设置
 duplicates-default-aria =
@@ -532,17 +532,17 @@ duplicates-stats-refreshed = 已刷新统计；条目变更后会清除旧统计
 duplicates-already-running = 已有批量合并正在执行。
 duplicates-select-one-library = 请先选中一个文库，再执行此去重操作；同时选中多个文库时不会自动选择处理范围。
 
-core-workflows-heading = 右键菜单与核心功能
+core-workflows-heading = 右键菜单与投稿预设
 core-workflows-description = 统一配置命令显示与执行步骤；隐藏菜单仅影响入口，不关闭一般设置中的自动导入。
-workflow-update-heading = 更新元数据（在线增强与智能补全）
-workflow-update-description = 在线检索学术数据库，补全书目元数据、转正预印本、修复作者、提炼 AI 核心论点（撷论）及同步期刊指标。
+workflow-update-heading = 更新元数据与后续处理
+workflow-update-description = 选择书目字段的更新方式，并设置更新后是否同步期刊指标、提取出版日期、整理格式或查重。
 workflow-update-bibliographic = 在线核验并补全书目元数据
 workflow-update-versions = arXiv 预印本在线转正
 workflow-update-snapshots = 网页快照学术复活 (Snapshot Reviver)
 metaref-workflow-update-snapshots = 网页快照学术复活 (Snapshot Reviver)
 workflow-update-tldr = 提取 Semantic Scholar TL;DR 核心论点（撷论）
 metaref-workflow-update-tldr = 提取 Semantic Scholar TL;DR 核心论点（撷论）
-journal-insights-tldr-heading = 撷论 (TL;DR 核心论点)
+journal-insights-tldr-heading = 核心论点摘要（TL;DR）
 rule-tool-update-metadata-tldr-saved = 已提取并回填 Semantic Scholar TL;DR 核心论点（{ $target }）
 workflow-update-format = 更新完成后自动整理本地格式
 workflow-check-duplicates = 检查完成后核对重复候选条目
@@ -572,7 +572,7 @@ review-auto-evidence = 仅有标题或 PDF 线索，缺少年份或作者的交�
 
 runtime-data-open = 打开本地运行记录
 
-data-settings-heading = 数据、缓存与运行反馈
+data-settings-heading = 缓存目录与存储维护
 data-settings-description = 联网响应与运行记录保存在配置目录 metaflow-data 中，清理缓存不会删除文献或已有评级。
 runtime-data-policy = 运行记录保留 { $days } 天（最多 { $count } 批、{ $size } MiB），仅记录流程阶段与字段状态码，不保存题名、正文或错误原文。
 core-feedback-errors = 本次组合流程遇到错误，已保留前序保存和各阶段结果；请查看详情。
@@ -629,10 +629,10 @@ metadata-update-tldr-info-pane =
 
 metadata-update-journal-info-description = 在线查询 JCR、中科院分区及影响因子等权威指标，支持独立于书目信息单独更新。
 
-metaref-workflow-heading = 检查并修复元数据（纯本地离线）
-metaref-workflow-description = 纯本地瞬时清洗，零网络通信。标准化标题大小写与化学式、规范作者拼音、推断 ISO 4 刊名缩写及附件 (SI) 角色解耦。
-metaref-workflow-update-heading = 更新元数据（在线增强与智能补全）
-metaref-workflow-update-description = 在线检索学术数据库，补全书目元数据、转正预印本、修复作者、提炼 AI 核心论点（撷论）及同步期刊指标。
+metaref-workflow-heading = 检查并修复元数据（离线）
+metaref-workflow-description = 按字段批量切换规则。部分选中表示组内只启用了部分规则。查重、日期提取和附件体检可单独选择。
+metaref-workflow-update-heading = 更新元数据与后续处理
+metaref-workflow-update-description = 选择书目字段的更新方式，并设置更新后是否同步期刊指标、提取出版日期、整理格式或查重。
 settings-abbr-file-types = 期刊缩写数据（JSON / CSV）
 settings-abbr-provenance-file = 这是来源审计文件，不含完整的期刊全称—缩写映射。插件已内置缩写库，无需导入；自定义数据请选 journal-abbr.json 或双列 CSV。
 settings-abbr-use-builtin = 使用内置缩写库
@@ -667,9 +667,9 @@ batch-feedback-attachment-rename-note = 注意：附件文件重命名不可随�
 
 ## 横向标签页导航与品牌页眉
 settings-header-title = Zotero MetaFlow
-settings-header-subtitle = 学术文献元数据体检、在线核验补全、期刊分区评级与智能查重治理工作台
-settings-status-autosave = ✓ 设置自动保存并即时生效
-settings-status-saved = ✓ 设置已保存并实时生效
+settings-header-subtitle = 在总览设置导入和右键命令，进入各模块调整具体规则。
+settings-status-autosave = 自动保存
+settings-status-saved = 已保存
 settings-tab-overview = 总览
 settings-tab-rules = 本地修复
 settings-tab-journals = 期刊评价
@@ -863,21 +863,26 @@ authors-open-dashboard-btn = 打开作者统计工作台
 author-ecosystem-description = 从主工具栏打开统计仪表盘，在「论文样本」后的分隔栏右侧进入「作者发文」与「合作同发」视图，可查看堆叠角色构成、年份活跃热力图、主导率、发文趋势、合作网络图、自动识别的研究团队以及一键跳转外部平台（Google Scholar / OpenAlex / ORCID / CNKI）检索。
 author-ecosystem-sources = 整合参考与已核验复用：siyuanj/zotero-author-profiles（MIT，OpenAlex 显式通信作者标记）、zotero-author-browser（作者外链检索）与 zotero-better-authors（第一/末位作者统计思路）。
 
-subsystems-heading = 启用子系统
-subsystems-description = 总开关控制对应功能的执行。关闭时保留各项配置，重新启用后恢复。
-subsystem-normalization = ① 本地修复
-subsystem-enrichment = ② 在线更新
-subsystem-journals = ③ 期刊评价
-subsystem-duplicates = ④ 查重治理
-subsystem-timeline = ⑤ 出版历程
-subsystem-authors = ⑥ 作者信息
-subsystem-tools = ⑦ 工具交互
+subsystems-heading = 功能模块
+subsystems-description = 关闭模块会暂停执行并保留配置。启用在线更新后，仍需单独设置导入时是否联网。
+subsystem-normalization = 本地修复
+subsystem-normalization-hint = 标题、语言、卷期页码与附件命名
+subsystem-enrichment = 在线更新
+subsystem-enrichment-hint = 书目补全、预印本、正式版 PDF 与补充材料
+subsystem-journals = 期刊评价
+subsystem-journals-hint = 刊名缩写、分区指标与期刊卡片
+subsystem-duplicates = 查重治理
+subsystem-duplicates-hint = 重复条目审阅、合并与附件体检
+subsystem-timeline = 出版历程
+subsystem-timeline-hint = 投稿与出版日期、审稿周期统计
+subsystem-authors = 作者信息
+subsystem-authors-hint = 姓名格式、ORCID 核验与作者统计
+subsystem-tools = 工具交互
+subsystem-tools-hint = 标签治理、富文本编辑与快捷键
 
-settings-banner-title = 模块化科研元数据工作台
-settings-banner-desc = 七大子系统独立开关、按需协作。点击下方胶囊可快速直达对应配置页，所有修改自动保存并即时生效。
 settings-subsystem-off-notice = 当前子系统已在「总览」中停用，以下配置项已保留但暂不执行。
 settings-subsystem-enable-btn = 立即启用
-settings-footer-note = Zotero MetaFlow · 所有设置变更自动持久化至当前配置档案
+settings-footer-note = 设置保存在当前 Zotero 配置中。
 
 creator-disambiguation-format-label = 作者姓名目标格式预设：
 creator-disambiguation-format-full-western = 欧美完整名（Yann LeCun / Joanne Kathleen Rowling）
@@ -923,7 +928,7 @@ tag-governance-custom-synonyms-label = 自定义同义词映射：
 tag-governance-custom-synonyms-input =
     .placeholder = 格式：别名=规范名; 多个用分号分隔（如 ViT=Vision Transformer）
 
-integrity-oa-heading = 学术诚信风险核验与 OA / 基金资助
+integrity-oa-heading = 学术诚信、开放获取与基金信息
 integrity-oa-description = 核验撤稿、关注声明、重大勘误与中科院期刊预警，并复用 OpenAlex 补全开放获取（OA）状态与基金资助信息。
 integrity-audit-write-extra =
     .label = 将核验发现的撤稿/勘误/预警风险写入 Extra（Integrity Alert）
@@ -1007,7 +1012,7 @@ hygiene-default-label-main = 正文
 hygiene-default-label-supplement = 支撑材料
 hygiene-default-label-snapshot = 快照
 
-pdf-si-heading = 正式版 PDF 智能替换
+pdf-si-heading = 正式版 PDF 替换与批注迁移
 pdf-si-description = 发现预印本或接收稿对应的正式发表版合法 OA PDF 时，评估原有批注迁移可行性并按策略替换或并存。
 supplementary-engine-heading = 补充材料（SI）下载引擎
 supplementary-engine-description = 先查本地线索、期刊直链和开放仓储。优先导入 PDF，按文件内容去重，已有文件不占用名额。
@@ -1056,7 +1061,7 @@ timeline-export-csv-btn =
 timeline-clear-cache-btn =
     .label = 清空自动提取缓存（保留人工确认）
 
-metaref-workflow-online-groups-heading = 更新元数据（联网数据处理集合开关）
+metaref-workflow-online-groups-heading = 在线更新的批量开关
 metaref-workflow-online-groups-description = 在此集中启停「更新元数据」联网执行的数据处理模块，勾选状态与「在线更新」页签内的单项配置双向实时同步。
 metaref-workflow-online-bibliographic = 在线书目核验、作者修复与预印本转正（含快照复活）
 metaref-workflow-online-disambiguation = 作者姓名在线消歧与 ORCID 匹配
@@ -1154,3 +1159,14 @@ workflow-actions-pane-batch-report =
     .label = 在完整性检查下显示当前条目的上次批次报告
 workflow-actions-pane-history =
     .label = 在批次报告中保留跨批次的条目处理摘要
+settings-configure = 设置
+versions-heading = 预印本与网页快照
+versions-description = 预印本转正需要开启书目核验。网页快照可单独设置。
+settings-guide-rules = 选择离线检查的字段。作者姓名格式在「作者信息」中设置。
+settings-guide-online = 先选择已有字段的处理方式，再单独设置预印本、正式版 PDF 和补充材料。
+settings-guide-journals = 刊名缩写、期刊指标和分享卡片可以分别设置。
+settings-guide-duplicates = 先选择重复条目的处理方式，再设置主条目和附件检查规则。
+settings-guide-timeline = 检查日期来源与审稿周期。只需本地提取时，请关闭 Crossref 日期查询。
+settings-guide-authors = 先预览姓名格式，再按需开启 ORCID 核验、作者列或统计。
+settings-guide-tools = 选择常用工具，调整标签、富文本编辑与快捷键。
+settings-guide-maintenance = 在批次报告中查看可撤销的操作。清理缓存无法恢复文献条目。

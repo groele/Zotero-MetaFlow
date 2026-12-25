@@ -130,18 +130,18 @@ MetaFlow works as a standalone add-on. The following integrations serve differen
 
 <!-- release:begin -->
 
-**[v19.9.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.5/zotero-metaflow.xpi) · 3,551,909 bytes
+**[v19.9.6](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.6)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.6/zotero-metaflow.xpi) · 3,553,116 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.6/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.6/dist/verification.json)
 
 ```text
-SHA-256  05b84e60240600e695851471982e5350406dc3c8657c2985e58410dbdafddfca
-SHA-512  3a5ad9e3f0e91025288382d9665015814beb50355a6e944d2580d51f5c17216be34c0cb5cce4a3a01a5cc88f9c62237f8d9f6ac7c88fa5dc3af022211beb2d34
+SHA-256  9fe6a9d2ee5729de10a703d53e3d69d07ce75f43f856838733cfde07c9ce34b3
+SHA-512  316a1190d4f561b254cf8e7e66533ef3ae93da7518b17dc62e9b891304ed00f6c9a32e11e3dac960b42ad12092a116fe481d58422845438990688e0e652df256
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -158,6 +158,14 @@ Linux · `sha256sum zotero-metaflow.xpi`
 2. In Zotero, open **Tools → Plugins**, click the gear and choose **Install Plugin From File**. Select the XPI.
 3. Choose your modules in **Settings → Zotero MetaFlow → Overview**. Run **Check & Fix** on a few papers and review the results before selecting a larger batch.
 4. Choose **Update** to look up missing data. To fetch supplements during updates, enable that option under **Online update**.
+
+### Find a setting
+
+<p align="center"><img src="docs/assets/settings-en-US.png" width="578" alt="MetaFlow overview with seven module switches and separate settings buttons"></p>
+
+- **Overview** controls which modules can run. Choose **Settings** beside a module to adjust its rules. Enable online lookups on import separately under **Automatic import and background processing**.
+- **Online update** separates preprint handling from published PDF replacement. Select the former to choose what happens to the item and the latter to manage the attachment.
+- **Duplicates** contains duplicate detection and merging. Open **Data** for the latest report and available undo actions.
 
 **Third-party code review**
 
@@ -209,7 +217,7 @@ Check for an existing copy and review PDF-only filtering, file size and the per-
 
 ## Development and verification
 
-Source version [![Version](https://img.shields.io/badge/version-19.9.5-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [Published releases](https://github.com/groele/Zotero-MetaFlow/releases)
+Source version [![Version](https://img.shields.io/badge/version-19.9.6-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) · [Published releases](https://github.com/groele/Zotero-MetaFlow/releases)
 
 The project has 7 independently configurable subsystems, 80 governance rules and 30 architecture guards. Use the pnpm version specified in the project.
 

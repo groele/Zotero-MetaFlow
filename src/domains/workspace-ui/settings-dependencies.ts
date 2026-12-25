@@ -1,7 +1,9 @@
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { preferenceLifetime, preferenceListeners } from "../../services/preferences/preference-listeners";
 import { getPref } from "../../services/preferences/prefs";
-import { syncBridgeFlowBanners } from "./settings-bridgeflow-ui";
+import { SUBSYSTEM_TAB_BINDINGS, syncBridgeFlowBanners } from "./settings-bridgeflow-ui";
+
+const tasks = Object.fromEntries(SUBSYSTEM_TAB_BINDINGS.map(({ tabId, subsystem }) => [tabId, subsystem]));
 
 export function setupDependencies(pane: Element) {
   const listen = preferenceListeners(pane);
@@ -134,7 +136,6 @@ export function setupDependencies(pane: Element) {
       if (input)
         button.disabled = input.disabled || (button.dataset.resetPath === "true" && !getPref(key(input) as any));
     }
-    const tasks: Record<string, string> = { rules: "normalization", online: "enrichment", journals: "journals", duplicates: "duplicates", timeline: "timeline", authors: "authors", tools: "tools" };
     for (const body of pane.querySelectorAll<HTMLElement>("details[data-task] > :is(groupbox, .metaref-card-body)")) {
       const task = body.parentElement!.dataset.task!;
       const subsystem = tasks[task];
@@ -209,6 +210,7 @@ export function setupDependencies(pane: Element) {
     "creators.format.cjk",
     "workflow.styleProfile",
     "tags.governance.caseMode",
+    "workflow.preprintUpgradeMode",
     "preprint.pdfReplacement.mode",
     "supplementary.download.includeRelatedDatasets",
     "supplementary.download.maxFiles",

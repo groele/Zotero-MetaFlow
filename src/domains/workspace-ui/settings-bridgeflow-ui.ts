@@ -53,33 +53,28 @@ export function buildOverviewBanner(
     id: "metaref-overview-banner",
     class: "metaref-banner",
   });
-  const title = createEl(doc, "div", {
-    "class": "metaref-banner-title",
-    "data-l10n-id": "metaref-settings-banner-title",
-  });
-  title.textContent = localizeText("settings-banner-title");
-
-  const desc = createEl(doc, "div", {
-    "class": "metaref-banner-desc",
-    "data-l10n-id": "metaref-settings-banner-desc",
-  });
-  desc.textContent = localizeText("settings-banner-desc");
-
-  const steps = createEl(doc, "div", { class: "metaref-steps" });
   for (const item of SUBSYSTEM_TAB_BINDINGS) {
+    const row = createEl(doc, "div", { class: "metaref-module-row" });
+    const hint = createEl(doc, "span", {
+      "class": "metaref-module-hint",
+      "id": `metaref-hint-${item.subsystem}`,
+      "data-l10n-id": `${item.l10nId}-hint`,
+    });
     const pill = createEl(doc, "button", {
       "type": "button",
       "class": "metaref-step",
       "data-metaref-jump": item.tabId,
       "data-metaref-subsystem": item.subsystem,
-      "data-l10n-id": item.l10nId,
+      "data-l10n-id": "metaref-settings-configure",
+      "aria-labelledby": `metaref-configure-${item.subsystem} metaref-caption-${item.subsystem}`,
+      "id": `metaref-configure-${item.subsystem}`,
     });
-    pill.textContent = localizeText(item.l10nId.replace(/^metaref-/, ""));
+    pill.textContent = localizeText("settings-configure");
     listen(pill, "click", () => onJump(item.tabId));
-    steps.append(pill);
+    row.append(hint, pill);
+    banner.append(row);
   }
 
-  banner.append(title, desc, steps);
   return banner;
 }
 
@@ -211,7 +206,7 @@ export function setupSaveFeedback(pane: Element) {
   const listen = preferenceListeners(pane);
   const onMutate = (event: Event) => {
     const target = event.target as HTMLElement | null;
-    if (!target || target.closest(".metaref-tabs, .metaref-banner, .metaref-disabled-banner"))
+    if (!target || target.closest(".metaref-tabs, .metaref-disabled-banner"))
       return;
     if (target.matches("checkbox, input, select, menulist, radio, radiogroup") || target.closest("checkbox, radiogroup, menulist"))
       flashSavedFeedback(pane);

@@ -204,11 +204,11 @@ section-conference = Conference Papers
 section-thesis = Theses
 section-book = Books & Chapters
 section-patent = Patents
-section-identifier = Identifier
+section-identifier = DOI, ISSN and ISBN
 section-others = Other Fields
 section-updateMetadata = Metadata sources and adoption preferences
 metadata-update-defaults = Field adoption and automatic enrichment policy
-metadata-provider-options = Data Provider Options
+metadata-provider-options = Data services and credentials
 section-about = About
 
 
@@ -257,7 +257,7 @@ journal-database-export =
     .label = Export built-in JSON
 
 ## Settings navigation and validation
-section-rules = Metadata Rules
+section-rules = Item types and field checks
 settings-search-clear =
     .label = Clear
     .tooltiptext = Clear search and restore your expanded rule groups
@@ -321,8 +321,8 @@ integration-state-skipped = Skipped
 
 settings-group-count = { $selected } / { $total } selected
 
-workflow-heading = Check & Repair Metadata (100% Offline)
-workflow-description = 100% offline local processing without network requests. Normalizes title casing, chemical formulas, author pinyin, ISO 4 journal abbreviations, and attachment (SI) roles.
+workflow-heading = Check and fix metadata (offline)
+workflow-description = Toggle rules by field. A mixed checkbox means some rules are enabled. Duplicate review, date extraction and attachment checks are optional.
 workflow-metadata = Verify and automatically fill bibliographic metadata first (includes authors)
 workflow-rankings = Update journal quartiles and rankings last
 workflow-title = Title and short title formatting (casing, formulas, punctuation)
@@ -361,7 +361,7 @@ metadata-tldr-extra-format-tldr =
     .label = TLDR: (Standard academic prefix)
 
 menu-placement-none = None (hidden)
-batch-feedback-heading = Run feedback and reports
+batch-feedback-heading = Batch reports, undo and diagnostics
 batch-feedback-description = Completion uses a brief status toast; detailed reports never open automatically. Operation summaries and core workflow stage records are stored locally. Titles, field contents, PDF text and raw error text are not persisted. Open the full report for this session on demand.
 batch-feedback-view-report =
     .label = View last run report
@@ -477,7 +477,7 @@ workflow-run-tool = Run on Main Window Selection
 workflow-tool-no-selection = Select editable references in the main window first.
 workflow-tool-running = Running the selected tool…
 workflow-tool-finished = The tool has finished. Check the latest batch report for details.
-duplicates-heading = Duplicate Settings
+duplicates-heading = Duplicate detection and merging
 duplicates-description = Import duplicate handling shares the local-check queue. Keep All is the default. Only choosing Keep New or Keep Existing enables automatic merging of matching DOIs and compatible versions. Other candidates require review.
 duplicates-default-heading = Default Action
 duplicates-default-aria =
@@ -532,17 +532,17 @@ duplicates-stats-refreshed = Statistics refreshed. Item changes clear old counts
 duplicates-already-running = A bulk merge is already running.
 duplicates-select-one-library = Select one library before running this duplicate operation. Multiple selected libraries are not resolved automatically.
 
-core-workflows-heading = Context menus and core commands
+core-workflows-heading = Context menus and submission profiles
 core-workflows-description = Configure command visibility, execution steps and optional searches in one place. Hiding an entry affects the menu only; automatic imports use their independent switches in General. Author lookup and duplicate scanning run at most once per workflow.
-workflow-update-heading = Update Metadata (Online Enrichment)
-workflow-update-description = Enriches metadata via online academic databases: fills bibliographic fields, converts preprints, repairs authors, extracts AI TL;DR takeaways, and syncs journal metrics.
+workflow-update-heading = Metadata updates and follow-up actions
+workflow-update-description = Choose how to update fields and whether to refresh journal metrics, extract publication dates, format items or check for duplicates afterwards.
 workflow-update-bibliographic = Verify online and enrich bibliographic metadata
 workflow-update-versions = Online arXiv preprint conversion
 workflow-update-snapshots = Revive web snapshots (Snapshot Reviver)
 metaref-workflow-update-snapshots = Revive web snapshots (Snapshot Reviver)
 workflow-update-tldr = Extract Semantic Scholar TL;DR takeaway
 metaref-workflow-update-tldr = Extract Semantic Scholar TL;DR takeaway
-journal-insights-tldr-heading = Core Takeaway (TL;DR)
+journal-insights-tldr-heading = TL;DR summaries
 rule-tool-update-metadata-tldr-saved = Extracted and saved Semantic Scholar TL;DR ({ $target })
 workflow-update-format = Apply enabled local formatting rules afterward
 workflow-check-duplicates = Review duplicate candidates interactively afterward
@@ -572,7 +572,7 @@ review-auto-evidence = Title or PDF evidence lacks independent year or author ag
 
 runtime-data-open = Open Local Runtime Records
 
-data-settings-heading = Data, Cache and Run Feedback
+data-settings-heading = Cache and storage
 data-settings-description = Reusable API responses and operation records are stored in metaflow-data; clearing cache preserves references and saved rankings.
 runtime-data-policy = Operation records are kept for { $days } days (up to { $count } runs, { $size } MiB), storing only stage outcomes and field status codes without titles or raw text.
 core-feedback-errors = The workflow encountered errors. Earlier saves and stage results are retained; open the details.
@@ -629,10 +629,10 @@ metadata-update-tldr-info-pane =
 
 metadata-update-journal-info-description = Queries JCR, CAS partitions, and impact factors independently of bibliographic metadata.
 
-metaref-workflow-heading = Check & Repair Metadata (100% Offline)
-metaref-workflow-description = 100% offline local processing without network requests. Normalizes title casing, chemical formulas, author pinyin, ISO 4 journal abbreviations, and attachment (SI) roles.
-metaref-workflow-update-heading = Update Metadata (Online Enrichment)
-metaref-workflow-update-description = Enriches metadata via online academic databases: fills bibliographic fields, converts preprints, repairs authors, extracts AI TL;DR takeaways, and syncs journal metrics.
+metaref-workflow-heading = Check and fix metadata (offline)
+metaref-workflow-description = Toggle rules by field. A mixed checkbox means some rules are enabled. Duplicate review, date extraction and attachment checks are optional.
+metaref-workflow-update-heading = Metadata updates and follow-up actions
+metaref-workflow-update-description = Choose how to update fields and whether to refresh journal metrics, extract publication dates, format items or check for duplicates afterwards.
 settings-abbr-file-types = Journal abbreviation data (JSON / CSV)
 settings-abbr-provenance-file = This provenance audit file does not contain the complete title-to-abbreviation mapping. Use the built-in database without importing a file, or select journal-abbr.json or a two-column CSV for custom data.
 settings-abbr-use-builtin = Use built-in abbreviations
@@ -667,9 +667,9 @@ batch-feedback-attachment-rename-note = Note: Attachment file renames cannot be 
 
 ## Horizontal Tabbed Navigation and Brand Header
 settings-header-title = Zotero MetaFlow
-settings-header-subtitle = Academic metadata inspection, online verification, journal ranking, and duplicate governance workbench
-settings-status-autosave = ✓ Auto-saved immediately
-settings-status-saved = ✓ Saved and applied
+settings-header-subtitle = Set up imports and menu commands here. Open a module to adjust its rules.
+settings-status-autosave = Autosave
+settings-status-saved = Saved
 settings-tab-overview = Overview
 settings-tab-rules = Local repair
 settings-tab-journals = Journal metrics
@@ -863,21 +863,26 @@ authors-open-dashboard-btn = Open Author Statistics Dashboard
 author-ecosystem-description = Open the Statistics Dashboard from the toolbar and switch to the Authors and Co-authorship tabs (separated after Records) to explore stacked role charts, year activity heatmaps, leadership ratios, activity trends, collaboration networks, team clusters, and quick external lookups (Google Scholar / OpenAlex / ORCID / CNKI).
 author-ecosystem-sources = Integrated concepts and verified code reuse: siyuanj/zotero-author-profiles (MIT, explicit OpenAlex correspondence flags), zotero-author-browser (external author search links), and zotero-better-authors (first/last author breakdowns).
 
-subsystems-heading = Enable subsystems
-subsystems-description = Master switches control execution. Individual settings are retained while a subsystem is disabled.
-subsystem-normalization = ① Local repair
-subsystem-enrichment = ② Online update
-subsystem-journals = ③ Journal metrics
-subsystem-duplicates = ④ Duplicates
-subsystem-timeline = ⑤ Timeline
-subsystem-authors = ⑥ Author metadata
-subsystem-tools = ⑦ Editing tools
+subsystems-heading = Modules
+subsystems-description = Turning a module off keeps its settings. Online updates on import are configured separately.
+subsystem-normalization = Local repair
+subsystem-normalization-hint = Titles, language, pagination and file names
+subsystem-enrichment = Online update
+subsystem-enrichment-hint = Metadata, preprints, published PDFs and supplements
+subsystem-journals = Journal metrics
+subsystem-journals-hint = Abbreviations, rankings and journal cards
+subsystem-duplicates = Duplicates
+subsystem-duplicates-hint = Duplicate review, merging and attachment checks
+subsystem-timeline = Timeline
+subsystem-timeline-hint = Submission dates and review times
+subsystem-authors = Author metadata
+subsystem-authors-hint = Names, ORCID checks and author statistics
+subsystem-tools = Editing tools
+subsystem-tools-hint = Tags, rich text and keyboard shortcuts
 
-settings-banner-title = Modular scholarly metadata workbench
-settings-banner-desc = Seven independent subsystems work together on demand. Select a subsystem pill to jump directly to its configuration; all changes save automatically.
 settings-subsystem-off-notice = This subsystem is currently disabled in Overview. Its settings are preserved but inactive.
 settings-subsystem-enable-btn = Enable now
-settings-footer-note = Zotero MetaFlow · All preference changes are saved automatically to the active profile
+settings-footer-note = Settings are stored in this Zotero profile.
 
 creator-disambiguation-format-label = Target creator name format preset:
 creator-disambiguation-format-full-western = Full Western name (Yann LeCun / Joanne Kathleen Rowling)
@@ -923,7 +928,7 @@ tag-governance-custom-synonyms-label = Custom synonym mappings:
 tag-governance-custom-synonyms-input =
     .placeholder = Format: alias=canonical; separate entries with semicolons (e.g. ViT=Vision Transformer)
 
-integrity-oa-heading = Academic integrity audit and OA / funding enrichment
+integrity-oa-heading = Integrity checks, open access and funding
 integrity-oa-description = Audit retractions, expressions of concern, corrections, and CAS journal warnings, and enrich Open Access (OA) links and grant funding via OpenAlex.
 integrity-audit-write-extra =
     .label = Write detected retraction, correction, or warning notices to Extra (Integrity Alert)
@@ -1007,7 +1012,7 @@ hygiene-default-label-main = Manuscript
 hygiene-default-label-supplement = SI
 hygiene-default-label-snapshot = Snapshot
 
-pdf-si-heading = Published PDF smart replacement
+pdf-si-heading = Published PDFs and annotation migration
 pdf-si-description = Assess annotation migration feasibility when a legal published OA PDF is found for a preprint or accepted manuscript.
 supplementary-engine-heading = Supplementary Material (SI) Download Engine
 supplementary-engine-description = Checks local links, journal files and open repositories. PDFs come first. Identical files do not count toward the limit.
@@ -1056,7 +1061,7 @@ timeline-export-csv-btn =
 timeline-clear-cache-btn =
     .label = Clear auto cache (keep manual overrides)
 
-metaref-workflow-online-groups-heading = Update Metadata (Online Data Processing Toggles)
+metaref-workflow-online-groups-heading = Online update groups
 metaref-workflow-online-groups-description = Toggle online data processing groups for Update Metadata in one place. Group states stay bidirectionally synced with individual controls in the Online Update tab.
 metaref-workflow-online-bibliographic = Online bibliographic verification, author repair, preprint upgrade & snapshot revival
 metaref-workflow-online-disambiguation = Online author name disambiguation & ORCID matching
@@ -1154,3 +1159,14 @@ workflow-actions-pane-batch-report =
     .label = Show the selected item’s latest batch report below metadata checks
 workflow-actions-pane-history =
     .label = Show item history across batches in the report
+settings-configure = Settings
+versions-heading = Preprints and web snapshots
+versions-description = Preprint upgrades require bibliographic verification. Web snapshots can be configured separately.
+settings-guide-rules = Choose fields for offline checks. Set name formats under Authors.
+settings-guide-online = Choose how to handle existing fields, then configure preprints, published PDFs and supplements.
+settings-guide-journals = Configure abbreviations, journal metrics and sharing cards separately.
+settings-guide-duplicates = Choose how to handle duplicates, which item to keep and how to check attachments.
+settings-guide-timeline = For local date extraction only, turn off Crossref lookups.
+settings-guide-authors = Preview name formats before enabling ORCID checks, author columns or statistics.
+settings-guide-tools = Choose tools and configure tags, rich text and shortcuts.
+settings-guide-maintenance = Check the batch report for available undo actions. Clearing the cache cannot restore items.

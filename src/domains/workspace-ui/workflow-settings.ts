@@ -81,9 +81,6 @@ export function setupWorkflowSettings(pane: Element) {
     if (!el)
       return;
     target.append(el);
-    const description = el.nextElementSibling;
-    if (description?.localName === "description")
-      target.append(description);
   };
 
   // 1. 高等级选项 A：【检查并修复元数据】（100% 纯本地离线执行，零网络通信）
@@ -228,19 +225,18 @@ export function setupWorkflowSettings(pane: Element) {
   listen(pane, "command", syncRadioUI);
 
   update.append(priorityGroup);
+  moveElement("#metaref-metadata-source-priority-description", update);
 
   // (3) 重点归纳项 1：按核验后的文献来源修复作者名单
   moveChoice("metadata.repairCreators", update);
 
-  // (4) arXiv 预印本在线转正
-  const versions = choice("update-versions", "workflow.updateVersions", true, update);
+  const versionsCard = makeCard("metaref-versions-settings", "metaref-versions-heading", "metaref-versions-description");
+  const versions = choice("update-versions", "workflow.updateVersions", true, versionsCard);
 
-  // (5) 重点归纳项 2：网页快照与残缺条目学术复活
-  moveChoice("workflow.reviveSnapshots", update);
+  moveElement("#metaref-preprint-mode-options", versionsCard);
+  const preprintMode = pane.querySelector<HTMLSelectElement>("#metaref-preprint-mode-select");
 
-  // (6) 重点归纳项 3：自动提炼并回填 Semantic Scholar TL;DR 核心论点摘要（撷论）及其子设置
-  moveChoice("workflow.tldrEnabled", update);
-  moveElement("#metaref-tldr-options", update);
+  moveChoice("workflow.reviveSnapshots", versionsCard);
 
   const providerSettings = setupProviderAndPreprintSettings(pane, listen);
   const tldrTargetSelect = pane.querySelector<HTMLSelectElement>("#metaref-tldr-target-select");
@@ -275,24 +271,22 @@ export function setupWorkflowSettings(pane: Element) {
       tldrOptions.classList?.toggle("is-disabled", !isEnabled);
   };
 
-  // (7) EasyScholar 权威期刊指标在线更新
+  // 更新后联动
   moveChoice("metadata.updateJournalInfo", update);
 
-  // (8) 更新后出版历程提取、格式整理与查重
   moveChoice("workflow.extractTimelineOnUpdate", update);
   choice("update-format", "workflow.formatAfterUpdate", true, update);
   choice("update-duplicates", "workflow.reviewDuplicatesOnUpdate", false, update);
 
-  // (9) Semantic Scholar API Key 凭证输入
-  moveElement("#metaref-metadata-provider-options", update);
-
-  // 3. 在线搜索与候选补全（无 DOI 回退策略）
+  // 在线搜索与候选补全（无 DOI 回退策略）
   const search = makeCard("metaref-search-workflow-settings", "metaref-workflow-search-heading", "metaref-workflow-search-description");
   const pdf = choice("scan-pdf", "workflow.scanPDF", false, search);
   const title = choice("search-title", "workflow.searchTitle", false, search);
 
   const updateDependencies = () => {
     versions.disabled = !bibliographic.checked;
+    if (preprintMode)
+      preprintMode.disabled = versions.disabled || !versions.checked;
     pdf.disabled = title.disabled = !bibliographic.checked;
     radioLocal.disabled = radioCloud.disabled = !bibliographic.checked;
     priorityGroup.classList?.toggle("is-disabled", !bibliographic.checked);
