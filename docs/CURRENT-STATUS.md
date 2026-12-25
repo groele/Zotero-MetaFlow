@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **19.9.5**](releases/metaflow-v19.9.5.md) · 2026-12-25
+
+The dependency patch pins pnpm 12.10.0 and locks es-toolkit to 1.54.0. The production audit passed locally with the existing high-severity threshold. Platform results below refer to the versions tested.
+
 [Release **19.9.4**](releases/metaflow-v19.9.4.md) · 2026-12-25
 
 The packaged installer passed 34 focused tests on each of Zotero 10.0 and 11.0 on Linux. Both Windows distributions passed static host contract checks. The Windows path model passed 16 tests. Live Windows junction checks remain outstanding. The matrix below includes earlier test runs and does not certify every platform for this release.

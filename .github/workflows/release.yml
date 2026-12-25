@@ -9,19 +9,20 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   publish-verified-package:
-    # Only the reviewed v19.9.4 transition can start from main. Future
+    # Only the reviewed v19.9.5 transition can start from main. Future
     # releases continue to require an annotated tag push.
     if: >-
       github.ref_type == 'tag' ||
       (github.repository == 'groele/Zotero-MetaFlow' &&
-       github.event.before == '7788f25d66aa00275978330ea3297dcd430b1c09' &&
-       github.event.head_commit.message == 'chore(release): v19.9.4')
+       github.event.before == '17d1d4d1a46b207d566e23facb3393321ba066dd' &&
+       startsWith(github.event.head_commit.message, 'chore(release): v19.9.5'))
     runs-on: ubuntu-latest
     env:
-      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v19.9.4' }}
+      RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v19.9.5' }}
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v4
@@ -31,11 +32,29 @@ jobs:
         run: |
           python3 scripts/verify-release.py --require-release
           python3 scripts/check-release-capabilities.py dist/zotero-metaflow.xpi
-      - name: Tag the reviewed 19.9.4 installer
+      - name: Require successful main checks for this exact commit
+        if: github.ref_type == 'branch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        timeout-minutes: 30
+        run: |
+          for workflow in ci.yml autofix.yml; do
+            while true; do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].conclusion // "pending"')
+              echo "$workflow at $GITHUB_SHA is $result"
+              case "$result" in
+                success) break ;;
+                pending) sleep 15 ;;
+                *) exit 1 ;;
+              esac
+            done
+          done
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Tag the reviewed 19.9.5 installer
         if: github.ref_type == 'branch'
         run: |
-          test "$(git rev-parse HEAD^)" = "070ce54b8e7b54f139dd1c4f1a0e7797468d1c9e"
-          echo 'df0e676dd8eb9ae2e0592ec2b6ab123802d06e5ab9f356de93823ea264a32d6e  dist/zotero-metaflow.xpi' | sha256sum --check
+          test "$(git rev-parse HEAD^)" = "17d1d4d1a46b207d566e23facb3393321ba066dd"
+          echo '6d9b2db185f4954efb1b4315ce6c3b7314fd7815b0d9b5166abc757b1ae941db  dist/zotero-metaflow.xpi' | sha256sum --check
           if ! git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
             export GIT_COMMITTER_NAME='github-actions[bot]'
             export GIT_COMMITTER_EMAIL='41898282+github-actions[bot]@users.noreply.github.com'
