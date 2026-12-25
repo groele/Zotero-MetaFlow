@@ -320,7 +320,8 @@ describe("settings panel layout and validation in Zotero", function () {
     const plugin = (Zotero as any)[config.addonInstance];
     const picker = plugin.data.ztoolkit.FilePicker.prototype;
     const originalOpen = picker.open;
-    const customCacheDir = PathUtils.join(PathUtils.tempDir, `metaflow-custom-cache-${Date.now()}`);
+    // A folder picker returns an existing directory. Gecko can reject missing paths during normalization.
+    const customCacheDir = await IOUtils.createUniqueDirectory((Zotero as any).Profile.dir, "metaflow-custom-cache");
     const chooseBtn = data.querySelector<HTMLButtonElement>("#metaref-cache-choose-directory")!;
     const resetBtn = data.querySelector<HTMLButtonElement>("#metaref-cache-directory-row [data-reset-path='true']")!;
     try {

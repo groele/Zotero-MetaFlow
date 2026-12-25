@@ -49,7 +49,7 @@ These names and version _ranges_ were read from the MetaFlow package manifest on
 | Package               | Manifest requirement | License/status                                      |
 | --------------------- | -------------------- | --------------------------------------------------- |
 | csvtojson             | ^2.0.14              | MIT; verify resolved package's LICENSE              |
-| es-toolkit            | ^1.52.0              | MIT; verify resolved package's LICENSE              |
+| es-toolkit            | ^1.53.1              | MIT; verify resolved package's LICENSE              |
 | p-throttle            | ^8.1.0               | MIT; verify resolved package's LICENSE              |
 | quote-quote           | ^1.4.0               | MIT; verify resolved package's LICENSE              |
 | tiny-pinyin           | ^1.3.2               | MIT; verify resolved package's LICENSE              |

@@ -1654,7 +1654,7 @@ groupbox:has(#metaref) > label:first-child {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
   gap: 6px 16px;
-  align-items: center;
+  align-items: start;
   margin-block: 6px 8px;
 }
 #metaref .metaref-metric-grid > .metaref-metric-item {

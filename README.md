@@ -130,18 +130,18 @@ MetaFlow 可以独立安装。下面列出每项能力用到了什么，以及�
 
 <!-- release:begin -->
 
-**[v19.9.4](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.4)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.4/zotero-metaflow.xpi) · 3,551,866 字节
+**[v19.9.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.5/zotero-metaflow.xpi) · 3,551,909 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.4/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.4/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.5/dist/verification.json)
 
 ```text
-SHA-256  df0e676dd8eb9ae2e0592ec2b6ab123802d06e5ab9f356de93823ea264a32d6e
-SHA-512  b63ae60a6f1740d55de45dc5ca0f29a8da1aacd4296f481fcf364b11aeac06c3b99dc4a9218f24f141d6ae849a72e0462b95e06cdae8cc846cdcaa1a1f52bcaa
+SHA-256  05b84e60240600e695851471982e5350406dc3c8657c2985e58410dbdafddfca
+SHA-512  3a5ad9e3f0e91025288382d9665015814beb50355a6e944d2580d51f5c17216be34c0cb5cce4a3a01a5cc88f9c62237f8d9f6ac7c88fa5dc3af022211beb2d34
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -163,7 +163,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 
-[v19.9.4](docs/releases/metaflow-v19.9.4.md) 的安装包通过了 Zotero Plugins 公开检查器的本地代码检查，结果为 **A**。上方徽章显示目录最近一次公开评级，点击可核对受评版本。
+[v19.9.5](docs/releases/metaflow-v19.9.5.md) 的安装包通过了 Zotero Plugins 公开检查器的本地代码检查，结果为 **A**。上方徽章显示目录最近一次公开评级，点击可核对受评版本。
 
 <a id="faq"></a>
 
@@ -209,7 +209,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 ## 开发与验证
 
-源码版本 [![Version](https://img.shields.io/badge/version-19.9.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [正式版发布记录](https://github.com/groele/Zotero-MetaFlow/releases)
+源码版本 [![Version](https://img.shields.io/badge/version-19.9.5-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [正式版发布记录](https://github.com/groele/Zotero-MetaFlow/releases)
 
 7 个可独立启停的子系统，80 项治理规则，30 项架构守卫。使用项目指定版本的 pnpm，按以下顺序构建和验证。
 
