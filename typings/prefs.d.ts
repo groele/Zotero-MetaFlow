@@ -361,6 +361,12 @@ declare namespace _ZoteroTypes {
       "duplicates.hygiene.classifyRoles.supplementLabel": string;
       "duplicates.hygiene.classifyRoles.snapshotLabel": string;
       "duplicates.hygiene.classifyRoles.customSupplementKeywords": string;
+      "backup.directory": string;
+      "backup.auto": boolean;
+      "backup.hours": number;
+      "backup.keep": number;
+      "backup.lastCheck": string;
+      "backup.lastResult": string;
       "cache.customDirectory": string;
       "cache.easyScholarDays": number;
       "cache.semanticScholarDays": number;

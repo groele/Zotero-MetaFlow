@@ -1750,3 +1750,31 @@ groupbox:has(#metaref) > label:first-child {
   background: color-mix(in srgb, var(--metaref-p-accent, #2563eb) 10%, transparent);
   border-color: var(--metaref-p-accent, #2563eb);
 }
+
+#metaref #metaref-backup {
+  gap: 6px;
+}
+#metaref #metaref-backup-directory,
+#metaref #metaref-backup-snapshots {
+  flex: 1 1 15em;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 14px;
+}
+#metaref #metaref-backup-policy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: 24px;
+  margin-block-end: 6px;
+}
+#metaref #metaref-backup-policy input {
+  width: 5.5em;
+  font-size: 14px;
+}
+#metaref #metaref-backup-status {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  margin: 2px 0 0;
+}

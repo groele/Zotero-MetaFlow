@@ -42,7 +42,7 @@ export class CacheDirectoryError extends Error {
   constructor(public readonly code: CacheDirectoryFailure) { super(code); }
 }
 
-async function inspectPath(path: string, expected: "directory" | "regular"): Promise<boolean> {
+export async function inspectPath(path: string, expected: "directory" | "regular"): Promise<boolean> {
   const windows = /^[a-z]:[\\/]/i.test(path);
   let kind;
   try {
@@ -60,7 +60,7 @@ async function inspectPath(path: string, expected: "directory" | "regular"): Pro
   return true;
 }
 
-async function safeDirectory(path: string): Promise<string> {
+export async function safeDirectory(path: string): Promise<string> {
   if (!validateCustomCacheDirectory(path).ok || /^(?:[a-z]:[\\/]|[\\/]{2}|\/)$/i.test(path) || /^[\\/]{2}/.test(path))
     throw new CacheDirectoryError("unsafe-path");
   const canonical = PathUtils.normalize(path);

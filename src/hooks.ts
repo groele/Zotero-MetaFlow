@@ -11,6 +11,7 @@ import { onShortcuts } from "./domains/workspace-ui/shortcut-actions";
 import { PluginKernel } from "./kernel/plugin-kernel";
 import { registerNotifier, unregisterNotifier } from "./services/notifier";
 import { ServiceContainer } from "./services/service-container";
+import { startBackups, stopBackups } from "./services/storage/backup-service";
 import { cleanupResources } from "./utils/cleanup";
 import { logger } from "./utils/logger";
 import { registerPersistenceShutdown } from "./utils/persistence-shutdown";
@@ -92,7 +93,10 @@ async function onStartup(): Promise<void> {
         return;
     }
     unregisterPersistence?.();
-    unregisterPersistence = registerPersistenceShutdown(() => services.cache.flushAllPersistence());
+    unregisterPersistence = registerPersistenceShutdown(async () => {
+      await stopBackups();
+      await services.cache.flushAllPersistence();
+    });
     kernel.init({
       id: addon.data.config?.addonID ?? "metaflow@groele",
       version,
@@ -121,6 +125,7 @@ async function onStartup(): Promise<void> {
     if (!addon.data.alive || kernel.isDisposed)
       return;
     registerNotifier();
+    startBackups();
   }
   catch (error) {
     await onShutdown();
@@ -157,6 +162,7 @@ async function onShutdown(): Promise<void> {
   const { kernel, services, modules } = getRuntimeBundle();
   const workspaceWasActive = modules.workspaceUi.isActive();
   await cleanupResources([
+    stopBackups,
     () => services.cache.stopMaintenance(),
     () => services.cache.clearMemoryCaches(),
     unregisterNotifier,

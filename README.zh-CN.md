@@ -1,6 +1,6 @@
 # Zotero MetaFlow 中文指南
 
-[![Version](https://img.shields.io/badge/version-19.9.6-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.9.7-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 [![Declared Zotero range](https://img.shields.io/badge/Zotero%20manifest-10.0--12.*-CC2936?style=flat-square)](README.md#quick-start)

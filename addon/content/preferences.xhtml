@@ -434,6 +434,114 @@
       class="metaref-pref-description"
     />
     <html:p id="metaref-runtime-data-policy" class="metaref-pref-description" />
+    <groupbox id="metaref-backup">
+      <label><html:h3 data-l10n-id="backup-heading" /></label>
+      <html:p
+        class="metaref-pref-description"
+        data-l10n-id="backup-description"
+      />
+      <hbox class="metaref-cache-path-row" align="center">
+        <label
+          id="metaref-backup-location-label"
+          data-l10n-id="backup-location"
+        />
+        <html:input
+          type="text"
+          readonly="true"
+          id="metaref-backup-directory"
+          aria-labelledby="metaref-backup-location-label"
+        />
+        <button
+          id="metaref-backup-choose"
+          native="true"
+          data-l10n-id="backup-choose"
+        />
+        <button
+          id="metaref-backup-reset"
+          native="true"
+          data-l10n-id="backup-reset"
+        />
+      </hbox>
+      <checkbox
+        id="metaref-backup-auto"
+        native="true"
+        preference="backup.auto"
+        data-l10n-id="backup-auto"
+      />
+      <hbox id="metaref-backup-policy" align="center">
+        <hbox align="center">
+          <label id="metaref-backup-hours-label" data-l10n-id="backup-hours" />
+          <html:input
+            id="metaref-backup-hours"
+            type="number"
+            min="1"
+            max="168"
+            step="1"
+            preference="backup.hours"
+            aria-labelledby="metaref-backup-hours-label"
+          />
+        </hbox>
+        <hbox align="center">
+          <label id="metaref-backup-keep-label" data-l10n-id="backup-keep" />
+          <html:input
+            id="metaref-backup-keep"
+            type="number"
+            min="2"
+            max="100"
+            step="1"
+            preference="backup.keep"
+            aria-labelledby="metaref-backup-keep-label"
+          />
+        </hbox>
+      </hbox>
+      <hbox class="metaref-action-row" align="center">
+        <button
+          id="metaref-backup-save"
+          native="true"
+          data-l10n-id="backup-save"
+        />
+        <button
+          id="metaref-backup-open"
+          native="true"
+          data-l10n-id="backup-open"
+        />
+      </hbox>
+      <hbox class="metaref-cache-path-row" align="center">
+        <label id="metaref-backup-list-label" data-l10n-id="backup-list" />
+        <html:select
+          id="metaref-backup-snapshots"
+          aria-labelledby="metaref-backup-list-label"
+        />
+        <button
+          id="metaref-backup-refresh"
+          native="true"
+          data-l10n-id="backup-refresh"
+        />
+        <button
+          id="metaref-backup-check"
+          native="true"
+          data-l10n-id="backup-check"
+        />
+      </hbox>
+      <hbox class="metaref-action-row" align="center">
+        <button
+          id="metaref-backup-history"
+          native="true"
+          data-l10n-id="backup-restore-history"
+        />
+        <button
+          id="metaref-backup-timeline"
+          native="true"
+          data-l10n-id="backup-restore-timeline"
+        />
+      </hbox>
+      <html:p
+        id="metaref-backup-status"
+        class="metaref-pref-description"
+        role="status"
+        aria-live="polite"
+      />
+    </groupbox>
     <groupbox id="metaref-cache-settings-group">
       <label><html:h3 data-l10n-id="api-cache-heading" /></label>
       <hbox

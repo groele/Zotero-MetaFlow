@@ -188,6 +188,7 @@ export function setupDependencies(pane: Element) {
   listen(pane, "change", update);
   listen(pane, "syncfrompreference", schedule, true);
   const manualPrefKeys = [
+    "backup.directory",
     "rule.require-journal-abbr.sourceMode",
     "rule.require-journal-abbr.profile",
     "rule.require-journal-abbr.matchMode",

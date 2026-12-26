@@ -7,6 +7,8 @@ export const numericBounds = {
   "supplementary.download.maxFileMiB": [1, 100],
   "cache.easyScholarDays": [1, 3650],
   "cache.semanticScholarDays": [1, 3650],
+  "backup.hours": [1, 168],
+  "backup.keep": [2, 100],
   "cache.historyDays": [1, 3650],
   "cache.historyLimit": [20, 5000],
   "cache.maxMiB": [1, 512],

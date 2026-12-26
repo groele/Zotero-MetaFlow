@@ -7,6 +7,7 @@ import { preferenceListeners } from "../../services/preferences/preference-liste
 import { clearStoredServiceCache } from "../../services/storage/service-cache-storage";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
+import { setupBackupSettings } from "./backup-settings";
 import { refreshCacheUsage, setupCacheSettings } from "./cache-settings";
 import { setupCustomDataReset } from "./reset-paths";
 
@@ -15,6 +16,7 @@ const logger = createLogger("data-maintenance");
 export function setupMaintenance(pane: Element) {
   setupCustomDataReset(pane);
   setupCacheSettings(pane);
+  setupBackupSettings(pane);
 
   // 2. API 缓存清理动作
   const cacheButton = pane.querySelector("#metaref-clear-api-cache");

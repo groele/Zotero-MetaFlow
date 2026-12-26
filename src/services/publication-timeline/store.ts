@@ -34,6 +34,7 @@ export function resolveTimelineStorageFilePath(): string | null {
 }
 let loading: Promise<void> | undefined;
 let readOnly = false;
+let restoring = false;
 let epoch = 0;
 let stamp = "";
 let legacy = false;
@@ -41,7 +42,7 @@ export function timelineReadOnly() {
   return readOnly;
 }
 function checkWritable() {
-  if (readOnly || (loadedPath && loadedPath !== resolveTimelineStorageFilePath()))
+  if (restoring || readOnly || (loadedPath && loadedPath !== resolveTimelineStorageFilePath()))
     throw new Error("Timeline storage is protected");
 }
 export async function loadTimelineStore(): Promise<void> {
@@ -249,6 +250,25 @@ export function clearAutoTimelineCache(): { clearedAuto: number; preservedManual
   if (clearedAuto > 0)
     dirty = true;
   return { clearedAuto, preservedManual };
+}
+/** The synchronous timeline editors must not race a confirmed on-disk replacement. */
+export async function withTimelineRestore(replace: () => Promise<void>) {
+  await loadTimelineStore();
+  await flushTimelineStore();
+  checkWritable();
+  if (dirty)
+    throw new Error("Pending timeline edits");
+  restoring = true;
+  try {
+    await replace();
+  }
+  finally {
+    resetTimelineMemoryForTests();
+    await loadTimelineStore().finally(() => {
+      restoring = false;
+    });
+  }
+  checkWritable();
 }
 export function resetTimelineMemoryForTests(): void {
   epoch++;

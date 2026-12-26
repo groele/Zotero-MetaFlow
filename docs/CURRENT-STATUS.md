@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **19.9.7**](releases/metaflow-v19.9.7.md) · 2026-12-26
+
+Added local, profile-scoped snapshots for committed operation history and publication timelines. MetaFlow keeps its existing working directory and independent backup preferences. Each confirmed restore replaces only one dataset, after verifying its schema and protecting the current state.
+
 [Release **19.9.6**](releases/metaflow-v19.9.6.md) · 2026-12-25
 
 The overview pairs each module switch with a direct settings link. Online update exposes preprint, integrity, funding and published PDF options. Batch reports and undo are the first group under Data.
