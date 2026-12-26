@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **19.9.10**](releases/metaflow-v19.9.10.md) · 2026-12-26
+
+Snapshot checks now cover the complete file tree. Unverified copies remain on disk and do not count toward automatic retention.
+
 [Release **19.9.8**](releases/metaflow-v19.9.8.md) · 2026-12-26
 
 Backup settings now group the folder, schedule and snapshot list together. Verify the selected copy before restoring either dataset. Manual and pre-restore copies stay outside automatic retention.

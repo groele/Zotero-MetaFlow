@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-[![Version](https://img.shields.io/badge/version-19.9.8-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.9.10-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 [![Declared Zotero range](https://img.shields.io/badge/Zotero%20manifest-10.0--12.*-CC2936?style=flat-square)](#quick-start)
@@ -42,18 +42,18 @@
 
 <!-- release:begin -->
 
-**[v19.9.8](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.8)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.8/zotero-metaflow.xpi) · 3,564,338 字节
+**[v19.9.10](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.10)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.10/zotero-metaflow.xpi) · 3,564,725 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.8/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.8/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.10/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.10/dist/verification.json)
 
 ```text
-SHA-256  a69c9748bf485242cf9092f999e90040fcf6c6bead677ad86aa2b4ee8970c6c0
-SHA-512  9e5f8eb09c4da94ed03dd1b464c4680e219400c5e55a5568f0d8cc0c39f4e484a29b188a1725585247221e6dc5e3e9e1d0ef2390f89386fc85bd1d559bb7983f
+SHA-256  e7dac694bab307841b56d92e4b2913ffae7e1dabcba35c6533c875b61ca1cac0
+SHA-512  b4462b9c155456344bbb2b138863ea0d73ce0a8a3aad61d279b3a97fb8dcc5342b900325b033a373b1c22b226a68370ea7fe151494a80674b66167b35211e0f4
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
