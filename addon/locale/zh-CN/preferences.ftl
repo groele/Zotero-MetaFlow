@@ -677,7 +677,7 @@ settings-tab-duplicates = 查重治理
 settings-tab-timeline = 出版历程
 settings-tab-authors = 作者信息
 settings-tab-tools = 工具交互
-settings-tab-maintenance = 数据维护
+settings-tab-maintenance = 存储维护
 
 ## 分类缓存治理与事件留痕
 cache-dir-error-data-root = 为保护 Zotero 核心数据库安全，禁止将缓存目录设为 Zotero 数据根目录。原目录保持不变。
