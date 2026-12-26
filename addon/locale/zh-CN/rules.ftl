@@ -581,6 +581,7 @@ review-needs-acknowledgement = 有身份差异尚未确认，本条目没有修�
 review-version-required = 正式 DOI 与文献类型须一并采纳，否则不会更新版本。
 review-stale = 条目在核对期间已被修改、删除或变为不可编辑。请保存当前编辑并重新检查。
 review-invalid-type = 文献类型不适用于本次操作，未修改条目。
+review-date-preserved = 未采用 { $source } 的日期 { $after }，因为日期无效或精度较低。原值为「{ $before }」。
 review-field-applied = 已采纳字段：{ $field }
 review-published-duplicates = 文库中已有多个相同 DOI 的正式版，请先处理重复条目后再建立关联。
 review-item-summary = 附件 { $attachments } · 笔记 { $notes } · 标签 { $tags } · 分类 { $collections }

@@ -580,6 +580,7 @@ review-needs-acknowledgement = Identity differences have not been acknowledged. 
 review-version-required = Adopt differences in both the published DOI and item type before updating the version.
 review-stale = The item changed, was deleted, or became read-only during review. Save your edits and run the check again.
 review-invalid-type = The item type is not valid for this operation. No changes were made.
+review-date-preserved = Skipped { $after } from { $source } because it is invalid or less precise. Previous value: “{ $before }”.
 review-field-applied = Adopted field: { $field }
 review-published-duplicates = Multiple published records already have this DOI. Resolve duplicates before relating the publication.
 review-item-summary = Attachments { $attachments } · Notes { $notes } · Tags { $tags } · Collections { $collections }

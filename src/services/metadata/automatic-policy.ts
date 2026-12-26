@@ -28,6 +28,32 @@ export function automaticIdentifier(candidates: IdentifierCandidate[]): Identifi
   }
 }
 
+/** Unknown free text stays with the existing policy. Negative means an invalid numeric date. */
+function publicationPrecision(value: unknown): number {
+  const match = typeof value === "string" && value.trim().match(/^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?$/);
+  if (!match)
+    return 0;
+  const year = Number(match[1]);
+  if (!year)
+    return -1;
+  if (!match[2])
+    return 1;
+  const month = Number(match[2]);
+  if (month < 1 || month > 12)
+    return -1;
+  if (!match[3])
+    return 2;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const last = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  const day = Number(match[3]);
+  return day >= 1 && day <= last ? 3 : -1;
+}
+
+export function shouldSkipPublicationDate(before: unknown, after: unknown): boolean {
+  const next = publicationPrecision(after);
+  return next < 0 || (next > 0 && publicationPrecision(before) > next);
+}
+
 export function automaticSelection(
   proposal: ReviewProposal,
   overwrite = false,
@@ -104,6 +130,10 @@ export function automaticSelection(
       else if (String(change.before ?? "").trim()) {
         return false;
       }
+    }
+    if (change.field === "date" && !revived && !proposal.preprintURL
+      && shouldSkipPublicationDate(change.before, change.after)) {
+      return false;
     }
     if (related || revived || overwrite)
       return true;

@@ -111,6 +111,7 @@ export default defineConfig({
   test: {
     entries: [env.METAREF_TEST_ENTRIES || "test/tests"],
     prefs: {
+      [`${pkg.config.prefsPrefix}.backup.auto`]: false,
       // Windows can report focus while an occluded chrome window is hidden,
       // leaving native popupshown events suspended on a shared desktop.
       "widget.windows.window_occlusion_tracking.enabled": false,

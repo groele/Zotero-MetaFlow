@@ -1331,6 +1331,7 @@ export type FluentMessageId =
   | 'review-cloud-priority'
   | 'review-conflict'
   | 'review-create-related'
+  | 'review-date-preserved'
   | 'review-doi-unresolved'
   | 'review-duplicate-arxiv'
   | 'review-duplicate-doi'

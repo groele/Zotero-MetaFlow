@@ -4,6 +4,7 @@ import type { TransformedData } from "./tool-update-metadata/services/base-servi
 import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
 import { isWritableItem } from "../transactions/item-write-policy";
+import { shouldSkipPublicationDate } from "./automatic-policy";
 import { REVIEW_FIELDS } from "./review-policy";
 import { revivalExtra } from "./snapshot-reviver";
 import { applyCrossrefEditorial } from "./tool-update-metadata/applier";
@@ -69,6 +70,11 @@ export function applyReviewedMetadata(item: Zotero.Item, selection: MetadataDeci
     return;
   assertReviewFresh(item, selection.proposal.original);
   const { proposal, fields } = selection;
+  const date = proposal.changes.find(change => change.field === "date");
+  if (date && !fields.has("date") && !proposal.excludedFields?.includes("date")
+    && !proposal.revival && !proposal.preprintURL && shouldSkipPublicationDate(date.before, date.after)) {
+    report({ level: "info", code: "metadata-date-preserved", field: "date", source: proposal.source, message: getString("review-date-preserved", { args: { source: proposal.source, before: String(date.before), after: String(date.after) } }) });
+  }
   const targetType = fields.has("itemType") ? proposal.candidate.itemType! : item.itemType;
   const targetID = Zotero.ItemTypes.getID(targetType);
   if (!targetID)

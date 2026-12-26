@@ -153,3 +153,28 @@ describe("automatic metadata decisions", () => {
     expect(selectedFields.has("creators")).toBe(false);
   });
 });
+
+describe("publication date precision during cloud updates", () => {
+  it.each([["2024-12-31", "2025"], ["2026/02/03", "2026-02"], ["2026.2", "2026"]])("keeps %s when given %s without dropping other fields", (before, after) => {
+    const value = proposal({ changes: [{ field: "date", before, after }, { field: "volume", before: "", after: "2" }] });
+    expect([...automaticSelection(value, true).selection!.fields]).toEqual(["volume"]);
+    expect(value.changes[0].after).toBe(after);
+  });
+  it.each([["", "2025"], ["2025", "2025-02"], ["2025-02-01", "2025-03-04"]])("allows %s to become %s when configured", (before, after) => {
+    const value = proposal({ changes: [{ field: "date", before, after }] });
+    expect(automaticSelection(value, true).selection!.fields.has("date")).toBe(true);
+  });
+});
+
+describe("calendar validity in automatic date selection", () => {
+  it.each(["2025-02-29", "1900/02/29", "2026.04.31", "2026-00-00", "2025-13", "2025-01-00", "0000"])("rejects invalid numeric dates %s even for empty fields", (after) => {
+    for (const before of ["", "2021-02-03"]) {
+      const value = proposal({ changes: [{ field: "date", before, after }, { field: "volume", before: "", after: "2" }] });
+      expect([...automaticSelection(value, true).selection!.fields]).toEqual(["volume"]);
+    }
+  });
+  it.each(["2000-02-29", "2024/2/29", "2026.4.30", "Spring 2026"])("respects calendar dates and free text %s", (after) => {
+    const value = proposal({ changes: [{ field: "date", before: "", after }] });
+    expect(automaticSelection(value).selection!.fields.has("date")).toBe(true);
+  });
+});
