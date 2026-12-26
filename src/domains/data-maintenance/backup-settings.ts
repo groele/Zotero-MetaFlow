@@ -68,12 +68,20 @@ export function setupBackupSettings(pane: Element) {
     const token = ++revision;
     verified = "";
     sync();
+    const previous = snapshots.value;
     snapshots.replaceChildren();
+    status.removeAttribute("data-error");
     dependencies();
     status.textContent = lastResult();
     const ids = await listBackups();
     if (signal.aborted || token !== revision)
       return;
+    if (!ids.length) {
+      const empty = doc.createElementNS("http://www.w3.org/1999/xhtml", "option") as HTMLOptionElement;
+      empty.value = "";
+      empty.textContent = getString("backup-flow-empty-list");
+      snapshots.append(empty);
+    }
     for (const id of ids) {
       const option = doc.createElementNS("http://www.w3.org/1999/xhtml", "option") as HTMLOptionElement;
       option.value = id;
@@ -81,10 +89,14 @@ export function setupBackupSettings(pane: Element) {
       option.textContent = `${new Date(stamp).toLocaleString()} · ${id.slice(-6)}`;
       snapshots.append(option);
     }
+    if (ids.includes(previous))
+      snapshots.value = previous;
     dependencies();
   }
 
   const failed = () => {
+    verified = "";
+    status.setAttribute("data-error", "");
     status.textContent = getString("backup-error");
   };
   const update = () => {
@@ -95,6 +107,7 @@ export function setupBackupSettings(pane: Element) {
       if (busy || signal.aborted)
         return;
       busy = true;
+      status.removeAttribute("data-error");
       dependencies();
       status.textContent = getString("settings-file-working");
       try {
@@ -135,7 +148,10 @@ export function setupBackupSettings(pane: Element) {
     if (snapshots.value !== id)
       return;
     verified = id;
-    status.textContent = getString("backup-valid", { args: { files: available.join(", ") } });
+    const names = available.map(file => file === OPERATION_HISTORY_FILE
+      ? getString("backup-history-name")
+      : getString("backup-timeline-name"));
+    status.textContent = getString("backup-valid", { args: { files: names.join(" · ") } });
   });
   for (const [id, name, title] of [
     ["history", OPERATION_HISTORY_FILE, "backup-history-name"],
@@ -158,7 +174,8 @@ export function setupBackupSettings(pane: Element) {
   listen(snapshots, "change", () => {
     verified = "";
     dependencies();
-    status.textContent = getString("backup-idle");
+    status.removeAttribute("data-error");
+    status.textContent = getString("backup-flow-selection");
   });
   listen(automatic, "change", () => {
     dependencies();

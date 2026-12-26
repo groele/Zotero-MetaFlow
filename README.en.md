@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-[![Version](https://img.shields.io/badge/version-19.9.7-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-19.9.8-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 [![Declared Zotero range](https://img.shields.io/badge/Zotero%20manifest-10.0--12.*-CC2936?style=flat-square)](#quick-start)
@@ -42,18 +42,18 @@ MetaFlow connects the full literature workflow: **import → local repair → se
 
 <!-- release:begin -->
 
-**[v19.9.7](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.7)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.7/zotero-metaflow.xpi) · 3,562,638 bytes
+**[v19.9.8](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.8)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.8/zotero-metaflow.xpi) · 3,564,338 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.7/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.7/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.8/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.8/dist/verification.json)
 
 ```text
-SHA-256  68d1d8d8165a3a720fb1cd14cf20d0f7359de86c1293bc8926774809d97d76b6
-SHA-512  8bb90f93c5e5552921714329791d917fa390a2a137297286d644dbaa17f785099404514c7ade3ed1086cd474a207bf96f664dd01600f690bc20a67a49d2346e3
+SHA-256  a69c9748bf485242cf9092f999e90040fcf6c6bead677ad86aa2b4ee8970c6c0
+SHA-512  9e5f8eb09c4da94ed03dd1b464c4680e219400c5e55a5568f0d8cc0c39f4e484a29b188a1725585247221e6dc5e3e9e1d0ef2390f89386fc85bd1d559bb7983f
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`

@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **19.9.8**](releases/metaflow-v19.9.8.md) · 2026-12-26
+
+Backup settings now group the folder, schedule and snapshot list together. Verify the selected copy before restoring either dataset. Manual and pre-restore copies stay outside automatic retention.
+
 [Release **19.9.7**](releases/metaflow-v19.9.7.md) · 2026-12-26
 
 Added local, profile-scoped snapshots for committed operation history and publication timelines. MetaFlow keeps its existing working directory and independent backup preferences. Each confirmed restore replaces only one dataset, after verifying its schema and protecting the current state.
