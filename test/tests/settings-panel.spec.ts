@@ -1078,8 +1078,14 @@ describe("settings panel layout and validation in Zotero", function () {
       assert.isAbove(visible[0].getBoundingClientRect().height, 0, task);
       const body = visible[0].querySelector(":scope > .metaref-card-body, :scope > groupbox")!;
       const style = win.getComputedStyle(body)!;
-      assert.equal(style.paddingInlineStart, "16px", task);
-      assert.equal(style.paddingInlineEnd, "16px", task);
+      // Measure the content edges, including spacing supplied by the outer card.
+      const cardRect = visible[0].getBoundingClientRect();
+      const cardStyle = win.getComputedStyle(visible[0])!;
+      const bodyRect = body.getBoundingClientRect();
+      const left = bodyRect.left + Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft);
+      const right = bodyRect.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+      assert.closeTo(left - cardRect.left - Number.parseFloat(cardStyle.borderLeftWidth), 16, 0.5, task);
+      assert.closeTo(cardRect.right - right - Number.parseFloat(cardStyle.borderRightWidth), 16, 0.5, task);
       if (task === "online") {
         const box = body.querySelector("input[type=checkbox]")!.getBoundingClientRect();
         assert.closeTo(box.left - visible[0].getBoundingClientRect().left, 17, 1, task);

@@ -1,7 +1,7 @@
 {
   "name": "zotero-metaflow",
   "type": "module",
-  "version": "19.9.12",
+  "version": "19.9.13",
   "packageManager": "pnpm@12.10.0",
   "description": "Validate, normalize, and enrich reference metadata.",
   "config": {

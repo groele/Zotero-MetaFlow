@@ -16,7 +16,7 @@
   "githubDescription": "Validate, normalize, and enrich reference metadata. Part of Zotero Flow.",
   "repository": "https://github.com/groele/Zotero-MetaFlow",
   "addonID": "metaflow@groele",
-  "version": "19.9.12",
+  "version": "19.9.13",
   "releaseStatus": "released",
   "license": "AGPL-3.0-or-later",
   "buildTime": "2026-12-26T01:46:45Z"
