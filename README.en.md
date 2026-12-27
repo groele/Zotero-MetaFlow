@@ -29,18 +29,18 @@ Check and repair references in Zotero, follow a byline to more papers by the sam
 
 <!-- release:begin -->
 
-**[v20.0.4](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.4)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.4/zotero-metaflow.xpi) · 3,643,108 bytes
+**[v20.0.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.5/zotero-metaflow.xpi) · 3,643,637 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/verification.json)
 
 ```text
-SHA-256  67df9f0d6fa54573d8a2f2a34c29b0156ac69c0f93243851cf369be682531e59
-SHA-512  2a07bc6697291c339202ec3776ff5795bc77ff1313ada5d002999e3fac6e69f380655e19ceb2da38f1beea20137c53c056e341bb4dc758c2e1daf71dea42871a
+SHA-256  d110069892868aedec7e4c8ff65cc240ebf60e16d00540a300358d1760b63941
+SHA-512  1d8e41244fe8153e82fbcd6e74fc22f0afdcdf3abce07997b68d480177e5bac736bdf6b5c06d133a8a2f2879423db83a6565199eef1b155fc33d7c6a521b803b
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -53,7 +53,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[Release notes](docs/releases/metaflow-v20.0.4.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
+[Release notes](docs/releases/metaflow-v20.0.5.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
 
 <a id="tools"></a>
 
@@ -152,6 +152,8 @@ Click **Get SI** in the item pane to look for files independently. MetaFlow chec
 2. **Query OpenAlex** requires an unambiguous ORCID or OpenAlex author ID. Clicking it sends the author identifier and query parameters to OpenAlex. Results stay out of your library unless you import them yourself.
 3. The first batch contains up to **100 works**, with **20 per page**. Browse loaded pages without a key. To fetch more, enter a verified OpenAlex API key in the author settings, then choose **Load next batch** or **Load all remaining**. You can stop and resume. Search covers loaded works only. Automatic loading pauses if two consecutive batches add no new works. You can still browse the list or choose **Retry** to continue from the saved position.
 
+4. Paste a DOI link to find the exact paper, or paste an OpenAlex work link in the online list. Searching for ReS2 also finds ReS₂, and Garcia finds García. New matches appear as each batch arrives. Choose **Unknown year** to see undated works.
+
 ![Example author profile showing the local paper list, scope controls and optional OpenAlex lookup. Simulated data.](docs/assets/author-works-en-US.png)
 
 In the simulated example, **4/4** means that four local papers match Chen Zhang in the current selection. Choose **Query OpenAlex** to look beyond your library. Results can include preprints and depend on what OpenAlex indexes and assigns to this author.
@@ -240,7 +242,7 @@ MetaFlow runs independently. [Zotero PaperFlow](https://github.com/groele/Zotero
 
 ## Development and verification
 
-Source version [![Source version](https://img.shields.io/badge/version-20.0.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+Source version [![Source version](https://img.shields.io/badge/version-20.0.5-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 

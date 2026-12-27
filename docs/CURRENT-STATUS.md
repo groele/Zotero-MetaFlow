@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **20.0.5**](releases/metaflow-v20.0.5.md) · 2026-12-27
+
+Local and online works now share a search function for scientific text and DOI links. Full links match exact identifiers. While additional pages arrive, the online list keeps the current rows and presents new matches immediately. Author identity checks and permissions remain unchanged.
+
 [Release **20.0.4**](releases/metaflow-v20.0.4.md) · 2026-12-27
 
 Author analysis now stops outdated collection scans before loading more records. Deep collection trees use an iterative traversal. A search of online works reuses prepared text in the open profile and checks only newly appended works when the query is unchanged. Two consecutive pages containing only known work IDs pause automatic requests and allow a manual retry.

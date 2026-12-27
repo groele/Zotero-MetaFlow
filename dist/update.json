@@ -3,9 +3,9 @@
     "metaflow@groele": {
       "updates": [
         {
-          "version": "20.0.4",
-          "update_link": "https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.4/zotero-metaflow.xpi",
-          "update_hash": "sha512:2a07bc6697291c339202ec3776ff5795bc77ff1313ada5d002999e3fac6e69f380655e19ceb2da38f1beea20137c53c056e341bb4dc758c2e1daf71dea42871a",
+          "version": "20.0.5",
+          "update_link": "https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.5/zotero-metaflow.xpi",
+          "update_hash": "sha512:1d8e41244fe8153e82fbcd6e74fc22f0afdcdf3abce07997b68d480177e5bac736bdf6b5c06d133a8a2f2879423db83a6565199eef1b155fc33d7c6a521b803b",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0",

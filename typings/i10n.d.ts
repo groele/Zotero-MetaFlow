@@ -254,6 +254,7 @@ export type FluentMessageId =
   | 'author-works-skipped'
   | 'author-works-stop'
   | 'author-works-stopped'
+  | 'author-works-unknown'
   | 'author-works-unresolved'
   | 'author-works-view'
   | 'author-works-years'

@@ -71,6 +71,30 @@ describe("expanded author works", () => {
     expect(title).toHaveBeenCalledTimes(1);
   });
 
+  it("uses the same scientific text and link search for online works as for local papers", async () => {
+    const data = page([1, 2], null);
+    data.works[0].title = "García · ReS₂ under in‑plane strain";
+    data.works[0].year = "";
+    const index = new AuthorWorksIndex(identity, vi.fn().mockResolvedValue(data));
+    await index.load(new AbortController().signal, false, vi.fn());
+    expect(index.filter("garcia ReS2 in-plane https://doi.org/10.1010/test.1", "")).toEqual([data.works[0]]);
+    expect(index.filter("https://openalex.org/W1", "?")).toEqual([data.works[0]]);
+    expect(index.filter("", "?")).toEqual([data.works[0]]);
+    expect(index.filter("https://doi.org/10.1010/test.2", "2023")).toEqual([data.works[1]]);
+    expect(index.filter("https://doi.org/", "")).toHaveLength(0);
+  });
+
+  it("treats pasted resolver links as exact identifiers, keeping free text search separate", async () => {
+    const data = page([1, 10], null);
+    const index = new AuthorWorksIndex(identity, vi.fn().mockResolvedValue(data));
+    await index.load(new AbortController().signal, false, vi.fn());
+    expect(index.filter("https://openalex.org/W1", "")).toEqual([data.works[0]]);
+    expect(index.filter("https://doi.org/10.1010/test.1", "")).toEqual([data.works[0]]);
+    expect(index.filter("https://openalex.org/W1/ optics", "")).toEqual([data.works[0]]);
+    expect(index.filter("test.1", "")).toEqual(data.works);
+    expect(index.filter("https://doi.org/10.1010/test.1 other", "")).toHaveLength(0);
+  });
+
   it("keeps skipped records out of the list and continues to the final cursor", async () => {
     const fetchPage = vi.fn().mockResolvedValueOnce({ ...page([1], "a"), skipped: 1 }).mockResolvedValueOnce(page([3], null));
     const index = new AuthorWorksIndex(identity, fetchPage);

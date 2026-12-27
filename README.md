@@ -29,18 +29,18 @@
 
 <!-- release:begin -->
 
-**[v20.0.4](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.4)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.4/zotero-metaflow.xpi) · 3,643,108 字节
+**[v20.0.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.5/zotero-metaflow.xpi) · 3,643,637 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/verification.json)
 
 ```text
-SHA-256  67df9f0d6fa54573d8a2f2a34c29b0156ac69c0f93243851cf369be682531e59
-SHA-512  2a07bc6697291c339202ec3776ff5795bc77ff1313ada5d002999e3fac6e69f380655e19ceb2da38f1beea20137c53c056e341bb4dc758c2e1daf71dea42871a
+SHA-256  d110069892868aedec7e4c8ff65cc240ebf60e16d00540a300358d1760b63941
+SHA-512  1d8e41244fe8153e82fbcd6e74fc22f0afdcdf3abce07997b68d480177e5bac736bdf6b5c06d133a8a2f2879423db83a6565199eef1b155fc33d7c6a521b803b
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -53,7 +53,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[发布说明](docs/releases/metaflow-v20.0.4.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
+[发布说明](docs/releases/metaflow-v20.0.5.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
 
 <a id="tools"></a>
 
@@ -154,6 +154,8 @@ Linux · `sha256sum zotero-metaflow.xpi`
 2. 使用 **查询 OpenAlex** 需要可核对的 ORCID 或 OpenAlex 作者标识。点击后才向 OpenAlex 发送作者标识和查询参数，结果不会自动入库。
 3. 首批最多获取 **100 项**，每页显示 **20 项**。翻看已加载的页面无需密钥。要继续获取，请在「作者信息」中填写已验证的 OpenAlex API 密钥，再选 **加载下一批** 或 **加载剩余全部**。可以停止和继续，搜索只覆盖已加载的作品。连续两批都没有新作品时，自动加载会暂停。已加载的作品仍可浏览，可点 **重试** 从保留的位置继续。
 
+4. 可粘贴完整 DOI 链接精确定位论文，在线列表也支持 OpenAlex 作品链接。输入 ReS2 可找到 ReS₂，输入 Garcia 可找到 García。加载剩余作品时，符合筛选条件的新结果会逐批出现。缺少年份的作品可在「年份未知」中查看。
+
 ![作者档案中的论文列表，可选择本地范围或按需查询 OpenAlex，图中为模拟数据](docs/assets/author-works-zh-CN.png)
 
 图中是模拟数据。Chen Zhang 的 **4/4** 表示当前筛选下匹配到 4 篇本地论文。要查文库外的作品，再点「查询 OpenAlex」。在线结果可能包含预印本，覆盖范围取决于收录情况和作者归属。
@@ -242,7 +244,7 @@ MetaFlow 可独立安装。要管理自己的投稿轮次，可使用 [Zotero Pa
 
 ## 开发与验证
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.5-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 

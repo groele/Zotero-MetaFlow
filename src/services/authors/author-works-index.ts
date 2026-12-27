@@ -3,6 +3,7 @@ import type { OnlineAuthorWork } from "./author-works-online";
 import { normalizeValidOrcid } from "./author-lookup";
 import { AuthorWorksError, fetchAuthorWorksPage } from "./author-works-online";
 import { normalizeOpenAlexAuthorId } from "./research-team";
+import { foldWorkText, workSearch } from "./work-search";
 
 export function onlineIdentity(evidence?: AuthorIdentityEvidence) {
   if (evidence?.status !== "verified")
@@ -22,6 +23,7 @@ export class AuthorWorksIndex {
   private authorId?: string;
   private active?: AbortSignal;
   readonly works: OnlineAuthorWork[] = [];
+  readonly years = new Set<string>();
   total: number | null = null;
   done = false;
   skipped = 0;
@@ -62,6 +64,7 @@ export class AuthorWorksIndex {
           if (!this.ids.has(work.id)) {
             this.ids.add(work.id);
             this.works.push(work);
+            this.years.add(work.year || "?");
           }
         }
         this.cursor = page.nextCursor ?? undefined;
@@ -85,21 +88,23 @@ export class AuthorWorksIndex {
   }
 
   filter(query: string, year: string): readonly OnlineAuthorWork[] {
-    const normalized = query.toLowerCase().trim().replace(/\s+/g, " ");
-    if (!normalized && !year)
+    const search = workSearch(query);
+    if (!search.terms.length && !search.hasLinks && !year)
       return this.works;
-    if (!this.selection || this.selection.query !== normalized || this.selection.year !== year)
-      this.selection = { query: normalized, year, scanned: 0, matches: [] };
+    if (!this.selection || this.selection.query !== search.key || this.selection.year !== year)
+      this.selection = { query: search.key, year, scanned: 0, matches: [] };
     const selection = this.selection;
-    const words = normalized ? normalized.split(" ") : [];
+    const words = search.terms;
     for (; selection.scanned < this.works.length; selection.scanned++) {
       const work = this.works[selection.scanned];
-      if (year && year !== work.year)
+      if (year && year !== (work.year || "?"))
+        continue;
+      if (search.hasLinks && !search.accepts(work.doi, work.id))
         continue;
       if (words.length) {
         let text = this.searchText.get(work);
         if (text === undefined) {
-          text = [work.title, work.doi, work.journal, work.id].join(" ").toLowerCase();
+          text = foldWorkText([work.title, work.doi, work.journal, work.id].join(" "));
           this.searchText.set(work, text);
         }
         if (!words.every(word => text.includes(word)))

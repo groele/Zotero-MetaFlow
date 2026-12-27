@@ -132,6 +132,20 @@ describe("local author works", () => {
     expect(selectItem).not.toHaveBeenCalled();
   });
 
+  it("matches a pasted DOI resolver URL and typographic title without widening the selected scope", () => {
+    const seed = paper("Seed", "A12");
+    seed.title = "García · ReS₂ under in‑plane strain";
+    const { body, rows, getAll } = mount([seed, paper("SeedExtra", "A12")]);
+    const search = body.querySelector("input")!;
+    search.value = "https://doi.org/10.1000/SEED";
+    search.oninput!();
+    expect(rows()).toHaveLength(1);
+    search.value = "https://doi.org/10.1000/SEED Garcia ReS2 in-plane";
+    search.oninput!();
+    expect(rows()).toHaveLength(1);
+    expect(getAll).not.toHaveBeenCalled();
+  });
+
   it("keeps the initial page local and supports pagination, year filtering, recovered titles and scoped drill", async () => {
     const data = Array.from({ length: 23 }, (_, i) => paper(`K${i}`, "", "Wei", i ? "2025" : ""));
     data[0].title = "";

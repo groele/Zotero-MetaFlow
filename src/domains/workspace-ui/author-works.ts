@@ -150,13 +150,19 @@ function createOnlinePanel(parent: HTMLElement, index: AuthorWorksIndex, session
     offset += size;
     show();
   });
+  let yearCount = -1;
   function updateYears() {
+    if (yearCount === index.years.size)
+      return;
+    yearCount = index.years.size;
     const selected = year.value;
     year.replaceChildren();
     add(year, "option", "", label("years")).value = "";
-    const years = [...new Set(index.works.map(w => w.year).filter(Boolean))].sort().reverse();
+    const years = [...index.years].filter(value => value !== "?").sort().reverse();
     for (const value of years)
       add(year, "option", "", value).value = value;
+    if (index.years.has("?"))
+      add(year, "option", "", label("unknown")).value = "?";
     year.value = selected;
   }
   function progress() {
@@ -176,16 +182,25 @@ function createOnlinePanel(parent: HTMLElement, index: AuthorWorksIndex, session
     cancel.hidden = !request;
     actions.hidden = index.done;
   }
+  let visible: typeof index.works = [];
+  let emptyNotice = false;
   function show() {
     if (session.aborted)
       return;
     const rows = index.filter(search.value, year.value);
     if (offset >= rows.length)
       offset = 0;
-    list.replaceChildren();
-    list.scrollTop = 0;
+    updateYears();
     progress();
-    for (const work of rows.slice(offset, offset + size)) {
+    // The index is append-only. Keep existing links, focus and scroll while the visible prefix is unchanged.
+    const batch = rows.slice(offset, offset + size);
+    const noMatch = !rows.length && index.works.length > 0;
+    if (emptyNotice !== noMatch || !visible.every((work, i) => batch[i] === work)) {
+      list.replaceChildren();
+      list.scrollTop = 0;
+      visible = [];
+    }
+    for (const work of batch.slice(visible.length)) {
       const row = add(list, "div", "mf-work-row");
       const title = add(row, "button", "mf-work-title", work.title || work.doi || work.id);
       title.type = "button";
@@ -195,8 +210,10 @@ function createOnlinePanel(parent: HTMLElement, index: AuthorWorksIndex, session
       if (work.retracted || work.pulled)
         add(row, "span", "mf-work-warning", label(work.retracted ? "retracted" : "pulled"));
     }
-    if (!rows.length && index.works.length)
+    if (noMatch && !emptyNotice)
       add(list, "div", "mf-work-hint", label("no-match"));
+    visible = batch;
+    emptyNotice = noMatch;
     pages.hidden = !rows.length;
     range.textContent = `${offset + 1}–${Math.min(offset + size, rows.length)} / ${rows.length}`;
     prev.disabled = offset === 0;
@@ -207,7 +224,6 @@ function createOnlinePanel(parent: HTMLElement, index: AuthorWorksIndex, session
       return;
     request.abort();
     request = undefined;
-    updateYears();
     notice = label("stopped");
     show();
   }
@@ -219,13 +235,7 @@ function createOnlinePanel(parent: HTMLElement, index: AuthorWorksIndex, session
     notice = "";
     progress();
     try {
-      await index.load(controller.signal, loadAll, () => {
-        progress();
-        if (!list.childElementCount || !loadAll) {
-          updateYears();
-          show();
-        }
-      });
+      await index.load(controller.signal, loadAll, show);
     }
     catch (error) {
       if (!controller.signal.aborted)
@@ -234,8 +244,7 @@ function createOnlinePanel(parent: HTMLElement, index: AuthorWorksIndex, session
     finally {
       if (request === controller && !session.aborted) {
         request = undefined;
-        updateYears();
-        show();
+        progress();
       }
     }
   }

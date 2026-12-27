@@ -2,11 +2,12 @@ import type { PreparedAuthorPaper } from "../../services/authors/analysis-identi
 import type { ScopedAuthorPaper } from "../../services/authors/author-scope-loader";
 import type { AuthorPaperInput, AuthorStatRow } from "../../services/publication-timeline/author-stats-types";
 import { AuthorSession } from "../../services/authors/author-session";
+import { foldWorkText, workSearch } from "../../services/authors/work-search";
 import { normalizeDOI } from "../../services/metadata/tool-update-metadata/policy";
 import { getPref } from "../../services/preferences/prefs";
 import { add, t } from "../../services/publication-timeline/timeline-view";
 import { getString } from "../../utils/locale";
-import { foldAuthorText, identityStatus } from "./author-filter";
+import { identityStatus } from "./author-filter";
 import { libraryWorksStyle } from "./author-library-style";
 
 type Paper = AuthorPaperInput & Partial<Pick<ScopedAuthorPaper, "libraryID" | "doi" | "yearSource">>;
@@ -208,21 +209,32 @@ export function renderLibraryWorks(
     if (detached() || pending)
       return;
     navigation++;
-    const terms = foldAuthorText(search.value).split(" ").filter(Boolean);
-    const matches = active.filter((work) => {
+    const query = workSearch(search.value);
+    const { terms } = query;
+    let total = 0;
+    let alternate = 0;
+    filtered = [];
+    for (const work of active) {
+      const visible = (work.kind === "candidate") === candidates;
+      if (visible)
+        total++;
       if (year.value && (workYear(work) || "?") !== year.value)
-        return false;
-      if (!terms.length)
-        return true;
-      work.query ??= foldAuthorText([workTitle(work), work.paper.journal, work.paper.doi, work.byline].join(" "));
-      return terms.every(term => work.query!.includes(term));
-    });
-    const count = matches.filter(work => work.kind === "candidate").length;
-    toggle.hidden = !count && !candidates;
-    toggle.textContent = text(candidates ? "show-linked" : "show-candidates", { count: candidates ? matches.length - count : count });
-    filtered = matches.filter(work => (work.kind === "candidate") === candidates);
+        continue;
+      if (query.hasLinks && !query.accepts(work.paper.doi))
+        continue;
+      if (terms.length) {
+        work.query ??= foldWorkText([workTitle(work), work.paper.journal, work.paper.doi, work.byline].join(" "));
+        if (!terms.every(term => work.query!.includes(term)))
+          continue;
+      }
+      if (visible)
+        filtered.push(work);
+      else
+        alternate++;
+    }
+    toggle.hidden = !alternate && !candidates;
+    toggle.textContent = text(candidates ? "show-linked" : "show-candidates", { count: alternate });
     inspect.hidden = !drill || active !== current || ids.size !== 1 || !filtered.length;
-    const total = active.filter(work => (work.kind === "candidate") === candidates).length;
     status.textContent = text(candidates ? "candidate-count" : "count", { count: filtered.length, total });
     note.textContent = text(candidates ? "caution" : identityStatus(author) === "verified" ? "hint" : "name-only");
     list.replaceChildren();
