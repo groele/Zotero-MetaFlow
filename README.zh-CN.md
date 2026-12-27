@@ -1,24 +1,39 @@
-# Zotero MetaFlow 中文指南
+# Zotero MetaFlow 中文速查
 
-[![Version](https://img.shields.io/badge/version-20.0.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
-[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
-[![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
-[![Declared Zotero range](https://img.shields.io/badge/Zotero%20manifest-10.0--12.*-CC2936?style=flat-square)](README.md#quick-start)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Downloads](https://zoteroplugins.org/badge/zotero-metaflow/downloads.svg)](https://zoteroplugins.org/p/zotero-metaflow)
+**[下载稳定版 XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** · [完整图文指南](README.md) · [English](README.en.md) · [安装包校验](README.md#installation)
 
-![Zotero MetaFlow · 整理文献，找回补充材料，读懂出版历程](docs/assets/cover-zh-CN.svg)
+在 Zotero 打开 **工具 → 插件 → 齿轮 → 从文件安装插件**，选择下载的 `.xpi`。选中一篇论文主条目，在右侧展开 **Zotero MetaFlow 元数据操作**。
 
-**[阅读完整中文图文介绍](README.md)** · [English](README.en.md) · [下载正式版 XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)
+> 新条目默认自动在本地整理。希望所有改动都由自己触发时，请在导入前到 **设置 → Zotero MetaFlow → 总览** 关闭「启用新增条目自动处理」。
 
-| 想完成的任务                            | 从这里开始                                                      |
-| --------------------------------------- | --------------------------------------------------------------- |
-| 修正题名、作者和刊名，保留科研术语      | [本地检查与联网更新](README.md#pipelines)                       |
-| 核对一批修改，恢复其中一篇              | [上次批次与撤销](README.md#review)                              |
-| 选刊与追踪作者                          | [投稿周期](README.md#intervals) · [作者发文](README.md#authors) |
-| 获取支撑材料与实验数据                  | [补充材料设置](README.md#supplements)                           |
-| 排查缺失的按钮、空白图表或下载结果      | [联网与常见问题](README.md#faq)                                 |
-| 了解外部数据源、开源项目和 API 密钥要求 | [功能整合与来源](README.md#features)                            |
-| 安装插件、配置联网选项和确认兼容性      | [安装与上手](README.md#quick-start)                             |
+<a id="choose"></a>
 
-[验证记录](docs/CURRENT-STATUS.md) · [历史参考指南](docs/reference/README.zh-CN.md)
+## 先看报告，还是保存修改？
+
+| 目的                     | 在哪里操作                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 只查问题                 | [变更追踪与投稿预检 → 离线预检](README.md#tools)，不改条目                                                |
+| 先看联网结果             | [联网试算](README.md#tools)核对期刊论文和预印本，不改条目或追踪记录                                       |
+| 整理题名、作者、刊名缩写 | [检查并修复](README.md#pipelines)在本地按规则保存修改                                                     |
+| 补齐卷期页等书目信息     | [更新元数据](README.md#enrichment)联网核对，优先补空。已有内容也可能改变，可先[锁定字段](README.md#tools) |
+
+<a id="lookup"></a>
+
+## 从一篇论文继续查找
+
+- **[查作者的其他论文](README.md#authors)** 打开「作者署名 → 本库论文」。在「期刊历程分析 → 作者发文」中可展开论文，切换到「整个当前文库」。同名候选单列。
+- **[查 OpenAlex 收录作品](README.md#authors)** 核实 ORCID 或 OpenAlex 作者标识，点击「查询 OpenAlex」。首批最多 100 项，每页 20 项。继续获取下一批需要已验证的 API 密钥。结果不会自动入库。
+- **[比较期刊周期](README.md#intervals)** 侧栏点「出版历程」，再打开「期刊历程分析 → 周期总览」。查看有效样本数，点数据点核对论文。分区和影响因子见[期刊指标](README.md#journals)。
+- **[查补充材料和数据](README.md#supplements)** 点击「补充材料」。需要附表和原始数据时，关闭「仅导入 PDF」，按需启用关联数据集。
+
+<a id="recover"></a>
+
+## 批量操作后如何恢复一篇？
+
+1. 选中刚处理的论文，在侧栏展开 **上次批次** 核对新旧值。「完整报告」用于查看整批结果。
+2. 在侧栏点击独立的 **仅撤销此条目**，立即尝试恢复。它只针对本次会话最近一个可撤销批次，后来手动改过的字段可能跳过。
+3. 停止批次会保留已保存的更改。合并条目、附件重命名不在普通撤销范围内，操作前请单独备份文库和附件。
+
+[撤销示例](README.md#review) · [联网与备份](README.md#features) · [常见问题](README.md#faq) · [报告问题](https://github.com/groele/Zotero-MetaFlow/issues)
+
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)

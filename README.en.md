@@ -1,50 +1,31 @@
-# Zotero MetaFlow
+# <img src="addon/content/icons/metaref-128.png" alt="Zotero MetaFlow" width="36"> Zotero MetaFlow
 
-[![Version](https://img.shields.io/badge/version-20.0.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
-[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
-[![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
-[![Declared Zotero range](https://img.shields.io/badge/Zotero%20manifest-10.0--12.*-CC2936?style=flat-square)](#quick-start)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue?style=flat-square)](LICENSE)
-[![Downloads](https://zoteroplugins.org/badge/zotero-metaflow/downloads.svg)](https://zoteroplugins.org/p/zotero-metaflow)
+Check and repair references in Zotero, follow a byline to more papers by the same author, and compare journals using receipt and acceptance dates from your library.
 
-![Zotero MetaFlow · Clean records. Find supplements. Explore publication timelines.](docs/assets/cover-en-US.svg)
+**[Download stable XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** · [Install and verify](#installation) · [简体中文](README.md) · [Releases](https://github.com/groele/Zotero-MetaFlow/releases) · [Report an issue](https://github.com/groele/Zotero-MetaFlow/issues)
 
-[简体中文](README.md) · **English** | [Download XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi) · [Release notes](https://github.com/groele/Zotero-MetaFlow/releases) · [Report an issue](https://github.com/groele/Zotero-MetaFlow/issues)
+<a id="original-modules"></a>
 
-**A configurable research-library toolkit for Zotero.** Validate and normalize metadata, enrich records from scholarly services, retrieve supporting files, review duplicates and explore publication timelines and author activity without leaving your library.
+[Submission checks](#tools) · [Batch edits](#pipelines) · [Undo](#review) · [Published versions](#enrichment) · [Supplements](#supplements) · [Authors](#authors) · [Journals](#intervals) · [FAQ](#faq)
 
-MetaFlow connects the full literature workflow: **import → local repair → selective online enrichment → review → research analysis → submission checks.** It runs independently as part of the Zotero Flow series.
-
-| Local-first                                          | Evidence-oriented                                               | Modular                                                              |
-| ---------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Check and repair metadata without external requests. | Inspect changes, date evidence and the papers behind analytics. | Enable seven subsystems independently and opt in to online services. |
-
-## Contents
-
-[Installation](#quick-start) · [Seven modules](#original-modules) · [Settings](#settings) · [Integrations](#features) · [Privacy and FAQ](#faq) · [Development and verification](#development) · [Flow ecosystem](#series) · [License](#license)
-
-## Choose a workflow
-
-| I want to…                                                    | Start here                                                         |
-| ------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Correct newly imported records and chemical formulas          | [Local repair](#pipelines)                                         |
-| Complete bibliographic fields or locate the published version | [Online enrichment](#enrichment)                                   |
-| Find SI, figures, tables and research datasets                | [Supplementary materials](#supplements)                            |
-| Compare journals, metrics and time to acceptance              | [Journal insights](#journals) · [Publication timeline](#intervals) |
-| Review duplicates, broken links and batch changes             | [Duplicate review and undo](#review)                               |
-| Find active researchers in a field                            | [Author analytics](#authors)                                       |
-| Prepare a manuscript's references                             | [Editing and preflight tools](#tools)                              |
-
-<a id="installation"></a>
 <a id="quick-start"></a>
 
-## Installation and quick start
+## Choose an action
 
-Journal analytics now links each interval to its eligible papers. In Authors, filter by identification evidence or inspect a byline, affiliation or year. Opening the author card reads local data only. Grouping leaves Zotero creator fields unchanged.
+| Source | Review without editing items                              | Save changes                                         |
+| ------ | --------------------------------------------------------- | ---------------------------------------------------- |
+| Local  | [Check offline](#tools) for missing or conflicting fields | [Check & Fix](#pipelines) applies formatting rules   |
+| Online | [Preview online](#tools) to see tracking results          | [Update](#enrichment) fills in bibliographic details |
 
-**[Release notes for 20.0.1](docs/releases/metaflow-v20.0.1.md)** Fixes a first-run issue on Unix that could block title edits and hide field locks and online previews.
+> **Start with Check offline.** MetaFlow formats new items locally on import by default. For full manual control, turn off **Process newly added items** in **Settings → Zotero MetaFlow → Overview** before importing.
 
-Expand a profile in author statistics to browse local papers and request OpenAlex works on demand. Open the submission check from the item pane or the expanded Zotero MetaFlow context menu to review references offline. Preview online changes separately. The item pane offers field locks, a supplementary file inventory and verified filename recovery. Scheduled requests and article notice checks are off by default. [Settings and data handling](docs/publication-tracking.md)
+<a id="installation"></a>
+
+## Install and verify
+
+1. Download `zotero-metaflow.xpi` from the link above. Keep the `.xpi` extension.
+2. In Zotero, open **Tools → Plugins**, click the gear and choose **Install Plugin From File**. Select the downloaded file.
+3. Select an editable parent item and expand **Zotero MetaFlow Metadata Actions** in the right pane.
 
 <!-- release:begin -->
 
@@ -72,268 +53,233 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-1. Download the XPI above. Compare its SHA-256 with the value under **Verify the installer**. Stop if the values differ.
-2. In Zotero, open **Tools → Plugins**, click the gear and choose **Install Plugin From File**. Select the XPI.
-3. Choose your modules in **Settings → Zotero MetaFlow → Overview**. Run **Check & Fix** on a few papers and review the results before selecting a larger batch.
-4. Choose **Update** to look up missing data. To fetch supplements during updates, enable that option under **Online update**.
-
-### Compatibility and independent assessment
-
-- Manifest declares Zotero 10.0–12.*. This is the declared range, not evidence that all platforms and releases have passed live tests. See the [version-specific verification record](docs/CURRENT-STATUS.md); Zotero 12 remains unverified in a real host.
-- The independent Zotero Plugins Atlas assessed **v19.9.6 as A (Recommended)** on 25 December 2026. The dynamic badge at the top links to the latest version-specific assessment. The [developer checklist](https://zoteroplugins.org/developers/zotero-metaflow) distinguishes static code review from its own live Zotero 11 testing. This is not official Zotero certification.
-
-<a id="original-modules"></a>
-
-## Seven feature modules
-
-| Module                             | Purpose                                                                             |
-| ---------------------------------- | ----------------------------------------------------------------------------------- |
-| [Local repair](#pipelines)         | Titles, author names, identifiers, dates, journal abbreviations and field checks    |
-| [Online update](#enrichment)       | Metadata enrichment, preprints, identifiers, summaries, integrity and related files |
-| [Journal insights](#journals)      | Journal identity, ESI, Nature Index and opt-in ranking data                         |
-| [Duplicates](#review)              | Native and plugin review workflows, non-duplicate decisions and attachment hygiene  |
-| [Publication timeline](#intervals) | Evidence-linked publication dates and journal interval analytics                    |
-| [Authors](#authors)                | Name normalization, author disambiguation, author columns and annual heatmaps       |
-| [Tools](#tools)                    | Rich-text editing, shortcuts, tags, library maintenance and submission checks       |
-
-The item pane and settings shown below were captured in an isolated Zotero profile. Analytics charts use the plugin's own components with synthetic example data.
-
-<a id="pipelines"></a>
-
-### 01 Local metadata repair
-
-<p align="center">
-  <img src="docs/assets/actions-en-US.png" width="378" alt="Zotero item pane with the last check, batch changes, item-level undo and three shortcuts">
-  <img src="docs/assets/journal-en-US.png" width="270" alt="Journal index matching Physical Review Letters by ISSN, with its ESI field and Nature Index status">
-</p>
-
-Here the journal pane identifies _Physical Review Letters_ by ISSN. The local ESI field and Nature Index match are visible even before any online ratings have been saved.
-
-- **Check & Fix · Offline** Apply your rules for title case, author names, journal abbreviations and URLs. Check identifiers for formatting errors before processing a larger import.
-- **Update · Online** Look up a paper by DOI or preprint identifier. Choose whether to include journal metrics, publication dates or supplementary files.
-- **Review changes** Expand Last batch to inspect notices and edits. Check the values before choosing **Undo this item only**. [See the example](#review)
-
-#### What happens to formulas and acronyms?
-
-For this materials science example, enable sentence case and research-term protection, then add `NanoSIMS` to your personal vocabulary.
-
-| Stage              | Paper title                                                    |
-| ------------------ | -------------------------------------------------------------- |
-| Imported           | Optical Properties of 2h-mos₂ and res2 by nanosims             |
-| After local repair | Optical properties of **2H-MoS₂** and **ReS2** by **NanoSIMS** |
-
-MetaFlow preserves the original subscript and restores capitalization for the crystal phase, element symbols and instrument name. This example comes from the [research-term tests](src/domains/metadata-normalization/rules/research-terms.test.ts).
-
-- Normalize title and short-title case, punctuation, author names and pinyin; protect scientific names, acronyms and existing rich text.
-- Check language, item type, DOI, volume, issue, pages and date formats; flag ambiguous values for review rather than inventing missing records.
-- Resolve journal titles and ISO 4 abbreviations using bundled reference data and configurable rules.
-- Use local repair during import or manually, with the enabled rules and preferences determining which fields are changed.
-
-<a id="enrichment"></a>
-
-### 02 Online metadata enrichment
-
-Choose **Update** for missing or outdated fields. Querying external sources is separate from local repair.
-
-- Resolve available bibliographic records and identifiers through Zotero translators, Crossref, arXiv and other configured scholarly services.
-- Check whether a preprint or scholarly webpage has a published version. Select the metadata policy separately from the published-PDF policy; keep the original PDF and annotations alongside the published version when appropriate.
-- Retrieve available TL;DR summaries, open-access and funding information, integrity notices and other supported data when enabled. These are lookup and review aids, not a guarantee that a record is complete or error-free.
-- Configure source priorities, field adoption, service credentials and optional automated lookups; do not assume every provider has data for every item.
-
-<a id="supplements"></a>
-
-#### Supplementary files and research datasets
-
-Choose **Get SI** to look for supplementary information on demand. MetaFlow checks existing links, direct publisher files and open repositories. You can let it inspect the publisher page when these sources come up empty, or ask it to keep searching after a match.
-
-<p align="center"><img src="docs/assets/supplements-en-US.png" width="596" alt="Online update settings for PDF filtering, publisher fallback, related datasets, file count and size limits"></p>
-
-| Goal                       | Suggested settings                                                                                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read supplementary methods | Enable PDF-only import. This also includes PDFs that can be extracted from supported archives.                                                           |
-| Reproduce an experiment    | Allow spreadsheets and other formats. Opt in to linked datasets, which receive the separate `related-dataset` label.                                     |
-| Limit a batch download     | Defaults are five new files per paper and 80 MiB per file. Existing files do not consume the quota. MetaFlow checks content fingerprints when available. |
-
-<a id="journals"></a>
-
-### 03 Journal insights and metrics
-
-Identify journals by ISSN/eISSN, title or abbreviation. The journal panel and optional list columns bring journal-level information into Zotero.
-
-- Match local ESI subject categories and Nature Index journal lists; view a match without requesting online rankings. Journal membership does not prove a specific article is indexed.
-- Use [custom journal databases](docs/custom-journal-databases.md) to replace an appropriate bundled list.
-- With a personal EasyScholar key, choose which supported CAS, JCR, impact-factor, conference or other metrics to query. Availability depends on account permissions and the data year. Data can remain in the local index; writing to Extra is optional.
-- Select visible fields and column locations in **Journal insights** settings. Browsing saved values does not itself require online queries.
-
-Use the journal metrics alongside the [publication timeline](#intervals), rather than treating them as a substitute for evaluating an individual paper.
-
-<a id="review"></a>
-
-### 04 Duplicate review, attachment hygiene and batch undo
-
-Select several items and run **Check and Fix Metadata** from the context menu. When it finishes, select one paper and expand **Last batch** in the right pane. The preview shows up to four notices and changes, prioritizing those that need attention. Choose **Full report** to review the entire batch.
-
-<p align="center"><img src="docs/assets/batch-en-US.png" width="365" alt="Expanded Last batch showing title changes, before and after values and the Full report button"></p>
-
-The **two changes** here affect one title. The first step removes the final period. The saved step formats the 2 in MoS₂ as a subscript, shown as `<sub>2</sub>` in the report. Read **After** on the saved change for the final value.
-
-**Choosing “Undo this item only” immediately starts undoing changes.** Undo applies to eligible saved changes and may skip fields edited since the batch. Cancelling a running batch stops further work but leaves saved results in place.
-
-**Hygiene** checks locally for broken links and duplicate files and distinguishes the main article from its supplements. Duplicate-item tools help review multiple bibliographic records for the same paper. After a batch, inspect the report for changes and items needing attention.
-
-Batch undo cannot reverse attachment file renames. Back up the library and attachments before large merges or file operations.
-
-The native Duplicate Items pane also supports [batch merging](docs/native-duplicate-batch.md). Review the target library, group count and master-record strategy before confirming. Recorded non-duplicate decisions and ineligible items protect groups from inappropriate merging. Zotero handles the native merges, and a cancelled batch retains completed groups.
-
-<a id="intervals"></a>
-
-### 05 Publication timeline and journal analytics
-
-Choose **Timeline** to extract submission, revision, acceptance and publication dates from a PDF or available structured full text. Inspect the evidence on the item and correct dates manually when necessary. Open **Journal analytics** from the main toolbar, then choose **Submission to acceptance** and **Group by year**.
-
-![Publication intervals from 1993 to 2026 with two gaps spanning 20 empty years, annual medians, quartiles and sample counts](docs/assets/trend-en-US.png)
-
-**Reading the chart.** In 2025, `52/52` means all 52 papers had usable submission and acceptance dates. The blue dot shows a median of **116 days**. The pale bar spans the middle 50% of observations. The 2013 point looks striking at 210 days, but `1/1*` shows that it represents just one paper.
-
-- **For a long time span**, collapse empty years. Hatched bands show the gaps. Select a point or table count to inspect the papers, or export all intervals as CSV.
-- **When comparing journals**, check sample size and coverage first. Reversed dates, mismatched DOIs and records awaiting verification are excluded from interval statistics. A first revision does not establish the first decision date. Published papers alone cannot tell you a journal’s rejection rate.
-
-<a id="authors"></a>
-
-### 06 Author profiles and research landscape
-
-Open **Authors** to explore annual output in a collection or the entire library. A paper with authors and a publication year can appear in the heatmap even when submission and acceptance dates are missing.
-
-![Author heatmap from 2017 to 2026 with deduplicated yearly totals above each column](docs/assets/authors-en-US.png)
-
-Select **8** at the intersection of **Patel, Mira** and **2025** to inspect those eight papers. The **16** at the top counts each paper once, even when several authors share it. Select an author to explore byline positions. Corresponding authors require explicit evidence.
+[Release notes](docs/releases/metaflow-v20.0.1.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
 
 <a id="tools"></a>
 
-### 07 Editing, maintenance and submission preflight
+## Check references before submission
 
-- Format chemical formulae, superscripts, subscripts, bold, italic and nocase text through the title editor and configurable keyboard shortcuts.
-- Use language, name, tag and entity normalization tools, item-type conversion and targeted Extra-field maintenance when appropriate.
-- Review reproducibility and submission-compliance findings; resolve ambiguous values manually.
+Open **Tracking and submission checks** in the item pane. Pick a preset and click **Check offline**. With a collection selected, you can choose **Check current collection**. To check several papers, use **Audit Submission Compliance Gaps** in the [full context menu](#faq). Switching presets recalculates this report only. Zotero’s CSL style determines the final bibliography.
 
-**Before submitting a manuscript**, choose a metadata preset such as GB/T 7714, IEEE / ACM, Nature / Science, APA 7 or Vancouver. These combine rules for names, journal abbreviations and titles. Run a preflight check for missing fields. Zotero’s CSL style still controls the final bibliography layout.
+![An IEEE / ACM check finds three issues in five simulated papers and groups them by next action](docs/assets/preflight-en-US.png)
+
+**Which of these three issues can you fix now?**
+
+- **Review first** · The DOI and URL point to different papers. Select the title and compare the record with the paper or publisher page.
+- **Fixable** · The Extra field contains a DOI. Verify it before moving it to the DOI field.
+- **Awaiting information** · The paper is online ahead of print. Check again when the publisher assigns volume and page numbers or an article number.
+
+Select **one editable item** to lock a verified title, creators or date. Locks apply to MetaFlow. Zotero and other plugins can still edit these fields.
+
+For journal articles and preprints, choose **Preview online** to see tracking results. It may update service caches but leaves items and tracking records unchanged. **Check and fill gaps** can then add a missing volume, issue or page range to eligible journal articles. With bibliographic updates disabled, the button reads **Check online**.
+
+[Preprints, article notices, collection tracking and recovery](docs/publication-tracking.md)
+
+<a id="pipelines"></a>
+
+## Format titles and names in batches
+
+Try **Check & Fix** on one paper in the item pane. It applies the enabled rules locally and saves changes to titles, names, journal abbreviations and other fields. After reviewing the result, select several records, right-click and choose **Check and Fix Metadata**.
+
+<p align="center"><img src="docs/assets/actions-en-US.png" width="360" alt="Metadata Actions pane with Check & Fix, Update, Last batch and attachment shortcuts"></p>
+
+**Example from materials science.** Choose sentence case, enable research term protection and add `NanoSIMS` to your personal word list. This example comes from the [research term tests](src/domains/metadata-normalization/rules/research-terms.test.ts).
+
+| Stage              | Title                                                          |
+| ------------------ | -------------------------------------------------------------- |
+| On import          | Optical Properties of 2h-mos₂ and res2 by nanosims             |
+| After local repair | Optical properties of **2H-MoS₂** and **ReS2** by **NanoSIMS** |
+
+<a id="review"></a>
+
+### Review a batch and restore one item
+
+Select a paper you just processed and expand **Last batch** in the item pane. Compare the old and new values for saved changes. **Full report** shows results for the entire batch.
+
+<details>
+<summary>Why can one title have two changes?</summary>
+
+<p align="center"><img src="docs/assets/batch-en-US.png" width="340" alt="Two edits to one title, removing a final period and formatting the subscript in MoS₂"></p>
+
+The first step removes the final period. The second formats the digit in MoS₂ as a subscript. The report shows the saved rich text as `<sub>2</sub>`. Both edits affect the same field on the same paper.
+
+</details>
+
+- **Undo this item only** is a separate button in the item pane. It immediately tries to restore this item from the most recent reversible batch in the current session. A later batch may replace the undo record. MetaFlow may skip fields you edited manually.
+- **Stopping a batch** stops subsequent work. Changes already saved remain in place.
+- The **Hygiene** shortcut helps identify broken links and duplicate files. For duplicate references, review the [batch merge guide](docs/native-duplicate-batch.md). Back up your library and files before merging items or renaming attachments. Ordinary batch undo does not reverse these operations.
+
+<a id="enrichment"></a>
+
+### Fill gaps and find the published version
+
+Click **Update** to look up bibliographic details using a DOI or arXiv ID. MetaFlow prioritizes empty fields by default. **Existing values can change** during author repair, title cleanup, web snapshot recovery or formatting after an update. [Lock important fields](#tools) first.
+
+Title search and PDF scanning are optional fallbacks, both off by default. If a DOI is missing, check the paper before enabling broader searches.
+
+For preprints, choose how to handle the bibliographic record separately from how to handle the published PDF. You can keep both PDFs side by side to retain annotations on the original. Updating metadata does not fetch the published PDF, download supplements or extract timeline dates by default.
+
+You can also retrieve a short summary from Semantic Scholar. Optional checks for author identity, retractions and corrections, open access status and funding are off by default during updates.
+
+<a id="supplements"></a>
+
+### Find supplementary files and data
+
+Click **Get SI** in the item pane to look for files independently. MetaFlow checks existing links, publisher sources and open repositories. Access depends on what the publisher or repository makes available to you.
+
+<details>
+<summary>Choose PDFs, keep data tables or troubleshoot missing downloads</summary>
+
+<p align="center"><img src="docs/assets/supplements-en-US.png" width="580" alt="Supplement settings for file types, download limits and related datasets"></p>
+
+- Enable PDF-only imports for supplementary text. Disable that filter for spreadsheets or raw data, and include related datasets when needed.
+- The default limit is five new files per paper and 80 MiB per file. If a link produces no new attachment, check existing files, file type, size and access permissions.
+- You can ask MetaFlow to check the publisher page even after finding some files. Related datasets carry the label `related-dataset`.
+
+</details>
+
+<a id="authors"></a>
+
+## Follow a byline to an author's papers
+
+**From one paper**, open **Zotero MetaFlow Metadata Actions → Authors → Local papers** in the item pane. Some item types show **Primary contributors**.
+
+**To compare authors**, open **Journal analytics → Authors** from the main toolbar. Search by name, affiliation, journal, ORCID or OpenAlex author ID.
+
+**Check the byline evidence before using the counts.** A group marked **With ID** has an identifier you can check against its source. **Name only** can group different people. **Needs review** flags ambiguous names, identifiers or paper assignments. Select a byline, affiliation or year to inspect the papers. Grouping leaves Zotero creator fields unchanged.
+
+1. **Show works** starts with the current selection. Choose **Entire library** to include papers outside the filter that have matching author identifiers. Name-only candidates appear separately. Select a title to locate the original item.
+2. **Query OpenAlex** requires an unambiguous ORCID or OpenAlex author ID. Clicking it sends the author identifier and query parameters to OpenAlex. Results stay out of your library unless you import them yourself.
+3. The first batch contains up to **100 works**, with **20 per page**. Browse loaded pages without a key. To fetch more, enter a verified OpenAlex API key in the author settings, then choose **Load next batch** or **Load all remaining**. You can stop and resume. Search covers loaded works only.
+
+![Example author profile showing the local paper list, scope controls and optional OpenAlex lookup. Simulated data.](docs/assets/author-works-en-US.png)
+
+In the simulated example, **4/4** means that four local papers match Chen Zhang in the current selection. Choose **Query OpenAlex** to look beyond your library. Results can include preprints and depend on what OpenAlex indexes and assigns to this author.
+
+<details>
+<summary>Why do author counts add up to more than the annual total?</summary>
+
+![Sample heatmap showing eight papers for Mira Patel in 2025 out of 16 distinct papers](docs/assets/authors-en-US.png)
+
+A coauthored paper appears in each author's row. The top row counts each paper once. In the example, select **8** in the Patel, Mira row under 2025 to inspect those eight papers. The year has **16** distinct papers. Open **Co-authorship** to examine shared bylines.
+
+</details>
+
+<a id="intervals"></a>
+
+## Compare journals using the underlying papers
+
+Click **Timeline** in the item pane to check the dates and sources for receipt, revisions, acceptance, online publication and print publication. If the acceptance date is missing, online publication cannot stand in for it. Compare conflicting dates with the paper and correct them manually if needed.
+
+Go to **Journal analytics → Overview → Publication intervals**. The default view groups **Receipt to acceptance** by year. Select a point or count to inspect the papers, or export all intervals as CSV.
+
+![Sample annual medians, interquartile ranges and valid paper counts for receipt to acceptance](docs/assets/journal-intervals-en-US.png)
+
+**Reading the chart** (simulated data)
+
+For 2025, **28/32** means 28 of 32 distinct papers have usable receipt and acceptance dates. Their median is **93.5 days**. The pale blue bar spans the middle 50% of observations. In 2026, **27/31** papers qualify and the median is **87 days**. Differences in the papers included could explain the change. This simulated example cannot establish faster peer review.
+
+When comparing years, keep the journal, article type and interval consistent. Inspect the papers behind each point. Different intervals may use different papers, so their medians need not add up to the overall median.
+
+**Why is the author chart populated when the interval chart is empty?** An author and publication year are enough for the annual author chart. Receipt to acceptance needs two valid dates from the same paper. Missing dates never count as zero days. This interval can include time spent on revisions. Published papers alone cannot establish a rejection rate.
+
+<a id="journals"></a>
+
+### Check journal metrics
+
+MetaFlow matches ISSNs, journal names and abbreviations against local ESI and Nature Index lists. You can also supply [custom journal lists](docs/custom-journal-databases.md). A journal match describes the journal. Check individual articles separately.
+
+A personal EasyScholar key enables supported metrics such as CAS rankings, JCR quartiles and impact factors. Coverage depends on your account and the data year. By default, viewing saved metrics makes no new request. If you configure a key and enable **Query missing journal metrics when browsing items**, selecting another item may trigger a lookup for missing metrics.
 
 <a id="settings"></a>
 
-## Settings and daily workflow
+## Settings and automatic processing
 
-<p align="center"><img src="docs/assets/settings-en-US.png" width="578" alt="MetaFlow overview with seven module switches and separate settings buttons"></p>
+In **Settings → Zotero MetaFlow → Overview**, **Process newly added items** controls the entire import workflow. To stop local formatting alone, turn off **Check and repair metadata locally**. Group libraries are excluded from automatic processing by default.
 
-- **Overview** controls which modules can run. Choose **Settings** beside a module to adjust its rules. Enable online lookups on import separately under **Automatic import and background processing**.
-- **Online update** separates preprint handling from published PDF replacement. Select the former to choose what happens to the item and the latter to manage the attachment.
-- **Duplicates** contains duplicate detection and merging. Open **Data** for the latest report and available undo actions.
-
-| Settings page    | Main controls                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------- |
-| Overview         | Module switches, shortcuts to settings, import and menu controls                                     |
-| Local repair     | Field rules, titles, identifiers, language, abbreviations and attachment naming                      |
-| Online update    | Source priorities, metadata and preprints, integrity, open access, funding, PDFs, SI and credentials |
-| Journal insights | Journal databases, ranking fields, panel sharing and columns                                         |
-| Duplicates       | Detection, master selection, exclusions and attachment checks                                        |
-| Timeline         | Date extraction, optional Crossref completion and publication analytics                              |
-| Authors          | Name normalization, ORCID disambiguation, columns and statistics                                     |
-| Tools            | On-demand actions, tags, title editing and shortcuts                                                 |
-| Data             | Batch reports and undo, diagnostics, notifications, performance and cache location                   |
-
-See [subsystems](docs/subsystems.md) for the full settings map. Version 19.9.6 pairs each overview switch with a direct settings entry; cache controls stay busy during a reset to prevent overlapping operations.
+Use editing tools and shortcuts to adjust subscripts, superscripts, italics or protected capitalization. Before editing tags in bulk, review synonym and capitalization rules.
 
 <a id="features"></a>
 
-## Integrations and provenance
+## Network requests and backups
 
-MetaFlow works as a standalone add-on. The following integrations serve different purposes and have different access requirements.
+| Action                                   | Defaults and data that may leave your device                                                                                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Importing items                          | Local formatting is on. Automatic online enrichment, journal lookups and timeline extraction are off                                                                                   |
+| Clicking Timeline                        | If local dates are incomplete and the paper has a DOI, MetaFlow can query Crossref by default. Disable online date enrichment in Timeline settings to keep extraction local            |
+| Updating records or fetching supplements | Enabled providers may receive a DOI, preprint ID, journal identifier or title. Sources include Zotero translators, Crossref, arXiv, Semantic Scholar, publishers and open repositories |
+| Opening an author profile                | Reads local records and matching cached bylines. Fetching works from OpenAlex requires a click. The API key is stored in local Zotero preferences                                      |
+| Background tracking and article notices  | Both are off by default. When enabled, checks may query Crossref or OpenAlex by DOI. An empty result cannot rule out a correction or retraction                                        |
 
-| Task                                | Source                                                                                        | How MetaFlow uses it                                                                                                               |
-| ----------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Import and review                   | Zotero items, attachments, duplicate items and metadata translators                           | Inspect fields and potential duplicates in the original library while keeping attachments connected to records.                    |
-| Fill in fields                      | Crossref, arXiv                                                                               | Look up identifiers and check whether a preprint has a published version.                                                          |
-| Reading triage                      | OpenAlex, Semantic Scholar                                                                    | Look up explicit corresponding-author flags and retrieve a TL;DR when available.                                                   |
-| Match journals                      | Local ESI fields, Nature Index lists and [custom databases](docs/custom-journal-databases.md) | Match journals by ISSN and other clues. A custom list replaces the corresponding bundled list.                                     |
-| Journal rankings and impact factors | EasyScholar                                                                                   | Supply your own API key and select metrics. CAS rankings, JCR data and impact factors depend on your access and the data year.     |
-| Find SI                             | Springer Nature, Elsevier, PLOS, PMC, Europe PMC, Figshare, Zenodo, Dryad and others          | Discover files through publisher links and repositories. Availability depends on what the authors released and your access rights. |
+**Search by name** sends the name to your chosen external site, Google Scholar by default. [Query OpenAlex](#authors) uses an author identifier to retrieve indexed works.
 
-### Open-source foundations
+**What can a backup restore?** Working data defaults to `metaflow-data` under your Zotero profile. Plugin snapshots under **Data** cover only operation history, publication timelines and tracking data, including field locks. Restoring tracking data disables background tracking. Tracking records and locks stay outside Zotero item sync.
 
-- **Metadata rules** derive from [Linter for Zotero](https://github.com/northword/zotero-format-metadata) by northword and contributors. MetaFlow builds local repair, online enrichment, review and analysis workflows on that foundation.
-- **Publisher page parsing** adapts MIT-licensed patterns from [zotero-supplementary-downloader](https://github.com/Israfil-Hossen/zotero-supplementary-downloader) and extends [publisher and repository matching](src/services/metadata/supplementary-patterns.ts).
-- **Author tools** adapt name normalization and OpenAlex correspondence handling from [zotero-author-profiles](https://github.com/siyuanj/zotero-author-profiles). [zotero-better-authors](https://github.com/github-young/zotero-better-authors) and [zotero-author-browser](https://github.com/StevenGLee/zotero-author-browser) informed the design of author columns and lookup links, implemented in TypeScript by MetaFlow.
+Back up your library and attachments separately. Plugin snapshots exclude your Zotero library, PDFs and service keys. Restoring history or clearing a cache cannot undo saved edits. [Cache management and migration](docs/cache-governance-and-audit-spec.md)
 
 <a id="faq"></a>
 
-## Privacy, network requests and FAQ
+## Troubleshooting
 
-**How do I keep cleanup local?**
-
-Choose **Check & Fix**. New items receive a local check by default. Automatic online enrichment and journal lookups are off by default. **Update** and **Get SI** may send DOIs, titles or journal identifiers to selected services. Fetching supplements and extracting timelines during updates are both off by default.
-
-**Can the standalone Timeline action go online?**
-
-Yes. By default, if local dates are incomplete and the item has a DOI, MetaFlow can query Crossref for public dates. For local extraction only, disable Crossref lookups in **Settings → Zotero MetaFlow → Timeline**. Extraction within **Check & Fix** always runs offline.
-
-<details>
-<summary><strong>Where are my sidebar buttons or the Last batch report?</strong></summary>
-
-Select an editable parent item. Under **Overview**, check that the actions pane, quick-action row and latest batch report are visible. Check the relevant module too. Get SI uses **Online update**, Timeline uses **Timeline**, and Hygiene uses **Duplicates**. To see the report, select an item processed in the most recent batch.
-
-</details>
-
-<details>
-<summary><strong>Why does the author heatmap have data while publication intervals are empty?</strong></summary>
-
-The heatmap uses authors and publication years. A submission-to-acceptance interval needs both dates. Run **Timeline** on a paper with a full-text PDF, verify the dates and DOI, then check the year filter and publication interval setting. Missing dates never count as zero days.
-
-</details>
-
-<details>
-<summary><strong>Why did a supplement match without adding a new file?</strong></summary>
-
-Check for an existing copy and review PDF-only filtering, file size and the per-paper quota under **Online update**. Turn off PDF-only mode to include spreadsheets. To look beyond initial matches, enable publisher checks even when files were found. Check access on the publisher site if a link leads to a sign-in page.
-
-</details>
-
-**Which versions have been tested?** The [Windows test history](docs/CURRENT-STATUS.md) covers Zotero 10.0.11 and 11.0. The [v19.9.3 release notes](docs/releases/metaflow-v19.9.3.md) record tests on Zotero 11.0 for reselecting an item, collapsing and reopening Journal Insights, and switching journals. Zotero 12 still awaits real-host testing.
-
-**Where is data stored?** MetaFlow uses its own preferences namespace and profile cache directory. See [cache governance and audit](docs/cache-governance-and-audit-spec.md). Check any custom cache location before migration or reset. Resetting a cache does not undo library changes.
+| Symptom                                                  | What to check                                                                                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Only two context menu commands                           | Disable the two-command context menu setting in **Overview**. For a missing item pane button, check feature and shortcut settings           |
+| No collection check or field locks                       | Select a collection for the collection check. Select one editable parent item for locks. [Submission checks](#tools)                        |
+| Several authors share a name and OpenAlex is unavailable | Inspect their papers and verify an ORCID or OpenAlex author ID. With a name alone, start with **Local papers**. [Byline evidence](#authors) |
+| A supplement link produced no attachment                 | Check existing files, type, size and access. Disable PDF-only imports for spreadsheets. [Download settings](#supplements)                   |
+| Authors have papers but the interval chart is empty      | Check both dates on the same paper. Missing dates never count as zero days. [Valid samples](#intervals)                                     |
+| Changes remain after stopping a batch                    | Stopping affects subsequent work only. Check whether [single-item undo](#review) is still available in the item pane                        |
 
 <a id="series"></a>
 
-## Zotero Flow ecosystem
+### Related plugins
 
-**How does this fit with other Flow add-ons?** MetaFlow studies published papers in your library. [PaperFlow](https://github.com/groele/Zotero-PaperFlow) tracks your own submissions and reviews. [BridgeFlow](https://github.com/groele/Zotero-BridgeFlow) provides a reading and writing workspace. Each installs independently.
+MetaFlow runs independently. [Zotero PaperFlow](https://github.com/groele/Zotero-PaperFlow) manages your own submissions and reviews. [Zotero BridgeFlow](https://github.com/groele/Zotero-BridgeFlow) supports reading and writing.
 
-<a id="architecture"></a>
 <a id="development"></a>
 
 ## Development and verification
 
-[Published releases](https://github.com/groele/Zotero-MetaFlow/releases) · [Verification matrix](docs/CURRENT-STATUS.md)
+Source version [![Source version](https://img.shields.io/badge/version-20.0.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
-The project has 7 independently configurable subsystems, 80 governance rules and 30 architecture guards. Use the pnpm version specified in the project.
+<a id="architecture"></a>
+
+### Architecture and tests
+
+The project has 7 independently configurable subsystems, 80 governance rules and 30 architecture guards. Use Node.js 22+ and the pnpm version pinned in [package.json](package.json). Host tests require Zotero.
+
+<details>
+<summary>Build, test and verify the documentation</summary>
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm run typecheck
 pnpm run build
+pnpm run lint:check
 pnpm run test:unit
 pnpm run test:e2e
+pnpm run test:cache-paths
 python scripts/verify-release.py
+python scripts/test-readme-release.py
 ```
 
-After preparing a release, run `python scripts/verify-release.py --write-readmes` to refresh the installer details and version badges. CI checks the committed files without rewriting them. Review the grade and host evidence separately.
+Run `python scripts/verify-release.py --write-readmes` to sync the source badges and verified installer blocks. The source version can be ahead of the public installer.
 
-Host tests require a local Zotero installation. [Subsystems](docs/subsystems.md) · [Timeline storage](docs/publication-timeline-storage.md) · [Contributing](docs/CONTRIBUTING.md)
+[Subsystems](docs/subsystems.md) · [Timeline storage](docs/publication-timeline-storage.md) · [Contributing](docs/CONTRIBUTING.md)
 
-The five-layer TypeScript architecture separates host entry points, microkernel, shared services, isolated domains/workflows and cross-domain bridges. See [repository structure](docs/subsystems.md) and [contribution guide](docs/CONTRIBUTING.md). Development requires Node.js 22+ and the pinned pnpm version in package.json.
+</details>
+
+Release 20.0.1 was tested in isolated Zotero 11.0 profiles on Windows and [Linux](https://github.com/groele/Zotero-MetaFlow/actions/runs/52056879603). The macOS build passed. Zotero 12 still needs host testing.
+
+[![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
+[![Downloads](https://zoteroplugins.org/badge/zotero-metaflow/downloads.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 
 <a id="license"></a>
 
-## License and credits
+## Credits and license
 
-Zotero MetaFlow is an independently maintained community add-on licensed under [AGPL-3.0-or-later](LICENSE). Upstream and third-party code and data retain their respective rights and licenses.
+Zotero MetaFlow is an independently maintained community plugin based on [Linter for Zotero](https://github.com/northword/zotero-format-metadata) by northword and contributors. It is licensed under [AGPL-3.0-or-later](LICENSE).
 
-[Changes from upstream](CHANGES_FROM_UPSTREAM.md) · [Notice](NOTICE) · [Third-party components](THIRD_PARTY.md) · [Acknowledgements](ACKNOWLEDGEMENTS.md)
+Publisher parsing adapts selected MIT-licensed rules from [zotero-supplementary-downloader](https://github.com/Israfil-Hossen/zotero-supplementary-downloader). Name normalization and corresponding author flags adapt work from [zotero-author-profiles](https://github.com/siyuanj/zotero-author-profiles). The author column and external lookup draw on designs from [zotero-better-authors](https://github.com/github-young/zotero-better-authors) and [zotero-author-browser](https://github.com/StevenGLee/zotero-author-browser).
+
+[Upstream changes](CHANGES_FROM_UPSTREAM.md) · [Notices](NOTICE) · [Third-party components](THIRD_PARTY.md) · [Acknowledgements](ACKNOWLEDGEMENTS.md)
