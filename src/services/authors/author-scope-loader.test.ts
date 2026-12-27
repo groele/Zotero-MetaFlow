@@ -1,7 +1,7 @@
 import type { StoredTimelineEntry } from "../publication-timeline/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dashboardData } from "../publication-timeline/dashboard-data";
-import { buildNoTimelineDrillRow, extractItemPublicationYear, loadScopedAuthorPapers } from "./author-scope-loader";
+import { buildNoTimelineDrillRow, extractItemPublicationYear, listLibraryCollections, loadScopedAuthorPapers } from "./author-scope-loader";
 
 function mockItem(opts: {
   id: number;
@@ -176,6 +176,57 @@ describe("author-scope-loader", () => {
     expect(scope?.papers.map(p => p.itemKey).sort()).toEqual(["11", "DIRECT"]);
     expect(foreign.getChildItems).not.toHaveBeenCalled();
     expect(getAsync).toHaveBeenCalledExactlyOnceWith([11]);
+  });
+
+  it("stops walking a collection as soon as a newer scope takes over", async () => {
+    let stale = false;
+    const getChildItems = vi.fn(() => [2]);
+    const root = {
+      id: 1,
+      getChildItems: () => {
+        stale = true;
+        return [1];
+      },
+      getChildCollections: () => [{ id: 2, getChildItems }],
+    };
+    vi.stubGlobal("Zotero", { Collections: { get: () => root } });
+    const result = await loadScopedAuthorPapers({ libraryID: 1, collectionID: 1, recursive: true, timelineRows: [], isStale: () => stale });
+    expect(result).toBeNull();
+    expect(getChildItems).not.toHaveBeenCalled();
+  });
+
+  it("yields during a large recursive scan before loading any host items", async () => {
+    const getAsync = vi.fn(async () => []);
+    const root = { id: 1, getChildItems: () => Array.from({ length: 5000 }, (_, i) => i + 1) };
+    vi.stubGlobal("Zotero", { Collections: { get: () => root }, Items: { getAsync } });
+    let stale = false;
+    const cancel = setTimeout(() => {
+      stale = true;
+    }, 0);
+    try {
+      const result = await loadScopedAuthorPapers({ libraryID: 1, collectionID: 1, recursive: true, timelineRows: [], isStale: () => stale });
+      expect(result).toBeNull();
+      expect(getAsync).not.toHaveBeenCalled();
+    }
+    finally {
+      clearTimeout(cancel);
+    }
+  });
+
+  it("lists deeply nested collections in one library without recursive stack overflow", () => {
+    const cols = Array.from({ length: 12000 }, (_, i) => ({ id: i + 1, parentID: i, libraryID: 1, name: String(i) }));
+    cols.push({ id: 12001, parentID: 0, libraryID: 2, name: "foreign" });
+    vi.stubGlobal("Zotero", { Collections: { getByLibrary: () => cols } });
+    const options = listLibraryCollections(1);
+    expect(options).toHaveLength(12000);
+    expect(options.at(-1)).toMatchObject({ collectionID: 12000, depth: 11999 });
+  });
+
+  it("rejects a different collection returned for the requested ID", async () => {
+    const getChildItems = vi.fn(() => []);
+    vi.stubGlobal("Zotero", { Collections: { get: () => ({ id: 3, libraryID: 1, getChildItems }) } });
+    await expect(loadScopedAuthorPapers({ libraryID: 1, collectionID: 1, timelineRows: [], isStale: () => false })).rejects.toThrow("unavailable");
+    expect(getChildItems).not.toHaveBeenCalled();
   });
 
   it("projects the first chunk before fetching the next and discards cancelled results", async () => {

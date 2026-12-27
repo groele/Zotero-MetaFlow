@@ -29,18 +29,18 @@ Check and repair references in Zotero, follow a byline to more papers by the sam
 
 <!-- release:begin -->
 
-**[v20.0.1](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.1)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.1/zotero-metaflow.xpi) · 3,642,541 bytes
+**[v20.0.4](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.4)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.4/zotero-metaflow.xpi) · 3,643,108 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.1/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.1/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/verification.json)
 
 ```text
-SHA-256  0d64d33f5ce72e4478da5816354f4cf775013534ff1b138d50c4a5994f9c3767
-SHA-512  bc7e92adc96ae60bb92b95df7fdf604d1cd3f5c78e9927261571f1bd28593adbb0dbda4084bf8caada761e51cf572c8297053d513140eb23d52d0d3faa4b68ae
+SHA-256  67df9f0d6fa54573d8a2f2a34c29b0156ac69c0f93243851cf369be682531e59
+SHA-512  2a07bc6697291c339202ec3776ff5795bc77ff1313ada5d002999e3fac6e69f380655e19ceb2da38f1beea20137c53c056e341bb4dc758c2e1daf71dea42871a
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -53,7 +53,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[Release notes](docs/releases/metaflow-v20.0.1.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
+[Release notes](docs/releases/metaflow-v20.0.4.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
 
 <a id="tools"></a>
 
@@ -150,7 +150,7 @@ Click **Get SI** in the item pane to look for files independently. MetaFlow chec
 
 1. **Show works** starts with the current selection. Choose **Entire library** to include papers outside the filter that have matching author identifiers. Name-only candidates appear separately. Select a title to locate the original item.
 2. **Query OpenAlex** requires an unambiguous ORCID or OpenAlex author ID. Clicking it sends the author identifier and query parameters to OpenAlex. Results stay out of your library unless you import them yourself.
-3. The first batch contains up to **100 works**, with **20 per page**. Browse loaded pages without a key. To fetch more, enter a verified OpenAlex API key in the author settings, then choose **Load next batch** or **Load all remaining**. You can stop and resume. Search covers loaded works only.
+3. The first batch contains up to **100 works**, with **20 per page**. Browse loaded pages without a key. To fetch more, enter a verified OpenAlex API key in the author settings, then choose **Load next batch** or **Load all remaining**. You can stop and resume. Search covers loaded works only. Automatic loading pauses if two consecutive batches add no new works. You can still browse the list or choose **Retry** to continue from the saved position.
 
 ![Example author profile showing the local paper list, scope controls and optional OpenAlex lookup. Simulated data.](docs/assets/author-works-en-US.png)
 
@@ -240,7 +240,7 @@ MetaFlow runs independently. [Zotero PaperFlow](https://github.com/groele/Zotero
 
 ## Development and verification
 
-Source version [![Source version](https://img.shields.io/badge/version-20.0.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+Source version [![Source version](https://img.shields.io/badge/version-20.0.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 
@@ -269,7 +269,7 @@ Run `python scripts/verify-release.py --write-readmes` to sync the source badges
 
 </details>
 
-Release 20.0.1 was tested in isolated Zotero 11.0 profiles on Windows and [Linux](https://github.com/groele/Zotero-MetaFlow/actions/runs/52056879603). The macOS build passed. Zotero 12 still needs host testing.
+For the tested platforms and scope of the current release, see the [verification record](docs/CURRENT-STATUS.md).
 
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 [![Downloads](https://zoteroplugins.org/badge/zotero-metaflow/downloads.svg)](https://zoteroplugins.org/p/zotero-metaflow)

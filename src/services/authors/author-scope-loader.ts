@@ -7,15 +7,11 @@ import { journalKey, matchesYearFilter } from "../publication-timeline/dashboard
 import { journalPublishers } from "../publication-timeline/publishers";
 import { resolveTimelineView } from "../publication-timeline/store";
 import { classifyTimelineRowCycle, readCachedOpenAlexResearchByDOI } from "./author-attribution";
+import { collectCollectionItems } from "./author-collections";
 import { readItemCreators } from "./primary-creators";
 
-export interface AuthorScopeOption {
-  id: string;
-  libraryID: number;
-  collectionID: number | null;
-  name: string;
-  depth: number;
-}
+export { listLibraryCollections } from "./author-collections";
+export type { AuthorScopeOption } from "./author-collections";
 
 export interface TimelineRowSummary {
   entry: StoredTimelineEntry;
@@ -79,37 +75,6 @@ function isRegularLiveItem(item: Zotero.Item | null | undefined): item is Zotero
   return typeof item.isRegularItem === "function" ? item.isRegularItem() : !NON_REGULAR_TYPES.has(String(item.itemType || ""));
 }
 
-export function listLibraryCollections(libraryID: number): AuthorScopeOption[] {
-  try {
-    const all = Zotero.Collections?.getByLibrary?.(libraryID, true);
-    if (!Array.isArray(all) || !all.length)
-      return [];
-    const byParent = new Map<number | null, Zotero.Collection[]>();
-    for (const col of all) {
-      if (!col || col.deleted)
-        continue;
-      const parentID = col.parentID ? Number(col.parentID) : null;
-      const list = byParent.get(parentID) ?? [];
-      list.push(col);
-      byParent.set(parentID, list);
-    }
-    const out: AuthorScopeOption[] = [];
-    const visited = new Set<number>();
-    const walk = (parentID: number | null, depth: number) => {
-      for (const col of (byParent.get(parentID) ?? []).sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))) {
-        if (visited.has(col.id))
-          continue;
-        visited.add(col.id);
-        out.push({ id: `collection:${col.id}`, libraryID, collectionID: col.id, name: String(col.name || `#${col.id}`), depth });
-        walk(col.id, depth + 1);
-      }
-    };
-    walk(null, 0);
-    return out;
-  }
-  catch { return []; }
-}
-
 async function readPapers(
   libraryID: number,
   entries: readonly (number | Zotero.Item)[],
@@ -145,34 +110,6 @@ async function readPapers(
     }
   }
   return isStale() ? null : papers;
-}
-
-function collectCollectionItems(collection: Zotero.Collection, recursive = Boolean(Zotero.Prefs?.get?.("recursiveCollections"))) {
-  const idSet = new Set<number>();
-  const directItems: Zotero.Item[] = [];
-  const seenCols = new Set<number>();
-  const queue: Zotero.Collection[] = [collection];
-  for (let position = 0; position < queue.length; position++) {
-    const col = queue[position];
-    if (!col || col.deleted || (col.libraryID && collection.libraryID && col.libraryID !== collection.libraryID) || seenCols.has(col.id))
-      continue;
-    seenCols.add(col.id);
-    const raw = col.getChildItems?.(true, false) as unknown;
-    if (Array.isArray(raw)) {
-      for (const entry of raw) {
-        if (typeof entry === "number")
-          idSet.add(entry);
-        else if (isRegularLiveItem(entry as Zotero.Item))
-          directItems.push(entry as Zotero.Item);
-      }
-    }
-    if (recursive && typeof col.getChildCollections === "function") {
-      const subs = col.getChildCollections(false, false);
-      if (Array.isArray(subs))
-        queue.push(...subs);
-    }
-  }
-  return { ids: [...idSet], directItems };
 }
 
 export function paperFromHostItem(libraryID: number, item: Zotero.Item, timeline?: TimelineRowSummary): ScopedAuthorPaper {
@@ -252,11 +189,13 @@ export async function loadScopedAuthorPapers(options: {
       : Zotero.Collections?.get?.(collectionID);
     if (isStale())
       return null;
-    if (col && !col.deleted && (!col.libraryID || col.libraryID === libraryID)) {
+    if (col && col.id === collectionID && !col.deleted && (!col.libraryID || col.libraryID === libraryID)) {
       scopeKind = "collection";
       scopeLabel = libName ? `${libName} / ${col.name}` : String(col.name || `#${collectionID}`);
-      const { ids, directItems } = collectCollectionItems(col, options.recursive);
-      const loaded = await readPapers(libraryID, directItems.length ? [...ids, ...directItems] : ids, timelineByKey, isStale);
+      const entries = await collectCollectionItems(col, libraryID, isStale, options.recursive);
+      if (!entries || isStale())
+        return null;
+      const loaded = await readPapers(libraryID, entries, timelineByKey, isStale);
       if (loaded === null || isStale())
         return null;
       rawPapers = loaded;

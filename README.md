@@ -29,18 +29,18 @@
 
 <!-- release:begin -->
 
-**[v20.0.1](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.1)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.1/zotero-metaflow.xpi) · 3,642,541 字节
+**[v20.0.4](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.4)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.4/zotero-metaflow.xpi) · 3,643,108 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.1/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.1/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.4/dist/verification.json)
 
 ```text
-SHA-256  0d64d33f5ce72e4478da5816354f4cf775013534ff1b138d50c4a5994f9c3767
-SHA-512  bc7e92adc96ae60bb92b95df7fdf604d1cd3f5c78e9927261571f1bd28593adbb0dbda4084bf8caada761e51cf572c8297053d513140eb23d52d0d3faa4b68ae
+SHA-256  67df9f0d6fa54573d8a2f2a34c29b0156ac69c0f93243851cf369be682531e59
+SHA-512  2a07bc6697291c339202ec3776ff5795bc77ff1313ada5d002999e3fac6e69f380655e19ceb2da38f1beea20137c53c056e341bb4dc758c2e1daf71dea42871a
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -53,7 +53,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[发布说明](docs/releases/metaflow-v20.0.1.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
+[发布说明](docs/releases/metaflow-v20.0.4.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
 
 <a id="tools"></a>
 
@@ -152,7 +152,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 1. 点击 **展开论文**，先查看当前筛选范围的记录。切到 **整个当前文库** 后，范围外标识一致的论文会加入结果，仅同名的候选单列。点击题名可定位原条目。
 2. 使用 **查询 OpenAlex** 需要可核对的 ORCID 或 OpenAlex 作者标识。点击后才向 OpenAlex 发送作者标识和查询参数，结果不会自动入库。
-3. 首批最多获取 **100 项**，每页显示 **20 项**。翻看已加载的页面无需密钥。要继续获取，请在「作者信息」中填写已验证的 OpenAlex API 密钥，再选 **加载下一批** 或 **加载剩余全部**。可以停止和继续，搜索只覆盖已加载的作品。
+3. 首批最多获取 **100 项**，每页显示 **20 项**。翻看已加载的页面无需密钥。要继续获取，请在「作者信息」中填写已验证的 OpenAlex API 密钥，再选 **加载下一批** 或 **加载剩余全部**。可以停止和继续，搜索只覆盖已加载的作品。连续两批都没有新作品时，自动加载会暂停。已加载的作品仍可浏览，可点 **重试** 从保留的位置继续。
 
 ![作者档案中的论文列表，可选择本地范围或按需查询 OpenAlex，图中为模拟数据](docs/assets/author-works-zh-CN.png)
 
@@ -242,7 +242,7 @@ MetaFlow 可独立安装。要管理自己的投稿轮次，可使用 [Zotero Pa
 
 ## 开发与验证
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 
@@ -271,7 +271,7 @@ python scripts/test-readme-release.py
 
 </details>
 
-20.0.1 已在 Windows 和 [Linux](https://github.com/groele/Zotero-MetaFlow/actions/runs/52056879603) 的 Zotero 11.0 隔离配置中验证。macOS 通过构建检查，Zotero 12 尚待实机验证。
+当前版本的实测平台和验证范围见[验证记录](docs/CURRENT-STATUS.md)。
 
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 [![Downloads](https://zoteroplugins.org/badge/zotero-metaflow/downloads.svg)](https://zoteroplugins.org/p/zotero-metaflow)

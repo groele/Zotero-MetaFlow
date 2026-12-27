@@ -2,6 +2,12 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **20.0.4**](releases/metaflow-v20.0.4.md) · 2026-12-27
+
+Author analysis now stops outdated collection scans before loading more records. Deep collection trees use an iterative traversal. A search of online works reuses prepared text in the open profile and checks only newly appended works when the query is unchanged. Two consecutive pages containing only known work IDs pause automatic requests and allow a manual retry.
+
+Verified on Windows with Zotero 11.0 in isolated profiles. All 30 architecture checks, 1,622 unit tests, 248 native tests, two cache path tests and eight host contract checks passed. Independent builds produced identical installers.
+
 [Release **20.0.1**](releases/metaflow-v20.0.1.md) · 2026-12-27
 
 A new profile on Unix can load publication tracking before the first cache write. MetaFlow checks the nearest existing directory and preserves missing child names. Unsafe paths and unreadable tracking records keep field protections active.

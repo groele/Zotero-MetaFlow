@@ -44,6 +44,33 @@ describe("expanded author works", () => {
     expect(fetchPage.mock.calls.map(([q]) => q.cursor)).toEqual([undefined, "a", "b"]);
   });
 
+  it("pauses automatic paging on repeated duplicate-only pages while keeping a resumable cursor", async () => {
+    const fetchPage = vi.fn().mockResolvedValueOnce(page([1], "a")).mockResolvedValueOnce(page([1], "b")).mockResolvedValueOnce(page([1], "c")).mockResolvedValueOnce(page([2, 3], null));
+    const index = new AuthorWorksIndex(identity, fetchPage);
+    const { signal } = new AbortController();
+    await expect(index.load(signal, true, vi.fn())).rejects.toMatchObject({ code: "cursor" });
+    expect(fetchPage).toHaveBeenCalledTimes(3);
+    expect(index.done).toBe(false);
+    await index.load(signal, false, vi.fn());
+    expect(fetchPage.mock.calls.at(-1)?.[0].cursor).toBe("c");
+    expect(index.works.map(w => w.id)).toEqual(["W1", "W2", "W3"]);
+  });
+
+  it("extends an active search without rereading previously indexed titles", async () => {
+    const first = page([1], "a");
+    const title = vi.fn(() => "Optics 1");
+    Object.defineProperty(first.works[0], "title", { get: title });
+    const fetchPage = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(page([2, 3], null));
+    const index = new AuthorWorksIndex(identity, fetchPage);
+    const { signal } = new AbortController();
+    await index.load(signal, false, vi.fn());
+    expect(index.filter("optics", "")).toHaveLength(1);
+    await index.load(signal, false, vi.fn());
+    expect(index.filter(" OPTICS ", "")).toHaveLength(3);
+    expect(index.filter("letters", "2024")).toHaveLength(1);
+    expect(title).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps skipped records out of the list and continues to the final cursor", async () => {
     const fetchPage = vi.fn().mockResolvedValueOnce({ ...page([1], "a"), skipped: 1 }).mockResolvedValueOnce(page([3], null));
     const index = new AuthorWorksIndex(identity, fetchPage);

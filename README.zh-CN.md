@@ -36,4 +36,4 @@
 
 [撤销示例](README.md#review) · [联网与备份](README.md#features) · [常见问题](README.md#faq) · [报告问题](https://github.com/groele/Zotero-MetaFlow/issues)
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
