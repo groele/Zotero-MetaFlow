@@ -8,10 +8,9 @@ import type {
   JournalComparisonSummary,
   JournalGroupRow,
 } from "./author-stats-types";
+import { prepareAuthorIdentities } from "../authors/analysis-identities";
 import {
-  extractDedupedPaperAuthors,
   resolvePaperExactCycle,
-  resolveVerifiedPaperAttribution,
 } from "../authors/author-attribution";
 import { pct1, round2, summarizeExactCycles } from "./author-stats-types";
 import { journalKey } from "./dashboard-data";
@@ -58,23 +57,15 @@ function canonicalInstitutionKey(name: string, ror?: string): string {
 export function computeInstitutionComparison(
   papers: readonly AuthorPaperInput[],
   creatorOptions?: PrimaryCreatorOptions,
+  prepared = prepareAuthorIdentities(papers, creatorOptions),
 ): InstitutionComparisonSummary {
   const buckets = new Map<string, InstitutionBucket>();
-  const seenPaperKeys = new Set<string>();
   const unknownItemKeys: string[] = [];
   let scopedPapers = 0;
 
-  for (const paper of papers) {
-    const paperKey = String(paper.itemKey || "").trim();
-    if (paperKey) {
-      if (seenPaperKeys.has(paperKey))
-        continue;
-      seenPaperKeys.add(paperKey);
-    }
+  for (const { paper, verifiedAttr } of prepared) {
     scopedPapers++;
 
-    const validAuthors = extractDedupedPaperAuthors(paper.creators, paper.itemType, creatorOptions);
-    const verifiedAttr = resolveVerifiedPaperAttribution(validAuthors, paper.researchMetadata);
     if (!verifiedAttr) {
       unknownItemKeys.push(paper.itemKey);
       continue;
@@ -200,19 +191,13 @@ export function computeInstitutionComparison(
 export function computeJournalComparison(
   papers: readonly AuthorPaperInput[],
   creatorOptions?: PrimaryCreatorOptions,
+  prepared = prepareAuthorIdentities(papers, creatorOptions),
 ): JournalComparisonSummary {
   const buckets = new Map<string, JournalBucket>();
-  const seenPaperKeys = new Set<string>();
   const unknownItemKeys: string[] = [];
   let scopedPapers = 0;
 
-  for (const paper of papers) {
-    const paperKey = String(paper.itemKey || "").trim();
-    if (paperKey) {
-      if (seenPaperKeys.has(paperKey))
-        continue;
-      seenPaperKeys.add(paperKey);
-    }
+  for (const { paper, authors: validAuthors, verifiedAttr } of prepared) {
     scopedPapers++;
 
     const rawJournal = String(paper.journal || "").trim();
@@ -246,7 +231,6 @@ export function computeJournalComparison(
     bucket.totalPapers++;
     bucket.itemKeys.push(paper.itemKey);
 
-    const validAuthors = extractDedupedPaperAuthors(paper.creators, paper.itemType, creatorOptions);
     if (validAuthors.length) {
       bucket.papersWithAuthors++;
       bucket.authorLinks += validAuthors.length;
@@ -254,7 +238,6 @@ export function computeJournalComparison(
         bucket.collaborativePapers++;
       for (const a of validAuthors)
         bucket.authors.add(a.key);
-      const verifiedAttr = resolveVerifiedPaperAttribution(validAuthors, paper.researchMetadata);
       if (verifiedAttr && verifiedAttr.verifiedCorrespondingKeys.size > 0)
         bucket.verifiedCorrespondingPapers++;
     }

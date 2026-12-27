@@ -5,7 +5,19 @@ import type { Rows } from "./submission-patterns";
 import { buildAuthorStatsCSV, buildAuthorSummaryMarkdown, buildCoauthorStatsCSV, buildCoauthorSummaryMarkdown } from "../../services/authors/author-export";
 import { buildTimelineAuditCSV } from "../../services/publication-timeline/stats";
 import { add, button, t } from "../../services/publication-timeline/timeline-view";
-import { icon } from "./timeline-dashboard-charts";
+import { icon, svgEl } from "./timeline-dashboard-charts";
+
+export const dashboardUnits = {
+  fmt: (v: number | null) => v === null ? "—" : String(v),
+  days: (v: number | null) => v === null ? "—" : `${v} ${t("unit")}`,
+};
+
+export function addDashboardMark(identity: HTMLElement, doc: Document) {
+  const mark = add(identity, "span", "mark");
+  const markSvg = svgEl(doc, "svg", { "viewBox": "0 0 20 20", "width": "20", "height": "20", "class": "mark-svg", "aria-hidden": "true" });
+  markSvg.append(svgEl(doc, "rect", { x: "2", y: "10", width: "4", height: "8", rx: "1.5", fill: "#7956ef" }), svgEl(doc, "rect", { x: "8", y: "7", width: "4", height: "11", rx: "1.5", fill: "#3478fa" }), svgEl(doc, "rect", { x: "14", y: "3", width: "4", height: "15", rx: "1.5", fill: "#09b8d2" }), svgEl(doc, "path", { "d": "m2 6 4-4 3 1", "fill": "none", "stroke": "#ed609c", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+  mark.append(markSvg);
+}
 
 export const ICONS = {
   refresh: "M13.5 8a5.5 5.5 0 1 1-1.3-3.55M13.5 2.5v2.7h-2.7",
@@ -35,8 +47,22 @@ interface ToolsOptions {
     coauthorExport?: { summary: CoauthorStatsSummary; pairs: CoauthorPairStat[] } | null;
   };
 }
+export type DashboardToolState = ReturnType<ToolsOptions["state"]>;
+
 export function dashboardTools({ owner, header, root, status, scopeName, days, fmt, refresh, picks, state }: ToolsOptions) {
   const doc = owner.document;
+  root.addEventListener("keydown", (e: Event) => {
+    const ke = e as KeyboardEvent;
+    const { viewMode } = state();
+    if (ke.defaultPrevented || ke.isComposing || (e.target as HTMLElement)?.isContentEditable || ke.key !== "/" || ke.ctrlKey || ke.metaKey || ke.altKey || ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName))
+      return;
+    const input = root.querySelector<HTMLInputElement>(viewMode === "audit" || viewMode === "authors" || viewMode === "coauthors" ? ".sample-search" : ".find-journal");
+    if (input) {
+      ke.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
   const tools = add(header, "div", "tools");
   const copyBtn = button(tools, "shortCopy", async () => {
     const { model, viewMode, authorExport, coauthorExport } = state();

@@ -48,6 +48,23 @@ it("cache integration: concurrent case variants of one journal should share a re
   expect(request).toHaveBeenCalledTimes(1);
 });
 
+it("preserves the original journal retrieval time across reloads without inventing a metric year", async () => {
+  const when = Date.UTC(2026, 1, 18);
+  vi.setSystemTime(when);
+  const rank = await import("../journals/easyscholar");
+  const result = await rank.fetchEasyScholarRank("Journal of Data");
+  expect(result).toMatchObject({ status: "success", provenance: { impactFactor: { source: "easyScholar", fetchedAt: when } } });
+  const cache = await import("./service-cache-storage");
+  await cache.flushServiceCache();
+  (await import("../network/http")).clearRequestCache();
+  cache.resetServiceCacheSession();
+  vi.resetModules();
+  vi.setSystemTime(when + 86_400_000);
+  const cached = await (await import("../journals/easyscholar")).fetchEasyScholarRank("Journal of Data");
+  expect(cached.status === "success" && cached.provenance?.impactFactor).toEqual({ source: "easyScholar", fetchedAt: when });
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 it("cache integration: changing from DOI to the returned paper ID after restart should reuse the cached paper", async () => {
   let service = (await import("../metadata/tool-update-metadata/services/semantic-scholar-service")).SemanticScholarService;
   const context = { item: { itemType: "journalArticle" }, identifiers: { DOI: "10.1234/audit" }, isPreprint: false, debug: () => {} };

@@ -436,6 +436,11 @@
             native="true"
             data-l10n-id="backup-restore-timeline"
           />
+          <button
+            id="metaref-backup-tracking"
+            native="true"
+            data-l10n-id="backup-restore-tracking"
+          />
         </html:div>
         <html:p class="flow-desc" data-l10n-id="backup-flow-recovery"></html:p>
 
@@ -1742,6 +1747,12 @@
   <groupbox id="metaref-author-display-card" data-task="authors">
     <label><html:h2 data-l10n-id="section-author-display" /></label>
     <checkbox
+      id="metaref-authors-item-card"
+      data-l10n-id="authors-item-card"
+      preference="authors.showItemCard"
+      native="true"
+    />
+    <checkbox
       id="metaref-authors-columns-enabled"
       data-l10n-id="authors-columns-enabled"
       preference="authors.columns.enabled"
@@ -1819,6 +1830,52 @@
         <html:option value="cnki" data-l10n-id="authors-lookup-cnki" />
       </html:select>
     </hbox>
+  </groupbox>
+  <groupbox id="metaref-author-works-card" data-task="authors">
+    <label><html:h2 data-l10n-id="section-author-works" /></label>
+    <checkbox
+      id="metaref-author-works-enabled"
+      data-l10n-id="author-works-enabled"
+      preference="authors.works.enabled"
+      native="true"
+    />
+    <vbox class="indented-pref">
+      <checkbox
+        id="metaref-author-works-online"
+        data-l10n-id="author-works-online"
+        preference="authors.onlineWorks.enabled"
+        native="true"
+      />
+      <description
+        class="metaref-pref-description"
+        data-l10n-id="author-works-scope"
+      />
+      <hbox align="center">
+        <label
+          id="metaref-openalex-key-label"
+          data-l10n-id="author-works-key"
+        />
+        <html:input
+          id="metaref-openalex-key"
+          style="flex: 1; min-width: 0"
+          type="password"
+          autocomplete="new-password"
+          spellcheck="false"
+          aria-labelledby="metaref-openalex-key-label"
+          preference="authors.openAlexApiKey"
+        />
+        <label
+          is="zotero-text-link"
+          class="zotero-text-link"
+          data-l10n-id="author-works-key-help"
+          href="https://help.openalex.org/api/authentication/"
+        />
+      </hbox>
+      <description
+        class="metaref-pref-description"
+        data-l10n-id="author-works-key-note"
+      />
+    </vbox>
   </groupbox>
   <groupbox id="metaref-author-stats-card" data-task="authors">
     <label><html:h2 data-l10n-id="section-author-stats" /></label>
@@ -2327,6 +2384,45 @@
       native="true"
     />
   </groupbox>
+  <groupbox id="metaref-tracking-settings" data-task="online">
+    <label><html:h2 data-l10n-id="maintenance-group-title" /></label>
+    <checkbox
+      id="metaref-maintenance-track"
+      data-l10n-id="maintenance-setting-track"
+      preference="maintenance.tracking"
+      native="true"
+    />
+    <checkbox
+      id="metaref-maintenance-background"
+      class="indented-pref"
+      data-l10n-id="maintenance-setting-background"
+      preference="maintenance.background"
+      native="true"
+    />
+    <checkbox
+      id="metaref-maintenance-notices"
+      class="indented-pref"
+      data-l10n-id="maintenance-setting-notices"
+      preference="maintenance.integrity"
+      native="true"
+    />
+    <checkbox
+      id="metaref-maintenance-protect"
+      data-l10n-id="maintenance-setting-protect"
+      preference="maintenance.protect"
+      native="true"
+    />
+    <checkbox
+      id="metaref-maintenance-preflight"
+      data-l10n-id="maintenance-setting-preflight"
+      preference="maintenance.preflight"
+      native="true"
+    />
+    <description
+      class="metaref-pref-description"
+      data-l10n-id="maintenance-policy"
+    />
+  </groupbox>
   <groupbox id="metaref-supplementary-engine-settings" data-task="online">
     <label><html:h2 data-l10n-id="supplementary-engine-heading" /></label>
     <description
@@ -2337,6 +2433,12 @@
       id="metaref-supplementary-on-update"
       data-l10n-id="workflow-download-supplementary-on-update"
       preference="workflow.downloadSupplementaryOnUpdate"
+      native="true"
+    />
+    <checkbox
+      id="metaref-maintenance-incremental"
+      data-l10n-id="maintenance-setting-incremental"
+      preference="supplementary.download.incremental"
       native="true"
     />
     <checkbox
@@ -2618,6 +2720,12 @@
         id="metaref-hygiene-sync-title-prefix"
         data-l10n-id="duplicates-hygiene-sync-title-prefix"
         preference="duplicates.hygiene.classifyRoles.syncTitlePrefix"
+        native="true"
+      />
+      <checkbox
+        id="metaref-maintenance-rename"
+        data-l10n-id="maintenance-setting-rename"
+        preference="duplicates.hygiene.renameHistory"
         native="true"
       />
       <checkbox
@@ -3332,6 +3440,12 @@
           preference="insights.esiFormat"
         />
       </hbox>
+      <checkbox
+        id="metaref-maintenance-provenance"
+        data-l10n-id="maintenance-setting-provenance"
+        preference="easyscholar.showFieldProvenance"
+        native="true"
+      />
       <checkbox
         data-l10n-id="easyscholar-update-abbreviation"
         preference="easyscholar.updateAbbreviation"

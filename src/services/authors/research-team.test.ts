@@ -50,7 +50,7 @@ describe("research-team service", () => {
   it("computes sustained collaboration runs, returning coauthors, shared affiliations, and bilingual topic shifts", () => {
     const key = normalizeAuthorIdentityKey({ firstName: "Wei", lastName: "Zhang" });
     const c1 = [{ firstName: "Wei", lastName: "Zhang" }, { firstName: "Lin", lastName: "Chen" }];
-    const c2 = [{ firstName: "Wei", lastName: "Zhang" }, { firstName: "L.", lastName: "Chen" }, { firstName: "Alice", lastName: "Smith" }];
+    const c2 = [{ firstName: "Wei", lastName: "Zhang" }, { firstName: "Lin", lastName: "Chen" }, { firstName: "Alice", lastName: "Smith" }];
     const c3 = [{ firstName: "Wei", lastName: "Zhang" }, { firstName: "Lin", lastName: "Chen" }];
     const c4 = [{ firstName: "Wei", lastName: "Zhang" }, { firstName: "Lin", lastName: "Chen" }, { firstName: "Bob", lastName: "Lee" }];
 
@@ -76,7 +76,7 @@ describe("research-team service", () => {
         creators: c2,
         researchMetadata: makeOpenAlex("10.1000/p2", c2, [
           { name: "Wei Zhang", id: "A100", affiliations: ["Tsinghua University"] },
-          { name: "L. Chen", id: "A200", affiliations: ["Tsinghua University"] },
+          { name: "Lin Chen", id: "A200", affiliations: ["Tsinghua University"] },
           { name: "Alice Smith", id: "A300", affiliations: ["MIT"] },
         ]),
       },

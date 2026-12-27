@@ -1,6 +1,6 @@
 # Zotero MetaFlow
 
-[![Version](https://img.shields.io/badge/version-19.9.15-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+[![Version](https://img.shields.io/badge/version-20.0.0-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
 [![Zotero Plugins grade](https://zoteroplugins.org/badge/zotero-metaflow.svg)](https://zoteroplugins.org/p/zotero-metaflow)
 [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 [![Declared Zotero range](https://img.shields.io/badge/Zotero%20manifest-10.0--12.*-CC2936?style=flat-square)](#quick-start)
@@ -40,20 +40,24 @@
 
 ## 安装与上手
 
+在「期刊历程分析」查看各阶段的实际样本和分布。切到「作者发文」可按身份依据筛选，从机构、署名或年份定位论文。打开作者卡片时只读本地数据，同名分组不改写条目。
+
+**[20.0.0 更新说明](docs/releases/metaflow-v20.0.0.md)** 在「期刊历程分析 → 作者发文」展开论文，可查看当前文库并按需检索 OpenAlex 收录作品。从条目侧栏进入「变更追踪与投稿预检」，或在完整右键菜单使用「提交前合规预检」。先离线核对，再按需联网试算。条目侧栏可保护题名、作者和日期，查看补充材料或恢复已核实的附件名。后台追踪和文章公告核验默认关闭。[查看设置与数据说明](docs/publication-tracking.md)
+
 <!-- release:begin -->
 
-**[v19.9.15](https://github.com/groele/Zotero-MetaFlow/releases/tag/v19.9.15)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v19.9.15/zotero-metaflow.xpi) · 3,566,226 字节
+**[v20.0.0](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.0)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.0/zotero-metaflow.xpi) · 3,642,433 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.15/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v19.9.15/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.0/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.0/dist/verification.json)
 
 ```text
-SHA-256  ecf050e0be4c84f390dd940fefe13413a860a444a09f965d3596036cf1351655
-SHA-512  7bddd664ecbb471c39e992fbf12cd38c4dea650666e47c48ca2c5563f6fd2cdacbe7ea80922cd1443226305137863efa445431a9245cf3db056b07509fafb4c7
+SHA-256  3c104edfc889a041b0f67fc9e776dc5282b9049060100a8dd518def48f6c4090
+SHA-512  03abf580a3fd53d2b3a0813dbe8ba5a1421c8522006ef3b6a248eca3822805490a7574422df74526dff0f79a3030a9a6ce6de62de30e0763d377510c57c4c52c
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`

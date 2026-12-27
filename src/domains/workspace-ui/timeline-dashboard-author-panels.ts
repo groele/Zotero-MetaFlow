@@ -1,13 +1,14 @@
 import type { AuthorScopeOption, LoadedAuthorScope, ScopedAuthorPaper } from "../../services/authors/author-scope-loader";
-import type { AuthorPaperCreator, AuthorPaperInput, AuthorStatRow, AuthorStatsSummary } from "../../services/publication-timeline/author-stats";
+import type { AuthorPaperInput, AuthorStatRow, AuthorStatsSummary } from "../../services/publication-timeline/author-stats";
 import type { Rows } from "./submission-patterns";
-import { classifyTimelineRowCycle } from "../../services/authors/author-attribution";
 import { summarizeAuthorAudit } from "../../services/authors/author-audit";
-import { buildNoTimelineDrillRow } from "../../services/authors/author-scope-loader";
+import { buildNoTimelineDrillRow, paperFromTimelineFallback } from "../../services/authors/author-scope-loader";
 import { getPref } from "../../services/preferences/prefs";
 import { add, t } from "../../services/publication-timeline/timeline-view";
+import { bylineLabel, filterText, identityStatus, renderByline } from "./author-filter";
+import { profileLabel } from "./author-profile-label";
 
-const AVATAR_COLORS = ["#2f6fed", "#0ea598", "#8b5cf6", "#e11d48", "#d97706", "#0284c7", "#10b981", "#6366f1"];
+const AVATAR_COLORS = ["#305a94", "#116d68", "#675397", "#91445d", "#91561a", "#136486", "#296853", "#4d5493"];
 
 export function avatarColor(name: string) {
   return AVATAR_COLORS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % AVATAR_COLORS.length];
@@ -18,48 +19,21 @@ export function initials(name: string): string {
   return parts.length >= 2 ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
 }
 
-export function extractAuthorItemMeta(libraryID: number, itemKey: string): { creators: AuthorPaperCreator[]; itemType?: string; doi?: string; title?: string } {
-  try {
-    const item = Zotero.Items.getByLibraryAndKey?.(libraryID, itemKey);
-    if (!item || item.deleted)
-      return { creators: [] };
-    const creators = item.getCreators?.();
-    const doi = typeof item.getField === "function" ? String(item.getField("DOI") || "").trim() : "";
-    const title = typeof item.getField === "function" ? String(item.getField("title") || "").trim() : "";
-    return {
-      creators: Array.isArray(creators) ? creators : [],
-      itemType: String(item.itemType || "") || undefined,
-      doi: doi || undefined,
-      title: title || undefined,
-    };
-  }
-  catch { return { creators: [] }; }
-}
-
 export function syncFallbackScope(libraryID: number, rows: Rows): LoadedAuthorScope {
   const lib = Zotero.Libraries?.get?.(libraryID);
   const libName = lib ? String(lib.name || "").trim() : "";
-  const papers: ScopedAuthorPaper[] = rows.map((row) => {
-    const meta = extractAuthorItemMeta(libraryID, row.entry.itemKey);
-    const cycle = classifyTimelineRowCycle(row);
-    const year = /^\d{4}$/.test(row.year) ? row.year : "";
-    return {
-      libraryID,
-      itemKey: row.entry.itemKey,
-      itemType: meta.itemType || row.entry.itemType,
-      title: meta.title || "",
-      doi: meta.doi || row.entry.doi,
-      journal: row.entry.journalTitle || "",
-      year,
-      yearSource: year ? "timeline" : "missing",
-      hasTimeline: true,
-      span: row.span,
-      exactCycleDays: cycle.exactCycleDays,
-      cycleKind: cycle.cycleKind,
-      creators: meta.creators,
-    };
-  });
-  return { libraryID, collectionID: null, scopeLabel: libName || t("all"), scopeKind: "timeline-only", totalRegularBeforeFilter: papers.length, papersWithTimeline: papers.length, papersWithoutTimeline: 0, papers };
+  const papers = rows.filter(row => row.entry.libraryID === libraryID).map(row => paperFromTimelineFallback(libraryID, row));
+  const papersWithTimeline = papers.filter(paper => paper.hasTimeline).length;
+  return {
+    libraryID,
+    collectionID: null,
+    scopeLabel: libName || t("all"),
+    scopeKind: "timeline-only",
+    totalRegularBeforeFilter: papers.length,
+    papersWithTimeline,
+    papersWithoutTimeline: papers.length - papersWithTimeline,
+    papers,
+  };
 }
 
 export function drillScopedKeys(
@@ -71,11 +45,14 @@ export function drillScopedKeys(
 ) {
   const matched: Rows = [];
   for (const k of new Set(keys)) {
+    const paper = paperByKey.get(k);
+    if (!paper || paper.itemKey !== k)
+      continue;
     const existing = rowByKey.get(k);
-    if (existing)
+    if (paper.hasTimeline && existing?.entry.libraryID === paper.libraryID && existing.entry.itemKey === k)
       matched.push(existing);
-    else if (paperByKey.has(k))
-      matched.push(buildNoTimelineDrillRow(paperByKey.get(k)!) as Rows[number]);
+    else
+      matched.push(buildNoTimelineDrillRow(paper) as Rows[number]);
   }
   if (matched.length)
     onDrill(matched, label);
@@ -105,21 +82,20 @@ export function renderScopeBar(
   }
 }
 
-export function renderAuthorKpiCards(parent: HTMLElement, summary: AuthorStatsSummary, scopeSummary?: string) {
+export function renderAuthorKpiCards(parent: HTMLElement, summary: AuthorStatsSummary) {
   const kpiGrid = add(parent, "div", "author-kpi-grid");
   const cov = summary.coverage;
-  const scopeSub = cov.papersWithoutTimeline > 0
-    ? `${t("authorScopeWithTimeline")} ${cov.papersWithTimeline} · ${t("authorScopeNoTimeline")} ${cov.papersWithoutTimeline}`
-    : `${t("authorTrendRising")}: ${summary.risingAuthors}`;
-  for (const [labelKey, value, sub, color] of [
-    ["authorTotal", String(summary.totalAuthors), summary.topAuthor ? `TOP: ${summary.topAuthor.displayName} (${summary.topAuthor.totalPapers})` : "", "var(--accent)"],
-    ["authorPapers", `${summary.totalPapers} / ${cov.scopedPapers}`, scopeSummary ? `${scopeSummary} · ${scopeSub}` : scopeSub, "var(--accent-2)"],
-    ["authorMulti", String(summary.multiPaperAuthors), `${Math.round((summary.multiPaperAuthors / Math.max(1, summary.totalAuthors)) * 100)}% · ${t("authorColLead")} ${summary.avgLeadRatio}%`, "var(--accent-3)"],
-    ["authorAvg", String(summary.avgAuthorsPerPaper), summary.latestLibraryYear ? `${summary.latestLibraryYear}` : t("authorMissingYear"), "var(--warn)"],
+  const identified = summary.authors.filter(a => identityStatus(a) === "verified").length;
+  const pending = summary.authors.filter(a => identityStatus(a) === "review").length;
+  for (const [label, value, sub, color] of [
+    [profileLabel("records"), String(summary.totalAuthors), filterText("summary", { identified, pending }), "var(--accent)"],
+    [t("authorPapers"), `${summary.totalPapers} / ${cov.scopedPapers}`, `${t("authorCoverageAuthors")} ${cov.authorCoveragePct}%`, "var(--accent-2)"],
+    [t("authorMulti"), String(summary.multiPaperAuthors), filterText("multi-note"), "var(--accent-3)"],
+    [t("authorAvg"), String(summary.avgAuthorsPerPaper), profileLabel("local-count", { count: summary.totalPapers }), "var(--accent)"],
   ] as const) {
     const card = add(kpiGrid, "div", "author-kpi");
     card.style.setProperty("--kpi-color", color);
-    add(card, "span", "author-kpi-label", t(labelKey));
+    add(card, "span", "author-kpi-label", label);
     add(card, "strong", "author-kpi-value", value);
     if (sub)
       add(card, "span", "author-kpi-sub", sub);
@@ -141,10 +117,10 @@ export function renderAuditBanner(body: HTMLElement, inputs: readonly AuthorPape
   const bar = add(body, "div", "wide author-audit-bar");
   const left = add(bar, "div", "author-audit-left");
   add(left, "strong", "", t("authorAuditTitle"));
-  for (const [kind, count, labelKey] of active) {
+  for (const [kind, , labelKey] of active) {
     const matched = audit.findings.filter(f => f.kind === kind);
     const keys = [...new Set(matched.map(f => f.itemKey))];
-    const pill = add(left, "button", "author-audit-pill", `${t(labelKey)} ${count} (${keys.length})`);
+    const pill = add(left, "button", "author-audit-pill", `${t(labelKey)} ${keys.length}`);
     pill.type = "button";
     const sampleNames = [...new Set(matched.map(f => f.detail).filter(Boolean))];
     if (sampleNames.length)
@@ -161,7 +137,9 @@ export function renderCoverageStrip(
   onDrillKeys: (keys: string[], label: string) => void,
 ) {
   const cov = summary.coverage;
-  const grid = add(parent, "div", "author-coverage-grid");
+  const details = add(parent, "details", "author-coverage");
+  add(details, "summary", "", [profileLabel("coverage"), profileLabel("matched", { n: cov.papersWithVerifiedMetadata, total: cov.papersWithAuthors }), `${t("authorCoverageCycle")} ${cov.exactCyclePapers}`].join(" · "));
+  const grid = add(details, "div", "author-coverage-grid");
   const addCard = (title: string, value: string, pct: number, color: string, metaText: string, action?: { label: string; onClick: () => void }) => {
     const card = add(grid, "div", "author-cov-card");
     const top = add(card, "div", "author-cov-top");
@@ -169,7 +147,7 @@ export function renderCoverageStrip(
     add(top, "span", "author-cov-val", value);
     const fill = add(add(card, "div", "author-cov-bar"), "div", "author-cov-fill");
     fill.style.setProperty("--cov-color", color);
-    fill.style.width = `${Math.max(pct > 0 ? 4 : 0, Math.min(100, pct))}%`;
+    fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
     const meta = add(card, "div", "author-cov-meta");
     add(meta, "span", "", metaText);
     if (action) {
@@ -194,7 +172,7 @@ export function renderCoverageStrip(
     `${t("authorCoverageUnverified")} ${cov.papersMissingCorresponding} · ${t("authorInstCoverage")} ${cov.institutionCoveragePct}% · ${t("authorCoverageSource")}`,
   );
   const exactText = cov.exactCyclePapers > 0 && cov.exactCycleMedianDays !== null
-    ? `${days(cov.exactCycleMedianDays)} · IQR ${cov.exactCycleQ1Days ?? "—"}–${cov.exactCycleQ3Days ?? "—"}`
+    ? days(cov.exactCycleMedianDays) + (cov.exactCyclePapers >= 4 ? ` · IQR ${cov.exactCycleQ1Days}–${cov.exactCycleQ3Days}` : "")
     : t("authorDetailCycleEmpty");
   addCard(
     t("authorCoverageCycle"),
@@ -224,8 +202,9 @@ export function renderAuthorTableRows(
     const isSel = author.key === options.selectedAuthorKey;
     const tr = add(tbody, "tr", isSel ? "is-selected" : "");
     const nw = add(add(tr, "td", ""), "div", "author-name-wrap");
-    add(nw, "span", "author-avatar", initials(author.displayName)).style.background = avatarColor(author.displayName);
-    add(nw, "span", "", author.verifiedOrcid ? `${author.displayName} · ORCID` : author.displayName);
+    const label = bylineLabel(author);
+    add(nw, "span", "author-avatar", initials(label.name)).style.background = avatarColor(author.key);
+    renderByline(nw, author);
     add(tr, "td", "author-num", String(author.totalPapers));
     add(tr, "td", "author-num", author.fractionalPapers.toFixed(2).replace(/\.?0+$/, ""));
     const rp = add(add(tr, "td", "author-num"), "span", "author-role-pills");
@@ -253,10 +232,12 @@ export function renderAuthorTableRows(
     const actions = add(add(tr, "td", "author-num"), "span", "author-actions");
     const detailBtn = add(actions, "button", isSel ? "author-view-btn author-view-primary" : "author-view-btn", t(isSel ? "authorDetailClose" : "authorDetailInspect"));
     detailBtn.type = "button";
+    detailBtn.setAttribute("aria-label", `${detailBtn.textContent} · ${label.compact}`);
     detailBtn.setAttribute("aria-expanded", String(isSel));
     detailBtn.onclick = () => options.onToggleAuthor(author);
     const viewBtn = add(actions, "button", "author-view-btn author-view-primary", t("authorViewPapers"));
     viewBtn.type = "button";
+    viewBtn.setAttribute("aria-label", `${viewBtn.textContent} · ${label.compact}`);
     viewBtn.onclick = () => options.onDrillKeys(author.itemKeys, author.displayName);
   }
   if (authors.length > options.limit) {

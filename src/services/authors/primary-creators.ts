@@ -1,3 +1,5 @@
+import { isPlaceholderCreator } from "../metadata/tool-update-metadata/policy";
+
 export type AuthorColumnFormat = "full" | "last-name" | "cjk-compact";
 
 export interface RawCreatorLike {
@@ -5,7 +7,35 @@ export interface RawCreatorLike {
   lastName?: string;
   name?: string;
   creatorType?: string;
+  creatorTypeID?: number;
   fieldMode?: number;
+}
+
+/** Host getCreators() returns numeric roles, while exported JSON has names. */
+export function creatorRole(creator: RawCreatorLike): string | undefined {
+  if (creator.creatorTypeID === undefined)
+    return creator.creatorType;
+  try {
+    const role = Zotero.CreatorTypes.getName(creator.creatorTypeID);
+    if (role && (!creator.creatorType || role === creator.creatorType))
+      return role;
+  }
+  catch {
+    // Never promote an unrecognized numeric role to an author.
+  }
+  return "unknown";
+}
+
+export function readItemCreators(item: Zotero.Item): RawCreatorLike[] {
+  try {
+    const raw = item.getCreators?.() as RawCreatorLike[] | undefined;
+    if (!Array.isArray(raw))
+      return [];
+    return raw.map(creator => creator?.creatorTypeID === undefined ? creator : { ...creator, creatorType: creatorRole(creator), creatorTypeID: undefined });
+  }
+  catch {
+    return [];
+  }
 }
 
 export interface PrimaryCreatorOptions {
@@ -81,17 +111,16 @@ export function filterPrimaryCreators(
   if (!Array.isArray(creators) || !creators.length)
     return [];
   const preferredTypes = resolvePrimaryCreatorTypes(itemType, options);
+  const usable = creators.filter(c => c && !isPlaceholderCreator(c)).map(creator => ({ creator, role: creatorRole(creator) }));
   if (itemType === "thesis" && options?.includeThesisAdvisor) {
-    const matched = creators.filter(c => c && (!c.creatorType || preferredTypes.includes(c.creatorType)));
-    if (matched.length)
-      return matched;
+    return usable.filter(c => !c.role || preferredTypes.includes(c.role)).map(c => c.creator);
   }
   for (const type of preferredTypes) {
-    const matched = creators.filter(c => c && (!c.creatorType || c.creatorType === type));
+    const matched = usable.filter(c => !c.role || c.role === type).map(c => c.creator);
     if (matched.length)
       return matched;
   }
-  return creators.filter(Boolean);
+  return itemType ? [] : usable.map(c => c.creator);
 }
 
 export function extractFirstLastAuthors(

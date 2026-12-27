@@ -1,30 +1,27 @@
+import type { AuthorAnalysis } from "../../services/authors/author-analysis";
 import type { AuthorLookupProvider } from "../../services/authors/author-lookup";
-import type { LoadedAuthorScope } from "../../services/authors/author-scope-loader";
 import type { ResearchMetadataExtraction } from "../../services/metadata/research-metadata";
-import type { AuthorCreditMode, AuthorPaperInput, AuthorSortKey, AuthorStatRow, AuthorStatsSummary } from "../../services/publication-timeline/author-stats";
+import type { AuthorCreditMode, AuthorSortKey, AuthorStatRow, AuthorStatsSummary } from "../../services/publication-timeline/author-stats";
+import type { AuthorViewContext } from "./author-analysis-view";
+import type { IdentityFilter, RoleFilter } from "./author-filter";
 import type { Rows } from "./submission-patterns";
-import { hydrateCachedResearchChunked, listLibraryCollections, loadScopedAuthorPapers } from "../../services/authors/author-scope-loader";
+import { summarizeAuthorProfile } from "../../services/authors/author-profile";
+import { listLibraryCollections } from "../../services/authors/author-scope-loader";
 import { getPref } from "../../services/preferences/prefs";
 import { computeInstitutionComparison, computeJournalComparison } from "../../services/publication-timeline/author-group-stats";
-import { computeAuthorStats, sortAuthorStats } from "../../services/publication-timeline/author-stats";
-import { computeCoauthorStats } from "../../services/publication-timeline/coauthor-stats";
+import { sortAuthorStats } from "../../services/publication-timeline/author-stats";
 import { add, t } from "../../services/publication-timeline/timeline-view";
+import { authorAnalysisView } from "./author-analysis-view";
+import { authorSortHeaders, filterAuthors, filterText, renderIdentityFilters } from "./author-filter";
+import { authorFilterStyle } from "./author-filter-style";
+import { appendAuthorWorks } from "./author-works";
 import { renderAuthorDetailCard } from "./timeline-dashboard-author-detail";
 import { renderAlignedRoleBars, renderInstitutionComparisonPanel, renderJournalComparisonPanel, renderMultiAuthorHeatmap } from "./timeline-dashboard-author-groups";
-import { addToggleGroup, avatarColor, drillScopedKeys, initials, renderAuditBanner, renderAuthorKpiCards, renderAuthorTableRows, renderCoverageStrip, renderScopeBar, syncFallbackScope } from "./timeline-dashboard-author-panels";
+import { addToggleGroup, avatarColor, drillScopedKeys, initials, renderAuditBanner, renderAuthorKpiCards, renderAuthorTableRows, renderCoverageStrip, renderScopeBar } from "./timeline-dashboard-author-panels";
 import { AUTHOR_STYLE, COAUTHOR_STYLE } from "./timeline-dashboard-author-style";
 import { renderResearchTeam } from "./timeline-dashboard-author-team";
 import { renderCoauthorNetwork, renderInferredTeamsGrid } from "./timeline-dashboard-coauthor-vis";
 
-export interface AuthorViewContext {
-  collectionID?: number | null;
-  onCollectionChange?: (collectionID: number | null) => void;
-  journalFilter?: string;
-  publisherByJournal?: ReadonlyMap<string, string>;
-  yearFilter?: string;
-}
-
-type RoleFilter = "all" | "solo" | "first" | "co" | "last" | "corresponding";
 type GroupPanel = "authors" | "institutions" | "journals";
 
 const LABEL_MAP: Record<AuthorLookupProvider, string> = { scholar: "Scholar", openalex: "OpenAlex", orcid: "ORCID", cnki: "CNKI" };
@@ -41,15 +38,16 @@ export function renderAuthorsSection(
   context?: AuthorViewContext,
 ) {
   const doc = body.ownerDocument!;
-  const rowByKey = new Map(rows.map(r => [r.entry.itemKey, r]));
+  const rowByKey = new Map((context?.allRows ?? rows).map(r => [r.entry.itemKey, r]));
   const collections = listLibraryCollections(libraryID);
   const creatorOptions = { includeThesisAdvisor: getPref("authors.columns.includeThesisAdvisor" as any, false) === true };
-  let collectionID: number | null = context?.collectionID ?? null;
   let selectedAuthorKey: string | null = null;
   let activePanel: GroupPanel = "authors";
   let creditMode: AuthorCreditMode = "full";
   let roleFilter: RoleFilter = "all";
+  let identity: IdentityFilter = "all";
   let searchValue = "";
+  const searches: Record<GroupPanel, string> = { authors: "", institutions: "", journals: "" };
   let sortKey: AuthorSortKey = "total";
   let asc = false;
   const prefMin = Number(getPref("authors.stats.minPapers" as any, 1) || 1);
@@ -57,34 +55,30 @@ export function renderAuthorsSection(
   let heatmapLimit = 15;
   let barsLimit = 12;
   let tableLimit = 60;
-  let scopeEpoch = 0;
-  let renderMarker: Element | null = null;
   let activeSearch: HTMLInputElement | null = null;
-  const ownsBody = () => renderMarker !== null && (renderMarker.parentNode === body || (renderMarker.parentNode === undefined && Array.from(body.children).includes(renderMarker)));
-  const isViewActive = (epoch: number) => epoch === scopeEpoch && body.isConnected && ownsBody();
+  const view = authorAnalysisView({
+    body,
+    libraryID,
+    rows,
+    context,
+    options: creatorOptions,
+    cached: cachedResearchMap,
+    resetSelection: () => { selectedAuthorKey = null; },
+    releaseExport: () => onExportReady?.(null),
+    draw: renderWithData,
+  });
 
-  function renderWithData(scope: LoadedAuthorScope, researchMap: ReadonlyMap<string, ResearchMetadataExtraction>, epoch: number, allowMinFallback = false) {
-    if (epoch !== scopeEpoch)
-      return;
+  function renderWithData(analysis: AuthorAnalysis, epoch: number, allowMinFallback: boolean) {
+    const { scope, paperByKey, inputs, prepared, evidence, authors: summary, coauthors: coSummary } = analysis;
     const prevSearch = activeSearch;
     if (prevSearch)
       searchValue = prevSearch.value;
     const restoreFocus = prevSearch && doc.activeElement === prevSearch ? [prevSearch.selectionStart, prevSearch.selectionEnd] as const : null;
     activeSearch = null;
-    body.replaceChildren();
-    renderMarker = add(body, "style", "", AUTHOR_STYLE + COAUTHOR_STYLE);
-    renderScopeBar(body, scope, collections, collectionID, (nextID) => {
-      collectionID = nextID;
-      context?.onCollectionChange?.(collectionID);
-      selectedAuthorKey = null;
-      void loadAndRender();
-    });
-    const paperByKey = new Map(scope.papers.map(p => [p.itemKey, p]));
-    const inputs: AuthorPaperInput[] = scope.papers.map(p => ({ ...p, researchMetadata: researchMap.get(p.itemKey) ?? null }));
-    const summary = computeAuthorStats(inputs, creatorOptions);
-    const coSummary = computeCoauthorStats(inputs, { creatorOptions });
-    const instSummary = computeInstitutionComparison(inputs, creatorOptions);
-    const journalSummary = computeJournalComparison(inputs, creatorOptions);
+    view.reset(AUTHOR_STYLE + COAUTHOR_STYLE + authorFilterStyle);
+    renderScopeBar(body, scope, collections, scope.collectionID, view.select);
+    let instSummary: ReturnType<typeof computeInstitutionComparison> | undefined;
+    let journalSummary: ReturnType<typeof computeJournalComparison> | undefined;
     if (!summary.totalAuthors) {
       onExportReady?.(null);
       const emptyCard = add(body, "section", "wide");
@@ -95,26 +89,27 @@ export function renderAuthorsSection(
     if (allowMinFallback && minPapers > 1 && !summary.authors.some(a => a.totalPapers >= minPapers))
       minPapers = 1;
     const drillKeys = (keys: string[], label: string) => drillScopedKeys(keys, label, rowByKey, paperByKey, onDrill);
-    const missingAuthorKeys = inputs.filter(i => !i.creators.length).map(i => i.itemKey);
+    const missingAuthorKeys = prepared.filter(i => !i.authors.length).map(i => i.paper.itemKey);
     renderAuditBanner(body, inputs, drillKeys);
     const kpiSection = add(body, "section", "wide");
     const kpiHead = add(kpiSection, "div", "card-head");
     add(add(kpiHead, "div", "card-head-left"), "h2", "", t("authorTitle"));
     add(kpiHead, "span", "muted", t("authorRoleNote"));
-    renderAuthorKpiCards(kpiSection, summary, scope.scopeLabel);
+    renderAuthorKpiCards(kpiSection, summary);
     renderCoverageStrip(kpiSection, summary, missingAuthorKeys, days, drillKeys);
     const controlsSection = add(body, "section", "wide author-controls-card");
     const controlsTop = add(controlsSection, "div", "author-toolbar");
-    const panelBtns = addToggleGroup<GroupPanel>(controlsTop, "year-presets author-panel-tabs", [["authors", "authorPanelAuthors"], ["institutions", "authorPanelInstitutions"], ["journals", "authorPanelJournals"]], (p) => {
-      activePanel = p;
-      renderAll();
-    });
+    const panelBtns = addToggleGroup<GroupPanel>(controlsTop, "year-presets author-panel-tabs", [["authors", "authorPanelAuthors"], ["institutions", "authorPanelInstitutions"], ["journals", "authorPanelJournals"]], selectPanel);
     const search = add(controlsTop, "input", "sample-search");
+    function selectPanel(p: GroupPanel) {
+      searches[activePanel] = search.value;
+      activePanel = p;
+      search.value = searches[p];
+      renderAll();
+    }
     activeSearch = search;
     search.type = "search";
     search.value = searchValue;
-    search.placeholder = t("authorSearch");
-    search.setAttribute("aria-label", t("authorSearch"));
     const creditBtns = addToggleGroup<AuthorCreditMode>(controlsTop, "year-presets author-credit-toggle", [["full", "authorCreditFull"], ["fractional", "authorCreditFrac"]], (mode) => {
       creditMode = mode;
       if (mode === "fractional" && sortKey === "total")
@@ -130,6 +125,10 @@ export function renderAuthorsSection(
     });
     const minBtns = addToggleGroup<number>(filterRow, "year-presets", [[1, "authorMin1"], [2, "authorMin2"], [3, "authorMin3"]], (n) => {
       minPapers = n;
+      renderAll();
+    });
+    const updateIdentity = renderIdentityFilters(controlsSection, (next) => {
+      identity = next;
       renderAll();
     });
     const groupPanelWrap = add(body, "section", "wide");
@@ -172,121 +171,99 @@ export function renderAuthorsSection(
     add(titleWrap, "h2", "", t("authorTitle"));
     const countPill = add(titleWrap, "span", "pill-count", String(summary.totalAuthors));
     countPill.setAttribute("role", "status");
-    const table = add(add(tableSection, "div", "author-table-wrap"), "table", "author-table");
-    const headerRow = add(add(table, "thead", ""), "tr", "");
-    const sortHeaders = new Map<AuthorSortKey, { th: HTMLElement; label: string }>();
-    for (const [labelKey, cls, sKey] of [
-      ["authorColName", "", null],
-      ["authorColTotal", "author-num", "total"],
-      ["authorCreditFracShort", "author-num", "fractional"],
-      ["authorColRolesDisjoint", "author-num", "first"],
-      ["authorColCorr", "author-num", "corresponding"],
-      ["authorColJournals", "", null],
-      ["authorColCycle", "author-num", "cycle"],
-      ["authorColYears", "author-num", "year"],
-      ["authorColAction", "author-num", null],
-    ] as ReadonlyArray<[string, string, AuthorSortKey | null]>) {
-      const label = t(labelKey);
-      const th = add(headerRow, "th", sKey ? `${cls} author-th-sort`.trim() : cls, label);
-      if (sKey) {
-        th.setAttribute("tabindex", "0");
-        const toggleSort = () => {
-          asc = sortKey === sKey ? !asc : sKey === "cycle";
-          sortKey = sKey;
-          renderAll();
-        };
-        th.onclick = toggleSort;
-        th.addEventListener("keydown", (e: Event) => {
-          const ke = e as KeyboardEvent;
-          if (ke.key === "Enter" || ke.key === " ") {
-            ke.preventDefault();
-            toggleSort();
-          }
-        });
-        sortHeaders.set(sKey, { th, label });
-      }
-    }
+    const tableWrap = add(tableSection, "div", "author-table-wrap");
+    const table = add(tableWrap, "table", "author-table");
+    const updateSortHeaders = authorSortHeaders(table, (key) => {
+      asc = sortKey === key ? !asc : key === "cycle";
+      sortKey = key;
+      renderAll();
+    });
     const tbody = add(table, "tbody", "");
     const tableMoreWrap = add(tableSection, "div", "author-group-foot");
     const emptyWrap = add(tableSection, "div", "author-empty-box");
-    add(emptyWrap, "span", "muted", t("authorNoMatch"));
+    add(emptyWrap, "span", "muted", filterText("empty"));
     const resetBtn = add(emptyWrap, "button", "author-view-btn author-view-primary", t("authorResetFilters"));
     resetBtn.type = "button";
     const resetFilters = () => {
       roleFilter = "all";
+      identity = "all";
       minPapers = 1;
       searchValue = "";
       search.value = "";
       renderAll();
+      search.focus?.();
     };
     resetBtn.onclick = resetFilters;
     emptyWrap.hidden = true;
     const primary = toProv(getPref("authors.lookup.provider" as any, "scholar")) ?? "scholar";
     const secondary = toProv(getPref("authors.lookup.secondary" as any, "openalex"));
     const providers = secondary && secondary !== primary ? [primary, secondary] : [primary];
+    let displayed: AuthorStatRow | null = null;
     function renderAll() {
-      if (!isViewActive(epoch))
+      if (!view.isActive(epoch))
         return;
       searchValue = search.value;
       for (const [p, btn] of panelBtns) btn.setAttribute("aria-pressed", String(activePanel === p));
       for (const [m, btn] of creditBtns) btn.setAttribute("aria-pressed", String(creditMode === m));
       for (const [r, btn] of roleBtns) btn.setAttribute("aria-pressed", String(roleFilter === r));
       for (const [n, btn] of minBtns) btn.setAttribute("aria-pressed", String(minPapers === n));
-      for (const [k, { th, label }] of sortHeaders) {
-        th.textContent = k === sortKey ? `${label} ${asc ? "▲" : "▼"}` : label;
-        if (k === sortKey)
-          th.setAttribute("aria-sort", asc ? "ascending" : "descending");
-        else
-          th.removeAttribute("aria-sort");
-      }
-      const query = searchValue.trim().toLowerCase();
-      const filtered = summary.authors.filter(a =>
-        a.totalPapers >= minPapers
-        && (roleFilter !== "solo" || a.soloPaperCount > 0)
-        && (roleFilter !== "first" || a.firstMultiAuthorCount > 0)
-        && (roleFilter !== "co" || a.coAuthorCount > 0)
-        && (roleFilter !== "last" || a.lastAuthorCount > 0)
-        && (roleFilter !== "corresponding" || a.verifiedCorrespondingCount > 0)
-        && (!query || a.displayName.toLowerCase().includes(query) || a.topJournals.some(j => j.name.toLowerCase().includes(query)) || a.affiliations.some(aff => aff.toLowerCase().includes(query)) || (a.verifiedOrcid ? a.verifiedOrcid.toLowerCase().includes(query) : false)),
-      );
-      sortAuthorStats(filtered, sortKey, asc);
-      onExportReady?.({ summary, rows: filtered });
-      countPill.textContent = String(filtered.length);
       const showAuthors = activePanel === "authors";
+      const searchLabel = filterText(showAuthors ? "search" : `search-${activePanel}`);
+      search.placeholder = searchLabel;
+      search.setAttribute("aria-label", searchLabel);
+      const { filtered, counts } = filterAuthors(showAuthors ? summary.authors : [], searchValue, roleFilter, minPapers, identity);
+      updateIdentity(identity, counts, showAuthors);
+      updateSortHeaders(sortKey, asc);
+      countPill.textContent = `${filtered.length} / ${summary.totalAuthors}`;
       groupPanelWrap.hidden = showAuthors;
-      heatSection.hidden = !showAuthors;
-      visGrid.hidden = !showAuthors;
+      heatSection.hidden = !showAuthors || !filtered.length;
+      visGrid.hidden = !showAuthors || !filtered.length;
       tableSection.hidden = !showAuthors;
+      tableWrap.hidden = !filtered.length;
       filterRow.hidden = !showAuthors;
+      creditBtns.get("full")?.parentElement?.toggleAttribute?.("hidden", !showAuthors);
       if (!showAuthors) {
+        displayed = null;
         detailSection.hidden = true;
         detailWrap.replaceChildren();
+        onExportReady?.(null);
         groupTitle.textContent = t(activePanel === "institutions" ? "authorPanelInstitutions" : "authorPanelJournals");
         groupNote.textContent = t(activePanel === "institutions" ? "authorInstSourceNote" : "authorJournalSourceNote");
-        if (activePanel === "institutions")
+        if (activePanel === "institutions") {
+          instSummary ??= computeInstitutionComparison(inputs, creatorOptions, prepared);
           renderInstitutionComparisonPanel(groupBody, instSummary, { query: searchValue, days, onDrillKeys: drillKeys });
-        else
+        }
+        else {
+          journalSummary ??= computeJournalComparison(inputs, creatorOptions, prepared);
           renderJournalComparisonPanel(groupBody, journalSummary, { query: searchValue, days, onDrillKeys: drillKeys });
+        }
         return;
       }
+      sortAuthorStats(filtered, sortKey, asc);
+      onExportReady?.({ summary, rows: filtered });
       const focused = selectedAuthorKey ? (filtered.find(a => a.key === selectedAuthorKey) ?? null) : null;
       if (!focused)
         selectedAuthorKey = null;
       detailSection.hidden = !focused;
-      if (focused) {
-        renderAuthorDetailCard(detailWrap, { author: focused, totalAuthors: summary.totalAuthors, providers, labelMap: LABEL_MAP, days, onDrillKeys: drillKeys, onClose: () => {
+      if (focused && displayed !== focused) {
+        displayed = focused;
+        renderAuthorDetailCard(detailWrap, { author: focused, profile: summarizeAuthorProfile(focused, evidence), totalAuthors: summary.totalAuthors, providers, labelMap: LABEL_MAP, days, onDrillKeys: drillKeys, onClose: () => {
           selectedAuthorKey = null;
           renderAll();
         }, onResetFilters: resetFilters, avatarColor, initials });
+        appendAuthorWorks(detailWrap, focused, evidence, drillKeys, undefined, undefined, view.session);
         if (getPref("authors.team.enabled" as any, true) !== false)
-          renderResearchTeam(detailWrap, focused, inputs, creatorOptions.includeThesisAdvisor, drillKeys);
+          renderResearchTeam(detailWrap, focused, focused.itemKeys.flatMap(key => evidence.get(key)?.paper ?? []), creatorOptions.includeThesisAdvisor, drillKeys, evidence);
       }
-      else {
+      else if (!focused && displayed) {
+        displayed = null;
         detailWrap.replaceChildren();
       }
       const toggleAuthor = (author: AuthorStatRow) => {
         selectedAuthorKey = selectedAuthorKey === author.key ? null : author.key;
         renderAll();
+        if (selectedAuthorKey)
+          detailSection.scrollIntoView?.({ block: "nearest" });
       };
       renderMultiAuthorHeatmap(heatWrap, filtered, { selectedAuthorKey, creditMode, limit: heatmapLimit, onShowMore: () => {
         heatmapLimit += 20;
@@ -296,9 +273,9 @@ export function renderAuthorsSection(
         barsLimit += 15;
         renderAll();
       }, onToggleAuthor: toggleAuthor });
-      const visibleNames = new Set(filtered.map(a => a.displayName));
-      const matchingPairs = query ? coSummary.pairs.filter(p => visibleNames.has(p.authorA) || visibleNames.has(p.authorB)) : coSummary.pairs;
-      const matchingClusters = query ? coSummary.clusters.filter(c => c.members.some(m => visibleNames.has(m))) : coSummary.clusters;
+      const visibleNames = filtered.length === summary.totalAuthors ? null : new Set(filtered.map(a => a.displayName));
+      const matchingPairs = visibleNames ? coSummary.pairs.filter(p => visibleNames.has(p.authorA) || visibleNames.has(p.authorB)) : coSummary.pairs;
+      const matchingClusters = visibleNames ? coSummary.clusters.filter(c => c.members.some(m => visibleNames.has(m))) : coSummary.clusters;
       renderInferredTeamsGrid(teamsWrap, matchingClusters.slice(0, 4), coSummary.clusterThreshold, c => drillKeys(c.itemKeys, `${t("coauthorTeamInferred")} #${c.id}`));
       renderCoauthorNetwork(doc, netWrap, matchingPairs, pair => drillKeys(pair.itemKeys, `${pair.authorA} × ${pair.authorB}`), (authorName) => {
         search.value = search.value === authorName ? "" : authorName;
@@ -319,32 +296,5 @@ export function renderAuthorsSection(
     }
   }
 
-  async function hydrateThenRender(scope: LoadedAuthorScope, epoch: number) {
-    if (cachedResearchMap)
-      return;
-    const hydrated = await hydrateCachedResearchChunked(scope.papers, () => !isViewActive(epoch));
-    if (hydrated && hydrated.size > 0 && isViewActive(epoch))
-      renderWithData(scope, hydrated, epoch, false);
-  }
-
-  async function loadAndRender() {
-    const epoch = ++scopeEpoch;
-    if (collectionID === null && typeof Zotero.Items?.getAll !== "function") {
-      const scope = syncFallbackScope(libraryID, rows);
-      renderWithData(scope, cachedResearchMap ?? new Map(), epoch, true);
-      void hydrateThenRender(scope, epoch).catch(() => {});
-      return;
-    }
-    onExportReady?.(null);
-    body.replaceChildren();
-    renderMarker = add(body, "style", "", AUTHOR_STYLE + COAUTHOR_STYLE);
-    add(add(body, "section", "wide"), "p", "muted", t("running"));
-    const scope = await loadScopedAuthorPapers({ libraryID, collectionID, timelineRows: rows, journalFilter: context?.journalFilter, publisherByJournal: context?.publisherByJournal, yearFilter: context?.yearFilter, isStale: () => !isViewActive(epoch) });
-    if (!scope || !isViewActive(epoch))
-      return;
-    renderWithData(scope, cachedResearchMap ?? new Map(), epoch, true);
-    void hydrateThenRender(scope, epoch).catch(() => {});
-  }
-
-  void loadAndRender().catch(() => {});
+  view.reload(context?.collectionID ?? null);
 }

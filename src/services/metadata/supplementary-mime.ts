@@ -1,5 +1,7 @@
 const MIME_MAP: Record<string, string> = {
   pdf: "application/pdf",
+  cif: "chemical/x-cif",
+  pdb: "chemical/x-pdb",
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xls: "application/vnd.ms-excel",

@@ -96,7 +96,7 @@ export async function executeRule<T extends object>(
   apply: (item: T, signal: AbortSignal) => Promise<void>,
   timeout = 60_000,
   createController: () => AbortController = createAbortController,
-  onMutation: (mutate: () => unknown) => unknown = mutate => mutate(),
+  onMutation: (mutate: () => unknown, field?: string) => unknown = mutate => mutate(),
   owner?: AbortSignal,
 ): Promise<void> {
   const controller = createController();
@@ -110,7 +110,8 @@ export async function executeRule<T extends object>(
           controller.signal.throwIfAborted();
           if (/^(?:save|erase|reload)/.test(String(key)))
             throw new Error("Rules must use the runner's save boundary");
-          return onMutation(() => value.apply(target, args));
+          const field = key === "setField" ? String(args[0]) : (key === "setCreators" || key === "setCreator" || key === "removeCreator") ? "creators" : undefined;
+          return onMutation(() => value.apply(target, args), field);
         }
         return value.apply(target, args);
       };

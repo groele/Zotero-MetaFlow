@@ -182,7 +182,7 @@ export function computeTimelineMetrics(events: {
   const lastRevisionToAcceptedDays = safeSpan(lastRevision?.date, events.accepted?.date);
   const acceptedToOnlineDays = safeSpan(events.accepted?.date, events.online?.date);
   const acceptedToPublishedDays = safeSpan(events.accepted?.date, events.published?.date);
-  const receivedToPublishedDays = safeSpan(events.received?.date, events.published?.date || events.online?.date);
+  const receivedToPublishedDays = safeSpan(events.received?.date, events.published?.date);
   const isUnusuallyLong = (receivedToAcceptedDays !== null && receivedToAcceptedDays > 1095)
     || (receivedToPublishedDays !== null && receivedToPublishedDays > 1825);
 

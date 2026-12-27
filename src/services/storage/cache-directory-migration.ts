@@ -1,4 +1,3 @@
-import { isDirectEntry, isMissingWindowsEntry } from "../host/cache-entry";
 import { flushJournalRankingIndex, resetJournalRankingIndex } from "../journals/journal-ranking-index";
 import { setPref } from "../preferences/prefs";
 import { flushTimelineStore, resetTimelineMemoryForTests } from "../publication-timeline/store";
@@ -15,13 +14,19 @@ import {
   normalizeComparablePath,
   OPERATION_HISTORY_FILE,
   PUBLICATION_TIMELINE_FILE,
-  validateCustomCacheDirectory,
 } from "./cache-paths";
+import { CacheDirectoryError, inspectPath, safeDirectory } from "./cache-safe-paths";
 import { flushRuntimeData, resetRuntimeDataSession } from "./runtime-data-storage";
 import { serviceCacheBytes } from "./service-cache-policy";
 import { flushServiceCache, resetServiceCacheSession } from "./service-cache-storage";
 
+import { decodeTracking, TRACKING_FILE } from "./tracking-data";
+import { loadTracking } from "./tracking-store";
+
 const formats = [
+  [TRACKING_FILE, "entries", 1, 16],
+  ["supplementary-manifest.json", "entries", 1, 4],
+  ["attachment-recovery.json", "entries", 1, 4],
   [API_CACHE_FILE, "entries", 3, 128],
   [JOURNAL_RANKINGS_FILE, "entries", 1, 32],
   [OPERATION_HISTORY_FILE, "runs", 1, 4],
@@ -36,48 +41,8 @@ function formatMaxMiB(format: typeof formats[number]): number {
   return maxMiB;
 }
 
-export type CacheDirectoryFailure = "unsafe-path" | "destination-conflict" | "source-protected" | "flush-failed" | "io-error";
-
-export class CacheDirectoryError extends Error {
-  constructor(public readonly code: CacheDirectoryFailure) { super(code); }
-}
-
-export async function inspectPath(path: string, expected: "directory" | "regular"): Promise<boolean> {
-  const windows = /^[a-z]:[\\/]/i.test(path);
-  let kind;
-  try {
-    kind = (await IOUtils.stat(path)).type;
-  }
-  catch (error) {
-    if ((error as { name?: string } | null)?.name !== "NotFoundError")
-      throw error;
-    if (windows && !await isMissingWindowsEntry(path))
-      throw new CacheDirectoryError("unsafe-path");
-    return false;
-  }
-  if (kind !== expected || !await isDirectEntry(path).catch(() => false))
-    throw new CacheDirectoryError("unsafe-path");
-  return true;
-}
-
-export async function safeDirectory(path: string): Promise<string> {
-  if (!validateCustomCacheDirectory(path).ok || /^(?:[a-z]:[\\/]|[\\/]{2}|\/)$/i.test(path) || /^[\\/]{2}/.test(path))
-    throw new CacheDirectoryError("unsafe-path");
-  const canonical = PathUtils.normalize(path);
-  if (!validateCustomCacheDirectory(canonical).ok)
-    throw new CacheDirectoryError("unsafe-path");
-  // Check both spellings: normalization may resolve an alias before stat sees it.
-  for (const candidate of new Set([path, canonical])) {
-    let dir: string | null = candidate;
-    // Never ask Gecko to walk above a POSIX or Windows volume root.
-    while (dir && dir !== "/" && !/^[a-z]:[\\/]?$/i.test(dir)) {
-      await inspectPath(dir, "directory");
-      const parent: string | null = PathUtils.parent(dir);
-      dir = parent === dir ? null : parent;
-    }
-  }
-  return canonical;
-}
+export { CacheDirectoryError, inspectPath, safeDirectory } from "./cache-safe-paths";
+export type { CacheDirectoryFailure } from "./cache-safe-paths";
 
 async function fingerprint(path: string, format: typeof formats[number]) {
   const [name, field, version] = format;
@@ -93,6 +58,8 @@ async function fingerprint(path: string, format: typeof formats[number]) {
     : Array.isArray(rows);
   if (!Number.isInteger(data?.version) || data.version < 1 || data.version > version || !validRows)
     throw new CacheDirectoryError("source-protected");
+  if (name === TRACKING_FILE)
+    decodeTracking(data);
   if (name === PUBLICATION_TIMELINE_FILE) {
     try {
       decodeTimelineDocument(data);
@@ -204,6 +171,7 @@ async function migrate(target: string) {
   resetRuntimeDataSession();
   resetCacheAuditSession();
   resetTimelineMemoryForTests();
+  await loadTracking();
   return { changed: true, files: copies.length };
 }
 

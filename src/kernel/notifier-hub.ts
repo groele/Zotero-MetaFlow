@@ -23,8 +23,9 @@ export class UnifiedNotifierHub {
   private readonly onHostNotify?: (payload: NotifierEventPayload) => void | Promise<void>;
   private readonly onError?: (error: unknown) => void;
   private readonly listeners = new Map<string, Set<NotifierCallback>>();
-  private registeredID: string | number | null = null;
   private started = false;
+  private generation = 0;
+  private unregister?: () => void;
 
   constructor(bus: TypedEventBus, options: UnifiedNotifierHubOptions = {}) {
     this.bus = bus;
@@ -45,6 +46,8 @@ export class UnifiedNotifierHub {
     const notifier = resolveZoteroHost()?.Notifier;
     if (!notifier?.registerObserver)
       return;
+    const generation = ++this.generation;
+    const current = () => generation === this.generation && this.started && (!this.isAlive || this.isAlive());
     const id = notifier.registerObserver(
       {
         notify: (
@@ -53,7 +56,9 @@ export class UnifiedNotifierHub {
           ids: Array<string | number>,
           extraData?: Record<string, unknown>,
         ) => {
-          if (this.isAlive && !this.isAlive()) {
+          if (!this.started || generation !== this.generation)
+            return;
+          if (!current()) {
             this.stop();
             return;
           }
@@ -63,23 +68,26 @@ export class UnifiedNotifierHub {
             ids: Array.isArray(ids) ? [...ids] : [],
             extraData,
           };
-          const task = this.onHostNotify
-            ? Promise.resolve().then(() => this.onHostNotify!(payload))
+          // Collection mutations only invalidate local snapshots. They must not
+          // flush the item import workflow or trigger metadata lookup.
+          const task = this.onHostNotify && type === "item"
+            ? Promise.resolve().then(() => current() ? this.onHostNotify!(payload) : undefined)
             : this.dispatch(payload);
           void task.catch((error) => {
             this.onError?.(error);
           });
         },
       },
-      ["item"],
+      ["item", "collection-item", "collection"],
       this.observerID,
       this.priority,
     );
-    this.registeredID = id ?? this.observerID;
+    this.unregister = () => notifier.unregisterObserver?.(id ?? this.observerID);
     this.started = true;
   }
 
   subscribe(types: readonly string[], callback: NotifierCallback): Disposable {
+    const entries = new Map<string, Set<NotifierCallback>>();
     for (const type of types) {
       let set = this.listeners.get(type);
       if (!set) {
@@ -87,28 +95,35 @@ export class UnifiedNotifierHub {
         this.listeners.set(type, set);
       }
       set.add(callback);
+      entries.set(type, set);
     }
     let active = true;
     return () => {
       if (!active)
         return;
       active = false;
-      for (const type of types) {
-        const set = this.listeners.get(type);
-        set?.delete(callback);
-        if (set && set.size === 0)
+      for (const [type, set] of entries) {
+        set.delete(callback);
+        if (set.size === 0 && this.listeners.get(type) === set)
           this.listeners.delete(type);
       }
     };
   }
 
   async dispatch(payload: NotifierEventPayload): Promise<void> {
+    const generation = this.generation;
+    if (this.isAlive && !this.isAlive())
+      return;
     this.bus.emit("notifier:event", payload);
+    if (generation !== this.generation)
+      return;
     const set = this.listeners.get(payload.type);
     if (!set || set.size === 0)
       return;
     await Promise.all(
       [...set].map(async (cb) => {
+        if (generation !== this.generation || !set.has(cb))
+          return;
         try {
           await cb(payload);
         }
@@ -120,16 +135,16 @@ export class UnifiedNotifierHub {
   }
 
   stop(): void {
-    if (this.started && this.registeredID !== null) {
-      try {
-        resolveZoteroHost()?.Notifier?.unregisterObserver?.(this.registeredID);
-      }
-      catch {
-        // ignore unregister error
-      }
-    }
-    this.registeredID = null;
+    this.generation++;
     this.started = false;
+    const unregister = this.unregister;
+    this.unregister = undefined;
+    try {
+      unregister?.();
+    }
+    catch {
+      // The old generation is already inert even if the host is gone.
+    }
   }
 
   restart(): void {

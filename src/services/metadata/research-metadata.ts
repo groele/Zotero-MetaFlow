@@ -3,10 +3,15 @@
 // Heuristic first/last-author guessing is intentionally omitted; verified DOI
 // and Zotero creator identity matching are enforced.
 
+import type { AuthorMatchIssue, AuthorMatchMethod } from "../authors/author-signature";
 import type { SimpleCreator } from "./creator-disambiguation-format";
 import type { OpenAlexAuthorship, OpenAlexWork } from "./tool-update-metadata/services/openalex-service";
-import { creatorsCompatibleForDisambiguation } from "./creator-disambiguation-format";
-import { isPlaceholderCreator, normalizeDOI } from "./tool-update-metadata/policy";
+import { normalizeValidOrcid } from "../authors/author-lookup";
+import { canonicalOpenAlexID, matchPaperAuthors } from "../authors/author-matching";
+import { classifyDOI } from "./tool-update-metadata/identifiers";
+import { normalizeDOI } from "./tool-update-metadata/policy";
+
+export type { AuthorMatchIssue, AuthorMatchMethod } from "../authors/author-signature";
 
 export interface AuthorAffiliation {
   name: string;
@@ -28,6 +33,8 @@ export interface OpenAlexCorrespondenceCandidate {
 }
 
 export interface VerifiedAuthorMetadata {
+  matchedCreatorIndex?: number;
+  matchMethod?: AuthorMatchMethod;
   name: string;
   matchedCreator: string;
   position: number;
@@ -40,6 +47,7 @@ export interface VerifiedAuthorMetadata {
 }
 
 export interface ResearchMetadataExtraction {
+  issues?: AuthorMatchIssue[];
   doi: string;
   source: "OpenAlex";
   verifiedAuthorCount: number;
@@ -47,8 +55,6 @@ export interface ResearchMetadataExtraction {
   correspondingAuthors: VerifiedAuthorMetadata[];
   authors: VerifiedAuthorMetadata[];
 }
-
-const ORCID_ID_RE = /\b(\d{4}-\d{4}-\d{4}-\d{3}[\dX])\b/i;
 
 function foldDiacritics(value: string): string {
   return value.normalize("NFKD").replace(/\p{Diacritic}/gu, "");
@@ -66,106 +72,7 @@ export function normalizeAuthorName(name: unknown): string {
 }
 
 function normalizeOrcidId(raw?: string | null): string | undefined {
-  if (!raw)
-    return undefined;
-  const match = String(raw).match(ORCID_ID_RE);
-  return match ? match[1].toUpperCase() : undefined;
-}
-
-function splitDisplayName(displayName: string): SimpleCreator | null {
-  const cleaned = displayName.trim().replace(/\s+/g, " ");
-  if (!cleaned)
-    return null;
-  if (cleaned.includes(",")) {
-    const [last, ...rest] = cleaned.split(",").map(part => part.trim());
-    return last ? { firstName: rest.join(" "), lastName: last } : null;
-  }
-  const parts = cleaned.split(" ");
-  if (parts.length >= 2) {
-    const lastName = parts.pop()!;
-    return { firstName: parts.join(" "), lastName };
-  }
-  return { firstName: "", lastName: cleaned };
-}
-
-function foldCreator(creator: SimpleCreator): SimpleCreator {
-  return {
-    firstName: foldDiacritics(String(creator.firstName || "")).trim(),
-    lastName: foldDiacritics(String(creator.lastName || "")).trim(),
-    name: creator.name ? foldDiacritics(String(creator.name)).trim() : undefined,
-    creatorType: creator.creatorType,
-    fieldMode: creator.fieldMode,
-  };
-}
-
-function formatCreatorLabel(creator: SimpleCreator): string {
-  if (creator.name?.trim())
-    return creator.name.trim();
-  return [creator.firstName?.trim(), creator.lastName?.trim()].filter(Boolean).join(" ").trim();
-}
-
-function isVerifiedAuthorCreator(creator: SimpleCreator): boolean {
-  if (!creator || isPlaceholderCreator(creator))
-    return false;
-  if (creator.creatorType && creator.creatorType !== "author")
-    return false;
-  return Boolean(formatCreatorLabel(creator));
-}
-
-function creatorMatchesCandidateName(local: SimpleCreator, candidateName: string): boolean {
-  const normCand = normalizeAuthorName(candidateName);
-  if (!normCand)
-    return false;
-
-  const localFull = normalizeAuthorName(formatCreatorLabel(local));
-  if (localFull && localFull === normCand)
-    return true;
-
-  if (local.firstName && local.lastName) {
-    const reversed = normalizeAuthorName(`${local.lastName} ${local.firstName}`);
-    if (reversed && reversed === normCand)
-      return true;
-  }
-
-  const localStruct = local.lastName
-    ? foldCreator(local)
-    : splitDisplayName(foldDiacritics(String(local.name || "")));
-  const candStruct = splitDisplayName(foldDiacritics(candidateName));
-  if (!localStruct?.lastName || !candStruct?.lastName)
-    return false;
-
-  // Reject single-character surname-only matches when no given name can disambiguate.
-  if ((!localStruct.firstName || !candStruct.firstName) && localStruct.lastName.trim().length < 2)
-    return false;
-
-  if (creatorsCompatibleForDisambiguation(localStruct, candStruct))
-    return true;
-
-  // Support CJK/Western order swaps when both given and family tokens are complete.
-  if (localStruct.firstName && candStruct.firstName) {
-    const swappedCandidate: SimpleCreator = { firstName: candStruct.lastName, lastName: candStruct.firstName };
-    return creatorsCompatibleForDisambiguation(localStruct, swappedCandidate);
-  }
-
-  return false;
-}
-
-function matchAuthorshipToCreator(
-  authorship: OpenAlexAuthorship,
-  creators: readonly SimpleCreator[],
-): string | undefined {
-  const names = [
-    String(authorship.author?.display_name || "").trim(),
-    String(authorship.raw_author_name || "").trim(),
-  ].filter(Boolean);
-  if (!names.length)
-    return undefined;
-
-  for (const creator of creators) {
-    if (names.some(name => creatorMatchesCandidateName(creator, name)))
-      return formatCreatorLabel(creator);
-  }
-  return undefined;
+  return normalizeValidOrcid(raw) || undefined;
 }
 
 function isExplicitlyCorresponding(
@@ -176,7 +83,7 @@ function isExplicitlyCorresponding(
     return true;
   if (authorship.is_corresponding === false)
     return false;
-  const authorId = String(authorship.author?.id || "").trim();
+  const authorId = canonicalOpenAlexID(authorship.author?.id);
   return Boolean(authorId && correspondingIds.has(authorId));
 }
 
@@ -231,7 +138,7 @@ export function selectExplicitOpenAlexCorresponding(
 
   const correspondingIds = new Set(
     (Array.isArray(work?.corresponding_author_ids) ? work.corresponding_author_ids : [])
-      .map(id => String(id || "").trim())
+      .map(id => canonicalOpenAlexID(id) || "")
       .filter(Boolean),
   );
 
@@ -265,14 +172,16 @@ export function selectExplicitOpenAlexCorresponding(
 
 export function extractResearchMetadataFromOpenAlex(
   work: OpenAlexWork | null | undefined,
-  context: { expectedDOI?: string; creators?: readonly SimpleCreator[] },
+  context: { expectedDOI?: string; creators?: readonly SimpleCreator[]; includeIssues?: boolean },
 ): ResearchMetadataExtraction | null {
+  if (typeof work?.doi !== "string" || classifyDOI(context.expectedDOI) === "invalid" || classifyDOI(work.doi) === "invalid")
+    return null;
   const expectedDOI = normalizeDOI(context.expectedDOI);
   const workDOI = normalizeDOI(work?.doi);
   if (!expectedDOI || !workDOI || workDOI !== expectedDOI)
     return null;
 
-  const creators = (context.creators || []).filter(isVerifiedAuthorCreator);
+  const creators = context.creators ?? [];
   if (!creators.length)
     return null;
 
@@ -282,45 +191,44 @@ export function extractResearchMetadataFromOpenAlex(
 
   const correspondingIds = new Set(
     (Array.isArray(work?.corresponding_author_ids) ? work.corresponding_author_ids : [])
-      .map(id => String(id || "").trim())
+      .map(id => canonicalOpenAlexID(id) || "")
       .filter(Boolean),
   );
 
   const verifiedAuthors: VerifiedAuthorMetadata[] = [];
-  const seenNames = new Set<string>();
+  const { matches, issues } = matchPaperAuthors(creators, authorships);
 
   for (let index = 0; index < authorships.length; index++) {
     const authorship = authorships[index];
     if (!authorship)
       continue;
     const name = String(authorship.author?.display_name || authorship.raw_author_name || "").trim();
-    const key = normalizeAuthorName(name);
-    if (!key || seenNames.has(key))
-      continue;
-    const matchedCreator = matchAuthorshipToCreator(authorship, creators);
-    if (!matchedCreator)
+    const match = matches.get(index);
+    if (!match)
       continue;
 
-    seenNames.add(key);
     const explicitCorresponding = isExplicitlyCorresponding(authorship, correspondingIds);
     verifiedAuthors.push({
       name,
-      matchedCreator,
+      matchedCreator: match.creator.label,
+      matchedCreatorIndex: match.creator.index,
+      matchMethod: match.method,
       position: index + 1,
       authorCount: authorships.length,
       isCorresponding: explicitCorresponding,
       explicitCorresponding,
-      openAlexID: String(authorship.author?.id || "").trim() || undefined,
+      openAlexID: canonicalOpenAlexID(authorship.author?.id) ? String(authorship.author?.id).trim() : undefined,
       orcid: normalizeOrcidId(authorship.author?.orcid),
       affiliations: extractPerAuthorAffiliations(authorship),
     });
   }
 
-  if (!verifiedAuthors.length)
+  if (!verifiedAuthors.length && (!context.includeIssues || !issues.length))
     return null;
 
   return {
     doi: workDOI,
+    ...(issues.length && { issues }),
     source: "OpenAlex",
     verifiedAuthorCount: verifiedAuthors.length,
     totalOpenAlexAuthors: authorships.length,

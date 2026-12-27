@@ -8,6 +8,7 @@ let fragmentHits = 0;
 let fragmentMisses = 0;
 
 export interface JournalCardCachePayload {
+  evidence?: Record<string, string>;
   locale: string;
   itemType: string;
   headingText: string;

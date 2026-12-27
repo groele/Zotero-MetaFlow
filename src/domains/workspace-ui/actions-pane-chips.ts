@@ -6,6 +6,7 @@ import { applyAudit, scanAttachments } from "../../services/duplicates/attachmen
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { ensureTimelineStyles } from "../../services/publication-timeline/timeline-styles";
+import { currentTimelineEntry } from "../../services/publication-timeline/timeline-summary";
 import { t, timeline } from "../../services/publication-timeline/timeline-view";
 import { getString } from "../../utils/locale";
 import { createAbortController } from "../../utils/rule-execution";
@@ -14,6 +15,16 @@ import { auditView, icon, supplementView } from "./quick-report-view";
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 
 export const ACTIONS_PANE_OBSERVED_PREFS = [
+  "subsystem.tools",
+  "subsystem.authors",
+  "authors.works.enabled",
+  "authors.onlineWorks.enabled",
+  "authors.showItemCard",
+  "maintenance.preflight",
+  "maintenance.tracking",
+  "maintenance.protect",
+  "supplementary.download.incremental",
+  "duplicates.hygiene.renameHistory",
   "workflow.showActionsPane",
   "workflow.actionsPanePosition",
   "workflow.actionsPane.showBatchReport",
@@ -98,11 +109,14 @@ export function clearQuickReports() {
 
 function renderReports(row: HTMLElement, doc: Document, options: Parameters<typeof createQuickActionChips>[1], visible: readonly QuickChipSpec[]) {
   const itemID = options.item.id;
-  const history = reports.get(itemID);
-  if (!history)
-    return;
+  const history = reports.get(itemID) ?? new Map<ID, QuickChipStatusUpdate>();
+  const entries = [...history].reverse();
+  const timelineID = "tool-extract-publication-timeline";
+  const saved: QuickChipStatusUpdate = { level: "success", message: "" };
+  if (!history.has(timelineID) && visible.some(s => s.ruleID === timelineID) && currentTimelineEntry(options.item))
+    entries.push([timelineID, saved]);
   let latest = true;
-  for (const [id, status] of [...history].reverse()) {
+  for (const [id, status] of entries) {
     const spec = visible.find(s => s.ruleID === id);
     if (!spec)
       continue;
@@ -110,9 +124,9 @@ function renderReports(row: HTMLElement, doc: Document, options: Parameters<type
     details.className = "metaref-chip-report mf-history";
     details.setAttribute("data-level", status.level);
     details.setAttribute("data-report-id", id);
-    details.open = latest;
+    details.open = latest && status !== saved;
     const trigger = row.querySelector?.<HTMLButtonElement>(`[data-rule-id="${id}"]`);
-    if (latest)
+    if (details.open)
       trigger?.setAttribute("data-selected", "true");
     latest = false;
     const heading = doc.createElementNS(XHTML_NS, "summary") as HTMLElement;
@@ -125,11 +139,20 @@ function renderReports(row: HTMLElement, doc: Document, options: Parameters<type
     content.setAttribute("role", "status");
     content.className = "mf-content";
     const done = status.level !== "running" && status.level !== "error";
-    const structured = done && id === "tool-extract-publication-timeline" && timeline(content, heading, options.item, options.disabled);
+    let structured = false;
+    if (done && id === timelineID) {
+      // Manual edits replace the timeline only, preserving the live retry command.
+      const body = doc.createElementNS(XHTML_NS, "div") as HTMLElement;
+      structured = timeline(body, heading, options.item, options.disabled);
+      if (structured)
+        content.append(body);
+      else if (status === saved)
+        continue;
+    }
     if (!structured || status.level === "warning") {
       const message = doc.createElementNS(XHTML_NS, "div");
       message.className = "mf-note";
-      message.textContent = structured ? status.message.split("\n").slice(0, -1).join("\n") : status.message;
+      message.textContent = structured && status.message.includes("\n") ? status.message.split("\n").slice(0, -1).join("\n") : status.message;
       if (message.textContent)
         content.append(message);
     }

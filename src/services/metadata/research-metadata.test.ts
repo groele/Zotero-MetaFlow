@@ -34,7 +34,7 @@ function buildWork(overrides: Partial<OpenAlexWork> = {}): OpenAlexWork {
         author: {
           id: "https://openalex.org/A2",
           display_name: "Bo Chen",
-          orcid: "https://orcid.org/0000-0002-2222-222X",
+          orcid: "https://orcid.org/0000-0002-1694-233X",
         },
         institutions: [
           { display_name: "Tsinghua University", country_code: "CN" },
@@ -63,7 +63,7 @@ describe("openAlex research metadata extraction", () => {
       expectedDOI: BASE_DOI,
       creators: [
         { creatorType: "author", firstName: "Alice", lastName: "Smith" },
-        { creatorType: "author", firstName: "B.", lastName: "Chen" },
+        { creatorType: "author", firstName: "Bo", lastName: "Chen" },
         { creatorType: "author", firstName: "Maria", lastName: "Garcia" },
       ],
     });
@@ -71,7 +71,7 @@ describe("openAlex research metadata extraction", () => {
     expect(result).not.toBeNull();
     expect(result!.verifiedAuthorCount).toBe(3);
     expect(result!.correspondingAuthors.map(a => a.name)).toEqual(["Bo Chen", "María García"]);
-    expect(result!.correspondingAuthors[0].orcid).toBe("0000-0002-2222-222X");
+    expect(result!.correspondingAuthors[0].orcid).toBe("0000-0002-1694-233X");
     expect(result!.correspondingAuthors[0].affiliations).toEqual([
       { name: "Tsinghua University", countryCode: "CN", ror: undefined, source: "institution" },
     ]);

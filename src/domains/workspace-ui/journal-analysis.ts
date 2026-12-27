@@ -3,7 +3,9 @@ import type { Rows } from "./submission-patterns";
 import { readJournalRankingIndex } from "../../services/journals/journal-ranking-index";
 import { readJournalRankingValues } from "../../services/journals/journal-ranking-rows";
 import { summarize } from "../../services/publication-timeline/dashboard-data";
+import { MIN_PERIOD_SAMPLE, periodComparison } from "../../services/publication-timeline/journal-period";
 import { add, t } from "../../services/publication-timeline/timeline-view";
+import { periodText } from "./journal-period-view";
 import { boxes } from "./submission-patterns";
 import { svgEl } from "./timeline-dashboard-charts";
 
@@ -11,12 +13,17 @@ type Model = ReturnType<typeof dashboardData>;
 export function insight(m: Model) {
   const c = m.cycle;
   if (!c.n)
-    return t("none");
-  const text = [`${t("cycle")} · n=${c.n} · ${t("median")} ${c.median} ${t("unit")} · Q1–Q3 ${c.q1}–${c.q3}`];
-  const [a, b] = m.trends.filter(r => /^\d{4}$/.test(r.name) && m.rows.some(x => x.year === r.name));
-  if (a && b && +a.name === +b.name + 1 && Math.min(a.n, b.n) >= 10) {
-    const diff = Math.round((a.median! - b.median!) * 10) / 10;
-    text.push(`${a.name} / ${b.name} · Δ ${diff > 0 ? "+" : ""}${diff} ${t("unit")}`);
+    return periodText("report-no-acceptance", { total: m.rows.length });
+  const text = [`${t("cycle")} · n=${c.n}/${m.rows.length} · ${t("median")} ${c.median} ${t("unit")} · P25–P75 ${c.q1}–${c.q3}`];
+  if (c.n < MIN_PERIOD_SAMPLE)
+    text.push(t("limited"));
+  const compared = periodComparison(m);
+  if (compared) {
+    text.push(periodText("contrast", {
+      year: compared.focus.year,
+      reference: compared.peers ? periodText("peers") : periodText("year", { year: compared.reference.year }),
+      delta: `${compared.delta > 0 ? "+" : ""}${compared.delta}`,
+    }));
   }
   return `${text.join("   |   ")} · ${t("bias")}`;
 }

@@ -1,9 +1,11 @@
 import type { EasyScholarRank } from "./easyscholar-fields";
+import type { RankingProvenance } from "./ranking-provenance";
 import { clearServiceRequestCache, invalidateServiceRequest, requestGET, requestServiceGET } from "../network/http";
 import { getPref } from "../preferences/prefs";
 import { PUBLIC_CACHE_TTL, publicationCacheName, SERVICE_CACHE_TTL } from "../storage/service-cache-policy";
 import { EASYSCHOLAR_FIELD_DEFINITIONS } from "./easyscholar-fields";
 import { extractResponseJournalIdentity, matchesJournalIdentity } from "./journal-identity";
+import { easyScholarProvenance } from "./ranking-provenance";
 
 export * from "./easyscholar-fields";
 function sanitizeEasyScholarMessage(message: string, secretKey: string): string {
@@ -17,7 +19,7 @@ export type EasyScholarConnectionResult
     | { status: "error"; message: string };
 
 export type EasyScholarResult
-  = | { status: "success"; data: EasyScholarRank }
+  = | { status: "success"; data: EasyScholarRank; provenance?: RankingProvenance }
     | { status: "not-found" }
     | { status: "unconfigured" }
     | { status: "error"; message: string };
@@ -174,7 +176,8 @@ export function peekEasyScholarRank(title: string, expectedISSNs?: readonly stri
 async function request(url: string, signal?: AbortSignal, fresh = false) {
   const response = await (fresh ? requestGET(url, { timeout: 15_000 }, signal) : requestServiceGET("easyscholar", url, { timeout: 15_000 }, signal));
   const parsed = typeof response.response === "object" && response.response !== null ? response.response : JSON.parse(response.responseText || (typeof response.response === "string" ? response.response : "") || "{}");
-  return { ...parsed, _metaflowCacheExpires: Number((response as any)._metaflowCacheExpires) || Date.now() + CACHE_TTL } as { code?: number; msg?: string; _metaflowCacheExpires: number; data?: { officialRank?: { all?: unknown }; customRank?: unknown } };
+  const fetchedAt = (response as { _metaflowFetchedAt?: number })._metaflowFetchedAt;
+  return { ...parsed, fetchedAt, _metaflowCacheExpires: Number((response as any)._metaflowCacheExpires) || Date.now() + CACHE_TTL } as { code?: number; msg?: string; fetchedAt?: number; _metaflowCacheExpires: number; data?: { officialRank?: { all?: unknown }; customRank?: unknown } };
 }
 
 function createRequestURL(secretKey: string, title: string): string {
@@ -239,7 +242,7 @@ export async function fetchEasyScholarRank(title: string, signal?: AbortSignal, 
     const data = parseEasyScholarRank(rawRank, rawCustomRank, natureDatasetUUID);
     if (!Object.values(data).some(value => value?.trim()))
       return remember(cacheKey, { status: "not-found" }, response._metaflowCacheExpires);
-    const result: EasyScholarResult = { status: "success", data };
+    const result: EasyScholarResult = { status: "success", data, provenance: easyScholarProvenance(data, rawRank, rawCustomRank, response.fetchedAt) };
     return remember(cacheKey, result, response._metaflowCacheExpires, returnedIdentity.issns);
   }
   catch (error) {

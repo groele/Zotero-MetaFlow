@@ -121,15 +121,34 @@ export function parseTimelineDate(rawInput: string): ParsedCalendarDate | null {
   return null;
 }
 
+// Store only calendar dates, never item or library identifiers. A dashboard
+// compares the same endpoints across many panels and filters.
+const isoDays = new Map<string, number>();
+export function calendarDay(iso?: string | null): number | null {
+  if (!iso)
+    return null;
+  const cached = isoDays.get(iso);
+  if (cached !== undefined)
+    return cached;
+  if (iso.length !== 10 || !/^\d{4}-\d{2}-\d{2}$/.test(iso))
+    return null;
+  const year = Number(iso.slice(0, 4));
+  const month = Number(iso.slice(5, 7));
+  const day = Number(iso.slice(8));
+  if (!isValidYMD(year, month, day))
+    return null;
+  const ordinal = Date.UTC(year, month - 1, day) / 86_400_000;
+  if (isoDays.size >= 16384)
+    isoDays.clear();
+  isoDays.set(iso, ordinal);
+  return ordinal;
+}
+
 /** Pure Gregorian calendar day difference (end - start), immune to timezone / DST. */
 export function diffCalendarDays(startISO?: string | null, endISO?: string | null): number | null {
   if (!startISO || !endISO)
     return null;
-  const s = startISO.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  const e = endISO.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!s || !e)
-    return null;
-  const startMs = Date.UTC(Number(s[1]), Number(s[2]) - 1, Number(s[3]));
-  const endMs = Date.UTC(Number(e[1]), Number(e[2]) - 1, Number(e[3]));
-  return Math.round((endMs - startMs) / 86_400_000);
+  const start = calendarDay(startISO);
+  const end = calendarDay(endISO);
+  return start === null || end === null ? null : end - start;
 }

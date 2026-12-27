@@ -1,7 +1,7 @@
 import type { DuplicatePair } from "./duplicate-matching";
 import type { DefaultDuplicateAction, MasterStrategy } from "./duplicate-policy";
 import { resolveAddonHost } from "../../../kernel/host-globals";
-import { isNonDuplicate } from "../../../services/duplicates/non-duplicates";
+import { groupHasExclusions, isNonDuplicate } from "../../../services/duplicates/non-duplicates";
 import { assertReviewFresh } from "../../../services/metadata/review-apply";
 import { getPref } from "../../../services/preferences/prefs";
 import { recordRuntimeResult } from "../../../services/storage/runtime-data-storage";
@@ -11,6 +11,7 @@ import { getString } from "../../../utils/locale";
 import { duplicatePairs } from "./duplicate-matching";
 import { canMergePair, chooseMaster, duplicateConcurrency, duplicateGroups } from "./duplicate-policy";
 import { applyDuplicateDecision, duplicateRecord, findDuplicates, reviewDuplicate } from "./duplicates";
+import { compatibleIdentities } from "./merge-eligibility";
 
 export interface DuplicateBatch {
   running: boolean;
@@ -74,6 +75,12 @@ export async function bulkMergeDuplicates(pairs: DuplicatePair[], signal?: Abort
           if (!item)
             throw new Error(getString("review-stale"));
           assertReviewFresh(item, record.data);
+        }
+        if (!compatibleIdentities(group) || groupHasExclusions(group.map(record => Zotero.Items.get(record.id) as Zotero.Item))) {
+          state.skipped += group.length - 1;
+          state.completed++;
+          notify();
+          continue;
         }
         let candidates = group;
         if (imported) {

@@ -1,4 +1,5 @@
 import type { AuthorPaperInput } from "../publication-timeline/author-stats-types";
+import type { PreparedAuthorPaper } from "./analysis-identities";
 import type {
   ResearchTeamAnalysis,
   ResearchTeamCollaborator,
@@ -31,7 +32,7 @@ export type {
   TeamIdentityKind,
 } from "./research-team-types";
 
-const OPENALEX_AUTHOR_ID_RE = /^(?:https?:\/\/openalex\.org\/)?(A\d+)$/i;
+const OPENALEX_AUTHOR_ID_RE = /^(?:https?:\/\/openalex\.org\/)?(A[1-9]\d*)\/?$/i;
 const VALID_YEAR_RE = /^[1-9]\d{3}$/;
 
 export function normalizeOpenAlexAuthorId(raw?: string | null): string | null {
@@ -50,7 +51,7 @@ function longestConsecutiveYears(sortedYears: readonly number[]): number {
   return longest;
 }
 
-function resolveIdentityLinkMap(pairs: ReadonlyArray<{ openAlexId: string | null; orcid: string | null }>): Map<string, string> {
+export function resolveIdentityLinkMap(pairs: ReadonlyArray<{ openAlexId: string | null; orcid: string | null }>): Map<string, string> {
   const candidates = new Map<string, Set<string>>();
   for (const { openAlexId, orcid } of pairs) {
     if (!openAlexId || !orcid)
@@ -67,7 +68,7 @@ function resolveIdentityLinkMap(pairs: ReadonlyArray<{ openAlexId: string | null
   return linked;
 }
 
-function pickIdentity(orcid: string | null, openAlexId: string | null, links: ReadonlyMap<string, string>): { identity: string; identityKind: TeamIdentityKind } {
+export function pickIdentity(orcid: string | null, openAlexId: string | null, links: ReadonlyMap<string, string>): { identity: string; identityKind: TeamIdentityKind } {
   const resolvedOrcid = orcid || (openAlexId ? links.get(openAlexId) ?? null : null);
   if (resolvedOrcid)
     return { identity: resolvedOrcid, identityKind: "orcid" };
@@ -191,9 +192,10 @@ function summarizeGroup(
 export function analyzeResearchTeams(
   key: string,
   papers: readonly AuthorPaperInput[],
-  options?: { includeThesisAdvisor?: boolean; authorName?: string },
+  options?: { includeThesisAdvisor?: boolean; authorName?: string; evidence?: ReadonlyMap<string, PreparedAuthorPaper> },
 ): ResearchTeamAnalysis {
   const includeThesisAdvisor = Boolean(options?.includeThesisAdvisor);
+  const [nameKey, selectedIdentity] = key.split("##");
   const seenKeys = new Set<string>();
   const matches: RawPaperMatch[] = [];
   let authorName = String(options?.authorName || "").trim();
@@ -205,14 +207,18 @@ export function analyzeResearchTeams(
         continue;
       seenKeys.add(paperKey);
     }
-    const authors = extractDedupedPaperAuthors(paper.creators, paper.itemType, { includeThesisAdvisor });
-    const focalAuthor = authors.find(a => a.key === key);
+    const prepared = options?.evidence?.get(paperKey);
+    if (options?.evidence && !prepared)
+      continue;
+    const lookup = prepared ? key : nameKey;
+    const authors = prepared?.authors ?? extractDedupedPaperAuthors(paper.creators, paper.itemType, { includeThesisAdvisor });
+    const focalAuthor = authors.find(a => a.key === lookup);
     if (!focalAuthor)
       continue;
     authorName = pickPreferredAuthorDisplayName(authorName, focalAuthor.displayName);
-    const attr = resolveVerifiedPaperAttribution(authors, paper.researchMetadata)?.matchedByKey;
-    const focalMeta = attr?.get(key);
-    const rawPeers = authors.filter(a => a.key !== key).map((peer) => {
+    const attr = (prepared ? prepared.verifiedAttr : resolveVerifiedPaperAttribution(authors, paper.researchMetadata))?.matchedByKey;
+    const focalMeta = attr?.get(lookup);
+    const rawPeers = authors.filter(a => a.key !== lookup).map((peer) => {
       const meta = attr?.get(peer.key);
       return {
         authorKey: peer.key,
@@ -238,9 +244,13 @@ export function analyzeResearchTeams(
   let datedPapers = 0;
   let titledPapers = 0;
   let affiliatedPapers = 0;
+  let totalPapers = 0;
 
   for (const m of matches) {
     const focalId = pickIdentity(m.focalOrcid, m.focalOpenAlexId, focalLinks);
+    if (!options?.evidence && selectedIdentity && selectedIdentity !== (focalId.identity || "?"))
+      continue;
+    totalPapers++;
     if (focalId.identityKind !== "name-only")
       identifiedPapers++;
     const year = VALID_YEAR_RE.test(m.paper.year) ? m.paper.year : "";
@@ -285,13 +295,13 @@ export function analyzeResearchTeams(
     authorKey: key,
     authorName,
     coverage: {
-      totalPapers: matches.length,
+      totalPapers,
       identifiedPapers,
-      nameOnlyPapers: matches.length - identifiedPapers,
+      nameOnlyPapers: totalPapers - identifiedPapers,
       datedPapers,
-      undatedPapers: matches.length - datedPapers,
+      undatedPapers: totalPapers - datedPapers,
       titledPapers,
-      untitledPapers: matches.length - titledPapers,
+      untitledPapers: totalPapers - titledPapers,
       affiliatedPapers,
       distinctVerifiedIdentityCount,
       hasIdentitySplit: groups.length > 1,

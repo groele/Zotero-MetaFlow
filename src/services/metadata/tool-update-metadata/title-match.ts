@@ -1,3 +1,7 @@
+import { hasScientificTitleConflict } from "./scientific-title";
+
+export { hasScientificTitleConflict };
+
 const PUBLISHER_SUFFIX_PATTERNS = [
   /\s*[-|:]\s*wiley\s+online\s+library\s*$/i,
   /\s*[-|:]\s*sciencedirect\s*$/i,
@@ -129,8 +133,10 @@ function tokensPrefixMatch(shorter: string[], longer: string[]): boolean {
 }
 
 export function titlesAgree(original: string, candidate: string): boolean {
+  if (hasScientificTitleConflict(original, candidate))
+    return false;
   const a = normalizedTitle(original);
-  const b = normalizedTitle(candidate);
+  const b = original === candidate ? a : normalizedTitle(candidate);
   if (!a || !b)
     return false;
   if (a === b)
@@ -138,8 +144,8 @@ export function titlesAgree(original: string, candidate: string): boolean {
 
   const cleanA = sanitizeWebTitle(original);
   const cleanB = sanitizeWebTitle(candidate);
-  const sa = normalizedTitle(cleanA);
-  const sb = normalizedTitle(cleanB);
+  const sa = cleanA === original ? a : normalizedTitle(cleanA);
+  const sb = cleanB === candidate ? b : normalizedTitle(cleanB);
   if ((sa && sa === b) || (sb && a === sb) || (sa && sb && sa === sb))
     return true;
 
@@ -150,8 +156,10 @@ export function titlesAgree(original: string, candidate: string): boolean {
     return true;
 
   // Subtitle agreement before colon/dash (e.g. "Main Title: Subtitle" vs "Main Title")
-  const mainA = normalizedTitle(extractMainTitle(cleanA || original));
-  const mainB = normalizedTitle(extractMainTitle(cleanB || candidate));
+  const headA = extractMainTitle(cleanA || original);
+  const headB = extractMainTitle(cleanB || candidate);
+  const mainA = headA === cleanA ? sa : normalizedTitle(headA);
+  const mainB = headB === cleanB ? sb : normalizedTitle(headB);
   if (mainA && mainB && mainA.length >= 10 && mainB.length >= 10) {
     if (mainA === b || mainB === a || (sa && mainB === sa) || (sb && mainA === sb))
       return true;
@@ -179,11 +187,14 @@ export function titlesAgree(original: string, candidate: string): boolean {
     }
   }
 
+  const unchanged = (sa || a) === a && (sb || b) === b;
   if (Math.min(left.size, right.size) >= 5 && !hasWordTokenConflict(a, b)) {
     const common = [...left].filter(word => right.has(word)).length;
-    if (common / Math.max(left.size, right.size) >= 0.9)
+    if (common / Math.max(left.size, right.size) >= (unchanged ? 0.85 : 0.9))
       return true;
   }
+  if (unchanged)
+    return false;
 
   const sNormA = sa || a;
   const sNormB = sb || b;

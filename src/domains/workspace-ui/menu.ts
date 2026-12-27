@@ -12,22 +12,20 @@ import { getLocaleID } from "../../utils/locale";
 import { logger } from "../../utils/logger";
 import { commandPrimary, commandVisible } from "../../workflows/planning/workflow-policy";
 
+import { openMaintenancePanel } from "./maintenance-panel";
+
+const submission = "tool-check-submission-compliance";
+
 type FieldMenu = _ZoteroTypes.MenuManager.MenuData<_ZoteroTypes.MenuManager.ItemPaneMenuContext>;
 type ItemMenu = _ZoteroTypes.MenuManager.MenuData<_ZoteroTypes.MenuManager.LibraryMenuContext>;
 type LibraryContext = _ZoteroTypes.MenuManager.LibraryMenuContext & { collectionTreeRows?: Zotero.CollectionTreeRow[] };
 
 async function menuItems(context: LibraryContext): Promise<Zotero.Item[]> {
-  if (context.items)
-    return context.items;
+  if (context.items?.length || !context.collectionTreeRows?.length)
+    return context.items ?? [];
   const rows = context.collectionTreeRows ?? [];
   const items = await Promise.all(rows.map(row => row.getItems()));
   return items.flat().filter((item): item is Zotero.Item => Boolean(item && typeof (item as Zotero.Item).isRegularItem === "function"));
-}
-
-function hasMenuItems(context: LibraryContext): boolean {
-  if (context.items)
-    return context.items.some(item => item.isRegularItem() && isWritableItem(item));
-  return Boolean(context.collectionTreeRows?.length);
 }
 
 const icon = typeof rootURI !== "undefined" ? `${rootURI}content/icons/metaref-16.svg` : "";
@@ -133,7 +131,9 @@ export function isPrimaryMenu(key: string) {
 }
 
 function registerItemMenus() {
-  const isMenuVisible = (key: string): boolean => canRunJournalRule(key) && commandVisible(key, getPref("menu.compact" as any, true) === true, (getPref(`menu.${key}` as any, true) ?? true) === true);
+  const isMenuVisible = (key: string): boolean => canRunJournalRule(key)
+    && (key !== submission || (getPref("maintenance.preflight", true) === true && getPref("subsystem.tools", true) !== false))
+    && commandVisible(key, getPref("menu.compact", true) === true, getPref(`menu.${key}` as any, true) !== false);
   const nestedVisible = (key: string) => isMenuVisible(key) && !isPrimaryMenu(key);
   const makeItem = (key: string, primary = false): ItemMenu => {
     const directory = key === "show-data-directory" || key === "show-profile-directory";
@@ -147,8 +147,8 @@ function registerItemMenus() {
       l10nID,
       onShowing(_event, context) {
         context.setVisible(isMenuVisible(key) && isPrimaryMenu(key) === primary);
-        const eligible = context.items?.filter((item) => {
-          if (isTrashedItem(item) || (!indexing && !item.isEditable()))
+        const eligible = context.items?.some((item) => {
+          if (isTrashedItem(item) || (!indexing && key !== submission && !item.isEditable()))
             return false;
           if (rule?.scope === "attachment") {
             return Boolean(item.isAttachment?.())
@@ -158,7 +158,7 @@ function registerItemMenus() {
           return item.isRegularItem()
             && (!(rule?.scope === "item" || rule?.scope === "field" || rule?.scope === "tag") || !rule.targetItemTypes || rule.targetItemTypes.includes(item.itemType));
         });
-        context.setEnabled((directory || (context.items ? !!eligible?.length : hasMenuItems(context)))
+        context.setEnabled((directory || (context.items?.length ? !!eligible : Boolean((context as LibraryContext).collectionTreeRows?.length)))
           && !(custom?.mutiltipleItems === false && (context.items?.length ?? 0) > 1));
       },
       onShown(_event, context) { checkL10nString(context.menuElem, key, l10nID); },
@@ -170,6 +170,14 @@ function registerItemMenus() {
           return;
         }
         const items = await menuItems(context);
+        if (key === submission) {
+          if (!isMenuVisible(key))
+            return;
+          const rows = (context as LibraryContext).collectionTreeRows || [];
+          const collections = rows.filter(row => row.isCollection?.()).map(row => row.ref as Zotero.Collection);
+          openMaintenancePanel(Zotero.getMainWindow(), items, collections, true);
+          return;
+        }
         if (indexing) {
           const journals = items.filter(item => item.isRegularItem() && !isTrashedItem(item) && item.itemType === "journalArticle");
           await Promise.all(journals.map(item => getJournalInsights(item, { queryAPI: true })));
@@ -196,7 +204,7 @@ function registerItemMenus() {
     icon,
     onShowing(_event, context) {
       context.setVisible(Object.values(MENU_SECTIONS).flat().some(nestedVisible));
-      context.setEnabled(["show-data-directory", "show-profile-directory"].some(isMenuVisible) || (context.items ? context.items.some(item => item.isRegularItem() && !isTrashedItem(item)) : hasMenuItems(context)));
+      context.setEnabled(["show-data-directory", "show-profile-directory"].some(isMenuVisible) || (context.items?.length ? context.items.some(item => item.isRegularItem() && !isTrashedItem(item)) : Boolean((context as LibraryContext).collectionTreeRows?.length)));
     },
     menus: sections.flatMap((keys, index): ItemMenu[] => [
       ...keys.map(key => makeItem(key)),

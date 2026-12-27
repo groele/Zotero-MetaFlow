@@ -59,6 +59,39 @@ export function ensureJournalPaneStyles(doc?: Document | null) {
     .metaref-journal-pane-wrap * {
       box-sizing: border-box;
     }
+    .metaref-journal-pane-wrap .mf-journal-cycle {
+      --mf-ink:light-dark(#245792,#a8cfff);
+      --mf-line:color-mix(in srgb,currentColor 12%,transparent);
+      display:grid; gap:3px; min-width:0; margin:0 0 13px; padding:9px 10px;
+      border:1px solid var(--mf-line); border-radius:8px;
+      background:color-mix(in srgb,var(--mf-ink) 5%,transparent);
+      font:13px/1.45 system-ui,"Microsoft YaHei UI",sans-serif; font-variant-numeric:tabular-nums;
+    }
+    .metaref-journal-pane-wrap .mf-journal-cycle[role=button] { cursor:pointer; }
+    .metaref-journal-pane-wrap .mf-journal-cycle[role=button]:hover {
+      background:color-mix(in srgb,var(--mf-ink) 10%,transparent);
+      border-color:color-mix(in srgb,var(--mf-ink) 40%,transparent);
+    }
+    .metaref-journal-pane-wrap .mf-journal-cycle:focus-visible { outline:2px solid var(--mf-ink); outline-offset:2px; }
+    .metaref-journal-pane-wrap .mf-cycle-head, .metaref-journal-pane-wrap .mf-cycle-coverage {
+      display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:2px 8px; min-width:0;
+    }
+    .metaref-journal-pane-wrap .mf-cycle-label { font-weight:600; }
+    .metaref-journal-pane-wrap .mf-cycle-days { color:var(--mf-ink); font-weight:650; font-size:16px; }
+    .metaref-journal-pane-wrap .mf-journal-cycle[role=button] .mf-cycle-days::after {
+      content:""; display:inline-block; margin-inline:6px 2px; width:5px; height:5px; vertical-align:3px;
+      border-block-start:1.5px solid currentColor; border-inline-end:1.5px solid currentColor; transform:rotate(45deg);
+    }
+    .metaref-journal-pane-wrap .mf-cycle-coverage,.metaref-journal-pane-wrap .mf-cycle-detail,
+    .metaref-journal-pane-wrap .mf-journal-cycle[data-incomplete] .mf-cycle-days {
+      font-size:13px; color:var(--fill-secondary,inherit);
+    }
+    .metaref-journal-pane-wrap .mf-cycle-small { font-weight:500; color:light-dark(#855000,#f2c681); }
+    .metaref-journal-pane-wrap .mf-cycle-compare { border-top:1px solid var(--mf-line); padding-top:5px; margin-top:2px; }
+    @media (forced-colors:active) {
+      .metaref-journal-pane-wrap .mf-journal-cycle { border-color:CanvasText; }
+      .metaref-journal-pane-wrap .mf-journal-cycle[role=button] .mf-cycle-days { color:LinkText; }
+    }
     [data-journal-share]:hover { background:color-mix(in srgb,currentColor 8%,transparent)!important;color:var(--fill-primary)!important; }
     [data-journal-share][data-share-success] { color:var(--accent-green,#16803c)!important; }
     @media(prefers-color-scheme:dark) {

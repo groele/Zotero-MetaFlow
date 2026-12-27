@@ -1,6 +1,7 @@
 import type { StoredTimelineEntry } from "./store";
 import { describe, expect, it } from "vitest";
-import { computeForecast, dashboardData, journalCycleSummary, summarize } from "./dashboard-data";
+import { computeForecast, createDashboardQuery, dashboardData, journalCycleSummary, summarize } from "./dashboard-data";
+import { stageSummary } from "./stage-analysis";
 import { buildTimelineAuditCSV } from "./stats";
 
 function fixture(key: string, received: string, accepted: string, journal = "ACS Nano", published = "2025-01-01"): StoredTimelineEntry {
@@ -43,7 +44,7 @@ describe("publication statistics tab", () => {
     expect(buildTimelineAuditCSV(data.rows.map(r => r.entry))).toContain("inverted-order");
   });
 
-  it("includes received-to-online/published entries in analytics when accepted date is absent, preferring online over later print issue", () => {
+  it("keeps online and print spans separate when acceptance is missing", () => {
     const onlineAndPrint: StoredTimelineEntry = {
       libraryID: 1,
       key: "wiley-1",
@@ -54,9 +55,35 @@ describe("publication statistics tab", () => {
       manual: { received: "2024-05-29", online: "2024-09-05", published: "2024-12-15", updatedAt: 1 },
     };
     const data = dashboardData([onlineAndPrint], 1, "small");
-    expect(data.cycle).toMatchObject({ n: 1, median: 99 });
-    expect(data.missing).toBe(0);
-    expect(journalCycleSummary([onlineAndPrint], 1, "Small")).toMatchObject({ n: 1, total: 1, median: 99 });
+    expect(data.cycle).toMatchObject({ n: 0, median: null });
+    expect(data.missing).toBe(1);
+    expect(new Map(data.stages).get("toOnline")).toMatchObject({ n: 1, median: 99 });
+    expect(new Map(data.stages).get("total")).toMatchObject({ n: 1, median: 200 });
+    expect(journalCycleSummary([onlineAndPrint], 1, "Small")).toMatchObject({ n: 0, total: 1, median: null });
+  });
+
+  it("reserves acceptance statistics for explicit dates across overview, drill-down, CSV and forecast", () => {
+    const records = Array.from({ length: 10 }, (_, i) => ({
+      ...fixture(String(i), "", ""),
+      manual: { received: "2025-01-01", online: "2025-04-01", updatedAt: 1 },
+    }));
+    const query = createDashboardQuery(records, 1);
+    const data = query();
+    expect(query()).toBe(data);
+    expect(query("other").rows).toHaveLength(0);
+    expect(query("acs nano").cycle.n).toBe(0);
+    expect(stageSummary(data.rows, "cycle").n).toBe(0);
+    expect(stageSummary(data.rows, "toOnline")).toMatchObject({ n: 10, median: 90 });
+    expect(new Map(data.stages).get("total")?.n).toBe(0);
+    expect(data.revisionRounds.find(r => r.rounds === "unknown")?.count).toBe(10);
+    expect(computeForecast(data.cycle, null, null)).toBeNull();
+    const [header, first] = buildTimelineAuditCSV(records).split("\n").map(r => r.split(","));
+    expect(first[header.indexOf("receivedToOnlineDays")]).toBe("90");
+    expect(first[header.indexOf("receivedToPublishedDays")]).toBe("");
+    const exact = dashboardData(records.map(r => ({ ...r, manual: { ...r.manual, accepted: "2025-03-02" } })), 1);
+    expect(exact.cycle).toMatchObject({ n: 10, median: 60 });
+    expect(stageSummary(exact.rows, "cycle")).toMatchObject({ n: 10, median: 60 });
+    expect(computeForecast(exact.cycle, { n: 9, median: 30 }, null, new Date(2026, 0, 1))).toMatchObject({ acceptedMedian: "2026-03-02", firstRevision: null });
   });
 
   it("supports recent multi-year range filters alongside single-year selection", () => {
@@ -76,10 +103,12 @@ describe("publication statistics tab", () => {
     const base = fixture("r1", "2024-01-01", "2024-04-01");
     base.manual = { received: "2024-01-01", revisions: ["2024-03-01"], accepted: "2024-04-01", published: "2024-04-15", updatedAt: 1 };
     const data = dashboardData([base, fixture("r0", "2024-01-01", "2024-02-01")], 1);
-    expect(data.revisionRounds.find(r => r.rounds === "0")?.count).toBe(1);
+    expect(data.revisionRounds.find(r => r.rounds === "unknown")?.count).toBe(1);
     expect(data.revisionRounds.find(r => r.rounds === "1")?.count).toBe(1);
     expect(data.sources).toEqual([{ key: "manual", count: 2 }]);
-    const fc = computeForecast(data.cycle, 60, 105, new Date(Date.UTC(2026, 0, 1)));
+    expect(computeForecast(data.cycle, null, null)).toBeNull();
+    const fc = computeForecast({ ...data.cycle, n: 10 }, { n: 10, median: 60 }, { n: 1, median: 105 }, new Date(2026, 0, 1));
+    expect(fc?.published).toBeNull();
     expect(fc?.firstRevision).toBe("2026-03-02");
     expect(fc?.acceptedMedian).toBe("2026-03-03");
   });

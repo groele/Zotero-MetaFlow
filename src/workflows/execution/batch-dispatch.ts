@@ -13,7 +13,7 @@ import { toArray } from "../../utils/general";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { selectedCollections } from "../../utils/selection";
 import { REMOTE_STANDARD_RULES } from "../planning/workflow-policy";
-import { localDOICheck, runCoreWorkflow } from "./core-workflow";
+import { appendLocalDiagnostics, runCoreWorkflow } from "./core-workflow";
 
 export async function onLintInBatch(
   ruleIDs: Arrayable<ID | "standard">,
@@ -69,7 +69,7 @@ export async function onLintInBatch(
   ).flat();
   const rules = [...new Map(requestedRules.filter(rule => rule && subsystemAllowsRule(rule.id)).map(rule => [rule.id, rule])).values()];
   if (requestedIDs.includes("standard") && !requestedIDs.includes("require-doi") && getPref("rule.require-doi")) {
-    rules.push(localDOICheck());
+    appendLocalDiagnostics(rules);
   }
 
   if (rules.length === 0 || items.length === 0)

@@ -83,7 +83,13 @@ describe("native duplicate pane batch merge", function () {
     const p = await plan();
     assert.isTrue(p.groups.some((group: any) => group.ids.includes(a.id) && group.ids.includes(b.id)));
     assert.equal(await Zotero.DB.valueQueryAsync(sql, ["tmpDuplicates_%"]), before);
-    const result = await merge(p);
+    const conflict = await merge(p);
+    assert.equal(conflict.merged, 0, "the same ISBN does not override conflicting book titles");
+    assert.equal(conflict.skipped, 1);
+    assert.isFalse(a.deleted || b.deleted);
+    b.setField("title", String(a.getField("title")));
+    await b.saveTx();
+    const result = await merge(await plan());
     assert.equal(result.merged, 1);
     assert.isTrue(b.deleted);
   });

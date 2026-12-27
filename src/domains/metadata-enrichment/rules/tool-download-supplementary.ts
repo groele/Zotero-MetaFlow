@@ -1,3 +1,4 @@
+import type { SupplementaryObservation } from "../../../services/metadata/supplementary-attach";
 import type { SupplementaryFileFilter } from "../../../services/metadata/supplementary-downloader";
 import { resolveZoteroHost } from "../../../kernel/host-globals";
 import { defineRule } from "../../../services/lint/rule-base";
@@ -6,6 +7,7 @@ import {
   discoverSupplementaryWithDiagnostics,
   downloadAndAttachSupplementary,
 } from "../../../services/metadata/supplementary-downloader";
+import { startSupplementaryManifest } from "../../../services/metadata/supplementary-manifest";
 import { supplementaryFileLimitBytes } from "../../../services/metadata/supplementary-transfer";
 import { getPref, readIntPref } from "../../../services/preferences/prefs";
 import { redrawItemValues } from "../../../utils/item-value-refresh";
@@ -111,7 +113,15 @@ export const ToolDownloadSupplementary = defineRule({
     if (signal?.aborted)
       return;
 
+    const manifestWarning = () => report({ level: "warning", message: getString("si-manifest-unavailable" as any) });
+    const manifest = await startSupplementaryManifest(item, candidates, maxBytes, filter, localText, signal).catch(() => {
+      manifestWarning();
+      return undefined;
+    });
+    if (signal?.aborted)
+      return;
     if (!candidates.length) {
+      await manifest?.save().catch(manifestWarning);
       const diagNotes: string[] = [];
       if (failedSources.length)
         diagNotes.push(getString("si-note-failed-sources" as any, { args: { errors: failedSources.slice(0, 3).join("; ") } }));
@@ -151,6 +161,15 @@ export const ToolDownloadSupplementary = defineRule({
         break;
       }
       const candidate = candidates[idx];
+      const cached = await manifest?.skip(idx, hashAudit.hashes, signal);
+      if (cached) {
+        if (cached === "existing")
+          skipped += manifest!.verifiedCount(idx);
+        else
+          failures.push(`${candidate.filename}: ${getString((`si-manifest-${cached}`) as any)}`);
+        continue;
+      }
+      const observations: SupplementaryObservation[] = [];
       const prefix = candidate.kind === "related-dataset" ? "[Data]" : "[SI]";
       const title = `${prefix} ${candidate.filename}`;
       const outcome = await downloadAndAttachSupplementary(item, candidate, title, signal, {
@@ -159,7 +178,9 @@ export const ToolDownloadSupplementary = defineRule({
         maxBytes,
         existingTitles: hashAudit.titles,
         existingHashes: hashAudit.hashes,
+        observe: file => observations.push(file),
       });
+      await manifest?.record(idx, outcome, observations);
       if (outcome.ok) {
         downloaded += outcome.attachedCount;
         if (outcome.filtered)
@@ -183,6 +204,7 @@ export const ToolDownloadSupplementary = defineRule({
         break;
     }
 
+    await manifest?.save().catch(manifestWarning);
     const notes: string[] = [];
     if (filtered)
       notes.push(getString("si-filtered" as any, { args: { count: filtered } }));

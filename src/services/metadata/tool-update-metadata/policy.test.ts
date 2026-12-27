@@ -1,8 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { applyCreatorNameStyle, creatorsHaveAbbreviatedNames, creatorsUseInitials, hasMissingJournalBiblio, isCreatorDowngrade, isDateRefinement, isFullerCreatorList, isInitialsCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
+import { applyCreatorNameStyle, creatorsHaveAbbreviatedNames, creatorsUseInitials, hasMissingJournalBiblio, isCreatorDowngrade, isDateRefinement, isFullerCreatorList, isInitialsCreator, mergeMetadata, mergeSourcedMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI, titlesAgree } from "./policy";
 import { getOrderedMetadataServices, hasConfiguredSemanticScholarAPI, transformOpenAlexWork } from "./services";
 
 describe("creator name style detection", () => {
+  it("transfers attribution only when the later author's full name wins", () => {
+    const sources = new Map<string, string>();
+    const short = mergeSourcedMetadata(undefined, {
+      title: "Test",
+      creators: [{ creatorType: "author", firstName: "J.", lastName: "Doe" }],
+    }, "Translator", sources);
+    const full = mergeSourcedMetadata(short, {
+      title: "Alternative",
+      creators: [{ creatorType: "author", firstName: "Jane", lastName: "Doe" }],
+    }, "Crossref", sources);
+    const final = mergeSourcedMetadata(full, short, "OpenAlex", sources);
+    expect(final.creators).toEqual([{ creatorType: "author", firstName: "Jane", lastName: "Doe" }]);
+    expect(Object.fromEntries(sources)).toEqual({ title: "Translator", creators: "Crossref" });
+  });
+
   it("recognizes initials-only given names from Semantic Scholar", () => {
     expect(isInitialsCreator({ creatorType: "author", firstName: "X.", lastName: "Subirats" })).toBe(true);
     expect(isInitialsCreator({ creatorType: "author", firstName: "M.", lastName: "Abraham" })).toBe(true);

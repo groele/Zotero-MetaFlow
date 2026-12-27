@@ -9,6 +9,7 @@ import { WorkspaceUiDomainModule } from "./domains/workspace-ui/module";
 import { registerPrefsScripts, registerPrefsWindow } from "./domains/workspace-ui/preference";
 import { onShortcuts } from "./domains/workspace-ui/shortcut-actions";
 import { PluginKernel } from "./kernel/plugin-kernel";
+import { startTracking, stopTracking } from "./services/metadata/tracking-session";
 import { registerNotifier, unregisterNotifier } from "./services/notifier";
 import { ServiceContainer } from "./services/service-container";
 import { startBackups, stopBackups } from "./services/storage/backup-service";
@@ -111,7 +112,7 @@ async function onStartup(): Promise<void> {
     services.init();
     const prefsReady = modules.workspaceUi.startEarly();
     modules.reviewDuplicates.start();
-    await Promise.all([prefsReady, modules.journalInsights.preload()]);
+    await Promise.all([prefsReady, modules.journalInsights.preload(), startTracking()]);
     if (!addon.data.alive)
       return;
     const mainWindows = Zotero.getMainWindows();
@@ -162,6 +163,7 @@ async function onShutdown(): Promise<void> {
   const { kernel, services, modules } = getRuntimeBundle();
   const workspaceWasActive = modules.workspaceUi.isActive();
   await cleanupResources([
+    stopTracking,
     stopBackups,
     () => services.cache.stopMaintenance(),
     () => services.cache.clearMemoryCaches(),

@@ -192,6 +192,48 @@ describe("native flat menu commands", function () {
     }
   });
 
+  it("opens a read-only submission report, switches profiles locally and saves reversible per-item locks", async function () {
+    const { win, popup, sub } = await menu();
+    const record = items[0];
+    const snapshot = JSON.stringify(record.toJSON());
+    const pref = `${config.prefsPrefix}.workflow.styleProfile`;
+    const original = Zotero.Prefs.get(pref, true);
+    const command = sub.querySelector("menuitem[data-l10n-id='metaref-rule-tool-check-submission-compliance-menu-item']") as any;
+    assert.isFalse(command.disabled);
+    assert.isFalse(command.hidden);
+    activateMenuItem(win, command);
+    await closeMenu(popup, sub);
+    const panel = () => win.document.querySelector("#metaref-maintenance-panel") as HTMLDialogElement;
+    await wait(() => !!panel()?.querySelector(".mf-results"), "submission report");
+    try {
+      assert.isTrue(panel().open);
+      assert.isAbove(panel().getBoundingClientRect().width, 200);
+      assert.isAtMost(panel().scrollWidth, panel().clientWidth + 2);
+      for (const node of Array.from(panel().querySelectorAll("h2,button,option,label,small,section,[role=status]") as ArrayLike<Element>))
+        assert.notInclude(node.textContent || "", "maintenance-", "visible labels must resolve via Fluent");
+      const select = panel().querySelector("select") as HTMLSelectElement;
+      assert.lengthOf(select.options, 5);
+      select.selectedIndex = (select.selectedIndex + 1) % 5;
+      select.dispatchEvent(new win.Event("change"));
+      await wait(() => panel()?.querySelector("select") !== select, "reassess selected preset");
+      assert.equal(Zotero.Prefs.get(pref, true), original);
+      const lock = () => panel()?.querySelector("input[type=checkbox]") as HTMLInputElement;
+      for (const expected of [true, false]) {
+        const previous = lock();
+        assert.isDefined(previous);
+        previous.click();
+        await wait(() => previous !== lock(), "save tracking lock");
+        assert.equal(lock().checked, expected);
+      }
+      assert.equal(JSON.stringify(record.toJSON()), snapshot);
+      assert.isFalse(record.hasChanged());
+    }
+    finally {
+      panel()?.close();
+    }
+    await wait(() => !panel(), "maintenance dialog cleanup");
+  });
+
   it("shows visible results for both index commands without saving item metadata", async function () {
     this.timeout(60_000);
     const item = items[0];
@@ -235,6 +277,57 @@ describe("native flat menu commands", function () {
         Zotero.Prefs.clear(pref, true);
       else
         Zotero.Prefs.set(pref, previous as boolean, true);
+    }
+  });
+
+  it("previews a publication change online and fills only missing locators on explicit request", async function () {
+    const item = items[0];
+    const title = "Excitons in layered crystals";
+    const DOI = "10.1234/metaflow-tracking-example";
+    const work = { DOI, "title": [title], "type": "journal-article", "author": [{ family: "Wang", given: "Wei" }], "published-online": { "date-parts": [[2025, 12, 20]] }, "published-print": { "date-parts": [[2026]] }, "volume": "42", "article-number": "e123" };
+    const request = Zotero.HTTP.request;
+    const win = Zotero.getMainWindow();
+    const panel = () => win.document.querySelector("#metaref-maintenance-panel") as HTMLDialogElement;
+    const button = (pattern: RegExp) => Array.from(panel().querySelectorAll("button") as ArrayLike<HTMLButtonElement>).find(b => pattern.test(b.textContent || ""))!;
+    try {
+      item.setField("title", title);
+      item.setField("date", "2025-12-20");
+      item.setField("DOI", DOI);
+      item.setCreators([{ creatorType: "author", firstName: "Wei", lastName: "Wang" }]);
+      await item.saveTx();
+      const snapshot = JSON.stringify(item.toJSON());
+      let lookups = 0;
+      Zotero.HTTP.request = (async (method: any, url: string, options: any) => {
+        const target = new URL(url);
+        if (["localhost", "127.0.0.1"].includes(target.hostname))
+          return request.call(Zotero.HTTP, method, url, options);
+        if (target.hostname !== "api.crossref.org" || !decodeURIComponent(target.pathname).endsWith(DOI))
+          throw new Error("Unexpected test request");
+        lookups++;
+        const text = JSON.stringify({ message: work });
+        return { status: 200, response: text, responseText: text };
+      }) as any;
+      const { popup, sub } = await menu();
+      activateMenuItem(win, sub.querySelector("menuitem[data-l10n-id='metaref-rule-tool-check-submission-compliance-menu-item']") as XULElement);
+      await closeMenu(popup, sub);
+      await wait(() => !!panel()?.querySelector(".mf-results"), "offline audit");
+      assert.equal(lookups, 0);
+      button(/Preview online|联网试算/i).click();
+      await wait(() => !!panel()?.querySelector(".mf-results")?.textContent?.includes("e123"), "preview publication locators");
+      assert.equal(JSON.stringify(item.toJSON()), snapshot);
+      assert.equal(lookups, 1);
+      button(/Check and fill gaps|核验并补空/i).click();
+      await wait(() => !panel()?.querySelector("[inert]") && item.getField("pages") === "e123" && !item.hasChanged(), "save missing fields");
+      assert.equal(item.getField("volume"), "42");
+      assert.equal(item.getField("date", false, true), "2025-12-20");
+      const saved = JSON.stringify(item.toJSON());
+      button(/Check and fill gaps|核验并补空/i).click();
+      await wait(() => !panel().querySelector("[inert]"), "idempotent second run");
+      assert.equal(JSON.stringify(item.toJSON()), saved);
+    }
+    finally {
+      Zotero.HTTP.request = request;
+      panel()?.close();
     }
   });
 });

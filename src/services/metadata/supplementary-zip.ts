@@ -50,6 +50,7 @@ export async function downloadAndUnpackEuropePmcZip(
       options.maxBytes ?? supplementaryFileLimitBytes(),
       MAX_ZIP_TOTAL_EXTRACTED_BYTES,
       (basename, fullName) => matchesSupplementaryFilter(fullName, basename, filter),
+      name => options.observe?.({ name, state: "oversized" }),
     );
     if (!unpacked.ok)
       return { ok: false, reason: unpacked.reason };
@@ -70,17 +71,21 @@ export async function downloadAndUnpackEuropePmcZip(
         break;
       if (attachedCount >= maxFiles) {
         truncatedCount = unpacked.entries.length - idx;
+        for (const remaining of unpacked.entries.slice(idx))
+          options.observe?.({ name: remaining.name, state: "pending" });
         break;
       }
       const entry = unpacked.entries[idx];
       let tmpFile = "";
       try {
         if (looksLikeHtmlErrorPage(entry.bytes, guessMimeType(entry.name), entry.name)) {
+          options.observe?.({ name: entry.name, state: "failed" });
           partialErrors.push(`${entry.name}: invalid payload`);
           continue;
         }
         const sha256 = await computeSha256Hex(entry.bytes);
         if (sha256 && options.existingHashes?.has(sha256)) {
+          options.observe?.({ name: entry.name, state: "existing", digest: sha256, etag: dl.etag, bytes: dl.bytes.byteLength });
           skippedCount++;
           continue;
         }
@@ -101,8 +106,10 @@ export async function downloadAndUnpackEuropePmcZip(
           options.existingHashes?.add(sha256);
         options.existingTitles?.add(fileTitle.toLowerCase());
         attachedCount++;
+        options.observe?.({ name: entry.name, state: "attached", digest: sha256, etag: dl.etag, bytes: dl.bytes.byteLength });
       }
       catch (fileError) {
+        options.observe?.({ name: entry.name, state: "failed" });
         partialErrors.push(`${entry.name}: ${fileError instanceof Error ? fileError.message : String(fileError)}`);
       }
       finally {

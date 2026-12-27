@@ -12,8 +12,9 @@ describe("require-title", () => {
       debug: vi.fn(),
       report,
     });
-    expect(report).toHaveBeenCalledWith({
+    expect(report).toHaveBeenCalledExactlyOnceWith({
       level: "warning",
+      code: "missing-title",
       field: "title",
       message: "rule-require-title-report-message",
     });

@@ -1,11 +1,11 @@
 import type { dashboardData } from "./dashboard-data";
-import { summarize } from "./dashboard-data";
-import { diffCalendarDays, parseTimelineDate } from "./dates";
+import { MIN_PERIOD_SAMPLE, summarize } from "./dashboard-data";
+import { calendarDay, diffCalendarDays } from "./dates";
 
 export type StageRows = ReturnType<typeof dashboardData>["rows"];
 export type StageRow = StageRows[number];
 
-export const stageKeys = ["cycle", "first", "last", "web", "print", "total"] as const;
+export const stageKeys = ["cycle", "first", "last", "web", "toOnline", "print", "total"] as const;
 export type Stage = typeof stageKeys[number];
 export type StageSelection = Stage | "all";
 
@@ -51,9 +51,7 @@ export interface StageTrendPoint {
 }
 
 function strictIsoDate(date?: string | null): string | null {
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date))
-    return null;
-  return parseTimelineDate(date)?.iso === date ? date : null;
+  return date && calendarDay(date) !== null ? date : null;
 }
 
 function rawEndpointValues(row: StageRow, stage: Stage): Array<string | undefined> {
@@ -69,19 +67,20 @@ function rawEndpointValues(row: StageRow, stage: Stage): Array<string | undefine
     case "first": return [received, revisions[0]];
     case "last": return [revisions.at(-1), accepted];
     case "web": return [accepted, online];
+    case "toOnline": return [received, online];
     case "print": return [accepted, published];
     case "total": return [received, published];
   }
 }
 
-function resolveEndpoints(row: StageRow, stage: Stage): [string | undefined, string | undefined] {
+export function resolveEndpoints(row: StageRow, stage: Stage): [string | undefined, string | undefined] {
   const { view } = row;
-  const revisions = view.revisions.map(r => r.date).filter((d): d is string => Boolean(d));
   switch (stage) {
     case "cycle": return [view.received?.date, view.accepted?.date];
-    case "first": return [view.received?.date, revisions[0]];
-    case "last": return [revisions.at(-1), view.accepted?.date];
+    case "first": return [view.received?.date, view.revisions.find(r => r.date)?.date];
+    case "last": return [view.revisions.findLast(r => r.date)?.date, view.accepted?.date];
     case "web": return [view.accepted?.date, view.online?.date];
+    case "toOnline": return [view.received?.date, view.online?.date];
     case "print": return [view.accepted?.date, view.published?.date];
     case "total": return [view.received?.date, view.published?.date];
   }
@@ -185,7 +184,7 @@ export function stageSummary(group: StageRows, stage: Stage): StageSummary {
     p75: stat.q3,
     iqr,
     coverage,
-    smallSample: stat.n > 0 && stat.n < 10,
+    smallSample: stat.n > 0 && stat.n < MIN_PERIOD_SAMPLE,
     valid,
     missing,
     excluded,
@@ -214,7 +213,7 @@ export function stageAnnualTrend(rows: StageRows, stage: Stage): {
     const summary = stageSummary(byYear.get(year)!, stage);
     byNum.set(Number(year), summary);
     const prev = byNum.get(Number(year) - 1);
-    const yoyDelta = prev && prev.n > 0 && summary.n > 0 && prev.median !== null && summary.median !== null
+    const yoyDelta = prev && prev.n >= MIN_PERIOD_SAMPLE && summary.n >= MIN_PERIOD_SAMPLE && prev.median !== null && summary.median !== null
       ? Math.round((summary.median - prev.median) * 10) / 10
       : null;
     points.push({ year, summary, yoyDelta });

@@ -1,4 +1,5 @@
 import type { EasyScholarField, EasyScholarRank } from "./easyscholar";
+import type { RankingEvidence, RankingProvenance } from "./ranking-provenance";
 import { resolveZoteroHost } from "../../kernel/host-globals";
 import { createLogger } from "../../utils/logger";
 import { recordCacheAuditEvent } from "../storage/cache-audit";
@@ -10,8 +11,9 @@ import {
 } from "../storage/cache-paths";
 import { EASYSCHOLAR_FIELD_DEFINITIONS } from "./easyscholar";
 import { extractValidISSNs, normalizeJournalTitle } from "./journal-identity";
+import { readRankingEvidence } from "./ranking-provenance";
 
-interface Entry { updatedAt: number; values: Partial<Record<EasyScholarField, string>>; issns?: string[]; removed?: EasyScholarField[] }
+interface Entry { updatedAt: number; values: Partial<Record<EasyScholarField, string>>; issns?: string[]; removed?: EasyScholarField[]; provenance?: RankingProvenance }
 interface Store { version: 1; entries: Record<string, Entry> }
 const logger = createLogger("journal-ranking-index");
 const entries = new Map<string, Entry>();
@@ -50,17 +52,22 @@ function ingestStoreEntries(rawEntries: Record<string, Entry>) {
     if (!key || !Number.isSafeInteger(entry?.updatedAt) || entry.updatedAt < 0 || !entry.values || typeof entry.values !== "object" || Array.isArray(entry.values))
       continue;
     const values: Entry["values"] = {};
+    const provenance: RankingProvenance = {};
     for (const field of EASYSCHOLAR_FIELD_DEFINITIONS) {
       const value = entry.values[field.key];
-      if (typeof value === "string" && value.trim())
+      if (typeof value === "string" && value.trim()) {
         values[field.key] = value.trim();
+        const evidence = readRankingEvidence(entry.provenance?.[field.key]);
+        if (evidence)
+          provenance[field.key] = evidence;
+      }
     }
     // An explicit empty snapshot records a removal. Dropping it would let
     // an older alias restore the removed membership after a restart.
     if (Object.keys(values).length || Object.keys(entry.values).length === 0) {
       const issns = Array.isArray(entry.issns) ? [...new Set(entry.issns.filter(value => typeof value === "string" && /^\d{7}[\dX]$/.test(value)))] : undefined;
       const removed = Array.isArray(entry.removed) ? [...new Set(entry.removed.filter(field => MEMBERSHIP_FIELDS.has(field)))] : undefined;
-      entries.set(key, { updatedAt: entry.updatedAt, values, ...issns && { issns }, ...removed?.length && { removed } });
+      entries.set(key, { updatedAt: entry.updatedAt, values, ...Object.keys(provenance).length && { provenance }, ...issns && { issns }, ...removed?.length && { removed } });
     }
   }
 }
@@ -168,15 +175,22 @@ function matchingSnapshot(item: Zotero.Item) {
   return { latest, itemKeys, issns };
 }
 
-export function readJournalRankingIndex(item: Zotero.Item, fallback?: ReadonlyMap<EasyScholarField, string>) {
+export function readJournalRankingIndex(item: Zotero.Item, fallback?: ReadonlyMap<EasyScholarField, string>, sources?: Map<EasyScholarField, RankingEvidence>) {
   const { latest } = matchingSnapshot(item);
   const values = new Map([...fallback || [], ...Object.entries(latest?.values || {}) as [EasyScholarField, string][]]);
   for (const field of latest?.removed || [])
     values.delete(field);
+  if (sources) {
+    sources.clear();
+    for (const field of values.keys()) {
+      const evidence = latest?.provenance?.[field];
+      sources.set(field, evidence ? { ...evidence } : { source: latest?.values[field] ? "local" : "extra" });
+    }
+  }
   return values;
 }
 
-async function saveJournalRankingIndexImpl(item: Zotero.Item, values: Partial<EasyScholarRank>, selected: ReadonlySet<EasyScholarField>, mode: "blank" | "all" = "all") {
+async function saveJournalRankingIndexImpl(item: Zotero.Item, values: Partial<EasyScholarRank>, selected: ReadonlySet<EasyScholarField>, mode: "blank" | "all" = "all", evidence?: RankingProvenance) {
   await load();
   const { latest, itemKeys, issns } = matchingSnapshot(item);
   if (!itemKeys.length || !selected.size)
@@ -184,6 +198,7 @@ async function saveJournalRankingIndexImpl(item: Zotero.Item, values: Partial<Ea
   const existing = new Map(Object.entries(latest?.values || {}) as [EasyScholarField, string][]);
   const next = new Map(existing);
   const removed = new Set(latest?.removed || []);
+  const provenance = { ...latest?.provenance };
   let changed = false;
   for (const field of selected) {
     if (mode === "blank" && next.has(field))
@@ -193,11 +208,19 @@ async function saveJournalRankingIndexImpl(item: Zotero.Item, values: Partial<Ea
       if (MEMBERSHIP_FIELDS.has(field) && /^(?:否|no|false|0)$/i.test(value.trim())) {
         changed = !removed.has(field) || changed;
         removed.add(field);
+        delete provenance[field];
         changed = next.delete(field) || changed;
       }
       else {
         changed = removed.delete(field) || changed;
+        const nextEvidence = readRankingEvidence(evidence?.[field]);
+        if (nextEvidence && JSON.stringify(nextEvidence) !== JSON.stringify(provenance[field])) {
+          provenance[field] = nextEvidence;
+          changed = true;
+        }
         if (next.get(field) !== value.trim()) {
+          if (!nextEvidence)
+            delete provenance[field];
           next.set(field, value.trim());
           changed = true;
         }
@@ -224,7 +247,7 @@ async function saveJournalRankingIndexImpl(item: Zotero.Item, values: Partial<Ea
   dirty = true;
   revision++;
   const updatedAt = Math.max(Date.now(), ...existingAliases.map(entry => (entry?.updatedAt ?? -1) + 1));
-  const snapshot: Entry = { updatedAt, values: Object.fromEntries(next) as Entry["values"], issns: identity, ...removed.size && { removed: [...removed] } };
+  const snapshot: Entry = { updatedAt, values: Object.fromEntries(next) as Entry["values"], issns: identity, ...Object.keys(provenance).length && { provenance }, ...removed.size && { removed: [...removed] } };
   for (const key of writeKeys) {
     entries.delete(key);
     entries.set(key, snapshot);

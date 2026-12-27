@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Rules } from "../../rule-catalog";
 import { onLintInBatch } from "./batch-dispatch";
-import { localDOICheck, stopCoreWorkflows } from "./core-workflow";
+import { appendLocalDiagnostics, localDOICheck, stopCoreWorkflows } from "./core-workflow";
 
 const {
   mockRunnerRun,
@@ -168,5 +169,37 @@ describe("lint-engine batch-dispatch and core-workflow", () => {
     expect(result).toBeDefined();
     expect(mockRunnerRun).toHaveBeenCalled();
     await stopCoreWorkflows();
+  });
+
+  it("delegates overlapping field diagnostics only for the item types inspected locally", async () => {
+    const creator = Rules.getByID("require-creators")!;
+    const title = Rules.getByID("require-title")!;
+    const standard = [creator, title];
+    appendLocalDiagnostics(standard);
+    expect(standard.map(r => r.id)).toEqual(["require-creators", "require-title", "require-doi"]);
+    for (const rule of standard.slice(0, 2)) {
+      expect(rule).toMatchObject({ ignoreItemTypes: ["journalArticle", "conferencePaper"] });
+      expect(rule).not.toBe(Rules.getByID(rule.id));
+    }
+    const item = makeItem(99, {});
+    item.getCreators = () => [];
+    const report = vi.fn();
+    const context = { item, debug: vi.fn(), report } as any;
+    await standard[2].apply(context);
+    const entries = report.mock.calls.map(([entry]) => entry);
+    for (const code of ["missing-title", "missing-creators"])
+      expect(entries.filter(entry => entry.code === code)).toMatchObject([{ level: "warning", action: { callback: expect.any(Function) } }]);
+    report.mockClear();
+    await creator.apply(context);
+    expect(report).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "missing-creators", level: "warning" }));
+  });
+
+  it("does not report placeholder or incomplete creators when creator checks are disabled", async () => {
+    mockPrefs.set("rule.require-creators", false);
+    const item = makeItem(9);
+    item.getCreators = () => [{ firstName: "", lastName: "et al.", creatorTypeID: 1, fieldMode: 0 }] as any;
+    const report = vi.fn();
+    await localDOICheck().apply({ item, report } as any);
+    expect(report.mock.calls.some(([entry]) => entry.field === "creators")).toBe(false);
   });
 });

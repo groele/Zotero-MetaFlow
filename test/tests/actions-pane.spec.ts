@@ -38,6 +38,11 @@ describe("actions pane and settings toggle in Zotero", function () {
     const item = new Zotero.Item("journalArticle");
     item.setField("title", "a sample metadata check.");
     item.setField("language", "en");
+    item.setCreators([
+      { creatorType: "author", firstName: "Mei", lastName: "Lin" },
+      { creatorType: "editor", firstName: "Erin", lastName: "NonAuthor" },
+      { creatorType: "author", firstName: "Yun", lastName: "Wang" },
+    ]);
     item.setField("DOI", "10.1000/actions-pane-e2e");
     await item.saveTx();
     created.push(item);
@@ -47,7 +52,10 @@ describe("actions pane and settings toggle in Zotero", function () {
     await win.ZoteroPane.selectItem(item.id);
     await win.ZoteroPane.itemSelected();
 
-    const section = win.document.querySelector("item-pane-custom-section[data-pane*='metaref-actions']") as any;
+    const selectedSection = () => win.document.querySelector("item-pane-custom-section[data-pane*='metaref-actions']") as any;
+    for (let attempt = 0; attempt < 100 && selectedSection()?.item?.id !== item.id; attempt++)
+      await Zotero.Promise.delay(30);
+    const section = selectedSection();
     assert.isNotNull(section, "actions sidebar section is registered");
     assert.equal(section.item?.id, item.id);
     await section._handleRefresh();
@@ -61,6 +69,32 @@ describe("actions pane and settings toggle in Zotero", function () {
     assert.isAbove(sidenavBtn.getBoundingClientRect().height, 0, "actions sidenav button has visible height");
 
     const body = section.querySelector("[data-type='body']") as HTMLElement;
+    const authorCard = () => body.querySelector<HTMLDetailsElement>(".mf-author-card");
+    assert.isOk(authorCard(), `author card is available without a network lookup (${body.textContent?.slice(0, 120)})`);
+    assert.isFalse(authorCard()!.open);
+    assert.isNull(authorCard()!.querySelector(".mf-byline-row"), "details are built on demand");
+    authorCard()!.querySelector("summary")!.click();
+    for (let attempt = 0; attempt < 80 && !authorCard()?.querySelector(".mf-byline-row"); attempt++)
+      await Zotero.Promise.delay(25);
+    const authors = [...authorCard()!.querySelectorAll(".mf-byline-row")];
+    assert.lengthOf(authors, 2);
+    assert.include(authors[0].textContent || "", "Lin");
+    assert.include(authors[1].textContent || "", "Wang");
+    assert.notInclude(authorCard()!.textContent || "", "NonAuthor");
+    (authors[1].querySelector(".mf-byline-works") as HTMLButtonElement).click();
+    const back = authorCard()!.querySelector<HTMLButtonElement>(".mf-work-toggle")!;
+    assert.include(back.textContent || "", "Wang");
+    authorCard()!.querySelector<HTMLButtonElement>(".author-library-current")!.click();
+    assert.isNotNull(authorCard()!.querySelector(".author-library-title"));
+    assert.isTrue(authorCard()!.querySelectorAll<HTMLButtonElement>(".mf-work-panel > .mf-work-controls > button")[1].disabled);
+    back.click();
+    assert.lengthOf(authorCard()!.querySelectorAll(".mf-byline-row"), 2);
+    for (const visible of [false, true]) {
+      Zotero.Prefs.set(pref("authors.showItemCard"), visible, true);
+      for (let attempt = 0; attempt < 80 && Boolean(authorCard()) !== visible; attempt++)
+        await Zotero.Promise.delay(25);
+      assert.equal(Boolean(authorCard()), visible, "the author card follows external preference changes");
+    }
     const checkBtn = body.querySelector<HTMLButtonElement>("[data-metaref-action='check']")!;
     const updateBtn = body.querySelector<HTMLButtonElement>("[data-metaref-action='update']")!;
     assert.isNotNull(checkBtn);
@@ -116,6 +150,21 @@ describe("actions pane and settings toggle in Zotero", function () {
       const pane = prefsWin.document.getElementById("metaref") as HTMLElement;
       const toggle = pane.querySelector<HTMLInputElement>(`#metaref-core-workflows [preference='${pref("workflow.showActionsPane")}']`)!;
       const posSelect = pane.querySelector<HTMLSelectElement>("#metaref-actions-pane-position")!;
+      const authorToggle = pane.querySelector<HTMLInputElement>("#metaref-authors-item-card")!;
+      assert.isFalse(authorToggle.disabled);
+      const works = pane.querySelector<HTMLInputElement>("#metaref-author-works-enabled")!;
+      const online = pane.querySelector<HTMLInputElement>("#metaref-author-works-online")!;
+      const keyField = pane.querySelector<HTMLInputElement>("#metaref-openalex-key")!;
+      assert.isTrue(works.checked);
+      assert.equal(keyField.type, "password");
+      online.click();
+      assert.isTrue(keyField.disabled);
+      online.click();
+      assert.isFalse(keyField.disabled);
+      works.click();
+      assert.isTrue(online.disabled && keyField.disabled);
+      works.click();
+      assert.isFalse(online.disabled || keyField.disabled);
       assert.isNotNull(toggle, "settings toggle exists under core workflows");
       assert.isNotNull(posSelect, "position selector exists under core workflows");
       assert.isTrue(toggle.checked);
@@ -160,6 +209,7 @@ describe("actions pane and settings toggle in Zotero", function () {
         await Zotero.Promise.delay(50);
       assert.isFalse(Zotero.Prefs.get(pref("workflow.showActionsPane"), true) as boolean);
       assert.isTrue(posSelect.disabled, "disabling actions pane disables the position selector");
+      assert.isTrue(authorToggle.disabled, "the author card requires the actions pane");
       assert.isTrue(section.hidden, "disabling the setting hides the sidebar immediately");
       assert.isTrue((sidenavBtn.parentElement as HTMLElement).hidden, "disabling the setting hides the sidenav icon immediately");
 
@@ -168,6 +218,7 @@ describe("actions pane and settings toggle in Zotero", function () {
         await Zotero.Promise.delay(50);
       assert.isTrue(Zotero.Prefs.get(pref("workflow.showActionsPane"), true) as boolean);
       assert.isFalse(posSelect.disabled, "re-enabling actions pane re-enables the position selector");
+      assert.isFalse(authorToggle.disabled);
       assert.isFalse(section.hidden, "re-enabling the setting restores the sidebar immediately");
       assert.isFalse((sidenavBtn.parentElement as HTMLElement).hidden, "re-enabling the setting restores the sidenav icon immediately");
     }

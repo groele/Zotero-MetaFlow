@@ -13,6 +13,10 @@ declare namespace _ZoteroTypes {
       "subsystem.duplicates": boolean;
       "subsystem.timeline": boolean;
       "subsystem.authors": boolean;
+      "authors.showItemCard": boolean;
+      "authors.works.enabled": boolean;
+      "authors.onlineWorks.enabled": boolean;
+      "authors.openAlexApiKey": string;
       "authors.columns.enabled": boolean;
       "authors.columns.showCount": boolean;
       "authors.columns.includeThesisAdvisor": boolean;
@@ -24,6 +28,14 @@ declare namespace _ZoteroTypes {
       "authors.team.enabled": boolean;
       "subsystem.tools": boolean;
       "lint.onAdded": boolean;
+      "maintenance.tracking": boolean;
+      "maintenance.background": boolean;
+      "maintenance.integrity": boolean;
+      "maintenance.protect": boolean;
+      "maintenance.preflight": boolean;
+      "supplementary.download.incremental": boolean;
+      "duplicates.hygiene.renameHistory": boolean;
+      "easyscholar.showFieldProvenance": boolean;
       "metadata.repairCreators": boolean;
       "creators.disambiguation.format": string;
       "creators.format.western": string;

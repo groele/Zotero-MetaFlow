@@ -43,6 +43,28 @@ it("persists selected values by ISSN and title and reloads them for another item
   expect(reloaded.readJournalRankingIndex(item("Journal QA", "8765-4321"))).toEqual(new Map());
 });
 
+it("persists field years and fetch dates independently across partial refreshes and reloads", async () => {
+  const index = await setup();
+  const first = { source: "easyScholar" as const, year: 2021, fetchedAt: Date.UTC(2024, 1, 1) };
+  const second = { source: "easyScholar" as const, fetchedAt: Date.UTC(2025, 5, 8) };
+  await index.saveJournalRankingIndex(item(), { jcr: "Q1", impactFactor: "4" }, new Set(["jcr", "impactFactor"]), "all", { jcr: first, impactFactor: first });
+  await index.saveJournalRankingIndex(item(), { jcr: "Q2", impactFactor: "4" }, new Set(["impactFactor"]), "all", { impactFactor: second });
+  await index.saveJournalRankingIndex(item(), { jcr: "Q2" }, new Set(["jcr"]), "blank", { jcr: second });
+  await index.flushJournalRankingIndex();
+  vi.resetModules();
+  const reloaded = await import("./journal-ranking-index");
+  await reloaded.loadJournalRankingIndex();
+  const { journalRankingRows } = await import("./journal-ranking-rows");
+  const rows = journalRankingRows("CCF: A", item(), true);
+  expect(rows.find(r => r.key === "jcr")).toMatchObject({ value: "Q1", evidence: first });
+  expect(rows.find(r => r.key === "impactFactor")?.evidence).toEqual(second);
+  expect(rows.find(r => r.key === "ccf")?.evidence).toEqual({ source: "extra" });
+  expect(journalRankingRows("", item()).every(r => !r.evidence)).toBe(true);
+  await reloaded.saveJournalRankingIndex(item(), { jcr: "Q3" }, new Set(["jcr"]));
+  expect(journalRankingRows("", item(), true).find(r => r.key === "jcr")?.evidence).toEqual({ source: "local" });
+  await reloaded.flushJournalRankingIndex();
+});
+
 it("preserves existing index values in blank mode and removes negative membership markers", async () => {
   const index = await setup();
   await index.saveJournalRankingIndex(item(), { jcr: "Q1", sci: "是" }, new Set(["jcr", "sci"]));

@@ -13,6 +13,32 @@ export const TIMELINE_PARSER_VERSION = "2.3.0";
 export type { ManualTimelineOverride, ResolvedTimelineView, StoredTimelineEntry, TimelineAutoRecord, TimelineRecordStatus } from "./timeline-types";
 
 const memoryEntries = new Map<string, StoredTimelineEntry>();
+let journalIndex: Map<string, StoredTimelineEntry[]> | undefined;
+export const journalKey = (title?: string) => (title || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Resolve only the current journal on pane navigation. Rebuild on the first read after edits. */
+export function journalEntriesSync(libraryID: number, title: string): readonly StoredTimelineEntry[] {
+  if (!journalIndex) {
+    journalIndex = new Map();
+    const names = new Map<string, string>();
+    for (const entry of memoryEntries.values()) {
+      if (!entry.journalTitle || (entry.itemType && entry.itemType !== "journalArticle"))
+        continue;
+      let canonical = names.get(entry.journalTitle);
+      if (canonical === undefined) {
+        canonical = journalKey(entry.journalTitle);
+        names.set(entry.journalTitle, canonical);
+      }
+      const id = `${entry.libraryID}:${canonical}`;
+      const rows = journalIndex.get(id);
+      if (rows)
+        rows.push(entry);
+      else
+        journalIndex.set(id, [entry]);
+    }
+  }
+  return journalIndex.get(`${libraryID}:${journalKey(title)}`) ?? [];
+}
 let loadedFromDisk = false;
 let loadedPath: string | null = null;
 let dirty = false;
@@ -53,6 +79,7 @@ export async function loadTimelineStore(): Promise<void> {
     if (dirty)
       throw new Error("Unsaved timeline records");
     memoryEntries.clear();
+    journalIndex = undefined;
   }
   loadedPath = path;
   loadedFromDisk = true;
@@ -71,6 +98,7 @@ export async function loadTimelineStore(): Promise<void> {
       return;
     stamp = initial;
     legacy = (parsed.version ?? parsed.schemaVersion) === 1;
+    journalIndex = undefined;
     for (const [key, entry] of records) {
       const pending = memoryEntries.get(key);
       memoryEntries.set(key, pending
@@ -185,6 +213,7 @@ export function saveAutoTimelineResult(input: {
     manual: existing?.manual,
   };
   memoryEntries.set(key, next);
+  journalIndex = undefined;
   dirty = true;
   return next;
 }
@@ -217,6 +246,7 @@ export function setManualTimelineOverride(
     manual,
   };
   memoryEntries.set(key, next);
+  journalIndex = undefined;
   dirty = true;
   return next;
 }
@@ -228,6 +258,7 @@ export function undoManualTimelineOverride(libraryID: number, itemKey: string): 
     return undefined;
   const next: StoredTimelineEntry = { ...existing, manual: undefined };
   memoryEntries.set(key, next);
+  journalIndex = undefined;
   dirty = true;
   return next;
 }
@@ -247,8 +278,10 @@ export function clearAutoTimelineCache(): { clearedAuto: number; preservedManual
       memoryEntries.delete(key);
     }
   }
-  if (clearedAuto > 0)
+  if (clearedAuto > 0) {
+    journalIndex = undefined;
     dirty = true;
+  }
   return { clearedAuto, preservedManual };
 }
 /** The synchronous timeline editors must not race a confirmed on-disk replacement. */
@@ -276,6 +309,7 @@ export function resetTimelineMemoryForTests(): void {
   readOnly = false;
   writeQueue = Promise.resolve();
   memoryEntries.clear();
+  journalIndex = undefined;
   loadedFromDisk = false;
   loadedPath = null;
   dirty = false;
@@ -304,8 +338,8 @@ export function resolveTimelineView(entry: StoredTimelineEntry): ResolvedTimelin
       || (m.published && a.published?.date && m.published !== a.published.date)
     ),
   );
-  const metrics = computeTimelineMetrics({ received, revisions, accepted, online, published });
-  const effectiveStatus: TimelineRecordStatus = metrics.hasDateInversion ? "needs-review" : resolved.status;
+  const metrics = resolved !== a && "metrics" in resolved ? resolved.metrics : computeTimelineMetrics(resolved);
+  const effectiveStatus: TimelineRecordStatus = metrics.hasDateInversion || (!m && a?.status === "needs-review") ? "needs-review" : resolved.status;
   return {
     entry,
     effectiveStatus,

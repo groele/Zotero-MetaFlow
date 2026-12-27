@@ -30,6 +30,20 @@ describe("metadata-inspector fallback and URL scheme validation", () => {
     expect(proposal.candidate.crossrefEditorial?.incoming).toEqual([{ kind: "retracted", doi: "10.1234/retraction" }]);
   });
 
+  it("attributes later fills and refinements to Crossref while retaining the translator's own winning fields", async () => {
+    const original = { itemType: "journalArticle", title: "Original work", DOI: "10.1234/work", issue: "2", publicationTitle: "Original Journal", ISSN: "0028-0836", abstractNote: "Abstract text" } as const;
+    vi.spyOn(serviceRegistry, "hasConfiguredSemanticScholarAPI").mockReturnValue(false);
+    vi.spyOn(IdentifiersTranslateService, "fetch").mockResolvedValue({ ...original, volume: "10", date: "2025", libraryCatalog: "Translator A" });
+    vi.spyOn(CrossrefService, "fetch").mockResolvedValue({
+      status: "ok",
+      message: { DOI: original.DOI, title: [original.title], volume: "11", page: "e13", issued: { "date-parts": [[2025, 3, 1]] } },
+    });
+    const item = { id: 1, itemType: original.itemType, getField: () => "" } as unknown as Zotero.Item;
+    const result = await inspectMetadata(item, { kind: "DOI", value: original.DOI, source: "item" }, original);
+    expect(result.candidate).toMatchObject({ volume: "10", pages: "e13", date: "2025-03-01" });
+    expect(result.fieldSources).toMatchObject({ volume: "Translator A", title: "Translator A", date: "Crossref", pages: "Crossref" });
+  });
+
   it("continues DOI fallback when translator omits DOI and retries S2 after a transient fetch failure", async () => {
     vi.spyOn(IdentifiersTranslateService, "fetch").mockResolvedValue({
       itemType: "journalArticle",

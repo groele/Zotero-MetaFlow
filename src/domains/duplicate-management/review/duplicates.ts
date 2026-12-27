@@ -4,6 +4,7 @@ import type { MasterStrategy } from "./duplicate-policy";
 import { resolveAddonHost } from "../../../kernel/host-globals";
 import { isNonDuplicate, markNonDuplicate, transferNonDuplicates } from "../../../services/duplicates/non-duplicates";
 import { refreshAfterRelationRollback } from "../../../services/host/relation-cache";
+import { hasProtectedFields } from "../../../services/metadata/field-protection";
 import { assertReviewFresh } from "../../../services/metadata/review-apply";
 import { REVIEW_FIELDS } from "../../../services/metadata/review-policy";
 import { extractIdentifiers, isPreprint } from "../../../services/metadata/tool-update-metadata/identifiers";
@@ -35,7 +36,6 @@ export async function findDuplicates(items: Zotero.Item[], signal?: AbortSignal,
     for (let index = 0; index < library.length; index++) {
       const item = library[index];
       if (item.isRegularItem() && !item.deleted) {
-        const creator = item.getCreators()[0];
         let isPrep: boolean | undefined;
         records.push({
           id: item.id,
@@ -53,7 +53,11 @@ export async function findDuplicates(items: Zotero.Item[], signal?: AbortSignal,
             url: String(item.getField("url") || ""),
             extra: String(item.getField("extra") || ""),
             ...(item.itemType === "book" || item.itemType === "bookSection" ? { ISBN: String(item.getField("ISBN") || "") } : {}),
-            creators: creator ? [{ creatorType: "author", ...creator.fieldMode === 1 ? { name: creator.lastName } : { lastName: creator.lastName, firstName: creator.firstName } }] : [],
+            ...(item.itemType === "bookSection" ? { pages: String(item.getField("pages") || "") } : {}),
+            get creators() {
+              const creator = item.getCreators()[0];
+              return creator ? [{ creatorType: "author" as const, ...creator.fieldMode === 1 ? { name: creator.lastName } : { lastName: creator.lastName, firstName: creator.firstName } }] : [];
+            },
           },
         });
       }
@@ -196,6 +200,8 @@ export async function applyDuplicateDecision(decision: DuplicateDecision, signal
   signal?.throwIfAborted();
   assertReviewFresh(left, pair.left.data);
   assertReviewFresh(right, pair.right.data);
+  if (decision.action === "merge" && (hasProtectedFields(left) || hasProtectedFields(right)))
+    throw new Error(getString("maintenance-merge-locked" as any));
   let mergeStarted = false;
   const relatedMutations = new Set<Zotero.Item>();
   try {

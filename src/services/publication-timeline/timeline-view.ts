@@ -1,13 +1,15 @@
-import type { TimelineEventEvidence } from "./parser";
+import type { ArticleEvent } from "./timeline-summary";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { getString } from "../../utils/locale";
-import { diffCalendarDays, parseTimelineDate } from "./dates";
-import { flushTimelineStore, getTimelineEntrySync, resolveTimelineView, setManualTimelineOverride, undoManualTimelineOverride } from "./store";
+import { parseTimelineDate } from "./dates";
+import { flushTimelineStore, resolveTimelineView, setManualTimelineOverride, undoManualTimelineOverride } from "./store";
+import { currentTimelineEntry, openTimelinePdf, timelineSummary } from "./timeline-summary";
 
 const ns = "http://www.w3.org/1999/xhtml";
 export const t = (key: string) => getString((`quick-${key}`) as any);
 const label = (key: string) => getString((`timeline-pane-${key}`) as any);
+const journalText = (key: string, args: Record<string, string | number> = {}) => getString((`journal-summary-${key}`) as any, { args });
 export function add<K extends keyof HTMLElementTagNameMap>(parent: Element, tag: K, cls: string, text = "") {
   const node = parent.ownerDocument!.createElementNS(ns, tag) as HTMLElementTagNameMap[K];
   node.className = cls;
@@ -39,54 +41,66 @@ export function button(parent: Element, key: string, fn: () => void | Promise<vo
 }
 
 export function timeline(body: HTMLElement, heading: HTMLElement, item: Zotero.Item, disabled: boolean) {
-  const entry = getTimelineEntrySync(item.libraryID, item.key);
-  if (!entry || (entry.doi || "") !== String(item.getField("DOI") || "").trim())
+  const entry = currentTimelineEntry(item);
+  if (!entry)
     return false;
   const view = resolveTimelineView(entry);
-  const events = [view.received, ...view.revisions, view.accepted, view.online, view.published]
-    .filter((e): e is TimelineEventEvidence => !!e?.date);
-  if (!events.length)
+  const { rows, days, missing, review } = timelineSummary(view);
+  if (!rows.length)
     return false;
-  const days = view.metrics.receivedToAcceptedDays;
-  if (!view.metrics.hasDateInversion) {
-    if (days !== null && days >= 0) {
-      const badge = add(heading, "span", "mf-duration", getString("timeline-pane-days" as any, { args: { days } }));
-      badge.title = getString("timeline-pane-summary" as any, { args: { days } });
-    }
-    else {
-      const onlineSpan = diffCalendarDays(view.received?.date, view.online?.date);
-      const pubFallback = onlineSpan !== null && onlineSpan >= 0 ? onlineSpan : view.metrics.receivedToPublishedDays;
-      const issueSpan = diffCalendarDays(view.online?.date, view.published?.date);
-      const fallbackDays = pubFallback !== null && pubFallback >= 0
-        ? pubFallback
-        : (issueSpan !== null && issueSpan > 0 ? issueSpan : null);
-      if (fallbackDays !== null) {
-        const badge = add(heading, "span", "mf-duration", `${getString("timeline-pane-days" as any, { args: { days: fallbackDays } })}*`);
-        const zh = typeof Zotero !== "undefined" && String(Zotero.locale || "").startsWith("zh");
-        badge.title = pubFallback !== null && pubFallback >= 0
-          ? (zh ? "收稿至网络首发/出版（缺接收日期）" : "Received to online/published (no accepted date)")
-          : (zh ? "网络首发至正式出版（缺收稿与接收日期）" : "Online to published issue (no received/accepted date)");
-      }
-    }
+  const badge = add(heading, "span", "mf-duration");
+  if (days === null) {
+    badge.dataset.kind = review ? "review" : "partial";
+    badge.textContent = journalText(review ? "review" : "partial");
+    badge.title = journalText(review ? "excluded" : "missing-cycle");
   }
-  const list = add(body, "div", "mf-events");
-  for (const [index, event] of events.entries()) {
+  else {
+    badge.dataset.kind = "valid";
+    badge.dataset.value = getString("timeline-pane-days" as any, { args: { days } });
+    badge.textContent = journalText("duration", { days });
+    badge.title = getString((view.hasManualOverride ? "timeline-pane-summary-manual" : "timeline-pane-summary") as any, { args: { days } });
+  }
+  const list = add(body, "div", "mf-events mf-article-events");
+  list.setAttribute("role", "list");
+  const eventName = (row: ArticleEvent) => row.ordinal ? `${label(row.label)} ${row.ordinal}` : label(row.label);
+  for (const data of rows) {
+    const { event, gap } = data;
     const row = add(list, "div", "mf-event");
+    row.setAttribute("role", "listitem");
     row.dataset.kind = event.kind;
-    const name = event.kind === "revision" ? "revised" : event.kind;
-    add(row, "span", "mf-name", label(name));
-    add(row, "time", "mf-date", event.date);
-    const gap = diffCalendarDays(events[index - 1]?.date, event.date);
-    add(row, "span", "mf-gap", gap === null ? "—" : gap < 0 ? "⚠" : getString("timeline-pane-days" as any, { args: { days: gap } }));
-    row.title = event.snippet || t(event.source);
+    add(row, "span", "mf-name", eventName(data));
+    const date = add(row, "time", "mf-date", event.date);
+    date.dateTime = event.date!;
+    const interval = add(row, "span", "mf-gap", gap === null ? "—" : `+${getString("timeline-pane-days" as any, { args: { days: gap } })}`);
+    if (gap !== null) {
+      interval.title = journalText("gap", { days: gap });
+      interval.setAttribute("aria-label", interval.title);
+    }
+    row.title = [t(event.source), event.snippet].filter(Boolean).join(" · ");
   }
-  if (view.metrics.hasDateInversion || ["needs-review", "doi-mismatch"].includes(view.effectiveStatus))
-    add(body, "div", "mf-note", label("conflict"));
+  if (review)
+    add(body, "div", "mf-event-notes", journalText("excluded")).dataset.kind = "review";
+  if (missing.length)
+    add(body, "div", "mf-event-notes", journalText("missing", { stages: missing.map(label).join(" · ") }));
+  if (view.hasManualOverride)
+    add(body, "div", "mf-event-notes", journalText("manual"));
   const evidence = add(body, "details", "mf-evidence");
   add(evidence, "summary", "", t("evidence"));
-  for (const event of events)
-    add(evidence, "div", "mf-note", [event.date, t(event.source), event.snippet].filter(Boolean).join(" · "));
-  if (disabled)
+  for (const data of rows) {
+    const { event } = data;
+    const source = add(evidence, "div", "mf-event-source");
+    add(source, "strong", "", [eventName(data), event.date, t(event.source)].join(" · "));
+    if (event.snippet && event.snippet !== event.date)
+      add(source, "div", "mf-note", event.snippet);
+  }
+  if (entry.auto?.attachmentKey && rows.some(r => ["pdf", "fulltext"].includes(r.event.source))) {
+    const open = button(evidence, "open", async () => {
+      if (!await openTimelinePdf(item, entry, () => evidence.isConnected))
+        open.textContent = t("stale");
+    });
+    open.textContent = journalText("open-pdf");
+  }
+  if (disabled || item.isEditable?.() === false)
     return true;
   const fields = ["received", "revised", "accepted", "online", "published"] as const;
   const edit = add(body, "details", "mf-evidence");
@@ -101,8 +115,7 @@ export function timeline(body: HTMLElement, heading: HTMLElement, item: Zotero.I
   });
   const notice = add(edit, "div", "mf-note");
   const save = async (undo: boolean) => {
-    if (!body.isConnected || item.deleted || !item.isEditable() || getTimelineEntrySync(item.libraryID, item.key) !== entry
-      || (entry.doi || "") !== String(item.getField("DOI") || "").trim()) {
+    if (!body.isConnected || !item.isEditable() || currentTimelineEntry(item) !== entry) {
       notice.textContent = t("stale");
       return;
     }
@@ -139,7 +152,7 @@ export function visibleTimelineRows(container: Element | null) {
     label: row.querySelector(".mf-name")?.textContent || "",
     value: [row.querySelector(".mf-date")?.textContent, row.querySelector(".mf-gap")?.textContent].filter(v => v && v !== "—").join("  ·  "),
   }));
-  const duration = card.querySelector(".mf-duration")?.textContent;
+  const duration = card.querySelector(".mf-duration[data-kind='valid']")?.getAttribute("data-value");
   if (duration && rows.length)
     rows.push({ label: t("cycle"), value: duration });
   return rows;

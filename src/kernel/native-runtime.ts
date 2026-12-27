@@ -51,19 +51,25 @@ export class NativeRuntime {
       if (!entry.active)
         return;
       entry.active = false;
+      this.patches.delete(entry);
       if (owner[key] === entry.wrapper)
         owner[key] = this.restoreOriginal(entry);
-      this.patches.delete(entry);
     };
   }
 
-  unregisterAll(): void {
+  unregisterAll(onError?: (error: unknown) => void): void {
     for (const entry of [...this.patches].reverse()) {
       entry.active = false;
-      if (entry.owner[entry.key] === entry.wrapper)
-        entry.owner[entry.key] = this.restoreOriginal(entry);
+      this.patches.delete(entry);
+      try {
+        if (entry.owner[entry.key] === entry.wrapper)
+          entry.owner[entry.key] = this.restoreOriginal(entry);
+      }
+      catch (error) {
+        // A frozen owner retains only the inert pass-through wrapper.
+        onError?.(error);
+      }
     }
-    this.patches.clear();
   }
 
   get pendingPatchCount(): number {

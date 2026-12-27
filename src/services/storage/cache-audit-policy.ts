@@ -76,6 +76,7 @@ const TARGETS = new Set([
   "memory-cache",
   "journal-rankings",
   "publication-timeline",
+  "publication-tracking",
   "operation-history",
   "cache-audit",
   "all",

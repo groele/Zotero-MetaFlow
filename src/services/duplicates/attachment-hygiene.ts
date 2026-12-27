@@ -1,3 +1,5 @@
+import { resolveZoteroHost } from "../../kernel/host-globals";
+
 export interface AttachmentAuditCandidate {
   id: number;
   title: string;
@@ -92,11 +94,12 @@ export function analyzeItemAttachmentHygiene(
 }
 
 export async function computeBytesSha256Hex(bytes: Uint8Array): Promise<string> {
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = globalThis.crypto?.subtle ?? resolveZoteroHost()?.getMainWindow?.()?.crypto?.subtle;
   if (subtle) {
-    const view = new Uint8Array(bytes.byteLength);
-    view.set(bytes);
-    const digest = await subtle.digest("SHA-256", view.buffer);
+    const buffer = bytes.buffer instanceof ArrayBuffer && bytes.byteLength === bytes.buffer.byteLength
+      ? bytes.buffer
+      : new Uint8Array(bytes).buffer;
+    const digest = await subtle.digest("SHA-256", buffer);
     return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
   }
   throw new Error("SHA-256 unavailable");
@@ -112,14 +115,17 @@ export async function readLocalFileAuditMeta(filePath: string, hash = true): Pro
   try {
     if (!await io.exists(filePath))
       return { exists: false };
-    if (!hash)
-      return { exists: true };
     const fileSize = (await io.stat?.(filePath))?.size;
     if (fileSize === 0)
       return { exists: true, unverified: true };
-    const sha256 = io.computeHexDigest
-      ? await io.computeHexDigest(filePath, "sha256")
-      : await computeBytesSha256Hex(await io.read(filePath));
+    if (!hash)
+      return fileSize === undefined ? { exists: true } : { exists: true, fileSize };
+    if (!io.computeHexDigest && (!Number.isSafeInteger(fileSize) || fileSize > 32 * 1024 * 1024))
+      return { exists: true, unverified: true };
+    const bytes = io.computeHexDigest ? undefined : await io.read(filePath, { maxBytes: fileSize + 1 });
+    if (bytes && bytes.byteLength !== fileSize)
+      return { exists: true, unverified: true };
+    const sha256 = bytes ? await computeBytesSha256Hex(bytes) : await io.computeHexDigest(filePath, "sha256");
     if (/^[a-f0-9]{64}$/.test(sha256))
       return { exists: true, fileSize, sha256 };
   }

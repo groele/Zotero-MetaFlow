@@ -1,5 +1,5 @@
 import type { MasterStrategy } from "./duplicate-policy";
-import { isNonDuplicate, transferNonDuplicates } from "../../../services/duplicates/non-duplicates";
+import { groupHasExclusions, transferNonDuplicates } from "../../../services/duplicates/non-duplicates";
 import { nativeDuplicateGroups } from "../../../services/host/duplicate-groups";
 import { refreshAfterRelationRollback } from "../../../services/host/relation-cache";
 import { getPref } from "../../../services/preferences/prefs";
@@ -8,6 +8,7 @@ import { getString } from "../../../utils/locale";
 import { isFieldValidForItemType } from "../../../utils/zotero";
 import { chooseMaster } from "./duplicate-policy";
 import { duplicateRecord } from "./duplicates";
+import { compatibleIdentities } from "./merge-eligibility";
 
 export interface NativeDuplicatePlan {
   libraryID: number;
@@ -58,13 +59,14 @@ export async function mergeNativeDuplicates(plan: NativeDuplicatePlan, signal: A
     const items = await Zotero.Items.getAsync(group.ids);
     const library = Zotero.Libraries.get(plan.libraryID);
     const stale = items.length !== group.ids.length || items.some((item, index) => !item || item.libraryID !== plan.libraryID || !isWritableItem(item) || !item.isRegularItem() || item.hasChanged() || snapshot(item) !== group.snapshots[index]);
-    const incompatible = items.some(item => item?.itemTypeID !== items[0]?.itemTypeID)
-      || items.some((item, index) => item && items.slice(index + 1).some(other => other && isNonDuplicate(item, other)));
+    const records = stale ? [] : items.map(duplicateRecord);
+    const incompatible = stale || items.some(item => item.itemTypeID !== items[0].itemTypeID)
+      || !compatibleIdentities(records) || groupHasExclusions(items);
     if (!library || !library.editable || stale || incompatible) {
       result.skipped++;
     }
     else {
-      const masterID = chooseMaster(items.map(duplicateRecord), plan.strategy).id;
+      const masterID = chooseMaster(records, plan.strategy).id;
       const master = items.find(item => item.id === masterID)!;
       const others = items.filter(item => item !== master);
       const children = await Zotero.Items.getAsync(items.flatMap(item => [...item.getAttachments(true), ...item.getNotes(true)]));
@@ -72,7 +74,7 @@ export async function mergeNativeDuplicates(plan: NativeDuplicatePlan, signal: A
         result.cancelled = true;
         break;
       }
-      if (items.some((item, index) => !isWritableItem(item) || item.hasChanged() || snapshot(item) !== group.snapshots[index]) || children.some(item => item.hasChanged())) {
+      if (!library.editable || groupHasExclusions(items) || items.some((item, index) => !isWritableItem(item) || item.hasChanged() || snapshot(item) !== group.snapshots[index]) || children.some(item => item.hasChanged())) {
         result.skipped++;
       }
       else {

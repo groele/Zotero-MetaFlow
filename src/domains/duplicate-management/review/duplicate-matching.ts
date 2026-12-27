@@ -1,6 +1,7 @@
 import type { TransformedData } from "../../../services/metadata/tool-update-metadata/services/base-service";
-import { firstCreator, normalizeArxiv, normalizeISBN } from "../../../services/metadata/review-policy";
+import { firstCreator, normalizeArxiv } from "../../../services/metadata/review-policy";
 import { normalizeDOI } from "../../../services/metadata/tool-update-metadata/policy";
+import { bookIdentity, compatibleIdentities } from "./merge-eligibility";
 
 export interface DuplicateRecord {
   id: number;
@@ -34,14 +35,19 @@ function extractExtraIdentifier(extra: string | undefined, pattern: RegExp): str
   return extra.match(pattern)?.[1]?.trim() || "";
 }
 
-function extractISBN(data: TransformedData): string {
-  if (data.itemType !== "book" && data.itemType !== "bookSection")
-    return "";
-  const raw = String(data.ISBN || "");
-  if (!raw)
-    return "";
-  const match = raw.match(/(?:97[89][ -]?)?(?:\d[ -]?){9}[\dX]/i)?.[0];
-  return match ? normalizeISBN(match) : "";
+function identityKeys(data: TransformedData, needed?: ReadonlySet<string>): string[] {
+  const doi = !needed || needed.has("doi") ? normalizeDOI(data.DOI) : "";
+  const arxiv = !needed || needed.has("arxiv") ? normalizeArxiv(data.url || "") || normalizeArxiv(data.DOI || "") : "";
+  const pmid = needed && !needed.has("pmid") ? "" : extractExtraIdentifier(data.extra, /(?:^|\n)\s*PMID\s*[:#]\s*(\d{5,9})\b/i);
+  const pmcid = needed && !needed.has("pmcid") ? "" : extractExtraIdentifier(data.extra, /(?:^|\n)\s*PMCID\s*[:#]\s*(PMC\d{4,10})\b/i).toUpperCase();
+  const isbn = !needed || needed.has("isbn") ? bookIdentity(data) : "";
+  return [
+    doi && `doi:${doi}`,
+    arxiv && `arxiv:${arxiv.replace(/v\d+$/, "")}`,
+    pmid && `pmid:${pmid}`,
+    pmcid && `pmcid:${pmcid}`,
+    isbn && `isbn:${isbn}`,
+  ];
 }
 
 function reasonFromBucketKey(key: string): DuplicateReason {
@@ -84,79 +90,62 @@ export interface DuplicateMatchOptions {
 }
 
 export function* duplicateMatchEvents(selected: Set<number>, records: DuplicateRecord[], options: DuplicateMatchOptions = {}): Generator<DuplicateMatchEvent> {
-  let selectedTitles: Set<string> | undefined;
-  let selectedPreprintTitles: Set<string> | undefined;
-  let hasPreprintRecords = false;
-  let hasPublishedRecords = false;
-  for (const record of records) {
-    if (record.preprint)
-      hasPreprintRecords = true;
-    else
-      hasPublishedRecords = true;
-    if (hasPreprintRecords && hasPublishedRecords)
-      break;
-  }
-  const checkPreprintPublished = hasPreprintRecords && hasPublishedRecords;
+  const selectedTitles = new Set<string>();
+  const needed = new Set<string>();
+  // On a sparse search avoid resolving every item's preprint identifiers or creators.
+  const sparse = selected.size > 0 && selected.size < records.length && records.length > 64;
+  const selectedKeys = new Set<string>();
+  const checkPreprintPublished = sparse || (records.some(r => r.preprint) && records.some(r => !r.preprint));
 
-  if (selected.size > 0 && selected.size < records.length && records.length > 64) {
-    selectedTitles = new Set<string>();
-    if (checkPreprintPublished)
-      selectedPreprintTitles = new Set<string>();
+  if (sparse) {
     for (const record of records) {
       if (!selected.has(record.id))
         continue;
-      const normalizedTitle = normalizeComparisonTitle(record.data.title);
-      const year = record.data.date?.match(/\b\d{4}\b/)?.[0] || "";
-      if (normalizedTitle.length >= 12) {
-        if (year)
-          selectedTitles.add(`${normalizedTitle}::${year}`);
-        if (selectedPreprintTitles)
-          selectedPreprintTitles.add(normalizedTitle);
+      for (const key of identityKeys(record.data)) {
+        if (key) {
+          selectedKeys.add(key);
+          needed.add(key.slice(0, key.indexOf(":")));
+        }
       }
+      const normalizedTitle = normalizeComparisonTitle(record.data.title);
+      if (normalizedTitle.length >= 12)
+        selectedTitles.add(normalizedTitle);
     }
   }
 
-  const indexed: { record: DuplicateRecord; doi: string; arxiv: string; year?: number; keys: string[] }[] = [];
+  const indexed: { record: DuplicateRecord; year?: number; keys: string[] }[] = [];
   const buckets = new Map<string, typeof indexed>();
 
+  let scanned = 0;
   for (const record of records) {
-    const doi = normalizeDOI(record.data.DOI);
-    const arxiv = normalizeArxiv(record.data.url || "") || normalizeArxiv(record.data.DOI || "");
-    const extra = String(record.data.extra || "");
-    const pmid = extractExtraIdentifier(extra, /(?:^|\n)\s*PMID\s*[:#]\s*(\d{5,9})\b/i);
-    const pmcid = extractExtraIdentifier(extra, /(?:^|\n)\s*PMCID\s*[:#]\s*(PMC\d{4,10})\b/i).toUpperCase();
-    const isbn = extractISBN(record.data);
-
-    const normalizedTitle = normalizeComparisonTitle(record.data.title);
-    const year = extractYear(record.data.date);
+    if (++scanned % 250 === 0)
+      yield { kind: "checkpoint", stage: "index", processed: scanned };
     const isSel = selected.has(record.id);
-    const needTitleCreator = normalizedTitle.length >= 12 && (
-      (Boolean(year) && (isSel || !selectedTitles || selectedTitles.has(`${normalizedTitle}::${year}`)))
-      || (checkPreprintPublished && (isSel || !selectedPreprintTitles || selectedPreprintTitles.has(normalizedTitle)))
-    );
+    const ids = identityKeys(record.data, sparse ? needed : undefined);
+    const normalizedTitle = !sparse || selectedTitles.size ? normalizeComparisonTitle(record.data.title) : "";
+    const titleCandidate = normalizedTitle.length >= 12 && (!sparse || isSel || selectedTitles.has(normalizedTitle));
+    if (sparse && !isSel && !titleCandidate && !ids.some(key => key && selectedKeys.has(key)))
+      continue;
+    const year = extractYear(record.data.date);
+    const needTitleCreator = titleCandidate && (checkPreprintPublished || Boolean(year));
     const creator = needTitleCreator ? firstCreator(record.data) : "";
     const title = normalizedTitle.length >= 12 && year && creator ? `${normalizedTitle}:${year}:${creator}` : "";
     const prepub = checkPreprintPublished && normalizedTitle.length >= 12 && creator ? `${normalizedTitle}:${creator}` : "";
 
     const keys = [
-      doi && `doi:${doi}`,
+      ids[0],
       title && `title:${title}`,
-      arxiv && `arxiv:${arxiv.replace(/v\d+$/, "")}`,
-      pmid && `pmid:${pmid}`,
-      pmcid && `pmcid:${pmcid}`,
-      isbn && `isbn:${isbn}`,
+      ...ids.slice(1),
       prepub && `prepub:${prepub}`,
     ].filter(Boolean).map(key => `${record.libraryID}:${key}`);
 
-    const entry = { record, doi, arxiv, year, keys };
+    const entry = { record, year, keys };
     indexed.push(entry);
     for (const key of entry.keys) {
       if (!buckets.has(key))
         buckets.set(key, []);
       buckets.get(key)!.push(entry);
     }
-    if (indexed.length % 250 === 0)
-      yield { kind: "checkpoint", stage: "index", processed: indexed.length };
   }
 
   const seen = new Set<string>();
@@ -171,9 +160,7 @@ export function* duplicateMatchEvents(selected: Set<number>, records: DuplicateR
       return undefined;
     const mergeable = reason !== "preprint-published"
       && a.record.data.itemType === b.record.data.itemType
-      && a.record.preprint === b.record.preprint
-      && !(a.doi && b.doi && a.doi !== b.doi)
-      && !(a.arxiv && b.arxiv && a.arxiv !== b.arxiv);
+      && compatibleIdentities([a.record, b.record]);
     return { left: a.record, right: b.record, reason, mergeable };
   };
 

@@ -1,4 +1,5 @@
 import type { EasyScholarField, EasyScholarRank } from "./easyscholar";
+import type { RankingProvenance } from "./ranking-provenance";
 import njauCoreData from "../../../data/njau-core-2010.json";
 import { requestHTTP } from "../network/http";
 import { publicationCacheName } from "../storage/service-cache-policy";
@@ -12,7 +13,7 @@ export function getNjauCore(title: string): string | undefined {
     return "二类核心";
 }
 
-interface SupplementalResult { data: Partial<EasyScholarRank>; errors: string[] }
+interface SupplementalResult { data: Partial<EasyScholarRank>; errors: string[]; provenance?: RankingProvenance }
 const cache = new Map<string, { expires: number; result: SupplementalResult }>();
 const inFlight = new Map<string, Promise<SupplementalResult>>();
 let generation = 0;
@@ -73,6 +74,10 @@ export async function fetchSupplementalJournalRank(title: string, fields: Readon
         else
           result.errors.push(`${tasks[index].source}: ${String(response.reason)}`);
       });
+      if (result.data.njauCore)
+        result.provenance = { njauCore: { source: "njau", year: 2010 } };
+      if (result.data.njauQuality)
+        result.provenance = { ...result.provenance, njauQuality: { source: "njau", year: 2024, fetchedAt: Date.now() } };
       if (!result.errors.length && token === generation) {
         if (cache.size >= 128)
           cache.delete(cache.keys().next().value!);

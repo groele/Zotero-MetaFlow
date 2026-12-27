@@ -1,9 +1,40 @@
 // autocorrect-disable
 import { describe, expect, it } from "vitest";
-import { titlesAgree } from "./policy";
-import { normalizedTitle, sanitizeWebTitle } from "./title-match";
+import { metadataIdentity, titlesAgree } from "./policy";
+import { wouldFlattenTitle } from "./scientific-title";
+import { hasScientificTitleConflict, normalizedTitle, sanitizeWebTitle } from "./title-match";
 
 describe("title matching conflict guards", () => {
+  it.each([
+    ["Transport in 1T′-MoTe₂", "Transport in 1T-MoTe2"],
+    ["Transport in 1T′ MoTe₂", "Transport in 1T MoTe2"],
+    ["相变中的1T'-MoTe2薄膜", "相变中的2H-MoTe₂薄膜"],
+    ["Redox of Fe²⁺", "Redox of Fe<sup>2−</sup>"],
+    ["Binding of Co to the surface", "Binding of CO to the surface"],
+    ["Layered MoSe2", "Layered MoS2"],
+  ])("keeps scientific differences before normalization of %s", (title, other) => {
+    expect(hasScientificTitleConflict(title, other)).toBe(true);
+    expect(hasScientificTitleConflict(other, title)).toBe(true);
+    expect(titlesAgree(title, other)).toBe(false);
+    expect(metadataIdentity({ title }, { DOI: "10.1234/test" }, { title: other }, "identifier")).toBe(false);
+  });
+
+  it.each([
+    ["1T′-MoTe₂", "1T'-MoTe2"],
+    ["Layered ReS<sub>2</sub>", "Layered ReS₂"],
+    ["Ion pairs of Fe²⁺", "Ion pairs of Fe<sup>2+</sup>"],
+  ])("allows equivalent markup for %s", (left, right) => {
+    expect(hasScientificTitleConflict(left, right)).toBe(false);
+    expect(titlesAgree(left, right)).toBe(true);
+  });
+
+  it("retains local typesetting when the source only stripped markup", () => {
+    expect(wouldFlattenTitle("Layered ReS<sub>2</sub>", "Layered ReS2")).toBe(true);
+    expect(wouldFlattenTitle("Layered ReS<sub>2</sub>", "Layered ReS₂")).toBe(true);
+    expect(wouldFlattenTitle("Layered ReS₂", "Layered ReS2")).toBe(true);
+    expect(wouldFlattenTitle("Layered ReS2", "Layered ReS<sub>2</sub>")).toBe(false);
+  });
+
   it("rejects Chinese titles with conflicting material, layer, or model tokens", () => {
     expect(titlesAgree("单层ReS2的铁电性研究", "单层MoS2的铁电性研究")).toBe(false);
     expect(titlesAgree("1L MoS2的光学性质研究", "2L MoS2的光学性质研究")).toBe(false);

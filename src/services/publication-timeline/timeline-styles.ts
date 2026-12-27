@@ -1,3 +1,5 @@
+import { timelineSummaryStyle } from "./timeline-summary-style";
+
 export function ensureTimelineStyles(doc: Document) {
   const host = doc.head || doc.documentElement;
   if (!host || doc.getElementById?.("metaflow-history-style"))
@@ -45,6 +47,7 @@ export function ensureTimelineStyles(doc: Document) {
     .metaref-quick-chips .mf-heading svg { color:var(--mf-accent); }
     .metaref-quick-chips [data-level=error] .mf-heading svg { color:var(--accent-red,#d94242); }
     .metaref-quick-chips [data-level=warning] .mf-heading svg { color:var(--accent-orange,#cb7900); }
+    ${timelineSummaryStyle}
   `;
   host.append(style);
 }

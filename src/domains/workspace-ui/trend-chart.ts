@@ -1,4 +1,5 @@
 import type { TrendDatum } from "./trend-layout";
+import { MIN_PERIOD_SAMPLE } from "../../services/publication-timeline/dashboard-data";
 import { add, t } from "../../services/publication-timeline/timeline-view";
 import { svgEl } from "./timeline-dashboard-charts";
 import { buildTrendLayout } from "./trend-layout";
@@ -98,7 +99,8 @@ export function renderTrendChart(
     const tick = add(plane, "div", "year-tick has-year");
     tick.style.left = xPct(slot.centerRatio);
     add(tick, "span", "", String(slot.year));
-    add(tick, "small", "", `${g.n} / ${g.total}`);
+    const thin = g.n < MIN_PERIOD_SAMPLE;
+    add(tick, "small", "", `${g.n} / ${g.total}${thin ? "*" : ""}`);
 
     const guide = add(plane, "span", "year-guide");
     guide.style.left = xPct(slot.centerRatio);
@@ -108,7 +110,9 @@ export function renderTrendChart(
     b.style.top = yPct(g.median!);
     b.setAttribute("aria-pressed", String(isActive(g.name)));
     b.title = `${g.name} · ${g.median} ${t("unit")} · ${t("sampleMeta")} ${g.n} / ${g.total}`;
-    if (prev) {
+    if (thin)
+      b.title += ` · ${t("limited")}`;
+    if (!thin && prev && prev.n >= MIN_PERIOD_SAMPLE) {
       const diff = Number((g.median! - prev.median!).toFixed(1));
       const change = `${t("annualChange")} ${diff > 0 ? "+" : ""}${diff} ${t("unit")}`;
       b.title += ` · ${change}`;

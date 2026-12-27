@@ -1,7 +1,7 @@
 import type { BatchResult } from "../../services/lint/runner";
 import type { DrawerDefect } from "./actions-pane-drawer";
 import type { ActionsPanePosition } from "./actions-pane-order";
-import type { ActionSummaryKey, SidebarActionKind } from "./actions-pane-status";
+import type { SidebarActionKind } from "./actions-pane-status";
 import { resolveAddonHost, resolveZoteroHost } from "../../kernel/host-globals";
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { getPref } from "../../services/preferences/prefs";
@@ -12,13 +12,13 @@ import { createLogger } from "../../utils/logger";
 import { ACTIONS_PANE_OBSERVED_PREFS, clearQuickReports, createQuickActionChips } from "./actions-pane-chips";
 import { createActionsDrawerElements, readLintDefects, resolvePostActionStatus, setDefectsExpanded } from "./actions-pane-drawer";
 import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "./actions-pane-order";
-import { interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
+import { formatDoneStatus, interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
 import { ACTIONS_PANE_ID, createActionTileButton, createStatusCardButton, ensureActionsPaneStyles } from "./actions-pane-styles";
+import { appendItemAuthorCard } from "./item-author-card";
+import { appendMaintenanceButton } from "./maintenance-panel";
 
 export { type ActionsPanePosition, applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder };
-
 type ActionKind = SidebarActionKind;
-
 interface ActionStatus {
   level: "idle" | "readonly" | "running" | "success" | "warning" | "error";
   message: string;
@@ -26,30 +26,17 @@ interface ActionStatus {
   recommendedAction?: ActionKind;
   defects?: DrawerDefect[];
 }
-
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 const MAX_STATUS_ENTRIES = 64;
 
 const logger = createLogger("actions-pane");
+const cards = new WeakMap<HTMLElement, AbortController>();
 const refreshers = new Map<HTMLElement, () => Promise<void>>();
 const activeActions = new Map<number, ActionKind | "quick" | "undo">();
 const statusMessages = new Map<number, ActionStatus>();
 
 function resolveIdleStatus(item: Zotero.Item, editable: boolean): ActionStatus {
   return resolveIdleActionsStatus(item, editable, error => logger.debug("Item defect inspection skipped:", error));
-}
-
-function formatClockTime(date = new Date()): string {
-  const hh = String(date.getHours()).padStart(2, "0");
-  const mm = String(date.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
-function formatDoneStatus(kind: ActionKind, summaryKey: ActionSummaryKey): string {
-  const key = kind === "check" ? "actions-pane-status-last-check" : "actions-pane-status-last-update";
-  const summary = getString(`actions-pane-summary-${summaryKey}`);
-  const time = formatClockTime();
-  return getString(key, { args: { time, summary } });
 }
 
 let sectionID: string | undefined;
@@ -157,6 +144,7 @@ function ensureOpenHeightUnlocked(body: HTMLElement) {
 }
 
 function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item) {
+  cards.get(body)?.abort();
   ensureActionsPaneStyles(doc);
   body.style.cssText = "padding:0;margin:0;box-sizing:border-box;";
   hideEmptySummary(body, doc);
@@ -236,8 +224,19 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
     onFinished: finish,
   });
   wrap.append(grid, statusCard, ...drawerElements, ...(quickChips ? [quickChips] : []));
+  appendMaintenanceButton(wrap, item, busy);
+  if (item.libraryID && item.key && doc.defaultView?.AbortController) {
+    const card = new doc.defaultView.AbortController();
+    cards.set(body, card);
+    appendItemAuthorCard(wrap, item, card.signal);
+  }
   body.replaceChildren(wrap);
   ensureOpenHeightUnlocked(body);
+}
+
+function forgetPane(body: HTMLElement) {
+  cards.get(body)?.abort();
+  refreshers.delete(body);
 }
 
 export function registerActionsPane() {
@@ -285,7 +284,7 @@ export function registerActionsPane() {
         ensureRendered(body, currentItem, doc, setEnabled);
     },
     onDestroy({ body }) {
-      refreshers.delete(body);
+      forgetPane(body);
     },
     onItemChange({ item, body, doc, setEnabled }) {
       ensureRendered(body, item, doc, setEnabled);
@@ -333,7 +332,7 @@ export async function refreshActionsPane(itemIDs?: number[], invalidateStatus = 
   }
   for (const body of [...refreshers.keys()]) {
     if (!body.isConnected)
-      refreshers.delete(body);
+      forgetPane(body);
   }
   await Promise.all([...refreshers].filter(([body]) => {
     const item = actionsPaneItem(body);
@@ -344,7 +343,8 @@ export async function refreshActionsPane(itemIDs?: number[], invalidateStatus = 
 export function unregisterActionsPane() {
   const id = sectionID;
   sectionID = undefined;
-  refreshers.clear();
+  for (const body of refreshers.keys())
+    forgetPane(body);
   activeActions.clear();
   clearQuickReports();
   statusMessages.clear();

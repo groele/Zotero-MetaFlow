@@ -4,6 +4,7 @@ import type { TransformedData } from "./tool-update-metadata/services/base-servi
 import { creatorsAgree, firstCreator, isbnEquivalent, isPlaceholderCreator, normalizeArxiv } from "./review-policy";
 import { extractDOIFromUrl, extraWithoutEditorialNotices } from "./tool-update-metadata/identifiers";
 import { normalizeDOI, sanitizeWebTitle, titlesAgree } from "./tool-update-metadata/policy";
+import { hasScientificTitleConflict, wouldFlattenTitle } from "./tool-update-metadata/scientific-title";
 
 export function hasLocalCorroboration(original: TransformedData, kind?: IdentifierCandidate["kind"]): boolean {
   if (!original.title?.trim())
@@ -119,6 +120,11 @@ export function automaticSelection(
   const fields = new Set(proposal.changes.filter((change) => {
     if (excluded.has(change.field))
       return false;
+    if (change.field === "title" && !related && !revived
+      && (hasScientificTitleConflict(String(change.before || ""), String(change.after || ""))
+        || wouldFlattenTitle(String(change.before || ""), String(change.after || "")))) {
+      return false;
+    }
     // Guard against unwanted overwrites: unallowed conflict fields cannot be overwritten in blank mode.
     if (unallowedConflicts.has(change.field) && !overwrite) {
       if (change.field === "creators") {

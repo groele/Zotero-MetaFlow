@@ -30,7 +30,7 @@ function readIncludeAdvisor(): boolean {
 function creatorSignature(creators: unknown): string {
   if (!Array.isArray(creators))
     return "";
-  return creators.map((c: any) => `${c?.creatorType ?? ""}\u0001${c?.firstName ?? ""}\u0001${c?.lastName ?? ""}\u0001${c?.name ?? ""}`).join("\u0002");
+  return creators.map((c: any) => `${c?.creatorType ?? ""}\u0001${c?.creatorTypeID ?? ""}\u0001${c?.fieldMode ?? ""}\u0001${c?.firstName ?? ""}\u0001${c?.lastName ?? ""}\u0001${c?.name ?? ""}`).join("\u0002");
 }
 
 function cachedFirstLast(item: Zotero.Item): FirstLastAuthors {

@@ -5,10 +5,12 @@ import { getString } from "../../utils/locale";
 import { isFieldValidForItemType } from "../../utils/zotero";
 import { isWritableItem } from "../transactions/item-write-policy";
 import { shouldSkipPublicationDate } from "./automatic-policy";
+import { isFieldProtected } from "./field-protection";
 import { REVIEW_FIELDS } from "./review-policy";
 import { revivalExtra } from "./snapshot-reviver";
 import { applyCrossrefEditorial } from "./tool-update-metadata/applier";
 import { isCreatorDowngrade, normalizeDOI } from "./tool-update-metadata/policy";
+import { hasScientificTitleConflict, wouldFlattenTitle } from "./tool-update-metadata/scientific-title";
 
 export function selectionIssue(selection: MetadataDecision): string | undefined {
   const { proposal, action, fields, acknowledged } = selection;
@@ -70,16 +72,21 @@ export function applyReviewedMetadata(item: Zotero.Item, selection: MetadataDeci
     return;
   assertReviewFresh(item, selection.proposal.original);
   const { proposal, fields } = selection;
+  const sourceFor = (field: string) => (proposal.fieldSources ? proposal.fieldSources[field] : proposal.source) || getString("review-source-unknown" as any);
+  const title = proposal.changes.find(change => change.field === "title");
+  if (title && !fields.has("title") && (hasScientificTitleConflict(String(title.before), String(title.after)) || wouldFlattenTitle(String(title.before), String(title.after))))
+    report({ level: "info", code: "metadata-science-preserved", field: "title", source: sourceFor("title"), message: getString("review-science-preserved" as any) });
   const date = proposal.changes.find(change => change.field === "date");
   if (date && !fields.has("date") && !proposal.excludedFields?.includes("date")
     && !proposal.revival && !proposal.preprintURL && shouldSkipPublicationDate(date.before, date.after)) {
-    report({ level: "info", code: "metadata-date-preserved", field: "date", source: proposal.source, message: getString("review-date-preserved", { args: { source: proposal.source, before: String(date.before), after: String(date.after) } }) });
+    const source = sourceFor("date");
+    report({ level: "info", code: "metadata-date-preserved", field: "date", source, message: getString("review-date-preserved", { args: { source, before: String(date.before), after: String(date.after) } }) });
   }
   const targetType = fields.has("itemType") ? proposal.candidate.itemType! : item.itemType;
   const targetID = Zotero.ItemTypes.getID(targetType);
   if (!targetID)
     throw new Error(getString("review-invalid-type"));
-  const candidateCreators = fields.has("creators") ? proposal.candidate.creators : undefined;
+  const candidateCreators = fields.has("creators") && !isFieldProtected(item, "creators") ? proposal.candidate.creators : undefined;
   const validCreators = (candidateCreators || item.getCreators()).every((creator) => {
     const type = "creatorType" in creator ? Zotero.CreatorTypes.getID(creator.creatorType) : creator.creatorTypeID;
     return !!type && Zotero.CreatorTypes.isValidForItemType(type, targetID);
@@ -104,6 +111,10 @@ export function applyReviewedMetadata(item: Zotero.Item, selection: MetadataDeci
   for (const change of proposal.changes) {
     if (!fields.has(change.field) || change.field === "itemType")
       continue;
+    if (isFieldProtected(item, change.field)) {
+      report({ level: "info", code: "metadata-protected", field: change.field, message: getString("review-protected" as any, { args: { field: change.field } }) });
+      continue;
+    }
     if (change.field === "creators") {
       const existingNonAuthors = (item.getCreators() || []).filter((creator: any) => {
         const cType = "creatorType" in creator ? creator.creatorType : (typeof Zotero !== "undefined" && Zotero.CreatorTypes?.getName ? Zotero.CreatorTypes.getName(creator.creatorTypeID) : "author");
@@ -123,7 +134,8 @@ export function applyReviewedMetadata(item: Zotero.Item, selection: MetadataDeci
     else {
       continue;
     }
-    report({ level: "info", code: "metadata-field-filled", field: change.field, source: proposal.source, message: getString("review-field-applied", { args: { field: change.field } }) });
+    const source = sourceFor(change.field);
+    report({ level: "info", code: "metadata-field-filled", field: change.field, source, message: getString("rule-tool-update-metadata-field-source", { args: { field: change.field, source } }) });
   }
   if (applyCrossrefEditorial(item, proposal.candidate))
     report({ level: "info", code: "metadata-editorial-notice", field: "extra", source: "Crossref", message: getString("review-field-applied", { args: { field: "Extra" } }) });

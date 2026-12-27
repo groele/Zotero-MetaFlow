@@ -1,4 +1,5 @@
 import { identifyPdfRoles } from "../../../services/duplicates/attachment-hygiene-runner";
+import { renameWithHistory } from "../../../services/duplicates/attachment-recovery";
 import { defineRule } from "../../../services/lint/rule-base";
 import { getPref } from "../../../services/preferences/prefs";
 import { getString } from "../../../utils/locale";
@@ -99,7 +100,7 @@ export const CorrectAttachmentRoles = defineRule({
       let changed = false;
 
       // Rename the file before mutating the title so cancellation cannot leave a staged title behind.
-      if (renamePdf && Number(att.attachmentLinkMode) !== 2) {
+      if (renamePdf && classification.renameEligible && Number(att.attachmentLinkMode) !== 2) {
         try {
           const template = getPref("rule.correct-attachment-roles.template" as any, "{author}_{year}_{title}_{role}");
           const newFilename = formatAttachmentFilename(
@@ -112,7 +113,7 @@ export const CorrectAttachmentRoles = defineRule({
             signal?.throwIfAborted();
             if (!writable())
               continue;
-            const renameOk = await (att as any).renameAttachmentFile(newFilename);
+            const renameOk = await renameWithHistory(item, att, newFilename, signal);
             signal?.throwIfAborted();
             if (renameOk === true) {
               changed = true;

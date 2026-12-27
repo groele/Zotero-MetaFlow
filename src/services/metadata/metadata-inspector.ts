@@ -14,7 +14,8 @@ import { isSnapshotItem, reviveProposal } from "./snapshot-reviver";
 import { normalizeMetadata } from "./tool-update-metadata";
 import { extractIdentifiers } from "./tool-update-metadata/identifiers";
 import { markISSNResolutionAttempted, resolveMissingISSN } from "./tool-update-metadata/issn-resolver";
-import { creatorsHaveAbbreviatedNames, creatorsUseInitials, isCreatorDowngrade, isPlaceholderCreator, mergeMetadata, metadataIdentity, normalizeDOI, titlesAgree } from "./tool-update-metadata/policy";
+import { creatorsHaveAbbreviatedNames, creatorsUseInitials, isCreatorDowngrade, isPlaceholderCreator, mergeSourcedMetadata, metadataIdentity, normalizeDOI, titlesAgree } from "./tool-update-metadata/policy";
+import { hasScientificTitleConflict } from "./tool-update-metadata/scientific-title";
 import * as serviceRegistry from "./tool-update-metadata/services";
 import { parseArxiv } from "./tool-update-metadata/services/arxiv-service";
 import { CrossrefService, transformCrossrefWork } from "./tool-update-metadata/services/crossref-service";
@@ -89,6 +90,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
   let candidate: TransformedData;
   let source: string;
   let blocked = false;
+  const sources = new Map<string, string>();
 
   if (identifier.kind === "Title") {
     const controller = createAbortController();
@@ -106,7 +108,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         const response = await waitForOperation(() => service.fetch!(ctx), ctx.signal, 30_000);
         const result = normalizeMetadata(response && service.transform?.(response));
         if (result?.title && metadataIdentity(original, {}, result)) {
-          matched = matched ? mergeMetadata(matched, result, preferFullCreators) : result;
+          matched = mergeSourcedMetadata(matched, result, service.name, sources, preferFullCreators);
           matchedSource ||= service.name;
           if (!lacksJournalKeyFields(matched, original) && !(preferFullCreators && creatorsHaveAbbreviatedNames(matched.creators)))
             break;
@@ -120,7 +122,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       try {
         const crMatch = await searchCrossrefByTitle(original, ctx.signal);
         if (crMatch) {
-          matched = matched ? mergeMetadata(matched, crMatch, preferFullCreators) : crMatch;
+          matched = mergeSourcedMetadata(matched, crMatch, "Crossref", sources, preferFullCreators);
           matchedSource ||= "Crossref";
         }
       }
@@ -159,7 +161,9 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         mismatched ??= { data: incoming, source: label };
         return false;
       }
-      matched = matched ? mergeMetadata(matched, incoming, preferFullCreators) : incoming;
+      if (!incoming.DOI && hasScientificTitleConflict(matched?.title || original.title || "", incoming.title))
+        return false;
+      matched = mergeSourcedMetadata(matched, incoming, label, sources, preferFullCreators);
       matchedSource ||= label;
       return true;
     };
@@ -229,6 +233,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       });
       if (resolved) {
         matched.ISSN = resolved.issn;
+        sources.set("ISSN", resolved.source);
       }
       else {
         markISSNResolutionAttempted(item, value, pubTitle);
@@ -292,6 +297,8 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
   if (blocked)
     conflicts.unshift(identifier.kind);
   const proposal: ReviewProposal = { itemID: item.id, original, candidate, identifier, source, conflicts, blocked, changes: reviewChanges(original, candidate) };
+  if (sources.size)
+    proposal.fieldSources = Object.fromEntries(sources);
   return (reviveSnapshots && isSnapshotItem(item)) ? reviveProposal(proposal, item.itemType) : proposal;
 }
 

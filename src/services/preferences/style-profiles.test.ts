@@ -3,6 +3,7 @@ import {
   applyStyleProfile,
   COMPLIANCE_STYLE_PROFILE_IDS,
   evaluateSubmissionCompliance,
+  submissionDOIStatus,
 } from "./style-profiles";
 
 describe("compliance style profiles", () => {
@@ -60,5 +61,18 @@ describe("compliance style profiles", () => {
       },
     }, "gbt7714");
     expect(missingGBT).toEqual(["place"]);
+  });
+
+  it("checks DOI syntax even on optional fields and keeps an empty optional DOI valid", () => {
+    const fields = { title: "Test", publicationTitle: "Test", journalAbbreviation: "T.", date: "2025", volume: "42", pages: "e123" };
+    const evaluate = (DOI: string) => evaluateSubmissionCompliance({ itemType: "journalArticle", creatorsCount: 1, fields: { ...fields, DOI } }, "nature-science");
+    expect(evaluate("invalid")).toEqual(["DOI"]);
+    expect(evaluate("10.1234/")).toEqual(["DOI"]);
+    expect(evaluate("10.1234/abc extra")).toEqual(["DOI"]);
+    expect(evaluate("10.1234/abc;10.1234/other")).toEqual(["DOI"]);
+    expect(evaluate("10.1234/test-1(a)")).toEqual([]);
+    expect(submissionDOIStatus("https://doi.org/10.1234/test")).toBe("prefixed");
+    expect(evaluateSubmissionCompliance({ itemType: "preprint", creatorsCount: 1, fields }, "gbt7714")).toEqual([]);
+    expect(evaluateSubmissionCompliance({ itemType: "preprint", creatorsCount: 1, fields: { ...fields, DOI: "invalid" } }, "gbt7714")).toEqual(["DOI"]);
   });
 });

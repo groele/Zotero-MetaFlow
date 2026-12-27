@@ -139,9 +139,18 @@ export function extractIdentifiers(item: Zotero.Item): Identifiers {
   return result;
 }
 
-/**
- * Extract DOI from a given URL string
- */
+/** Check a complete identifier field, not a substring of prose or a second DOI. */
+export function classifyDOI(raw?: string): "missing" | "invalid" | "prefixed" | "valid" {
+  const value = raw?.trim();
+  if (!value)
+    return "missing";
+  const plain = value.replace(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i, "");
+  if (!/^10\.\d{4,9}\/[^\s<>"?#&]+$/u.test(plain) || /[,;]10\.\d{4,9}\//.test(plain) || !/[\p{L}\p{N}]/u.test(plain.slice(plain.indexOf("/") + 1)))
+    return "invalid";
+  return plain === value ? "valid" : "prefixed";
+}
+
+/** Extract DOI from a given URL string. */
 export function extractDOIFromUrl(url: string): string | null {
   if (typeof url !== "string" || !url.trim())
     return null;

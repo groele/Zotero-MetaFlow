@@ -1,13 +1,17 @@
+import type { EasyScholarField } from "./easyscholar";
+import type { RankingEvidence } from "./ranking-provenance";
 import { EASYSCHOLAR_EXTRA_ALIASES, EASYSCHOLAR_FIELD_DEFINITIONS, getEasyScholarFieldMessageID } from "./easyscholar";
 import { readJournalRankingIndex } from "./journal-ranking-index";
 
 /** Read persisted rankings without querying a network service or changing item metadata. */
-export function journalRankingRows(extra: string, item?: Zotero.Item) {
+export function journalRankingRows(extra: string, item?: Zotero.Item, showEvidence = false) {
   const extraValues = readJournalRankingValues(extra);
-  const values = item ? readJournalRankingIndex(item, extraValues) : extraValues;
+  const sources = showEvidence ? new Map<EasyScholarField, RankingEvidence>() : undefined;
+  const values = item ? readJournalRankingIndex(item, extraValues, sources) : extraValues;
   return EASYSCHOLAR_FIELD_DEFINITIONS.flatMap((field) => {
     const value = values.get(field.key);
-    return value ? [{ key: field.key, labelID: getEasyScholarFieldMessageID(field.key), value }] : [];
+    const evidence = sources?.get(field.key) ?? { source: "extra" as const };
+    return value ? [{ key: field.key, labelID: getEasyScholarFieldMessageID(field.key), value, ...showEvidence && { evidence } }] : [];
   });
 }
 

@@ -1,5 +1,6 @@
 import type { CreatorFormatPreset } from "../metadata/creator-disambiguation-format";
 import { bumpLintPrefsRevision } from "../../utils/lint-fingerprint-cache";
+import { classifyDOI } from "../metadata/tool-update-metadata/identifiers";
 import { getPref, setPref } from "./prefs";
 
 export type ComplianceStyleProfileId
@@ -158,12 +159,23 @@ export interface ComplianceItemSnapshot {
   fields: Record<string, string>;
 }
 
+const BASE_FIELDS = ["title", "creators", "date"] as const;
+const CHAPTER_FIELDS = ["title", "creators", "bookTitle", "date", "publisher"] as const;
+const THESIS_FIELDS = ["title", "creators", "university", "date"] as const;
+
+export function requiredSubmissionFields(type: string, profileId: ComplianceStyleProfileId): readonly string[] {
+  return COMPLIANCE_STYLE_PROFILES[profileId].requiredByItemType[type]
+    ?? (type === "bookSection" ? CHAPTER_FIELDS : type === "thesis" ? THESIS_FIELDS : BASE_FIELDS);
+}
+
+export { classifyDOI as submissionDOIStatus };
+
 export function evaluateSubmissionCompliance(
   snapshot: ComplianceItemSnapshot,
   profileId: ComplianceStyleProfileId,
+  doiState = classifyDOI(snapshot.fields.DOI),
 ): string[] {
-  const spec = COMPLIANCE_STYLE_PROFILES[profileId];
-  const required = spec.requiredByItemType[snapshot.itemType] ?? ["title", "creators", "date"];
+  const required = requiredSubmissionFields(snapshot.itemType, profileId);
   const missing: string[] = [];
   for (const field of required) {
     if (field === "creators") {
@@ -174,5 +186,7 @@ export function evaluateSubmissionCompliance(
     if (!String(snapshot.fields[field] || "").trim())
       missing.push(field);
   }
+  if (doiState === "invalid")
+    missing.push("DOI");
   return missing;
 }

@@ -11,6 +11,7 @@ import { createLogger } from "../../../utils/logger";
 import { createAbortController, executeRule, waitForOperation } from "../../../utils/rule-execution";
 import { isFieldValidForItemType } from "../../../utils/zotero";
 import { ruleSupportsItems } from "../../../workflows/planning/workflow-policy";
+import { isFieldProtected } from "../../metadata/field-protection";
 import { ItemMutationJournal } from "../../transactions/item-mutation-journal";
 import { isWritableItem } from "../../transactions/item-write-policy";
 import { Rules } from "../rule-registry";
@@ -314,7 +315,9 @@ export class RuleExecution extends RunnerState {
         finally {
           acceptingReports = false;
         }
-      }, rule.timeout ?? 60_000, () => createAbortController(), (mutate) => {
+      }, rule.timeout ?? 60_000, () => createAbortController(), (mutate, field) => {
+        if (field && isFieldProtected(item, field))
+          return false;
         if (!isWritableItem(item))
           throw new Error(getString("report-save-conflict", { args: { fields: "editable" } }));
         return journal.capture(mutate);

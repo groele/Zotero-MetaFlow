@@ -8,6 +8,7 @@ import {
 } from "../duplicates/attachment-hygiene";
 import { loadAttachmentHygieneRoleConfig } from "../duplicates/attachment-hygiene-roles";
 import { planAttachmentRoles } from "../duplicates/attachment-hygiene-runner";
+import { renameWithHistory } from "../duplicates/attachment-recovery";
 import { getPref } from "../preferences/prefs";
 import { isWritableItem } from "../transactions/item-write-policy";
 
@@ -70,7 +71,7 @@ export async function scanAttachments(item: Zotero.Item, signal?: AbortSignal, p
     let fileSize: number | undefined;
     let sha256: string | undefined;
     if (filePath) {
-      const meta = await readLocalFileAuditMeta(filePath, checkDupes);
+      const meta = await readLocalFileAuditMeta(filePath, false);
       if (meta.unverified) {
         row.role = "unverified";
         unchecked++;
@@ -101,6 +102,31 @@ export async function scanAttachments(item: Zotero.Item, signal?: AbortSignal, p
     });
   }
 
+  // Different byte lengths cannot be copies. Hash only collisions or unknown sizes.
+  if (checkDupes && attachments.length > 1) {
+    const sizes = new Map<number, number>();
+    let unknown = false;
+    for (const att of attachments) {
+      if (att.exists && att.fileSize === undefined)
+        unknown = true;
+      else if (att.exists && att.fileSize)
+        sizes.set(att.fileSize, (sizes.get(att.fileSize) || 0) + 1);
+    }
+    for (const att of attachments) {
+      signal?.throwIfAborted();
+      if (!att.exists || !att.filePath || (!unknown && sizes.get(att.fileSize!) === 1))
+        continue;
+      const digest = await readLocalFileAuditMeta(att.filePath);
+      if (!digest.sha256 || digest.unverified || !digest.exists || digest.fileSize !== att.fileSize) {
+        unchecked++;
+        rows.get(att.id)!.role = "unverified";
+        attachmentItems.delete(att.id);
+        att.sha256 = undefined;
+        continue;
+      }
+      att.sha256 = digest.sha256;
+    }
+  }
   const result = analyzeItemAttachmentHygiene({
     title: String(item.getField("title") || ""),
     creatorsCount: item.getCreators?.()?.length ?? 0,
@@ -173,13 +199,14 @@ export async function auditAttachments(item: Zotero.Item, signal?: AbortSignal) 
 
 export async function applyAudit(item: Zotero.Item, previous: AuditRow[], selected: Set<string>, signal?: AbortSignal, onApplied?: () => void) {
   const fresh = await scanAttachments(item, signal);
+  const byID = new Map(fresh.audit.map(row => [row.id, row]));
   const outcomes: string[] = [];
   for (const row of previous) {
     const changes = row.changes.filter(c => selected.has(`${row.id}:${c.kind}`));
     if (!changes.length)
       continue;
     signal?.throwIfAborted();
-    const current = fresh.audit.find(r => r.id === row.id);
+    const current = byID.get(row.id);
     const att = await Zotero.Items.getAsync(row.id);
     if (!att || !isWritableItem(item) || !isWritableItem(att) || (att.id !== item.id && att.parentItemID !== item.id)
       || JSON.stringify(current) !== JSON.stringify(row) || (changes.length > 1 && changes.some(c => c.kind === "trash"))) {
@@ -198,7 +225,7 @@ export async function applyAudit(item: Zotero.Item, previous: AuditRow[], select
       const target = change.kind === "parent" ? item : att;
       try {
         if (change.kind === "rename") {
-          const result = await att.renameAttachmentFile(change.values[0]);
+          const result = await renameWithHistory(item, att, change.values[0], signal);
           if (result !== true) {
             outcomes.push(`${row.filename} · ${getString(result === -1 ? "quick-collision" as any : "quick-failed" as any)}`);
             continue;

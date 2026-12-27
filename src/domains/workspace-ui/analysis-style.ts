@@ -1,3 +1,5 @@
+import { statisticsLayout } from "./statistics-layout";
+
 export const analysisStyle = `
 .submission-charts{display:grid;grid-template-columns:minmax(0,12fr) minmax(0,7fr);gap:24px;margin-top:6px;container-type:inline-size}
 .calendar-group{min-width:0;overflow-x:auto;font-size:13px}
@@ -167,9 +169,9 @@ export const analysisStyle = `
 .empty-state{padding:32px 12px;text-align:center;color:var(--muted);font-size:12.5px}
 
 .journals{
-  position:sticky;top:68px;display:flex;flex-direction:column;
-  width:clamp(306px,25vw,390px);min-width:292px;max-width:42vw;
-  height:calc(100vh - 88px);max-height:calc(100vh - 88px);
+  position:sticky;top:var(--side-start,72px);display:flex;flex-direction:column;
+  width:clamp(298px,24cqi,368px);min-width:292px;max-width:41cqi;
+  height:calc(100vh - var(--side-start,72px) - 22px);max-height:calc(100vh - var(--side-start,72px) - 22px);
   border:1px solid var(--rule);background:var(--paper);border-radius:14px;
   overflow:hidden;resize:horizontal;container-type:inline-size;box-shadow:var(--shadow-sm);
 }
@@ -299,9 +301,5 @@ export const analysisStyle = `
 @container(max-width:745px){.journal-inline{display:block;font-size:11.5px;color:var(--muted)}.sample-head,.sample{grid-template-columns:minmax(0,1fr) 136px 142px}.sample-head span:nth-child(2),.sample>span:nth-child(2){display:none}.sample-dates{font-size:11px}}
 @container(max-width:610px){.layout{grid-template-columns:1fr}.kpi{grid-template-columns:1fr 1fr;row-gap:12px}.metric:nth-child(3){border-left:0}.forecast-bar{grid-template-columns:1fr 1fr}.context-bottom .status-bar{display:none}}
 @container(max-width:585px){.sample-head,.cmp-head{display:none}.sample,.cmp-row{grid-template-columns:1fr 1fr}.sample-main{grid-column:1/-1}.sample-actions{justify-content:flex-start}.cmp-row .cmp-num{display:none}.cmp-row .cmp-num.is-accent{display:block;text-align:left}}
-@media(min-width:871px){header{display:grid;grid-template-columns:1fr auto 1fr}.tools{justify-content:flex-end}}
-@media(max-width:1160px){.submission-charts{grid-template-columns:1fr}}
-@media(max-width:1100px){main{padding:0 16px 28px}.split{gap:16px}.tools{gap:3px}.tools button{padding-inline:7px}}
-@media(max-width:870px){header{gap:6px}.view-tabs{order:3;width:100%}.split{margin-top:12px}.journals{height:calc(100vh - 125px)}}
-@media(max-width:740px){.split{grid-template-columns:1fr}.journals{position:static;width:100%;max-width:none;height:280px;resize:none}.quality-grid,.forecast-bar{grid-template-columns:1fr}}
+${statisticsLayout}
 `;

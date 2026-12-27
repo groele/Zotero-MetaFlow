@@ -7,11 +7,10 @@ import type {
   CollaborationCluster,
   TeamSizeBucket,
 } from "./author-stats-types";
+import { prepareAuthorIdentities } from "../authors/analysis-identities";
 import {
-  extractDedupedPaperAuthors,
   pickPreferredAuthorDisplayName,
   resolvePaperExactCycle,
-  resolveVerifiedPaperAttribution,
 } from "../authors/author-attribution";
 import { hasPaperTimeline, pct1, summarizeExactCycles } from "./author-stats-types";
 
@@ -32,29 +31,20 @@ export const DEFAULT_REPEATED_TEAM_THRESHOLD = 2;
  * Counts unique papers per team, marks every team as inferred only, and sorts
  * members alphabetically to avoid implying unverified team leaders.
  */
-function buildClusters(pairs: readonly CoauthorPairStat[], minSharedPapers = DEFAULT_REPEATED_TEAM_THRESHOLD): CollaborationCluster[] {
-  const repeatedPairs = pairs.filter(p => p.sharedPapers >= minSharedPapers);
-  if (!repeatedPairs.length)
-    return [];
-  const adj = new Map<string, Set<string>>();
-  const incidentEdges = new Map<string, CoauthorPairStat[]>();
-  for (const p of repeatedPairs) {
-    if (!adj.has(p.authorA))
-      adj.set(p.authorA, new Set());
-    if (!adj.has(p.authorB))
-      adj.set(p.authorB, new Set());
-    adj.get(p.authorA)!.add(p.authorB);
-    adj.get(p.authorB)!.add(p.authorA);
-    if (!incidentEdges.has(p.authorA))
-      incidentEdges.set(p.authorA, []);
-    if (!incidentEdges.has(p.authorB))
-      incidentEdges.set(p.authorB, []);
-    incidentEdges.get(p.authorA)!.push(p);
-    incidentEdges.get(p.authorB)!.push(p);
+function buildClusters(pairs: Iterable<PairBucket>, names: ReadonlyMap<string, string>, minSharedPapers: number): CollaborationCluster[] {
+  const incidentEdges = new Map<string, PairBucket[]>();
+  for (const pair of pairs) {
+    if (pair.sharedPapers < minSharedPapers)
+      continue;
+    for (const key of [pair.keyA, pair.keyB]) {
+      const edges = incidentEdges.get(key) ?? [];
+      edges.push(pair);
+      incidentEdges.set(key, edges);
+    }
   }
   const visited = new Set<string>();
   const clusters: CollaborationCluster[] = [];
-  for (const node of adj.keys()) {
+  for (const node of incidentEdges.keys()) {
     if (visited.has(node))
       continue;
     const queue = [node];
@@ -62,17 +52,16 @@ function buildClusters(pairs: readonly CoauthorPairStat[], minSharedPapers = DEF
     const seenEdges = new Set<string>();
     const uniqueItems = new Set<string>();
     visited.add(node);
-    while (queue.length) {
-      const cur = queue.shift()!;
-      members.push(cur);
+    for (let pos = 0; pos < queue.length; pos++) {
+      const cur = queue[pos];
+      members.push(names.get(cur)!);
       for (const edge of incidentEdges.get(cur) ?? []) {
         if (!seenEdges.has(edge.key)) {
           seenEdges.add(edge.key);
           for (const k of edge.itemKeys)
             uniqueItems.add(k);
         }
-      }
-      for (const next of adj.get(cur) ?? []) {
+        const next = edge.keyA === cur ? edge.keyB : edge.keyA;
         if (!visited.has(next)) {
           visited.add(next);
           queue.push(next);
@@ -99,8 +88,8 @@ function buildClusters(pairs: readonly CoauthorPairStat[], minSharedPapers = DEF
 
 interface PairBucket {
   key: string;
-  authorA: string;
-  authorB: string;
+  keyA: string;
+  keyB: string;
   sharedPapers: number;
   firstLastPapers: number;
   verifiedCorrespondingPapers: number;
@@ -117,10 +106,11 @@ interface PairBucket {
 export function computeCoauthorStats(
   papers: readonly AuthorPaperInput[],
   options?: { minTeamSharedPapers?: number; creatorOptions?: PrimaryCreatorOptions },
+  prepared = prepareAuthorIdentities(papers, options?.creatorOptions),
 ): CoauthorStatsSummary {
   const clusterThreshold = Math.max(2, options?.minTeamSharedPapers ?? DEFAULT_REPEATED_TEAM_THRESHOLD);
+  const names = new Map<string, string>();
   const pairMap = new Map<string, PairBucket>();
-  const seenPaperKeys = new Set<string>();
   const sizeCounts = { solo: 0, duo: 0, small: 0, medium: 0, large: 0 };
   const allSpans: number[] = [];
   const soloSpans: number[] = [];
@@ -134,21 +124,17 @@ export function computeCoauthorStats(
   let totalTeamMembers = 0;
   let maxTeamSize = 0;
 
-  for (const paper of papers) {
-    const paperKey = String(paper.itemKey || "").trim();
-    if (paperKey) {
-      if (seenPaperKeys.has(paperKey))
-        continue;
-      seenPaperKeys.add(paperKey);
-    }
+  for (const { paper, authors: uniqueAuthors, verifiedAttr } of prepared) {
     scopedPapers++;
     if (hasPaperTimeline(paper))
       papersWithTimeline++;
 
-    const uniqueAuthors = extractDedupedPaperAuthors(paper.creators, paper.itemType, options?.creatorOptions);
     if (!uniqueAuthors.length)
       continue;
 
+    // Choose one label per resolved identity across the entire scope, including solo work.
+    for (const author of uniqueAuthors)
+      names.set(author.key, pickPreferredAuthorDisplayName(names.get(author.key) ?? "", author.displayName));
     totalPapers++;
     const size = uniqueAuthors.length;
     totalTeamMembers += size;
@@ -184,7 +170,6 @@ export function computeCoauthorStats(
       continue;
     collaborativePapers++;
 
-    const verifiedAttr = resolveVerifiedPaperAttribution(uniqueAuthors, paper.researchMetadata);
     const pairSlice = uniqueAuthors.slice(0, MAX_AUTHORS_FOR_PAIRS);
     const journalName = String(paper.journal || "").trim();
     const yearValue = /^\d{4}$/.test(paper.year) ? paper.year : "";
@@ -203,8 +188,8 @@ export function computeCoauthorStats(
         if (!bucket) {
           bucket = {
             key: pairKey,
-            authorA: left.displayName,
-            authorB: right.displayName,
+            keyA: left.key,
+            keyB: right.key,
             sharedPapers: 0,
             firstLastPapers: 0,
             verifiedCorrespondingPapers: 0,
@@ -227,8 +212,6 @@ export function computeCoauthorStats(
           bucket.hasLastAuthor = true;
         if (verifiedAttr && (verifiedAttr.verifiedCorrespondingKeys.has(left.key) || verifiedAttr.verifiedCorrespondingKeys.has(right.key)))
           bucket.verifiedCorrespondingPapers++;
-        bucket.authorA = pickPreferredAuthorDisplayName(bucket.authorA, left.displayName);
-        bucket.authorB = pickPreferredAuthorDisplayName(bucket.authorB, right.displayName);
         bucket.sharedPapers++;
         bucket.itemKeys.push(paper.itemKey);
         if (journalName && journalName !== "?")
@@ -264,8 +247,8 @@ export function computeCoauthorStats(
     const dist = summarizeExactCycles(bucket.spans);
     return {
       key: bucket.key,
-      authorA: bucket.authorA,
-      authorB: bucket.authorB,
+      authorA: names.get(bucket.keyA)!,
+      authorB: names.get(bucket.keyB)!,
       sharedPapers: bucket.sharedPapers,
       firstLastPapers: bucket.firstLastPapers,
       verifiedCorrespondingPapers: bucket.verifiedCorrespondingPapers,
@@ -326,7 +309,7 @@ export function computeCoauthorStats(
     collabCycleCount: collabDist.n,
     collabCycleMedian: collabDist.median,
     teamSizeBuckets,
-    clusters: buildClusters(pairs, clusterThreshold),
+    clusters: buildClusters(pairMap.values(), names, clusterThreshold),
     pairs,
   };
 }

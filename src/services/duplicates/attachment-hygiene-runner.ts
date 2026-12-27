@@ -17,10 +17,11 @@ async function readPdfHeadText(att: Zotero.Item, signal?: AbortSignal): Promise<
       const res = await (Zotero as any).PDFWorker.getFullText(att.id, 2);
       signal?.throwIfAborted();
       if (res?.text)
-        return String(res.text);
+        return String(res.text).slice(0, 12000);
     }
   }
   catch {
+    signal?.throwIfAborted();
     // Fallback to indexed attachment text below
   }
   try {
@@ -32,6 +33,7 @@ async function readPdfHeadText(att: Zotero.Item, signal?: AbortSignal): Promise<
     }
   }
   catch {
+    signal?.throwIfAborted();
     // Ignore fulltext read failures
   }
   return "";
@@ -49,6 +51,7 @@ export interface AuditRow {
   title: string;
   role: string;
   linked: boolean;
+  renameEligible?: boolean;
   duplicateOf?: number;
   digest?: string;
   changes: AuditChange[];
@@ -97,11 +100,13 @@ export async function planAttachmentRoles(
   let supplementIndex = 0;
   let snapshotIndex = 0;
   const ranked = preliminary.map((entry) => {
+    // Citations in the bibliography are not evidence that this is the parent article.
+    const header = entry.headText.split(/(?:^|[\r\n])\s*(?:references|bibliography|参考文献)\s*(?:[:：\n]|$)/i, 1)[0];
     const classification = classifyHygieneAttachment({
       filename: entry.filename,
       title: entry.cand.title,
       contentType: entry.cand.contentType,
-      headText: entry.headText,
+      headText: header,
       parentMeta,
       customSupplementKeywords: config.customSupplementKeywords,
       isSoleNonSupplementPdf: entry.isPdf && pdfCount === 1,
@@ -110,12 +115,15 @@ export async function planAttachmentRoles(
     const rank = (evidence.includes("filename-main") ? 1 : 0) + (evidence.includes("parent-doi") ? 8 : 0)
       + (evidence.includes("parent-title") ? 4 : 0)
       + (evidence.includes("filename-matches-parent-title") ? 2 : 0);
-    const doi = parentMeta.doi?.trim().toLowerCase().replace(/^https?:\/\/(?:dx\.)?doi\.org\//, "");
-    const first = entry.headText.slice(0, 900).match(/(?:doi\s*:\s*|doi\.org\/)(10\.\d{4,9}\/[^\s<>"]+)/i)?.[1]?.toLowerCase().replace(/[.,;]+$/, "");
-    const conflict = Boolean(first && doi && first !== doi && !evidence.includes("parent-doi"));
-    return { entry, classification, rank, conflict };
+    const doi = parentMeta.doi?.trim().toLowerCase().replace(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/, "");
+    const first = header.slice(0, 900).match(/\b10\.\d{4,9}\/[^\s<>"]+/)?.[0]?.toLowerCase().replace(/[.,;]+$/, "");
+    const conflict = Boolean(first && doi && first !== doi);
+    const version = /^(?:accepted\s*(?:version|manuscript)|submitted\s*version|published\s*version|已提交版本|已接受版本|正式版|正文)$/i.test(entry.cand.title.trim());
+    const renameEligible = classification.role !== "main_pdf" || rank >= 2 || (version && rank === 1);
+    const uncertain = !renameEligible && !version && !/^full\s*text\s*pdf$/i.test(entry.cand.title.trim());
+    return { entry, classification, rank, conflict, uncertain, renameEligible };
   });
-  const mains = ranked.filter(r => r.classification.role === "main_pdf" && !r.conflict);
+  const mains = ranked.filter(r => r.classification.role === "main_pdf" && !r.conflict && !r.uncertain);
   const copySuffix = (name: string) => Number(/(?:_\d+| \(\d+\)|[ _-]copy)\.pdf$/i.test(name));
   mains.sort((a, b) => b.rank - a.rank
     || b.entry.cand.annotationCount - a.entry.cand.annotationCount
@@ -123,22 +131,20 @@ export async function planAttachmentRoles(
     || Number(a.entry.cand.linkMode === 2) - Number(b.entry.cand.linkMode === 2)
     || a.entry.cand.id - b.entry.cand.id);
   for (const candidate of ranked) {
-    const { entry, classification, rank, conflict } = candidate;
+    const { entry, classification, conflict, uncertain } = candidate;
     signal?.throwIfAborted();
     if (!identifyOnly && (!isWritable(item) || !isWritable(entry.att)))
       continue;
-    if (classification.role === "main_pdf") {
-      const row = rows.get(entry.cand.id)!;
-      if (conflict || (mains.length > 1 && !rank) || candidate !== mains[0]) {
-        row.role = conflict ? "foreign" : rank ? "alternate" : "uncertain";
-        continue;
-      }
+    if (conflict || uncertain || (classification.role === "main_pdf" && candidate !== mains[0])) {
+      rows.get(entry.cand.id)!.role = conflict ? "foreign" : uncertain ? "uncertain" : "alternate";
+      continue;
     }
     if (classification.role === "other")
       continue;
 
     const row = rows.get(entry.cand.id)!;
     row.role = classification.role;
+    row.renameEligible = candidate.renameEligible;
     if (identifyOnly)
       continue;
     let roleIndex = 1;
@@ -149,7 +155,7 @@ export async function planAttachmentRoles(
     else if (classification.role === "snapshot")
       roleIndex = ++snapshotIndex;
 
-    if (config.renameFiles && !row.linked && typeof entry.att.renameAttachmentFile === "function") {
+    if (config.renameFiles && row.renameEligible && !row.linked && typeof entry.att.renameAttachmentFile === "function") {
       const name = formatHygieneFilename(parentMeta, classification.role, roleIndex, config.filenameTemplate, entry.filename);
       if (name && name !== entry.filename)
         row.changes.push({ kind: "rename", values: [name] });

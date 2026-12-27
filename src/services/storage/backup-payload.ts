@@ -2,11 +2,15 @@ import { decodeTimelineDocument } from "../publication-timeline/timeline-documen
 import { OPERATION_HISTORY_FILE, PUBLICATION_TIMELINE_FILE } from "./cache-paths";
 import { normalizeRuntimeRun, RUNTIME_HISTORY_BYTES } from "./runtime-data-policy";
 
-export const backupNames = [OPERATION_HISTORY_FILE, PUBLICATION_TIMELINE_FILE] as const;
+import { decodeTracking, TRACKING_BYTES, TRACKING_FILE } from "./tracking-data";
+
+export const backupNames = [OPERATION_HISTORY_FILE, PUBLICATION_TIMELINE_FILE, TRACKING_FILE] as const;
 export type BackupName = typeof backupNames[number];
 export type BackupFiles = Record<string, string>;
 
 export function payloadLimit(name: BackupName) {
+  if (name === TRACKING_FILE)
+    return TRACKING_BYTES;
   return name === OPERATION_HISTORY_FILE ? RUNTIME_HISTORY_BYTES * 2 : 32 * 1024 * 1024;
 }
 
@@ -78,7 +82,9 @@ export function validateBackupPayload(files: BackupFiles): void {
     const name = backupNames.find(n => n === key);
     requireValue(name && typeof text === "string" && new TextEncoder().encode(text).byteLength <= payloadLimit(name));
     const raw = JSON.parse(text);
-    if (name === PUBLICATION_TIMELINE_FILE)
+    if (name === TRACKING_FILE)
+      decodeTracking(raw);
+    else if (name === PUBLICATION_TIMELINE_FILE)
       validateTimeline(raw);
     else
       validateHistory(raw);

@@ -169,10 +169,18 @@ describe("integrated duplicate settings", function () {
     const ac = pairs.find((pair: any) => connects(pair, c));
     assert.isDefined(ab);
     assert.isDefined(ac);
-    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.duplicates.bulkMerge([ab, ac], signal));
+    const blocked = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.duplicates.bulkMerge([ab, ac], signal));
+    assert.deepEqual(blocked.errors, []);
+    assert.equal(blocked.merged, 0, "no partial writes to an excluded component");
+    assert.equal(blocked.skipped, 2);
+    assert.isFalse(a.deleted || b.deleted || c.deleted);
+    assert.sameMembers(Object.values(plugin().api.duplicates.exportNonDuplicates().libraries[0].pairs[0]), [b.key, c.key]);
+
+    // A separate, unambiguous request for A+B still transfers B's exclusion of C.
+    const result = await plugin().runner.exclusive((signal: AbortSignal) => plugin().api.duplicates.bulkMerge([ab], signal));
     assert.deepEqual(result.errors, []);
     assert.equal(result.merged, 1);
-    assert.equal(result.skipped, 1);
+    assert.equal(result.skipped, 0);
     assert.isTrue(b.deleted);
     assert.isFalse(a.deleted);
     assert.isFalse(c.deleted);

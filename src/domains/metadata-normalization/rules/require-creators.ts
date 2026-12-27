@@ -11,15 +11,20 @@ export const RequireCreators = defineRule({
     const creators = item.getCreators();
     if (!creators.length) {
       report({
-        level: "error",
+        level: "warning",
+        code: "missing-creators",
+        field: "creators",
         message: getString("rule-require-creators-missing"),
       });
       return;
     }
     if (creators.some(c => isPlaceholderCreator(c) || isIncompleteTwoFieldCreator(c))) {
+      const placeholders = creators.every(isPlaceholderCreator);
       report({
         level: "warning",
-        message: getString("diag-incomplete-creators"),
+        code: placeholders ? "placeholder-creators" : "incomplete-creators",
+        field: "creators",
+        message: getString(placeholders ? "diag-placeholder-creators" : "diag-incomplete-creators"),
       });
     }
   },

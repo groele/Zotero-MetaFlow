@@ -1,6 +1,7 @@
 import type { Identifiers } from "./identifiers";
 import type { TransformedData } from "./services/base-service";
 import { extractDOIFromUrl } from "./identifiers";
+import { hasScientificTitleConflict } from "./scientific-title";
 import { sanitizeWebTitle, titlesAgree } from "./title-match";
 
 export { sanitizeWebTitle, titlesAgree };
@@ -27,6 +28,8 @@ export function metadataIdentity(
   // A title match never overrides a contradictory DOI.
   if (expected && returned)
     return expected === returned ? "identifier" : false;
+  if (lookup && hasScientificTitleConflict(original.title || "", candidate.title || ""))
+    return false;
   if (lookup === "identifier" && [identifiers.DOI, identifiers.PMID, identifiers.PMCID, identifiers.SemanticScholarID, identifiers.arXiv].some(Boolean))
     return "identifier";
   if (lookup === "identifier" && identifiers.URL)
@@ -241,6 +244,22 @@ export function mergeMetadata(current: TransformedData, incoming: TransformedDat
     }
   }
   return result;
+}
+
+/** Record the service that supplied each winning value, including later date and author upgrades. */
+export function mergeSourcedMetadata(
+  current: TransformedData | undefined,
+  incoming: TransformedData,
+  provider: string,
+  sources: Map<string, string>,
+  preferFullCreators = true,
+): TransformedData {
+  const merged = current ? mergeMetadata(current, incoming, preferFullCreators) : { ...incoming };
+  for (const field of Object.keys(incoming) as (keyof TransformedData)[]) {
+    if (merged[field] !== current?.[field] && merged[field] != null)
+      sources.set(field, provider);
+  }
+  return merged;
 }
 
 export function hasMissingJournalBiblio(data: TransformedData, original: TransformedData, mode: "blank" | "all", itemType: string): boolean {

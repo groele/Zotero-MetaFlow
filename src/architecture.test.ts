@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
@@ -9,8 +10,16 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
-it("keeps every TypeScript source and test within the 360-line ceiling", { timeout: 15_000 }, () => {
-  const oversized = sourceFiles("src").filter(file => readFileSync(file, "utf8").trimEnd().split(/\r?\n/).length > 360);
+it("keeps every TypeScript source and test within the 360-line ceiling", { timeout: 15_000 }, async () => {
+  const files = sourceFiles("src");
+  const oversized: string[] = [];
+  // Bound outstanding file handles and keep the failure list in directory order.
+  const chunkSize = 24;
+  for (let start = 0; start < files.length; start += chunkSize) {
+    const chunk = files.slice(start, start + chunkSize);
+    const counts = await Promise.all(chunk.map(async file => (await readFile(file, "utf8")).trimEnd().split(/\r?\n/).length));
+    oversized.push(...chunk.filter((_, index) => counts[index] > 360));
+  }
   expect(oversized).toEqual([]);
 });
 

@@ -9,12 +9,11 @@ import type {
   AuthorStatsSummary,
   AuthorYearBreakdown,
 } from "./author-stats-types";
+import { prepareAuthorIdentities } from "../authors/analysis-identities";
 import {
-  extractDedupedPaperAuthors,
   extractValidatedVerifiedOrcid,
   pickPreferredAuthorDisplayName,
   resolvePaperExactCycle,
-  resolveVerifiedPaperAttribution,
 } from "../authors/author-attribution";
 import { createBucket } from "./author-bucket";
 import { hasPaperTimeline, pct1, round2, summarizeExactCycles } from "./author-stats-types";
@@ -43,10 +42,10 @@ function computeTrend(yearCounts: Record<string, number>, latestYear: number | n
   return { recentPapers2Y: recent, trend: recent > prior ? "rising" : recent < prior ? "declining" : "steady" };
 }
 
-export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorOptions?: PrimaryCreatorOptions): AuthorStatsSummary {
+export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorOptions?: PrimaryCreatorOptions, prepared = prepareAuthorIdentities(papers, creatorOptions)): AuthorStatsSummary {
   const conflictingOrcids = new Set<string>();
   const buckets = new Map<string, AuthorBucket>();
-  const seenPaperKeys = new Set<string>();
+  const evidence = new Map<string, AuthorStatRow["identityEvidence"]>();
   const exactPaperSpans: number[] = [];
   let scopedPapers = 0;
   let papersWithTimeline = 0;
@@ -61,13 +60,7 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorO
   let totalAuthorLinks = 0;
   let latestLibraryYear: number | null = null;
 
-  for (const paper of papers) {
-    const paperKey = String(paper.itemKey || "").trim();
-    if (paperKey) {
-      if (seenPaperKeys.has(paperKey))
-        continue;
-      seenPaperKeys.add(paperKey);
-    }
+  for (const { paper, authors: validAuthors, verifiedAttr } of prepared) {
     scopedPapers++;
     if (hasPaperTimeline(paper))
       papersWithTimeline++;
@@ -79,7 +72,6 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorO
     if (!yearValue)
       papersMissingYear++;
 
-    const validAuthors = extractDedupedPaperAuthors(paper.creators, paper.itemType, creatorOptions);
     if (!validAuthors.length)
       continue;
 
@@ -101,7 +93,6 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorO
     else
       missingCyclePapers++;
 
-    const verifiedAttr = resolveVerifiedPaperAttribution(validAuthors, paper.researchMetadata);
     if (verifiedAttr) {
       papersWithVerifiedMetadata++;
       if (verifiedAttr.verifiedCorrespondingKeys.size > 0)
@@ -115,6 +106,7 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorO
       if (!bucket) {
         bucket = createBucket(author.key, author.displayName);
         buckets.set(author.key, bucket);
+        evidence.set(author.key, author.identityEvidence);
       }
       bucket.displayName = pickPreferredAuthorDisplayName(bucket.displayName, author.displayName);
       bucket.totalPapers++;
@@ -213,6 +205,7 @@ export function computeAuthorStats(papers: readonly AuthorPaperInput[], creatorO
 
     return {
       key: b.key,
+      identityEvidence: evidence.get(b.key),
       displayName: b.displayName,
       totalPapers: b.totalPapers,
       fractionalPapers: round2(b.fractionalSum),

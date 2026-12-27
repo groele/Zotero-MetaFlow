@@ -9,6 +9,7 @@ import { initLocale, registerMainWindowLocale, unloadLocale, unregisterMainWindo
 import { logger } from "../../utils/logger";
 import { refreshActionsPane, registerActionsPane, unregisterActionsPane } from "./actions-pane";
 import { placeTLDRBeforeExtra, refreshTLDRInfoRow, registerInfoRows, unregisterInfoRows } from "./item-info-row";
+import { closeMaintenancePanels } from "./maintenance-panel";
 import { registerMenu, unregisterMenu } from "./menu";
 import { registerPrefs, unregisterPrefsWindows } from "./preference";
 import { RichTextToolBar } from "./rich-text";
@@ -124,6 +125,7 @@ export class WorkspaceUiDomainModule implements DomainModule {
   }
 
   public async stop(): Promise<void> {
+    closeMaintenancePanels();
     this.active = false;
     this.earlyStarted = false;
     this.infoRowsStarted = false;

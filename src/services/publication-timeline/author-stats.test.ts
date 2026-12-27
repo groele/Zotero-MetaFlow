@@ -173,27 +173,26 @@ describe("computeAuthorStats", () => {
       exactCycleIqrDays: 20,
     });
 
-    const chen = summary.authors.find(a => a.displayName === "Lin Chen")!;
-    const smith = summary.authors.find(a => a.displayName === "Alice Smith")!;
+    const chen = summary.authors.find(a => a.verifiedOrcid === "0000-0002-1825-0097")!;
+    const smith = summary.authors.find(a => a.displayName === "Alice Smith · A3")!;
 
-    // Middle author is verified corresponding; last author is NOT guessed as corresponding.
+    // Only a verified middle author has corresponding credit.
     expect(chen.verifiedCorrespondingCount).toBe(1);
     expect(chen.verifiedCorrespondingItemKeys).toEqual(["P1"]);
     expect(chen.verifiedOrcid).toBe("0000-0002-1825-0097");
     expect(chen.affiliations).toEqual(["Peking University"]);
-    expect(smith.lastAuthorCount).toBe(3);
+    expect(smith.lastAuthorCount).toBe(1);
     expect(smith.verifiedCorrespondingCount).toBe(0);
 
-    // Fallback span (300d) is excluded from robust median/IQR (40, 80 -> median 60, IQR 20).
-    expect(chen.cycleCount).toBe(2);
-    expect(chen.fallbackCycleCount).toBe(1);
-    expect(chen.medianCycleDays).toBe(60);
-    expect(chen.q1CycleDays).toBe(50);
-    expect(chen.q3CycleDays).toBe(70);
-    expect(chen.iqrCycleDays).toBe(20);
+    const unresolved = summary.authors.find(a => a.displayName === "Lin Chen · ?")!;
+    expect(chen.cycleCount).toBe(1);
+    expect(chen.medianCycleDays).toBe(40);
+    expect(unresolved.fallbackCycleCount).toBe(1);
+    expect(unresolved.medianCycleDays).toBe(80);
+    expect(unresolved.verifiedCorrespondingCount).toBe(0);
 
     const byCorr = sortAuthorStats([...summary.authors], "corresponding", false);
-    expect(byCorr[0].displayName).toBe("Lin Chen");
+    expect(byCorr[0].key).toBe(chen.key);
   });
 
   it("returns empty summary for empty input and sorts missing cycle days last", () => {
@@ -247,7 +246,7 @@ describe("computeAuthorStats", () => {
     expect(sorted.map(a => a.displayName)).toEqual(["Author Fast", "Author Slow", "Author Unknown"]);
   });
 
-  it("suppresses verifiedOrcid when conflicting valid ORCIDs appear under the same name key", () => {
+  it("keeps namesakes with different ORCIDs and unresolved papers in separate rows", () => {
     const creators = [{ firstName: "Wei", lastName: "Wang", creatorType: "author" }];
     const meta1 = extractResearchMetadataFromOpenAlex({
       id: "https://openalex.org/W1",
@@ -263,7 +262,11 @@ describe("computeAuthorStats", () => {
     const summary = computeAuthorStats([
       { itemKey: "O1", journal: "Nature", year: "2024", span: 40, creators, researchMetadata: meta1 },
       { itemKey: "O2", journal: "Science", year: "2025", span: 50, creators, researchMetadata: meta2 },
+      { itemKey: "O3", journal: "Nature", year: "2026", span: 60, creators },
     ]);
-    expect(summary.authors[0].verifiedOrcid).toBeNull();
+    expect(summary.authors).toHaveLength(3);
+    expect(summary.authors.find(a => a.verifiedOrcid === "0000-0002-1825-0097")?.itemKeys).toEqual(["O1"]);
+    expect(summary.authors.find(a => a.verifiedOrcid === "0000-0002-1694-233X")?.annualBreakdown[0].itemKeys).toEqual(["O2"]);
+    expect(summary.authors.find(a => a.verifiedOrcid === null)?.itemKeys).toEqual(["O3"]);
   });
 });

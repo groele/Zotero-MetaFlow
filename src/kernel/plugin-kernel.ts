@@ -1,5 +1,5 @@
 import type { HostPrefsAdapter } from "./pref-service";
-import type { BridgeModule, DomainId, DomainModule, NotifierEventPayload, PluginInfo } from "./types";
+import type { AsyncDisposable, BridgeModule, DomainId, DomainModule, NotifierEventPayload, PluginInfo } from "./types";
 import { CommandRegistry } from "./command-registry";
 import { AsyncDisposableStack } from "./disposable";
 import { DomainPortRegistry } from "./domain-ports";
@@ -8,6 +8,7 @@ import { resolveZoteroHost } from "./host-globals";
 import { NativeRuntime } from "./native-runtime";
 import { UnifiedNotifierHub } from "./notifier-hub";
 import { UnifiedPrefService } from "./pref-service";
+import { WindowSessions } from "./window-sessions";
 
 export interface PluginKernelOptions {
   prefPrefix?: string | (() => string);
@@ -25,18 +26,26 @@ export class PluginKernel {
   public readonly prefs: UnifiedPrefService;
   public readonly runtime = new NativeRuntime();
   public readonly notifier: UnifiedNotifierHub;
-  public readonly disposables = new AsyncDisposableStack();
+  public readonly disposables = new AsyncDisposableStack(action => this.invoke(action));
 
   private readonly onError?: (scope: string, error: unknown) => void;
   private readonly domains = new Map<DomainId, DomainModule>();
   private readonly bridges: BridgeModule[] = [];
   private readonly activeBridges = new Set<BridgeModule>();
-  private readonly openWindows = new Map<Window, Promise<void>>();
+  private readonly windows = new WindowSessions(
+    () => !this.disposed,
+    action => this.invoke(action),
+    (scope, error) => this.reportError(scope, error),
+  );
+
+  private invoking = false;
+  private startup: Promise<void> | null = null;
   private initialized = false;
   private started = false;
   private disposed = false;
   private generation = 0;
   private syncQueue: Promise<void> = Promise.resolve();
+  private scheduledSync?: Promise<void>;
   private shutdownPromise: Promise<void> | null = null;
 
   constructor(options: PluginKernelOptions = {}) {
@@ -65,7 +74,24 @@ export class PluginKernel {
   }
 
   private reportError(scope: string, error: unknown): void {
-    this.onError?.(scope, error);
+    try {
+      this.onError?.(scope, error);
+    }
+    catch {
+      // A deactivated host logger cannot prevent the remaining cleanup.
+    }
+  }
+
+  // A hook returning shutdown() must not wait on its own completion.
+  private invoke(action: AsyncDisposable) {
+    const previous = this.invoking;
+    this.invoking = true;
+    try {
+      return action();
+    }
+    finally {
+      this.invoking = previous;
+    }
   }
 
   init(info: PluginInfo): void {
@@ -76,6 +102,8 @@ export class PluginKernel {
   }
 
   async revive(): Promise<void> {
+    if (this.invoking)
+      return;
     if (this.shutdownPromise)
       await this.shutdownPromise;
     if (!this.disposed)
@@ -100,11 +128,24 @@ export class PluginKernel {
     return false;
   }
 
-  async start(): Promise<void> {
-    if (this.started || this.disposed)
-      return;
+  start(): Promise<void> {
+    if (this.disposed)
+      return Promise.resolve();
+    if (this.startup)
+      return this.invoking ? Promise.resolve() : this.startup;
     const gen = this.generation;
     this.started = true;
+    this.startup = Promise.resolve().then(() => this.runStartup(gen)).catch(async (error) => {
+      if (this.generation === gen)
+        await this.shutdown();
+      throw error;
+    });
+    return this.startup;
+  }
+
+  private async runStartup(gen: number) {
+    if (this.disposed || gen !== this.generation)
+      return;
     this.notifier.start();
 
     const watchedKeys = [
@@ -117,7 +158,7 @@ export class PluginKernel {
     if (watchedKeys.length > 0) {
       this.disposables.add(
         this.prefs.observeKeys(watchedKeys, () => {
-          void this.syncDomainStates();
+          void this.syncDomainStates().catch(error => this.reportError("domain:sync", error));
         }),
       );
     }
@@ -143,9 +184,18 @@ export class PluginKernel {
   }
 
   syncDomainStates(): Promise<void> {
-    const next = this.syncQueue.then(() => this.runSyncDomainStates());
+    if (this.disposed)
+      return Promise.resolve();
+    if (this.scheduledSync)
+      return this.invoking ? Promise.resolve() : this.scheduledSync;
+    const gen = this.generation;
+    const next = this.syncQueue.then(() => {
+      this.scheduledSync = undefined;
+      return this.runSyncDomainStates(gen);
+    });
+    this.scheduledSync = next;
     this.syncQueue = next.catch(() => {});
-    return next;
+    return this.invoking ? Promise.resolve() : next;
   }
 
   private shouldBridgeBeActive(bridge: BridgeModule): boolean {
@@ -161,7 +211,7 @@ export class PluginKernel {
       if (this.activeBridges.has(bridge) && !this.shouldBridgeBeActive(bridge)) {
         this.activeBridges.delete(bridge);
         try {
-          bridge.stop();
+          this.invoke(() => bridge.stop());
         }
         catch (error) {
           this.reportError(`bridge:stop:${bridge.id}`, error);
@@ -171,18 +221,23 @@ export class PluginKernel {
     for (const bridge of this.bridges) {
       if (!this.activeBridges.has(bridge) && this.shouldBridgeBeActive(bridge)) {
         try {
-          bridge.start();
+          this.invoke(() => bridge.start());
           this.activeBridges.add(bridge);
         }
         catch (error) {
           this.reportError(`bridge:${bridge.id}`, error);
+          try {
+            this.invoke(() => bridge.stop());
+          }
+          catch (stopError) {
+            this.reportError(`bridge:stop:${bridge.id}`, stopError);
+          }
         }
       }
     }
   }
 
-  private async runSyncDomainStates(): Promise<void> {
-    const gen = this.generation;
+  private async runSyncDomainStates(gen: number): Promise<void> {
     for (const domain of this.domains.values()) {
       if (this.disposed || gen !== this.generation)
         return;
@@ -191,25 +246,28 @@ export class PluginKernel {
         : true;
       const currentlyActive = domain.isActive();
       if (shouldEnable && !currentlyActive) {
+        this.windows.block(domain);
         try {
-          await domain.start();
-          if (this.disposed || gen !== this.generation) {
-            if (domain.isActive())
-              await domain.stop();
+          await this.invoke(() => domain.start());
+          if (this.disposed || gen !== this.generation)
             return;
-          }
-          for (const win of [...this.openWindows.keys()])
-            await this.loadDomainForWindow(domain, win);
+          await this.windows.setEnabled(domain, true);
         }
         catch (error) {
           this.reportError(`domain:start:${domain.id}`, error);
+          try {
+            await this.windows.setEnabled(domain, false);
+            await this.invoke(() => domain.stop());
+          }
+          catch (stopError) {
+            this.reportError(`domain:stop:${domain.id}`, stopError);
+          }
         }
       }
       else if (!shouldEnable && currentlyActive) {
         try {
-          for (const win of [...this.openWindows.keys()])
-            await this.unloadDomainForWindow(domain, win);
-          await domain.stop();
+          await this.windows.setEnabled(domain, false);
+          await this.invoke(() => domain.stop());
         }
         catch (error) {
           this.reportError(`domain:stop:${domain.id}`, error);
@@ -220,83 +278,23 @@ export class PluginKernel {
       this.syncBridgeStates();
   }
 
-  private readonly loadedDomainWindows = new WeakMap<Window, Set<string>>();
-
-  private async loadDomainForWindow(domain: DomainModule, win: Window): Promise<void> {
-    let loaded = this.loadedDomainWindows.get(win);
-    if (!loaded) {
-      loaded = new Set<string>();
-      this.loadedDomainWindows.set(win, loaded);
-    }
-    if (loaded.has(domain.id))
-      return;
-    loaded.add(domain.id);
-    try {
-      await domain.onMainWindowLoad?.(win);
-    }
-    catch (error) {
-      loaded.delete(domain.id);
-      this.reportError(`windowLoad:${domain.id}`, error);
-    }
-  }
-
-  private async unloadDomainForWindow(domain: DomainModule, win: Window): Promise<void> {
-    this.loadedDomainWindows.get(win)?.delete(domain.id);
-    try {
-      await domain.onMainWindowUnload?.(win);
-    }
-    catch (error) {
-      this.reportError(`windowUnload:${domain.id}`, error);
-    }
-  }
-
   onMainWindowLoad(win: Window): Promise<void> {
-    if (this.disposed || !win)
-      return Promise.resolve();
-    const existing = this.openWindows.get(win);
-    if (existing)
-      return existing;
-    const gen = this.generation;
-    this.openWindows.set(win, Promise.resolve());
-    const task = (async () => {
-      for (const domain of this.domains.values()) {
-        if (this.disposed || gen !== this.generation || !this.openWindows.has(win))
-          return;
-        if (!domain.isActive())
-          continue;
-        await this.loadDomainForWindow(domain, win);
-      }
-    })();
-    this.openWindows.set(win, task);
-    return task;
+    return this.windows.open(win, this.domains.values());
   }
 
-  async onMainWindowUnload(win: Window): Promise<void> {
-    if (!win || !this.openWindows.has(win))
-      return;
-    const pending = this.openWindows.get(win);
-    this.openWindows.delete(win);
-    await pending?.catch(() => {});
-    for (const domain of this.domains.values()) {
-      if (!domain.isActive())
-        continue;
-      await this.unloadDomainForWindow(domain, win);
-    }
+  onMainWindowUnload(win: Window): Promise<void> {
+    return this.windows.close(win);
   }
 
   shutdown(): Promise<void> {
-    if (this.shutdownPromise)
-      return this.shutdownPromise;
-    if (this.disposed)
-      return Promise.resolve();
-    this.generation++;
-    this.disposed = true;
-    const task = this.runShutdown().finally(() => {
-      if (this.shutdownPromise === task)
+    if (!this.disposed) {
+      this.generation++;
+      this.disposed = true;
+      this.shutdownPromise = Promise.resolve().then(() => this.runShutdown()).finally(() => {
         this.shutdownPromise = null;
-    });
-    this.shutdownPromise = task;
-    return task;
+      });
+    }
+    return this.invoking ? Promise.resolve() : this.shutdownPromise ?? Promise.resolve();
   }
 
   private async runShutdown(): Promise<void> {
@@ -305,19 +303,18 @@ export class PluginKernel {
         continue;
       this.activeBridges.delete(bridge);
       try {
-        bridge.stop();
+        this.invoke(() => bridge.stop());
       }
       catch (error) {
         this.reportError(`bridge:stop:${bridge.id}`, error);
       }
     }
-    for (const win of [...this.openWindows.keys()])
-      await this.onMainWindowUnload(win);
+    await this.syncQueue;
+    await this.windows.closeAll();
     for (const domain of [...this.domains.values()].reverse()) {
-      if (!domain.isActive())
-        continue;
       try {
-        await domain.stop();
+        if (domain.isActive())
+          await this.invoke(() => domain.stop());
       }
       catch (error) {
         this.reportError(`domain:stop:${domain.id}`, error);
@@ -325,11 +322,12 @@ export class PluginKernel {
     }
     this.notifier.dispose();
     await this.disposables.disposeAll(error => this.reportError("dispose", error));
-    this.runtime.unregisterAll();
+    this.runtime.unregisterAll(error => this.reportError("runtime", error));
     this.prefs.dispose();
     this.commands.clear();
     this.ports.clear();
     this.bus.clear();
+    this.startup = null;
     this.started = false;
     this.initialized = false;
   }

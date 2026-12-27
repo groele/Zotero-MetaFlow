@@ -25,8 +25,9 @@ beforeEach(() => {
   vi.stubGlobal("PathUtils", { join: path.posix.join, normalize: path.posix.normalize, parent: (p: string) => p === "/" ? null : path.posix.dirname(p) });
   vi.stubGlobal("IOUtils", {
     exists: async (p: string) => files.has(p),
-    stat: async (p: string) => ({ type: links.has(p) ? "other" : files.has(p) ? "regular" : ["api-cache.json", "api-responses-v1.json", "operation-history-v1.json", "journal-rankings.json", "operation-history.json", "cache-audit.json", "publication-timeline.json"].some(name => path.posix.basename(p).startsWith(name)) ? (() => { throw new DOMException("", "NotFoundError"); })() : "directory", size: files.get(p)?.length || 0 }),
+    stat: async (p: string) => ({ type: links.has(p) ? "other" : files.has(p) ? "regular" : ["api-cache.json", "api-responses-v1.json", "operation-history-v1.json", "journal-rankings.json", "operation-history.json", "cache-audit.json", "publication-timeline.json", "supplementary-manifest.json", "attachment-recovery.json", "publication-tracking.json"].some(name => path.posix.basename(p).startsWith(name)) ? (() => { throw new DOMException("", "NotFoundError"); })() : "directory", size: files.get(p)?.length || 0 }),
     getFile: async (p: string) => ({ path: p, normalize() {}, isSymlink: () => links.has(p) }),
+    readUTF8: async (p: string) => files.get(p)!,
     readJSON: async (p: string) => JSON.parse(files.get(p)!),
     writeJSON: async (p: string, value: unknown) => files.set(p, JSON.stringify(value)),
     computeHexDigest: async (p: string) => createHash("sha256").update(files.get(p)!).digest("hex"),
@@ -121,4 +122,17 @@ it("restores overwritten default-directory files when reset rollback triggers af
   await expect(switchCacheDirectory("")).rejects.toThrow("io-error");
   expect(custom).toBe(destination);
   expect(files.get(`${current}/api-cache.json`)).toBe(originalDefault);
+});
+
+it("moves tracking locks and file records without changing the original files", async () => {
+  const { switchCacheDirectory } = await import("./cache-directory-migration");
+  const { trackingEntries } = await import("./tracking-data");
+  for (const name of ["publication-tracking.json", "supplementary-manifest.json", "attachment-recovery.json"]) {
+    const entries = name.startsWith("publication") ? [{ key: "1:ABCD1234", locks: ["title"] }] : [];
+    files.set(`${current}/${name}`, JSON.stringify({ version: 1, entries }));
+  }
+  await switchCacheDirectory(destination);
+  for (const name of ["publication-tracking.json", "supplementary-manifest.json", "attachment-recovery.json"])
+    expect(files.get(`${destination}/${name}`)).toBe(files.get(`${current}/${name}`));
+  expect(trackingEntries().get("1:ABCD1234")?.locks).toEqual(["title"]);
 });

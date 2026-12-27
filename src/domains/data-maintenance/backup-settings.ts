@@ -2,6 +2,7 @@ import { preferenceLifetime, preferenceListeners } from "../../services/preferen
 import { getPref, readIntPref } from "../../services/preferences/prefs";
 import { backupDirectory, checkBackup, chooseBackupRoot, listBackups, onBackupResult, openBackupFolder, restoreBackup, runDueBackup, saveBackup } from "../../services/storage/backup-service";
 import { OPERATION_HISTORY_FILE, PUBLICATION_TIMELINE_FILE } from "../../services/storage/cache-paths";
+import { TRACKING_FILE } from "../../services/storage/tracking-data";
 import { getString } from "../../utils/locale";
 import { refreshCacheUsage } from "./cache-settings";
 
@@ -53,6 +54,7 @@ export function setupBackupSettings(pane: Element) {
     el<HTMLButtonElement>("check").disabled = snapshots.disabled;
     const canRestore = !busy && snapshots.value && snapshots.value === verified;
     el<HTMLButtonElement>("history").disabled = !canRestore || !available.includes(OPERATION_HISTORY_FILE);
+    el<HTMLButtonElement>("tracking").disabled = !canRestore || !available.includes(TRACKING_FILE);
     el<HTMLButtonElement>("timeline").disabled = !canRestore || !available.includes(PUBLICATION_TIMELINE_FILE);
   }
 
@@ -150,12 +152,13 @@ export function setupBackupSettings(pane: Element) {
     verified = id;
     const names = available.map(file => file === OPERATION_HISTORY_FILE
       ? getString("backup-history-name")
-      : getString("backup-timeline-name"));
+      : file === TRACKING_FILE ? getString("backup-tracking-name" as any) : getString("backup-timeline-name"));
     status.textContent = getString("backup-valid", { args: { files: names.join(" · ") } });
   });
   for (const [id, name, title] of [
     ["history", OPERATION_HISTORY_FILE, "backup-history-name"],
     ["timeline", PUBLICATION_TIMELINE_FILE, "backup-timeline-name"],
+    ["tracking", TRACKING_FILE, "backup-tracking-name" as any],
   ] as const) {
     action(id, async () => {
       if (!verified || verified !== snapshots.value || !available.includes(name))

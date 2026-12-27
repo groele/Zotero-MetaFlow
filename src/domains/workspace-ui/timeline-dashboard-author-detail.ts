@@ -1,11 +1,14 @@
 import type { AuthorLookupProvider } from "../../services/authors/author-lookup";
+import type { AuthorProfile } from "../../services/authors/author-profile";
 import type { AuthorStatRow } from "../../services/publication-timeline/author-stats";
 import { buildAuthorLookupURL } from "../../services/authors/author-lookup";
 import { add, t } from "../../services/publication-timeline/timeline-view";
+import { renderProfileEvidence } from "./timeline-dashboard-author-evidence";
 import { renderBoxPlot } from "./timeline-dashboard-charts";
 
 export interface AuthorDetailRenderOptions {
   author: AuthorStatRow | null;
+  profile?: AuthorProfile;
   totalAuthors: number;
   providers: readonly AuthorLookupProvider[];
   labelMap: Record<AuthorLookupProvider, string>;
@@ -95,6 +98,8 @@ function renderCollaborationAndCycle(
     }
   }
 
+  if (!author.cycleCount)
+    return;
   const cycleBox = add(box, "div", "author-cycle-box");
   const cHead = add(cycleBox, "div", "author-detail-box-head");
   add(cHead, "span", "author-detail-box-title", t("authorDetailCycle"));
@@ -103,7 +108,7 @@ function renderCollaborationAndCycle(
   const pills = add(cycleBox, "div", "author-cycle-pills");
   if (author.cycleCount > 0 && author.medianCycleDays !== null) {
     add(pills, "span", "author-badge author-badge-verified", `${t("median")} ${days(author.medianCycleDays)}`);
-    if (author.q1CycleDays !== null && author.q3CycleDays !== null)
+    if (author.cycleCount >= 4 && author.q1CycleDays !== null && author.q3CycleDays !== null)
       add(pills, "span", "author-badge", `${t("authorExactIqr")} ${author.q1CycleDays}–${author.q3CycleDays} (${author.iqrCycleDays ?? 0})`);
   }
   else {
@@ -114,7 +119,7 @@ function renderCollaborationAndCycle(
   if (author.missingCycleCount > 0)
     add(pills, "span", "author-badge", `${t("authorMissingCycle")} ${author.missingCycleCount}`);
 
-  if (author.cycleCount >= 2) {
+  if (author.cycleCount >= 4) {
     renderBoxPlot(cycleBox, {
       n: author.cycleCount,
       min: author.fastestCycleDays,
@@ -143,38 +148,46 @@ export function renderAuthorDetailCard(container: HTMLElement, options: AuthorDe
 
   const head = add(container, "div", "author-detail-head");
   const idWrap = add(head, "div", "author-detail-id");
-  const avatar = add(idWrap, "span", "author-detail-avatar", initials(author.displayName));
+  const lookupName = author.key.includes("##") ? author.displayName.slice(0, author.displayName.lastIndexOf(" · ")) : author.displayName;
+  const avatar = add(idWrap, "span", "author-detail-avatar", initials(lookupName));
   avatar.style.background = avatarColor(author.displayName);
 
   const meta = add(idWrap, "div", "author-detail-meta");
   const nameRow = add(meta, "div", "author-detail-name-row");
-  add(nameRow, "span", "author-detail-name", author.displayName);
-  add(nameRow, "span", "pill-count", `${author.totalPapers} ${t("authorColTotal")} · ${t("authorCreditFracShort")} ${author.fractionalPapers}`);
+  add(nameRow, "span", "author-detail-name", lookupName);
+  add(nameRow, "span", "pill-count", `${t("authorColTotal")} ${author.totalPapers} · ${t("authorCreditFracShort")} ${author.fractionalPapers}`);
   if (author.verifiedOrcid) {
     const orcidBtn = add(nameRow, "button", "author-badge author-badge-verified author-badge-btn", `ORCID ${author.verifiedOrcid}`);
     orcidBtn.type = "button";
     orcidBtn.onclick = () => {
-      const url = buildAuthorLookupURL("orcid", author.displayName, author.verifiedOrcid || undefined);
+      const url = buildAuthorLookupURL("orcid", lookupName, author.verifiedOrcid || undefined);
       if (url)
         Zotero.launchURL?.(url);
     };
   }
 
+  const alex = options.profile?.openAlexId;
+  if (alex) {
+    const link = add(nameRow, "button", "author-badge author-badge-btn", `OpenAlex ${alex}`);
+    link.type = "button";
+    link.onclick = () => Zotero.launchURL?.(`https://openalex.org/${alex}`);
+  }
   const badges = add(meta, "div", "author-detail-badges");
-  add(badges, "span", "author-badge", `${t("authorRoleSolo")} ${author.soloPaperCount} · ${t("authorColFirst")} ${author.firstMultiAuthorCount} · ${t("authorColCo")} ${author.coAuthorCount} · ${t("authorColLast")} ${author.lastAuthorCount}`);
+  for (const [role, count] of [["authorRoleSolo", author.soloPaperCount], ["authorColFirst", author.firstMultiAuthorCount], ["authorColCo", author.coAuthorCount], ["authorColLast", author.lastAuthorCount]] as const) {
+    if (count)
+      add(badges, "span", "author-badge", `${t(role)} ${count}`);
+  }
   if (author.verifiedCorrespondingCount > 0)
     add(badges, "span", "author-badge author-badge-verified", `${t("authorDetailVerified")} ${author.verifiedCorrespondingCount} / ${author.totalPapers}`);
-  else
-    add(badges, "span", "author-badge author-badge-warn", t("authorDetailUnverified"));
-  for (const aff of author.affiliations.slice(0, 2))
-    add(badges, "span", "author-badge", aff);
 
   const actions = add(head, "div", "author-actions");
   for (const prov of providers) {
+    if ((prov === "orcid" && author.verifiedOrcid) || (prov === "openalex" && alex))
+      continue;
     const btn = add(actions, "button", "author-view-btn", labelMap[prov]);
     btn.type = "button";
     btn.onclick = () => {
-      const url = buildAuthorLookupURL(prov, author.displayName, prov === "orcid" ? (author.verifiedOrcid || undefined) : undefined);
+      const url = buildAuthorLookupURL(prov, lookupName, prov === "orcid" ? (author.verifiedOrcid || undefined) : undefined);
       if (url)
         Zotero.launchURL?.(url);
     };
@@ -184,7 +197,7 @@ export function renderAuthorDetailCard(container: HTMLElement, options: AuthorDe
     corrBtn.type = "button";
     corrBtn.onclick = () => onDrillKeys(author.verifiedCorrespondingItemKeys, `${author.displayName} · ${t("authorColCorr")}`);
   }
-  const allBtn = add(actions, "button", "author-view-btn author-view-primary", `${t("authorDetailAllPapers")} (${author.totalPapers})`);
+  const allBtn = add(actions, "button", "author-view-btn", `${t("authorDetailAllPapers")} (${author.totalPapers})`);
   allBtn.type = "button";
   allBtn.onclick = () => onDrillKeys(author.itemKeys, author.displayName);
   if (onClose) {
@@ -194,7 +207,11 @@ export function renderAuthorDetailCard(container: HTMLElement, options: AuthorDe
     closeBtn.onclick = onClose;
   }
 
+  if (options.profile)
+    renderProfileEvidence(container, author, options.profile, onDrillKeys);
   const grid = add(container, "div", "author-detail-grid");
-  renderAnnualBreakdown(grid, author, onDrillKeys);
-  renderCollaborationAndCycle(grid, author, days, onDrillKeys);
+  if (author.annualBreakdown.length > 1)
+    renderAnnualBreakdown(grid, author, onDrillKeys);
+  if (author.uniqueCoauthorCount || author.cycleCount)
+    renderCollaborationAndCycle(grid, author, days, onDrillKeys);
 }

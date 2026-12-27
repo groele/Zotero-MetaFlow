@@ -37,10 +37,11 @@ export interface SupplementaryFileCandidate {
   contentType?: string;
   referrer?: string;
   alternateUrl?: string;
+  figure?: string;
 }
 
 const IGNORED_ASSET_EXT_RE = /\.(?:css|js|mjs|ico|svg|gif|woff2?|ttf|eot|webp)(?:$|[?#])/i;
-const ALLOWED_EXTENSIONS_RE = /\.(?:pdf|docx?|xlsx?|pptx?|zip|gz|tar|csv|tsv|txt|rtf|xml|mp4|png|jpe?g|tiff?)(?:$|[?#])/i;
+const ALLOWED_EXTENSIONS_RE = /\.(?:pdf|docx?|xlsx?|pptx?|zip|gz|tar|csv|tsv|txt|rtf|xml|mp4|png|jpe?g|tiff?|cif|pdb)(?:$|[?#])/i;
 const PDF_EXTENSION_RE = /\.pdf(?:$|[?#])/i;
 const EXTENSIONLESS_SI_ENDPOINT_RE = /\/(?:action\/downloadSupplement|supplementaryFiles\b|ndownloader\/files\/|files\/\d+|article\/file\?(?=[^#]*type=supplementary)|downloadSupplFile\b)/i;
 

@@ -1,6 +1,9 @@
 import type { dashboardData } from "../../services/publication-timeline/dashboard-data";
+import type { Stage } from "../../services/publication-timeline/stage-analysis";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { parseTimelineDate } from "../../services/publication-timeline/dates";
+import { stageAuditRows } from "../../services/publication-timeline/journal-period";
+import { resolveEndpoints } from "../../services/publication-timeline/stage-analysis";
 import { flushTimelineStore, getTimelineEntrySync, setManualTimelineOverride, timelineReadOnly, undoManualTimelineOverride } from "../../services/publication-timeline/store";
 import { add, button, t } from "../../services/publication-timeline/timeline-view";
 import { redrawItemValues } from "../../utils/item-value-refresh";
@@ -15,12 +18,14 @@ export function renderAuditSection(
   parent: HTMLElement,
   owner: Window,
   libraryID: number,
-  rows: readonly Row[],
+  samples: readonly Row[],
   initialFilter: AuditFilter,
   onFilterChange: (f: AuditFilter) => void,
   onMatch: (rows: Row[]) => void,
   onUpdated?: () => void | Promise<void>,
+  stage: Stage = "cycle",
 ) {
+  const rows = stageAuditRows(samples, stage);
   const titleCache = new Map<string, string>();
 
   function lookupTitle(libraryID: number, itemKey: string): string {
@@ -90,7 +95,7 @@ export function renderAuditSection(
   const filterDefs: ReadonlyArray<[AuditFilter, string]> = [
     ["all", "filterAll"],
     ["valid", "filterValid"],
-    ["missing", "missingDates"],
+    ["missing", stage === "cycle" ? "missingDates" : "stageMissing"],
     ["invalid", "excluded"],
     ["manual", "manualCount"],
     ["long", "filterLong"],
@@ -112,7 +117,7 @@ export function renderAuditSection(
   const colHead = add(parent, "div", "sample-head");
   add(colHead, "span", "", t("article"));
   add(colHead, "span", "", t("sort-name"));
-  add(colHead, "span", "", t("cycle"));
+  add(colHead, "span", "", t(stage));
   add(colHead, "span", "", t("actions"));
 
   const isEditableRow = (row: Row) => {
@@ -122,7 +127,7 @@ export function renderAuditSection(
       return null;
     return (row.entry.doi || "") === String(item.getField("DOI") || "").trim() ? item : null;
   };
-  const reasonKeyFor = (row: Row) => row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.some(i => i.startsWith("priority:") || i === "crossref-date-conflict") ? "reason-conflict" : "reason-review";
+  const reasonKeyFor = (row: Row) => row.reason === "invalid-date" ? "invalid" : row.reason === "inverted-order" ? "reason-inverted" : row.reason === "doi-mismatch" ? "reason-doi" : row.entry.auto?.issues?.some(i => i.startsWith("priority:") || i === "crossref-date-conflict") ? "reason-conflict" : "reason-review";
   const list = add(parent, "div", "audit-list");
   const daysText = (v: number | null) => v === null ? "—" : `${v} ${t("unit")}`;
 
@@ -172,7 +177,7 @@ export function renderAuditSection(
       add(chip, "span", "audit-count", String(count));
       chip.disabled = !count && key !== filter && key !== "all";
     }
-    const date = (r: Row) => r.view.received?.date || r.view.online?.date || r.view.published?.date || null;
+    const date = (r: Row) => resolveEndpoints(r, stage).find(Boolean) ?? null;
     const matched = results.filter(r => matchesFilter(r, filter))
       .sort((a, b) => sortKey === "days"
         ? compareSampleValues(a.span, b.span, asc)
@@ -204,20 +209,16 @@ export function renderAuditSection(
 
         add(idCol, "span", "journal-inline", row.entry.journalTitle || t("unknown"));
         add(line, "span", "muted", row.entry.journalTitle || t("unknown"));
-        const hasOnlyPubPair = !row.view.received?.date && !row.view.accepted?.date && Boolean(row.view.online?.date && row.view.published?.date);
-        const startDate = hasOnlyPubPair ? row.view.online!.date! : (row.view.received?.date || "—");
-        const endDate = hasOnlyPubPair ? row.view.published!.date! : (row.view.accepted?.date || row.view.online?.date || row.view.published?.date || "—");
-        add(line, "span", "sample-dates", `${startDate} → ${endDate}`);
+        const [startDate, endDate] = resolveEndpoints(row, stage);
+        const dates = add(line, "span", "sample-dates", `${startDate || "—"} → ${endDate || "—"}`);
+        dates.title = `${t(stage)} · ${dates.textContent}`;
 
         const rightCol = add(line, "div", "sample-actions");
-        const isFallbackSpan = !row.invalid && row.span !== null && row.view.metrics.receivedToAcceptedDays === null;
-        const badgeText = row.invalid ? t("pending") : row.span === null ? t("auditMissing") : isFallbackSpan ? `${daysText(row.span)}*` : daysText(row.span);
+        const badgeText = row.invalid ? t("pending") : row.span === null ? t("auditMissing") : daysText(row.span);
         const badge = add(rightCol, "span", row.invalid ? "sample-badge is-pending" : row.span === null ? "sample-badge is-missing" : "sample-badge", badgeText);
-        if (isFallbackSpan)
-          badge.title = String(Zotero.locale || "").startsWith("zh") ? "收稿至网络首发/出版（缺接收日期）" : "Received to online/published (no accepted date)";
         if (row.invalid)
           badge.title = t(reasonKeyFor(row));
-        if (row.invalid && !timelineReadOnly() && row.view.received?.date && row.view.accepted?.date && !row.view.metrics.hasDateInversion) {
+        if (row.invalid && row.reason !== "invalid-date" && !timelineReadOnly() && row.view.received?.date && row.view.accepted?.date && !row.view.metrics.hasDateInversion) {
           const okBtn = button(rightCol, "confirm", async () => {
             if (timelineReadOnly())
               return;

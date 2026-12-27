@@ -40,12 +40,21 @@ export interface VerifiedAttachRequest {
 }
 
 export interface SupplementaryAttachOptions {
+  observe?: (file: SupplementaryObservation) => void;
   filter?: SupplementaryFileFilter;
   maxFiles?: number;
   maxBytes?: number;
   existingTitles?: Set<string>;
   existingHashes?: Set<string>;
   existingSourceUrls?: Set<string>;
+}
+
+export interface SupplementaryObservation {
+  name: string;
+  state: "attached" | "existing" | "failed" | "oversized" | "pending";
+  digest?: string;
+  etag?: string;
+  bytes?: number;
 }
 
 export type SupplementaryAttachOutcome
@@ -56,7 +65,7 @@ export async function downloadAndAttachVerifiedFile(
   item: Zotero.Item,
   req: VerifiedAttachRequest,
   signal?: AbortSignal,
-): Promise<{ ok: true; filtered?: boolean; via?: string; attachment?: any; skipped?: boolean; sha256?: string } | { ok: false; reason: string; cancelled?: boolean }> {
+): Promise<{ ok: true; filtered?: boolean; via?: string; attachment?: any; skipped?: boolean; sha256?: string; file?: SupplementaryObservation } | { ok: false; reason: string; cancelled?: boolean }> {
   const zotero = resolveZoteroHost();
   const io = (globalThis as any).IOUtils;
   const pathUtils = (globalThis as any).PathUtils;
@@ -98,8 +107,9 @@ export async function downloadAndAttachVerifiedFile(
     const sha256 = await computeSha256Hex(dl.bytes);
     if (signal?.aborted)
       return { ok: false, reason: "Cancelled", cancelled: true };
+    const file = { name: filename, digest: sha256, bytes: dl.bytes.byteLength, etag: url === req.url ? dl.etag : undefined };
     if (sha256 && req.existingHashes?.has(sha256))
-      return { ok: true, skipped: true, sha256 };
+      return { ok: true, skipped: true, sha256, file: { ...file, state: "existing" } };
 
     const mimeType = dl.contentType && !/^(?:application|binary)\/octet-stream$/i.test(dl.contentType)
       ? dl.contentType
@@ -124,7 +134,7 @@ export async function downloadAndAttachVerifiedFile(
     if (sha256)
       req.existingHashes?.add(sha256);
     req.existingTitles?.add(finalTitle.toLowerCase());
-    return { ok: true, attachment, sha256, via: source };
+    return { ok: true, attachment, sha256, via: source, file: { ...file, state: "attached" } };
   }
   catch (error: any) {
     if (signal?.aborted)
@@ -172,6 +182,8 @@ export async function downloadAndAttachSupplementary(
     return res;
   if (res.filtered)
     return { ok: true, filtered: true, attachedCount: 0, skippedCount: 0 };
+  if (res.file)
+    options.observe?.(res.file);
   if (res.via && res.via !== candidate.source)
     return { ok: true, via: res.via, attachedCount: 1, skippedCount: 0 };
   return { ok: true, attachedCount: res.skipped ? 0 : 1, skippedCount: res.skipped ? 1 : 0 };

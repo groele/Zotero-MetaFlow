@@ -89,14 +89,14 @@ describe("publication-timeline dates, parser, and attachment selector", () => {
       expect(selected.attachment.key).toBe("MAIN");
   });
 
-  it("computes receivedToPublishedDays from online date when published date is absent", () => {
+  it("keeps the formal publication interval unknown when only the online date is available", () => {
     const res = parsePublicationTimelineText({
       text: "Received: May 29, 2024\nPublished online: September 5, 2024",
     });
     expect(res.received?.date).toBe("2024-05-29");
     expect(res.online?.date).toBe("2024-09-05");
     expect(res.metrics.receivedToAcceptedDays).toBeNull();
-    expect(res.metrics.receivedToPublishedDays).toBe(99);
+    expect(res.metrics.receivedToPublishedDays).toBeNull();
   });
 
   it("pairs 2-column ACS history blocks extracted column-by-column without misassigning Published", () => {

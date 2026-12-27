@@ -56,6 +56,10 @@ export function setupDependencies(pane: Element) {
     : null;
   const timelineStatsParent = controls.find(control => key(control) === "timeline.showStats");
   const timelineStageChild = controls.find(control => key(control) === "timeline.stageAnalysis");
+  const works = controls.find(control => key(control) === "authors.works.enabled");
+  const onlineWorks = controls.find(control => key(control) === "authors.onlineWorks.enabled");
+  const worksKey = controls.find(control => key(control) === "authors.openAlexApiKey");
+  const itemCard = controls.find(control => key(control) === "authors.showItemCard");
   const authorsTeamChild = controls.find(control => key(control) === "authors.team.enabled");
   const update = () => {
     if (signal.aborted || !pane.isConnected || !addon.data.alive)
@@ -63,6 +67,11 @@ export function setupDependencies(pane: Element) {
     for (const { control, parents } of dependencies) {
       if (parents.length)
         control.disabled = parents.some(parent => !parent.control.checked);
+    }
+    const tracking = controls.find(control => key(control) === "maintenance.tracking");
+    for (const control of controls) {
+      if (["maintenance.background", "maintenance.integrity"].includes(key(control)))
+        control.disabled = !tracking?.checked || getPref("subsystem.enrichment", true) === false;
     }
     if (abbrParent) {
       for (const select of abbrSelects) {
@@ -125,6 +134,14 @@ export function setupDependencies(pane: Element) {
       || (timelineStatsParent ? !timelineStatsParent.checked : getPref("timeline.showStats", true) === false);
     if (timelineStageChild)
       timelineStageChild.disabled = statsOff;
+    if (works)
+      works.disabled = authorsSubOff;
+    if (onlineWorks)
+      onlineWorks.disabled = authorsSubOff || !works?.checked;
+    if (worksKey)
+      worksKey.disabled = authorsSubOff || !works?.checked || !onlineWorks?.checked;
+    if (itemCard)
+      itemCard.disabled = authorsSubOff || actionsPaneParent?.checked === false;
     if (authorsTeamChild)
       authorsTeamChild.disabled = authorsSubOff || statsOff;
     for (const button of pane.querySelectorAll<HTMLButtonElement>("hbox button")) {

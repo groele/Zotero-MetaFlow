@@ -1,6 +1,20 @@
-> Current architecture (7 subsystems, 9 settings tabs, 80 rules, 30 architecture guards): [MetaFlow 18.1.1+](subsystems.md). Verified on Zotero 10.0.11 (Gecko 140.17.0).
+> Current architecture (7 subsystems, 9 settings tabs, 80 rules, 30 architecture guards): [MetaFlow 18.1.1+](subsystems.md). Release host checks use Zotero 11.0 on Windows (Gecko 153.9.0).
 
 # Zotero MetaFlow Current Status & Verification Matrix
+
+[Release **20.0.0**](releases/metaflow-v20.0.0.md) · 2026-12-27
+
+Author profiles now expose the local bylines behind each group. DOI-matched cached authorships, name-only groups and cases requiring review can be inspected separately. Identifier conflicts never authorize changing a Zotero creator. Journal intervals show their own eligible counts, distribution and source papers. The receipt-to-acceptance interval includes time spent on revisions.
+
+Expand local papers in a profile, optionally include the whole current library and inspect name-only candidates separately. Request the author's indexed works from OpenAlex on demand. Loading more than the first 100 works requires a validated API key. No results are imported.
+
+The item pane and collection checks now share a maintenance dialog. Background checks and online notice checks require explicit opt-in. See [publication tracking and author searches](publication-tracking.md).
+
+Switching between author views reuses one scoped analysis. Author evidence, collaboration groups and the publication timeline share a consistent date filter. Missing creators generate a single warning while a successful edit stays recorded as saved. Window cleanup, request cancellation and background checks now discard stale work after a newer operation or restore.
+
+[Release **19.9.15**](releases/metaflow-v19.9.15.md) · 2026-12-26
+
+Automatic metadata updates preserve more precise publication dates already on the item.
 
 [Release **19.9.10**](releases/metaflow-v19.9.10.md) · 2026-12-26
 
@@ -42,7 +56,7 @@ This document records the authoritative runtime status, compatibility boundaries
 
 | Dimension | Declared in `manifest.json` / `update.json` | Verification history | Notes |
 | --- | --- | --- | --- |
-| **Zotero Host** | `10.0` – `12.*` | **Zotero 10.0.11 & 11.0** (Windows, Gecko 140.17.0 / 153.9.0) | Host contracts (`smoke:host`) verified 7/7 against real Zotero 11.0 `omni.ja`. Zotero 12 compatibility remains forward-looking and has **not** yet been verified on real Zotero 12 binaries. |
+| **Zotero Host** | `10.0` – `12.*` | **Zotero 10.0.11 & 11.0** (Windows, Gecko 140.17.0 / 153.9.0) | Host contracts (`smoke:host`) verified 8/8 against real Zotero 11.0 `omni.ja`. Zotero 12 compatibility remains forward-looking and has **not** yet been verified on real Zotero 12 binaries. |
 | **Operating Systems** | Windows, macOS, Linux | **Windows** | macOS and Linux real-host runs are not part of the local verification baseline. |
 
 ---
@@ -53,9 +67,9 @@ This document records the authoritative runtime status, compatibility boundaries
 | --- | --- | --- | --- |
 | **L1 Typecheck** | `pnpm run typecheck` | Strict TypeScript 6 (`tsc --noEmit`) across all `src/` and generated `typings/` | Runtime Zotero DOM/SQLite behavior |
 | **L2 Architecture Guard** | `pnpm run guard` | **30** automated assertions (layering, zero-network standard rules, unique `defineRule` IDs, Fluent parity, version alignment, README count sync, deterministic XPI checksums, cache taxonomy & audit redaction, explicit subsystem rule catalog) | Live UI interaction flows |
-| **L3 Unit Tests** | `pnpm run test:unit` | **223** test files / **1284** Vitest cases. Covers attachment rule scope, Zotero 11 extended date preservation, notice DOI exclusion, workflow switches, cancellation during saving, draft recovery after reload, and undo across multiple stages. | Real Zotero GUI, live external API quotas |
-| **Host Contract Smoke** | `pnpm run smoke:host` | **7/7** real `omni.ja` host contract checks (`itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
-| **Journal E2E (previous baseline)** | Isolated Zotero test runner | **17/17** checks passed for columns, custom data, journal panels, editorial notice links, source priorities and delayed responses. | Availability of third-party services outside the test fixtures |
+| **L3 Unit Tests** | `pnpm run test:unit` | **258** test files / **1608** Vitest cases. Covers attachment rule scope, Zotero 11 extended date preservation, notice DOI exclusion, workflow switches, cancellation during saving, draft recovery after reload, and undo across multiple stages. | Real Zotero GUI, live external API quotas |
+| **Host Contract Smoke** | `pnpm run smoke:host` | **8/8** real `omni.ja` host contract checks (`duplicateGroups`, `itemTreeManager`, `itemPaneManager`, `preferencePanes`, `collectionTreeRow`, `duplicatesMergePane`, `editableText`, `progressWindow`) | Full end-to-end user workflows |
+| **Isolated Zotero tests** | `pnpm test:e2e` and `pnpm test:cache-paths` | **248** checks across journals (18), menus (6) and workflows (224), plus **2** cache path checks on Windows with Zotero 11.0. | Availability or coverage of third-party services outside test fixtures |
 
 ---
 

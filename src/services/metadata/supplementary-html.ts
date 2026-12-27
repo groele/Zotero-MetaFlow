@@ -51,11 +51,16 @@ export function extractSupplementaryLinksFromHTML(
     if (!explicit && !known && !SI_LABEL.test(label))
       return;
     const dataset = SOURCE_DATA.test(label) || /(?:^|[_.-])(?:source|raw)[_-]?data[_.-]/i.test(file);
+    const figures = dataset ? [...label.matchAll(/(?:\bfig(?:ure)?\.?\s*|图\s*)(s?\d{1,3}[a-z]?)\b/gi)] : [];
+    const figure = figures.length === 1 && !/^\s*(?:[,，、&/–—\-及和至]|and|to)\s*s?\d/i.test(label.slice(figures[0].index! + figures[0][0].length))
+      ? figures[0][1]
+      : undefined;
     results.set(u.href, {
       url: u.href,
       filename: file,
       source,
       kind: dataset ? "related-dataset" : "supplementary",
+      ...(figure ? { figure } : {}),
       contentType: guessMimeType(file),
       referrer: baseUrl,
     });

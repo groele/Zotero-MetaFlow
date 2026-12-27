@@ -30,6 +30,8 @@ export async function discoverFromZenodoId(
   try {
     const res = await requestServiceGET("zenodo-si", `https://zenodo.org/api/records/${encodeURIComponent(recordId)}`, { timeout: 12_000 }, signal);
     const data = parseResponseJSON<{ metadata?: { resource_type?: { type?: string } }; files?: Array<{ key?: string; links?: { self?: string; download?: string } }> }>(res);
+    if (/^(?:software|code)$/i.test(data?.metadata?.resource_type?.type || ""))
+      return { candidates: [] };
     const out: SupplementaryFileCandidate[] = [];
     for (const file of (data?.files || []).slice(0, 25)) {
       const dl = (file?.links?.download || file?.links?.self || "").trim().replace(/^(https:\/\/zenodo\.org\/api\/records\/\d+\/files\/[^/?#]+)$/, "$1/content");
@@ -59,6 +61,8 @@ export async function discoverFromFigshareId(
   try {
     const res = await requestServiceGET("figshare-si-detail", `https://api.figshare.com/v2/articles/${encodeURIComponent(articleId)}`, { timeout: 12_000 }, signal);
     const detail = parseResponseJSON<{ defined_type_name?: string; files?: Array<{ download_url?: string; name?: string; mimetype?: string }> }>(res);
+    if (/^(?:software|code)$/i.test(detail?.defined_type_name || ""))
+      return { candidates: [] };
     const out: SupplementaryFileCandidate[] = [];
     for (const file of (detail?.files || []).slice(0, 25)) {
       const dl = file?.download_url?.trim();

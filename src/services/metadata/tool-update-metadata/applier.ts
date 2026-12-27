@@ -6,6 +6,7 @@ import { extractItemISSNs, normalizeISSN } from "../journal-entity";
 import { isSnapshotItem, revivalExtra } from "../snapshot-reviver";
 import { extractIdentifiers } from "./identifiers";
 import { creatorsHaveAbbreviatedNames, isCreatorDowngrade, isDateRefinement, isFullerCreatorList, isPlaceholderCreator, metadataValuesEqual, normalizeDOI, sanitizeWebTitle, titlesAgree } from "./policy";
+import { hasScientificTitleConflict, wouldFlattenTitle } from "./scientific-title";
 
 export interface UpdateMetadataApplyOptions {
   mode: "blank" | "all";
@@ -177,7 +178,8 @@ export function applyItemCreators(
     if (metadataValuesEqual("creators", (item.toJSON() as TransformedData).creators, creators))
       return;
     item.setCreators(creators);
-    report({ level: "info", field: "creators", source: sources.get("creators"), message: getString("rule-tool-update-metadata-field-source", { args: { field: "creators", source: sources.get("creators") || "" } }) });
+    const source = sources.get("creators") || getString("review-source-unknown" as any);
+    report({ level: "info", field: "creators", source, message: getString("rule-tool-update-metadata-field-source", { args: { field: "creators", source } }) });
   }
 }
 
@@ -196,6 +198,10 @@ export function applyItemFields(
 
     let newFieldValue = "";
     const oldFieldValue = item.getField(field);
+    if (field === "title" && (hasScientificTitleConflict(oldFieldValue, String(value || "")) || wouldFlattenTitle(oldFieldValue, String(value || "")))) {
+      report({ level: "info", code: "metadata-science-preserved", field, message: getString("review-science-preserved" as any) });
+      continue;
+    }
 
     if (options.mode !== "all" && !!String(oldFieldValue || "").trim()
       && !(field === "title" && ((sanitizeWebTitle(oldFieldValue) !== oldFieldValue) || /[a-z]{2,}[A-Z][a-z]{2,}/.test(String(oldFieldValue))) && titlesAgree(oldFieldValue, String(value || "")))
@@ -240,7 +246,8 @@ export function applyItemFields(
 
     debug(`Update "${field}" from "${oldFieldValue}" to "${newFieldValue}"`);
     item.setField(field, newFieldValue);
-    report({ level: "info", field, source: sources.get(field), message: getString("rule-tool-update-metadata-field-source", { args: { field, source: sources.get(field) || "" } }) });
+    const source = sources.get(field) || getString("review-source-unknown" as any);
+    report({ level: "info", field, source, message: getString("rule-tool-update-metadata-field-source", { args: { field, source } }) });
   }
 }
 

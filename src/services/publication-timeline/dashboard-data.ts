@@ -1,10 +1,11 @@
 import type { StoredTimelineEntry } from "./store";
-import { diffCalendarDays } from "./dates";
+import { calendarDay, diffCalendarDays } from "./dates";
 import { journalPublishers } from "./publishers";
-import { deduplicateEntries, effectiveCycleDays, excluded, quantile } from "./stats";
-import { resolveTimelineView } from "./store";
+import { effectiveCycleDays, excluded, quantile, uniqueTimelineViews } from "./stats";
+import { journalKey } from "./store";
 
-export const journalKey = (title?: string) => (title || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+export { journalKey } from "./store";
+export const MIN_PERIOD_SAMPLE = 10;
 
 export function summarize(values: (number | null)[]) {
   const sorted = values.filter((v): v is number => v !== null && Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
@@ -42,18 +43,21 @@ export function addDaysISO(base: Date, days: number): string {
 
 export function computeForecast(
   cycle: { n: number; q1: number | null; median: number | null; q3: number | null },
-  firstMedian: number | null,
-  totalMedian: number | null,
+  first: { n: number; median: number | null } | null,
+  total: { n: number; median: number | null } | null,
   base: Date = new Date(),
 ) {
-  if (!cycle.n || cycle.median === null)
+  const firstMedian = first && first.n >= MIN_PERIOD_SAMPLE ? first.median : null;
+  const totalMedian = total && total.n >= MIN_PERIOD_SAMPLE ? total.median : null;
+  const accepted = cycle.n >= MIN_PERIOD_SAMPLE && cycle.median !== null;
+  if (!accepted && firstMedian === null && totalMedian === null)
     return null;
   return {
     startDate: addDaysISO(base, 0),
     firstRevision: firstMedian !== null ? addDaysISO(base, firstMedian) : null,
-    acceptedFast: cycle.q1 !== null ? addDaysISO(base, cycle.q1) : null,
-    acceptedMedian: addDaysISO(base, cycle.median),
-    acceptedSlow: cycle.q3 !== null ? addDaysISO(base, cycle.q3) : null,
+    acceptedFast: accepted && cycle.q1 !== null ? addDaysISO(base, cycle.q1) : null,
+    acceptedMedian: accepted && cycle.median !== null ? addDaysISO(base, cycle.median) : null,
+    acceptedSlow: accepted && cycle.q3 !== null ? addDaysISO(base, cycle.q3) : null,
     published: totalMedian !== null ? addDaysISO(base, totalMedian) : null,
   };
 }
@@ -67,36 +71,61 @@ export function journalCycleSummary(entries: readonly StoredTimelineEntry[], lib
     && (!e.itemType || e.itemType === "journalArticle")
     && journalKey(e.journalTitle) === target,
   );
-  const unique = deduplicateEntries(raw);
-  const spans = unique.map((entry) => {
-    const view = resolveTimelineView(entry);
-    return excluded(view) ? null : effectiveCycleDays(view);
-  });
+  const unique = uniqueTimelineViews(raw);
+  const spans = unique.map(view => excluded(view) ? null : effectiveCycleDays(view));
   const stat = summarize(spans);
   return { n: stat.n, total: unique.length, median: stat.median, q1: stat.q1, q3: stat.q3 };
 }
 
 export function dashboardData(entries: StoredTimelineEntry[], libraryID: number, journal = "", year = "", published = false) {
+  return createDashboardQuery(entries, libraryID)(journal, year, published);
+}
+
+/**
+ * One snapshot per dashboard refresh. Switching tabs and adjusting the forecast date
+ * do not change the data. Only retain the current year axis and current scope.
+ */
+export function createDashboardQuery(entries: readonly StoredTimelineEntry[], libraryID: number) {
+  let prepared: ReturnType<typeof prepareDashboard> | undefined;
+  let previous: { journal: string; year: string; value: ReturnType<typeof selectDashboard> } | undefined;
+  return (journal = "", year = "", published = false) => {
+    if (!prepared || prepared.published !== published) {
+      prepared = prepareDashboard(entries, libraryID, published);
+      previous = undefined;
+    }
+    if (previous && previous.journal === journal && previous.year === year)
+      return previous.value;
+    const value = selectDashboard(prepared, journal, year);
+    previous = { journal, year, value };
+    return value;
+  };
+}
+
+function prepareDashboard(entries: readonly StoredTimelineEntry[], libraryID: number, published: boolean) {
   const raw = entries.filter(e => e.libraryID === libraryID && (!e.itemType || e.itemType === "journalArticle"));
-  const unique = deduplicateEntries(raw).map((entry) => {
-    const view = resolveTimelineView(entry);
+  const unique = uniqueTimelineViews(raw).map((view) => {
+    const { entry } = view;
     const axis = published ? view.published?.date || view.online?.date : view.received?.date;
-    const reason = excluded(view);
-    const invalid = ["doi-mismatch", "inverted-order", "needs-review"].includes(reason);
-    const primarySource = view.hasManualOverride
-      ? "manual"
-      : view.received?.source || view.accepted?.source || view.published?.source || view.online?.source || "pdf";
+    const baseReason = excluded(view);
+    const invalid = ["doi-mismatch", "inverted-order", "needs-review"].includes(baseReason);
+    // A malformed endpoint excludes the acceptance interval only. Other stages may still be exact.
+    const malformed = !invalid && baseReason && [
+      entry.manual?.received || entry.auto?.received?.date || entry.auto?.received?.rawDate,
+      entry.manual?.accepted || entry.auto?.accepted?.date || entry.auto?.accepted?.rawDate,
+    ].some(value => value && calendarDay(value) === null);
+    const reason = malformed ? "invalid-date" : baseReason;
+    const primarySource = view.received?.source || view.revisions[0]?.source || view.accepted?.source || view.online?.source || view.published?.source;
     return {
       entry,
       view,
       journal: journalKey(entry.journalTitle) || "?",
-      year: axis?.slice(0, 4) || "?",
+      year: axis && calendarDay(axis) !== null ? axis.slice(0, 4) : "?",
       invalid,
       reason,
       span: reason ? null : effectiveCycleDays(view),
-      firstDays: invalid ? null : diffCalendarDays(view.received?.date, view.revisions[0]?.date),
+      firstDays: invalid ? null : diffCalendarDays(view.received?.date, view.revisions.find(r => r.date)?.date),
       totalDays: invalid ? null : view.metrics.receivedToPublishedDays,
-      source: primarySource as "manual" | "pdf" | "fulltext" | "online",
+      source: primarySource || "unknown" as const,
       isUnusuallyLong: !invalid && view.metrics.isUnusuallyLong,
     };
   });
@@ -104,21 +133,26 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
   const numericYears = years.map(Number).filter(Number.isFinite);
   const latestYear = numericYears.length ? Math.max(...numericYears) : null;
   const publisherByJournal = journalPublishers(unique);
-  const byJournal = unique.filter(r => !journal || r.journal === journal || publisherByJournal.get(r.journal) === journal);
-  const rows = byJournal.filter(r => matchesYearFilter(r.year, year, latestYear));
+  const journals = new Map(unique.map(r => [r.journal, r.entry.journalTitle?.trim() || "?"]));
+  return { records: raw.length, unique, years, latestYear, publisherByJournal, published, journals };
+}
+
+function selectDashboard(prepared: ReturnType<typeof prepareDashboard>, journal: string, year: string) {
+  const { records, unique, years, latestYear, publisherByJournal, journals } = prepared;
+  const byJournal = journal ? unique.filter(r => r.journal === journal || publisherByJournal.get(r.journal) === journal) : unique;
+  const rows = year ? byJournal.filter(r => matchesYearFilter(r.year, year, latestYear)) : byJournal;
   const usable = rows.filter(r => !r.invalid);
+  const cycleEligible = usable.length - usable.filter(r => r.reason === "invalid-date").length;
   const months = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const weekdays = [0, 0, 0, 0, 0, 0, 0];
   let dated = 0;
   for (const { view } of usable) {
     const iso = view.received?.date;
-    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso))
+    const day = calendarDay(iso);
+    if (!iso || day === null)
       continue;
-    const date = new Date(`${iso}T00:00:00Z`);
-    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== iso)
-      continue;
-    months[date.getUTCMonth()]++;
-    weekdays[(date.getUTCDay() + 6) % 7]++;
+    months[Number(iso.slice(5, 7)) - 1]++;
+    weekdays[((day + 3) % 7 + 7) % 7]++;
     dated++;
   }
   const cycle = summarize(rows.map(r => r.span));
@@ -130,18 +164,23 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
       bucket.push(r);
       map.set(r[key], bucket);
     }
-    return [...map].map(([name, list]) => ({
-      name,
-      total: list.length,
-      ...summarize(list.map(r => r.span)),
-      firstMedian: summarize(list.map(r => r.firstDays)).median,
-      totalMedian: summarize(list.map(r => r.totalDays)).median,
-    }));
+    return [...map].map(([name, list]) => {
+      const first = summarize(list.map(r => r.firstDays));
+      const total = summarize(list.map(r => r.totalDays));
+      return {
+        name,
+        total: list.length,
+        ...summarize(list.map(r => r.span)),
+        firstMedian: first.median,
+        firstN: first.n,
+        totalMedian: total.median,
+        totalN: total.n,
+      };
+    });
   }
 
-  const journals = new Map(unique.map(r => [r.journal, r.entry.journalTitle?.trim() || "?"]));
   const trends = group(byJournal, "year").sort((a, b) => b.name.localeCompare(a.name));
-  const period = unique.filter(r => matchesYearFilter(r.year, year, latestYear));
+  const period = !journal ? rows : year ? unique.filter(r => matchesYearFilter(r.year, year, latestYear)) : unique;
   const buckets = new Map<string, typeof period>();
   for (const row of period) {
     const key = publisherByJournal.get(row.journal)!;
@@ -154,13 +193,14 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
     total: list.length,
     ...summarize(list.map(r => r.span)),
   }));
-  const overall = { ...summarize(period.map(r => r.span)), total: period.length };
+  const overall = { ...(period === rows ? cycle : summarize(period.map(r => r.span))), total: period.length };
   const comparison = group(period, "journal")
     .sort((a, b) => b.n - a.n || b.total - a.total || a.name.localeCompare(b.name));
   const stages = [
     ["first", summarize(usable.map(r => r.firstDays))],
     ["last", summarize(usable.map(r => r.view.metrics.lastRevisionToAcceptedDays))],
     ["web", summarize(usable.map(r => r.view.metrics.acceptedToOnlineDays))],
+    ["toOnline", summarize(usable.map(r => diffCalendarDays(r.view.received?.date, r.view.online?.date)))],
     ["print", summarize(usable.map(r => r.view.metrics.acceptedToPublishedDays))],
     ["total", summarize(usable.map(r => r.totalDays))],
   ] as const;
@@ -171,22 +211,25 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
     return { low, high, label: Number.isFinite(high) ? `${low}–${high - 1}` : `${low}+`, count: cycle.sorted.filter(d => d >= low && d < high).length };
   });
 
-  const roundBuckets = [0, 1, 2, 3].map((k) => {
+  const roundBuckets = [1, 2, 3, 0].map((k) => {
     const matched = usable.filter(r => (k < 3 ? r.view.revisions.length === k : r.view.revisions.length >= 3));
     return {
-      rounds: k < 3 ? String(k) : "3+",
+      rounds: k === 0 ? "unknown" : k < 3 ? String(k) : "3+",
       count: matched.length,
       median: summarize(matched.map(r => r.span)).median,
+      cycleN: matched.filter(r => r.span !== null).length,
     };
   });
 
-  const sourceKeys = ["pdf", "fulltext", "online", "manual"] as const;
+  const sourceKeys = ["pdf", "fulltext", "online", "manual", "unknown"] as const;
   const sources = sourceKeys
     .map(key => ({ key, count: rows.filter(r => r.source === key).length }))
     .filter(s => s.count > 0);
 
   return {
     rows,
+    allRows: unique,
+    scope: { journal, year, published: prepared.published },
     years,
     latestYear,
     overall,
@@ -202,10 +245,10 @@ export function dashboardData(entries: StoredTimelineEntry[], libraryID: number,
     calendar: { months, weekdays, dated, omitted: rows.length - dated },
     revisionRounds: roundBuckets,
     sources,
-    records: raw.length,
+    records,
     unique: unique.length,
-    invalid: rows.length - usable.length,
-    missing: usable.length - cycle.n,
+    invalid: rows.length - cycleEligible,
+    missing: cycleEligible - cycle.n,
     manual: rows.filter(r => r.view.hasManualOverride).length,
     unusuallyLong: rows.filter(r => r.isUnusuallyLong).length,
   };

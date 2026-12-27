@@ -1,9 +1,13 @@
 import type { BackupFiles, BackupName } from "./backup-payload";
+import { setPref } from "../preferences/prefs";
 import { flushTimelineStore, withTimelineRestore } from "../publication-timeline/store";
 import { backupNames, payloadLimit, validateBackupPayload } from "./backup-payload";
 import { inspectPath, safeDirectory } from "./cache-directory-migration";
 import { ensureMetaFlowCacheDirectory, metaflowCacheDirectory, OPERATION_HISTORY_FILE, PUBLICATION_TIMELINE_FILE } from "./cache-paths";
+
 import { flushRuntimeData, resetRuntimeDataSession } from "./runtime-data-storage";
+import { TRACKING_FILE } from "./tracking-data";
+import { loadTracking } from "./tracking-store";
 
 async function readFile(directory: string, name: BackupName) {
   const file = PathUtils.join(directory, name);
@@ -113,7 +117,14 @@ export async function restoreDataset(
     await replaceFile(name, incoming, previous, working);
     applied = true;
   };
-  if (name === PUBLICATION_TIMELINE_FILE) {
+  if (name === TRACKING_FILE) {
+    await apply();
+    if (applied) {
+      setPref("maintenance.background" as any, false);
+      await loadTracking();
+    }
+  }
+  else if (name === PUBLICATION_TIMELINE_FILE) {
     await withTimelineRestore(apply);
   }
   else {

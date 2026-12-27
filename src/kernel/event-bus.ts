@@ -23,7 +23,7 @@ export class TypedEventBus {
         return;
       active = false;
       set.delete(listener);
-      if (set.size === 0)
+      if (set.size === 0 && this.listeners.get(event) === set)
         this.listeners.delete(event);
     };
   }
@@ -33,6 +33,8 @@ export class TypedEventBus {
     if (!set || set.size === 0)
       return;
     for (const listener of [...set]) {
+      if (!set.has(listener))
+        continue;
       try {
         const result = listener(payload);
         if (result && typeof (result as Promise<void>).catch === "function") {
@@ -55,6 +57,8 @@ export class TypedEventBus {
   }
 
   clear(): void {
+    for (const set of this.listeners.values())
+      set.clear();
     this.listeners.clear();
   }
 }

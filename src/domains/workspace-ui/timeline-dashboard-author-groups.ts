@@ -6,6 +6,7 @@ import type {
 } from "../../services/publication-timeline/author-stats-types";
 import { computeAnnualHeatmapMatrix } from "../../services/publication-timeline/author-group-stats";
 import { add, t } from "../../services/publication-timeline/timeline-view";
+import { bylineLabel, foldAuthorText } from "./author-filter";
 import { avatarColor, initials } from "./timeline-dashboard-author-panels";
 
 function heatLevel(count: number, maxCount: number): string {
@@ -78,7 +79,7 @@ export function renderMultiAuthorHeatmap(
     const isSelected = author.key === options.selectedAuthorKey;
     const tr = add(tbody, "tr", isSelected ? "is-selected" : "");
     const nameTd = add(tr, "td", "author-heat-name-col");
-    const nameBtn = add(nameTd, "button", "author-heat-author-btn", author.displayName);
+    const nameBtn = add(nameTd, "button", "author-heat-author-btn", bylineLabel(author).compact);
     nameBtn.type = "button";
     nameBtn.setAttribute("aria-expanded", String(isSelected));
     nameBtn.title = `${author.displayName} · ${t("authorDetailInspect")}`;
@@ -156,8 +157,9 @@ export function renderAlignedRoleBars(
     rowBtn.setAttribute("aria-label", roleTip);
     add(rowBtn, "span", `author-rank${idx < 3 ? ` author-rank-${idx + 1}` : ""}`, `#${idx + 1}`);
     const nw = add(rowBtn, "span", "author-name-wrap");
-    add(nw, "span", "author-avatar", initials(author.displayName)).style.background = avatarColor(author.displayName);
-    add(nw, "span", "author-bar-name", author.displayName);
+    const label = bylineLabel(author);
+    add(nw, "span", "author-avatar", initials(label.name)).style.background = avatarColor(author.key);
+    add(nw, "span", "author-bar-name", label.compact);
 
     const track = add(rowBtn, "span", "author-stack-track");
     const scale = (metric(author) / maxVal) * 100;
@@ -210,9 +212,9 @@ export function renderInstitutionComparisonPanel(
     unkBtn.onclick = () => options.onDrillKeys(summary.unknownItemKeys, t("authorInstUnknown"));
   }
 
-  const q = options.query.trim().toLowerCase();
+  const q = foldAuthorText(options.query);
   const rows = summary.institutions.filter(r =>
-    !q || r.name.toLowerCase().includes(q) || (r.countryCode?.toLowerCase().includes(q) ?? false) || r.topJournals.some(j => j.name.toLowerCase().includes(q)),
+    !q || foldAuthorText(r.name).includes(q) || foldAuthorText(r.countryCode || "").includes(q) || r.topJournals.some(j => foldAuthorText(j.name).includes(q)),
   );
   if (!rows.length) {
     add(container, "p", "muted", summary.institutions.length ? t("authorNoMatch") : t("authorInstEmpty"));
@@ -271,8 +273,8 @@ export function renderJournalComparisonPanel(
     unkBtn.onclick = () => options.onDrillKeys(summary.unknownItemKeys, t("authorJournalUnknown"));
   }
 
-  const q = options.query.trim().toLowerCase();
-  const rows = summary.journals.filter(r => !q || r.name.toLowerCase().includes(q));
+  const q = foldAuthorText(options.query);
+  const rows = summary.journals.filter(r => !q || foldAuthorText(r.name).includes(q));
   if (!rows.length) {
     add(container, "p", "muted", summary.journals.length ? t("authorNoMatch") : t("authorJournalEmpty"));
     return;
@@ -304,7 +306,7 @@ export function renderJournalComparisonPanel(
     add(tr, "td", "author-num", j.verifiedCorrespondingPapers > 0 ? String(j.verifiedCorrespondingPapers) : "—");
     const cycleTd = add(tr, "td", "author-num");
     if (j.medianCycleDays !== null) {
-      const iqr = j.q1CycleDays !== null && j.q3CycleDays !== null ? ` · IQR ${j.q1CycleDays}–${j.q3CycleDays}` : "";
+      const iqr = j.cycleCount >= 4 && j.q1CycleDays !== null && j.q3CycleDays !== null ? ` · IQR ${j.q1CycleDays}–${j.q3CycleDays}` : "";
       add(cycleTd, "span", "", options.days(j.medianCycleDays));
       add(cycleTd, "span", "author-cycle-sub", `n=${j.cycleCount}${iqr}`);
     }

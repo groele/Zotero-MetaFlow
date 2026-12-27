@@ -36,6 +36,11 @@ export function buildAuthorStatsCSV(authors: readonly AuthorStatRow[]): string {
     "SoloPapers",
     "FirstMultiAuthor",
     "FractionalPapers",
+    "IdentityStatus",
+    "OpenAlexAuthorID",
+    "PapersWithIdentifier",
+    "BylineVariants",
+    "IdentityNotes",
   ];
   const lines = [csvLine(header)];
   for (const a of authors) {
@@ -66,6 +71,11 @@ export function buildAuthorStatsCSV(authors: readonly AuthorStatRow[]): string {
       a.soloPaperCount,
       a.firstMultiAuthorCount,
       a.fractionalPapers,
+      a.identityEvidence?.status ?? "",
+      a.identityEvidence?.openAlexId ?? "",
+      a.identityEvidence?.linkedPapers ?? "",
+      a.identityEvidence?.aliases.join(" | ") ?? "",
+      a.identityEvidence?.reasons.join(" | ") ?? "",
     ]));
   }
   return lines.join("\r\n");

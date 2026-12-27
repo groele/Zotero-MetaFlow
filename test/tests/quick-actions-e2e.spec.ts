@@ -7,7 +7,8 @@ const pref = (key: string) => `${prefix}.${key}`;
 
 function makeMinimalPdfWithText(text: string): Uint8Array {
   const escaped = text.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
-  const stream = `BT /F1 12 Tf 72 720 Td (${escaped}) Tj ET`;
+  const lines = escaped.split("\n").map(line => `(${line}) Tj`);
+  const stream = `BT /F1 12 Tf 72 720 Td ${lines.join(" 0 -18 Td ")} ET`;
   const pdf = [
     "%PDF-1.4",
     "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
@@ -58,6 +59,11 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     setTestPref("subsystem.journals", true);
     setTestPref("insights.showPane", true);
     setTestPref("subsystem.duplicates", true);
+    setTestPref("duplicates.hygiene.renameHistory", true);
+    setTestPref("supplementary.download.incremental", true);
+    setTestPref("maintenance.preflight", false);
+    setTestPref("maintenance.tracking", true);
+    setTestPref("maintenance.background", false);
     setTestPref("duplicates.hygiene.classifyRoles.mainLabel", "Main");
     setTestPref("duplicates.hygiene.classifyRoles", true);
     setTestPref("duplicates.hygiene.classifyRoles.syncTitlePrefix", true);
@@ -91,7 +97,11 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     // Attach a real local PDF with timeline dates
     const tmpDir = Zotero.getTempDirectory();
     const pdfPath = PathUtils.join(tmpDir.path, `quick-actions-main-${Date.now()}.pdf`);
-    const pdfBytes = makeMinimalPdfWithText("Received 10 January 2024; Accepted 20 March 2024; Published 5 April 2024");
+    const pdfBytes = makeMinimalPdfWithText([
+      String(item.getField("title")),
+      `DOI: ${item.getField("DOI")}`,
+      "Received 10 January 2024; Accepted 20 March 2024; Published 5 April 2024",
+    ].join("\n"));
     await IOUtils.write(pdfPath, pdfBytes);
     const mainAtt = await Zotero.Attachments.importFromFile({
       file: pdfPath,
@@ -99,6 +109,9 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
       title: "已提交版本",
     });
     created.push(mainAtt);
+    const originalName = mainAtt.attachmentFilename;
+    const originalPath = await mainAtt.getFilePathAsync();
+    assert.isString(originalPath);
 
     const win = Zotero.getMainWindow();
     await waitForItemTree(win);
@@ -168,6 +181,10 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     assert.isOk(history, "the active item's timeline is available in the actions pane");
     assert.isTrue(history!.open);
     assert.include(history!.querySelector(".mf-events")!.textContent || "", "2024-03-20");
+    const events = Array.from(history!.querySelectorAll(".mf-article-events .mf-event")) as HTMLElement[];
+    assert.deepEqual(events.map(node => node.querySelector("time")!.dateTime), ["2024-01-10", "2024-03-20", "2024-04-05"]);
+    assert.include(events[1].querySelector(".mf-gap")!.textContent || "", "70", "received to accepted");
+    assert.include(events[2].querySelector(".mf-gap")!.textContent || "", "16", "accepted to published");
     history!.querySelector("summary")!.click();
     assert.isFalse(history!.open);
     history!.querySelector("summary")!.click();
@@ -183,6 +200,41 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
       assert.fail(`Expected current journal cycle visibility ${visible}, got ${journal()?.textContent}`);
     };
     await waitForMedian(true);
+    assert.include(median()!.querySelector(".mf-cycle-days")!.textContent || "", "70");
+    assert.isNotNull(median()!.querySelector(".mf-cycle-small"), "one paper is marked as a small sample");
+    (median() as HTMLElement).click();
+    const dashboard = () => win.document.getElementById("metaflow-statistics-page")?.shadowRoot as ShadowRoot | null;
+    try {
+      for (let i = 0; i < 120 && !dashboard()?.querySelector(".metric-val"); i++)
+        await Zotero.Promise.delay(50);
+      assert.include(dashboard()?.querySelector(".metric-val")?.textContent || "", "70", "journal pane opens the same cohort");
+      dashboard()!.querySelectorAll<HTMLButtonElement>(".view-tab")[3].click();
+      for (let i = 0; i < 160 && !dashboard()?.querySelector(".author-table tbody tr"); i++)
+        await Zotero.Promise.delay(50);
+      const authorRow = dashboard()?.querySelector(".author-table tbody tr");
+      assert.include(authorRow?.textContent || "", "Jiayu", "the author view includes the selected paper");
+      authorRow!.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click();
+      const proof = dashboard()!.querySelector<HTMLDetailsElement>(".author-identification")!;
+      assert.equal(proof.dataset.status, "name", "a local byline alone is not an identifier match");
+      const toggleWorks = dashboard()!.querySelector<HTMLButtonElement>(".mf-work-toggle")!;
+      assert.equal(toggleWorks.getAttribute("aria-expanded"), "false");
+      toggleWorks.click();
+      const works = dashboard()!.querySelector(".mf-author-works")!;
+      assert.include(works.querySelector(".author-library-title")?.textContent || "", "Ferroelectric switching");
+      assert.isTrue(works.querySelectorAll<HTMLButtonElement>(".mf-work-panel > .mf-work-controls > button")[1].disabled, "no ID, no network lookup");
+      toggleWorks.click();
+      assert.isNull(works.querySelector(".author-library-title"));
+      proof.open = true;
+      proof.querySelector<HTMLButtonElement>(".signature button")!.click();
+      assert.include(dashboard()!.querySelector(".records")!.textContent || "", "Ferroelectric switching");
+    }
+    finally {
+      setTestPref("timeline.showStats", false);
+      for (let i = 0; i < 60 && dashboard(); i++)
+        await Zotero.Promise.delay(50);
+      setTestPref("timeline.showStats", true);
+      await waitForMedian(true);
+    }
     assert.isNull(journal()!.querySelector("[data-metaflow-timeline-card]"), "the journal pane does not duplicate the timeline");
     assert.equal(median()!.getAttribute("role"), "button");
     setTestPref("timeline.showInPane", false);
@@ -254,7 +306,45 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
       restoreHttp?.();
     }
 
-    // 4. Verify live toggle of individual chip visibility via preferences
+    // 4. Exercise both maintenance actions using the active profile's configured storage.
+    const openMaintenance = body.querySelector<HTMLButtonElement>(".metaref-maintenance-button");
+    assert.isOk(openMaintenance, "maintenance entry is visible");
+    openMaintenance!.click();
+    const panel = win.document.querySelector<HTMLDialogElement>("#metaref-maintenance-panel");
+    assert.isTrue(panel?.open, "maintenance dialog opened");
+    const action = (pattern: RegExp) => Array.from(panel!.querySelectorAll("button") as ArrayLike<HTMLButtonElement>)
+      .find(button => pattern.test(button.textContent || "") && !button.closest("[inert]"));
+    const inventory = () => Array.from(win.document.querySelectorAll("dialog[open]") as ArrayLike<HTMLDialogElement>)
+      .find(dialog => dialog !== panel && dialog.textContent?.includes("si_fig1.pdf"));
+    const confirm = win.confirm;
+    try {
+      const show = action(/Supplementary files|补充材料清单/i);
+      assert.isOk(show, "file manifest command");
+      show!.click();
+      for (let i = 0; i < 100 && !inventory(); i++)
+        await Zotero.Promise.delay(50);
+      assert.isOk(inventory(), `the file appears in the manifest, status ${panel!.querySelector("[role=status]")?.textContent}`);
+      assert.include(inventory()!.textContent || "", "SHA-256", "the manifest includes a content fingerprint");
+      inventory()!.close();
+      const restore = action(/Restore filenames|恢复附件名/i);
+      assert.isOk(restore, "verified filename recovery command");
+      win.confirm = () => true;
+      restore!.click();
+      win.confirm = confirm;
+      for (let i = 0; i < 140 && (mainAtt.attachmentFilename !== originalName || panel!.querySelector("[inert]")); i++)
+        await Zotero.Promise.delay(50);
+      assert.equal(mainAtt.attachmentFilename, originalName, panel!.querySelector("[role=status]")?.textContent || "");
+      assert.equal(await mainAtt.getFilePathAsync(), originalPath);
+      assert.isTrue(await IOUtils.exists(String(originalPath)));
+      assert.deepEqual(Array.from(await IOUtils.read(String(originalPath))), Array.from(pdfBytes));
+    }
+    finally {
+      win.confirm = confirm;
+      inventory()?.close();
+      panel?.close();
+    }
+
+    // 5. Verify live toggle of individual chip visibility via preferences
     Zotero.Prefs.set(pref("workflow.actionsPane.chip.hygiene"), false, true);
     for (let i = 0; i < 40 && getChip("tool-audit-attachment-hygiene") !== null; i++)
       await Zotero.Promise.delay(50);

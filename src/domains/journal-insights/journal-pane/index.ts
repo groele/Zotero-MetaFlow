@@ -182,11 +182,12 @@ export function registerJournalPane() {
       "insights.natureSourcePriority",
       "insights.natureDatasetUUID",
       "easyscholar.secretKey",
+      "easyscholar.showFieldProvenance",
       "insights.natureEnabled",
       ...EASYSCHOLAR_FIELD_DEFINITIONS.map(field => `easyscholar.fields.${field.key}`),
     ],
     (pref) => {
-      if (pref === "insights.showPane" || pref === "timeline.showInPane" || pref === "timeline.showStats") {
+      if (pref === "insights.showPane" || pref === "timeline.showInPane" || pref === "timeline.showStats" || pref === "easyscholar.showFieldProvenance") {
         void refreshJournalPane().catch(error => logger.error(error));
         return;
       }

@@ -1,6 +1,7 @@
 import type { DuplicatePair, DuplicateRecord } from "./duplicate-matching";
 import { normalizeArxiv } from "../../../services/metadata/review-policy";
 import { normalizeDOI } from "../../../services/metadata/tool-update-metadata/policy";
+import { compatibleIdentities } from "./merge-eligibility";
 
 export type MasterStrategy = "oldest" | "newest" | "modified" | "detailed";
 export type DefaultDuplicateAction = "keep" | "discard" | "cancel" | "ask";
@@ -32,7 +33,7 @@ export function chooseMaster(records: DuplicateRecord[], strategy: MasterStrateg
 export function canMergePair(pair: DuplicatePair, differentTypes = false): boolean {
   if (pair.mergeable)
     return true;
-  if (!differentTypes)
+  if (!differentTypes || !compatibleIdentities([pair.left, pair.right]))
     return false;
   const left = normalizeDOI(pair.left.data.DOI);
   const right = normalizeDOI(pair.right.data.DOI);

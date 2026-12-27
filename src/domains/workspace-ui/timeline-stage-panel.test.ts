@@ -1,8 +1,10 @@
 import type { StoredTimelineEntry } from "../../services/publication-timeline/store";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { dashboardData } from "../../services/publication-timeline/dashboard-data";
+import { FakeDocument, FakeNode } from "./journal-period-fixtures";
 import { mountDashboard } from "./timeline-dashboard";
 import { renderStagePanel } from "./timeline-stage-panel";
+import { renderTrendChart } from "./trend-chart";
 
 let stageAnalysisPref = true;
 let mockStoreEntries: StoredTimelineEntry[] = [];
@@ -30,169 +32,6 @@ vi.mock("../../services/publication-timeline/store", async (importOriginal) => {
   };
 });
 
-class FakeNode {
-  tagName: string;
-  nodeType = 1;
-  id = "";
-  className = "";
-  textContent = "";
-  title = "";
-  type = "";
-  value = "";
-  hidden = false;
-  disabled = false;
-  isConnected = true;
-  parentNode: FakeNode | null = null;
-  parentElement: FakeNode | null = null;
-  ownerDocument: FakeDocument;
-  children: FakeNode[] = [];
-  dataset: Record<string, string> = {};
-  attributes = new Map<string, string>();
-  style: Record<string, any> = {
-    setProperty(k: string, v: string) {
-      this[k] = v;
-    },
-  };
-
-  onclick: (() => void) | null = null;
-  onchange: (() => void) | null = null;
-  onkeydown: ((e: any) => void) | null = null;
-  private listeners = new Map<string, Array<(e?: any) => void>>();
-  constructor(tag: string, doc: FakeDocument) {
-    this.tagName = tag.toUpperCase();
-    this.ownerDocument = doc;
-  }
-
-  get selectedOptions() {
-    return this.children.filter(c => c.value === this.value);
-  }
-
-  get classList() {
-    return {
-      add: (...names: string[]) => {
-        const set = new Set(this.className.split(/\s+/).filter(Boolean));
-        for (const n of names) set.add(n);
-        this.className = [...set].join(" ");
-      },
-      remove: (...names: string[]) => {
-        const set = new Set(this.className.split(/\s+/).filter(Boolean));
-        for (const n of names) set.delete(n);
-        this.className = [...set].join(" ");
-      },
-      toggle: (name: string) => {
-        const set = new Set(this.className.split(/\s+/).filter(Boolean));
-        const has = set.has(name);
-        if (has)
-          set.delete(name);
-        else
-          set.add(name);
-        this.className = [...set].join(" ");
-        return !has;
-      },
-      contains: (name: string) => this.className.split(/\s+/).includes(name),
-    };
-  }
-
-  attachShadow() { return this; }
-  scrollTo() {}
-  contains(node: FakeNode | null): boolean {
-    if (!node)
-      return false;
-    if (node === this)
-      return true;
-    return this.children.some(c => c.contains(node));
-  }
-
-  append(...nodes: Array<FakeNode | string>) {
-    for (const n of nodes) {
-      if (typeof n === "string") {
-        this.textContent += n;
-      }
-      else {
-        n.parentNode = this;
-        n.parentElement = this;
-        this.children.push(n);
-      }
-    }
-  }
-
-  prepend(...nodes: Array<FakeNode | string>) {
-    for (const n of [...nodes].reverse()) {
-      if (typeof n === "string") {
-        this.textContent = n + this.textContent;
-      }
-      else {
-        n.parentNode = this;
-        n.parentElement = this;
-        this.children.unshift(n);
-      }
-    }
-  }
-
-  insertBefore(node: FakeNode, ref: FakeNode | null) {
-    node.parentNode = this;
-    node.parentElement = this;
-    const idx = ref ? this.children.indexOf(ref) : -1;
-    if (idx >= 0)
-      this.children.splice(idx, 0, node);
-    else
-      this.children.push(node);
-  }
-
-  replaceChildren(...nodes: FakeNode[]) {
-    for (const c of this.children) {
-      c.parentNode = null;
-      c.parentElement = null;
-    }
-    this.children = [];
-    this.append(...nodes);
-  }
-
-  setAttribute(k: string, v: string) { this.attributes.set(k, v); }
-  getAttribute(k: string) { return this.attributes.get(k) ?? null; }
-  addEventListener(type: string, fn: (e?: any) => void) {
-    const list = this.listeners.get(type) ?? [];
-    list.push(fn);
-    this.listeners.set(type, list);
-  }
-
-  querySelector(selector: string): FakeNode | null {
-    return this.querySelectorAll(selector)[0] ?? null;
-  }
-
-  querySelectorAll(selector: string): FakeNode[] {
-    const out: FakeNode[] = [];
-    const cls = selector.startsWith(".") ? selector.slice(1) : "";
-    const walk = (n: FakeNode) => {
-      for (const c of n.children) {
-        if ((cls && c.classList.contains(cls)) || (!cls && c.tagName === selector.toUpperCase()))
-          out.push(c);
-        walk(c);
-      }
-    };
-    walk(this);
-    return out;
-  }
-
-  async click() {
-    if (this.disabled)
-      return;
-    await this.onclick?.();
-    for (const fn of this.listeners.get("click") ?? [])
-      await fn();
-  }
-}
-
-class FakeDocument {
-  createElementNS(_ns: string, tag: string) { return new FakeNode(tag, this); }
-  createTextNode(text: string) {
-    const node = new FakeNode("#text", this);
-    node.nodeType = 3;
-    node.textContent = text;
-    return node;
-  }
-}
-
 function walkAll(root: FakeNode, out: FakeNode[] = []): FakeNode[] {
   out.push(root);
   for (const c of root.children) walkAll(c, out);
@@ -219,7 +58,7 @@ describe("timeline-stage-panel and dashboard toggle", () => {
     paper("p6", "Science", { updatedAt: 1, received: "2024-01-01", accepted: "2024-02-20" }),
   ];
 
-  it("renders overview annual trend, P25/50/75, missing/excluded drill-down, and exports all 6 stages to CSV", async () => {
+  it("renders overview annual trend, P25/50/75, missing/excluded drill-down, and exports all 7 stages to CSV", async () => {
     const putContentsAsync = vi.fn(async () => {});
     vi.stubGlobal("Zotero", { File: { putContentsAsync } });
     const owner = {
@@ -265,15 +104,16 @@ describe("timeline-stage-panel and dashboard toggle", () => {
     expect(putContentsAsync).toHaveBeenCalledTimes(1);
     const csvContent = String((putContentsAsync.mock.calls as any)[0][1]);
     expect(csvContent.startsWith("\uFEFF")).toBe(true);
-    expect(csvContent.trim().split("\r\n")).toHaveLength(13);
-    expect(csvBtn.textContent).toBe("quick-saved · 12");
+    expect(csvContent).toContain("quick-toOnline");
+    expect(csvContent.trim().split("\r\n")).toHaveLength(15);
+    expect(csvBtn.textContent).toBe("quick-saved · 14");
 
     const select = nodes.find(n => n.tagName === "SELECT")!;
     select.value = "all";
     select.onchange?.();
     const annualBtn = nodes.find(n => n.textContent.includes("quick-stageAnnual"))!;
     await annualBtn.click();
-    expect(card.querySelectorAll("tbody")[0].children).toHaveLength(6);
+    expect(card.querySelectorAll("tbody")[0].children).toHaveLength(7);
   });
 
   it("supports multi-journal comparison sorting and annual multi-journal trend", async () => {
@@ -326,6 +166,42 @@ describe("timeline-stage-panel and dashboard toggle", () => {
     expect(card.querySelectorAll("circle")).toHaveLength(years.length);
     await card.querySelectorAll("circle").at(-1)!.click();
     expect(drill.mock.calls[0][0][0].entry.itemKey).toBe("2026");
+  });
+
+  it("retains the selected stage and denominator from the overview into the audit, then returns to that journal", async () => {
+    mockStoreEntries = sampleEntries;
+    const doc = new FakeDocument();
+    const host = new FakeNode("div", doc);
+    vi.stubGlobal("Zotero", {
+      Libraries: { get: () => ({ name: "My Library" }) },
+      Prefs: { get: () => "" },
+      Items: { getByLibraryAndKey: () => null },
+    });
+    mountDashboard(host as unknown as HTMLElement, { document: doc, closed: false, setTimeout: vi.fn() } as unknown as Window, 1, "Nature");
+    await vi.waitFor(() => expect(host.querySelector(".journal-period-stage")).toBeTruthy());
+    const metric = (key: string) => walkAll(host).find(node => node.dataset.stage === key)!;
+    expect(metric("cycle").querySelector(".n-meta")?.textContent).toBe("2/4*");
+    expect(metric("toOnline").querySelector(".n-meta")?.textContent).toBe("3/4*");
+    await metric("toOnline").click();
+    expect(host.querySelector("main")!.dataset.view).toBe("audit");
+    expect(host.querySelectorAll(".sample-dates").map(node => node.textContent)).toContain("2024-02-01 → 2024-03-01");
+    expect(host.querySelectorAll(".sample-badge").map(node => node.textContent)).toContain("29 quick-unit");
+    expect(host.querySelectorAll(".sample-item")).toHaveLength(3);
+    await host.querySelector(".reset-samples")!.click();
+    expect(host.querySelector("main")!.dataset.view).toBe("overview");
+    expect(metric("toOnline").querySelector(".n-meta")?.textContent).toBe("3/4*");
+  });
+
+  it("keeps small-sample years clickable but shows change only when both adjacent years have ten valid spans", async () => {
+    const doc = new FakeDocument();
+    const card = new FakeNode("section", doc);
+    const data = [10, 9, 10, 10].map((n, i) => ({ name: String(2022 + i), n, total: 14, median: 35 + i }));
+    const select = vi.fn();
+    renderTrendChart(doc as unknown as Document, card as unknown as HTMLElement, data, () => false, select);
+    expect(card.querySelectorAll(".annual-change").map(node => node.textContent)).toEqual(["+1 quick-unit"]);
+    const small = card.querySelectorAll(".year-point").find(node => node.getAttribute("aria-label")?.includes("quick-limited"));
+    await small!.click();
+    expect(select).toHaveBeenCalledWith("2023");
   });
 
   it("reads timeline.stageAnalysis pref (default true) and mountDashboard returns () => render(false) callback", async () => {

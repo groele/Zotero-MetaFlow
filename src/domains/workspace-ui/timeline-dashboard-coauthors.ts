@@ -1,18 +1,16 @@
-import type { LoadedAuthorScope } from "../../services/authors/author-scope-loader";
-import type { ResearchMetadataExtraction } from "../../services/metadata/research-metadata";
-import type { AuthorPaperInput } from "../../services/publication-timeline/author-stats";
+import type { AuthorAnalysis } from "../../services/authors/author-analysis";
 import type { CoauthorPairStat, CoauthorSortKey, CoauthorStatsSummary } from "../../services/publication-timeline/coauthor-stats";
+import type { AuthorViewContext } from "./author-analysis-view";
 import type { Rows } from "./submission-patterns";
-import type { AuthorViewContext } from "./timeline-dashboard-authors";
-import { hydrateCachedResearchChunked, listLibraryCollections, loadScopedAuthorPapers } from "../../services/authors/author-scope-loader";
+import { listLibraryCollections } from "../../services/authors/author-scope-loader";
 import { getPref } from "../../services/preferences/prefs";
-import { computeCoauthorStats, sortCoauthorPairs } from "../../services/publication-timeline/coauthor-stats";
+import { sortCoauthorPairs } from "../../services/publication-timeline/coauthor-stats";
 import { add, t } from "../../services/publication-timeline/timeline-view";
-import { drillScopedKeys, renderScopeBar, syncFallbackScope } from "./timeline-dashboard-author-panels";
+import { authorAnalysisView } from "./author-analysis-view";
+import { profileLabel } from "./author-profile-label";
+import { drillScopedKeys, renderScopeBar } from "./timeline-dashboard-author-panels";
 import { AUTHOR_STYLE, COAUTHOR_STYLE } from "./timeline-dashboard-author-style";
 import { renderCoauthorNetwork, renderInferredTeamsGrid, renderTeamDonut } from "./timeline-dashboard-coauthor-vis";
-
-const speedBadgeClass = (m: number) => (m <= 60 ? "coauthor-speed coauthor-speed-fast" : m <= 120 ? "coauthor-speed coauthor-speed-mid" : "coauthor-speed coauthor-speed-slow");
 
 export function renderCoauthorsSection(
   body: HTMLElement,
@@ -24,10 +22,9 @@ export function renderCoauthorsSection(
   context?: AuthorViewContext,
 ) {
   const doc = body.ownerDocument!;
-  const rowByKey = new Map(rows.map(r => [r.entry.itemKey, r]));
+  const rowByKey = new Map((context?.allRows ?? rows).map(r => [r.entry.itemKey, r]));
   const collections = listLibraryCollections(libraryID);
   const creatorOptions = { includeThesisAdvisor: getPref("authors.columns.includeThesisAdvisor" as any, false) === true };
-  let collectionID: number | null = context?.collectionID ?? null;
   let searchValue = "";
   type PairRoleFilter = "all" | "firstLast" | "first" | "last";
   let roleFilter: PairRoleFilter = "all";
@@ -35,29 +32,26 @@ export function renderCoauthorsSection(
   let sortKey: CoauthorSortKey = "shared";
   let asc = false;
   let pairLimit = 80;
-  let scopeEpoch = 0;
-  let renderMarker: Element | null = null;
   let activeSearch: HTMLInputElement | null = null;
-  const ownsBody = () => renderMarker !== null && (renderMarker.parentNode === body || (renderMarker.parentNode === undefined && Array.from(body.children).includes(renderMarker)));
-  const isViewActive = (epoch: number) => epoch === scopeEpoch && body.isConnected && ownsBody();
+  const view = authorAnalysisView({
+    body,
+    libraryID,
+    rows,
+    context,
+    options: creatorOptions,
+    resetSelection: () => { minShared = null; },
+    releaseExport: () => onExportReady?.(null),
+    draw: renderWithData,
+  });
 
-  function renderWithData(scope: LoadedAuthorScope, researchMap: ReadonlyMap<string, ResearchMetadataExtraction>, epoch: number) {
-    if (epoch !== scopeEpoch)
-      return;
+  function renderWithData(analysis: AuthorAnalysis, epoch: number) {
+    const { scope, paperByKey, coauthors: summary } = analysis;
     if (activeSearch)
       searchValue = activeSearch.value;
     activeSearch = null;
-    body.replaceChildren();
-    renderMarker = add(body, "style", "", AUTHOR_STYLE + COAUTHOR_STYLE);
-    renderScopeBar(body, scope, collections, collectionID, (nextID) => {
-      collectionID = nextID;
-      context?.onCollectionChange?.(collectionID);
-      void loadAndRender();
-    });
+    view.reset(AUTHOR_STYLE + COAUTHOR_STYLE);
+    renderScopeBar(body, scope, collections, scope.collectionID, view.select);
 
-    const paperByKey = new Map(scope.papers.map(p => [p.itemKey, p]));
-    const inputs: AuthorPaperInput[] = scope.papers.map(p => ({ ...p, researchMetadata: researchMap.get(p.itemKey) ?? null }));
-    const summary = computeCoauthorStats(inputs, { creatorOptions });
     if (!summary.uniquePairs) {
       onExportReady?.(null);
       const emptyCard = add(body, "section", "wide");
@@ -88,11 +82,13 @@ export function renderCoauthorsSection(
         add(card, "span", "coauthor-kpi-sub", sub);
     }
 
-    const clusterSec = add(body, "section", "wide");
-    const cHead = add(clusterSec, "div", "card-head");
-    add(add(cHead, "div", "card-head-left"), "h2", "", t("coauthorClusters"));
-    add(cHead, "span", "muted", `${t("coauthorTeamThresholdNote")} (≥${summary.clusterThreshold})`);
-    renderInferredTeamsGrid(add(clusterSec, "div", ""), summary.clusters, summary.clusterThreshold, c => drillKeys(c.itemKeys, `${t("coauthorTeamInferred")} #${c.id}`));
+    if (summary.clusters.length) {
+      const clusterSec = add(body, "section", "wide");
+      const cHead = add(clusterSec, "div", "card-head");
+      add(add(cHead, "div", "card-head-left"), "h2", "", t("coauthorClusters"));
+      add(cHead, "span", "muted", `${t("coauthorTeamThresholdNote")} (≥${summary.clusterThreshold})`);
+      renderInferredTeamsGrid(add(clusterSec, "div", ""), summary.clusters, summary.clusterThreshold, c => drillKeys(c.itemKeys, `${t("coauthorTeamInferred")} #${c.id}`));
+    }
 
     const visGrid = add(body, "div", "wide coauthor-vis-grid");
     const netCard = add(visGrid, "section", "");
@@ -104,13 +100,15 @@ export function renderCoauthorsSection(
     const donutCard = add(visGrid, "section", "");
     add(add(add(donutCard, "div", "card-head"), "div", "card-head-left"), "h2", "", t("coauthorTeamDist"));
     renderTeamDonut(doc, donutCard, summary.teamSizeBuckets, summary.collaborationRate);
-    const cmp = add(donutCard, "div", "coauthor-compare-strip");
-    add(cmp, "strong", "", `${t("coauthorCompareCycle")}:`);
-    add(cmp, "span", "", `${t("coauthorCollabCycle")} ${days(summary.collabCycleMedian)} (n=${summary.collabCycleCount})`);
-    add(cmp, "span", "muted", "·");
-    add(cmp, "span", "", `${t("coauthorSoloCycle")} ${days(summary.soloCycleMedian)} (n=${summary.soloCycleCount})`);
-    if (summary.fallbackCycleExcludedCount > 0)
-      add(cmp, "span", "muted", `· ${t("authorFallbackExcluded")} ${summary.fallbackCycleExcludedCount}`);
+    if (summary.collabCycleCount >= 4 && summary.soloCycleCount >= 4) {
+      const cmp = add(donutCard, "div", "coauthor-compare-strip");
+      add(cmp, "strong", "", t("coauthorCompareCycle"));
+      add(cmp, "span", "", `${t("coauthorCollabCycle")} ${days(summary.collabCycleMedian)} (n=${summary.collabCycleCount})`);
+      add(cmp, "span", "", `${t("coauthorSoloCycle")} ${days(summary.soloCycleMedian)} (n=${summary.soloCycleCount})`);
+    }
+    else if (summary.exactCycleCount) {
+      add(donutCard, "p", "muted", profileLabel("compare"));
+    }
 
     const tableSection = add(body, "section", "wide records");
     const tableHead = add(tableSection, "div", "card-head");
@@ -132,6 +130,7 @@ export function renderCoauthorsSection(
     minShared = minShared ?? (summary.repeatCollabPairs > 0 ? 2 : 1);
     const rerender = (update: () => void) => () => {
       update();
+      pairLimit = 80;
       renderRows();
     };
     const roleWrap = add(rightControls, "div", "year-presets");
@@ -166,6 +165,14 @@ export function renderCoauthorsSection(
       const th = add(headerRow, "th", sKey ? `${cls} coauthor-th-sort`.trim() : cls, label);
       if (sKey) {
         th.onclick = rerender(() => ([asc, sortKey] = [sortKey === sKey ? !asc : sKey === "cycle", sKey]));
+        th.tabIndex = 0;
+        th.onkeydown = (event) => {
+          const { repeat, key } = event as KeyboardEvent;
+          if (!repeat && (key === "Enter" || key === " ")) {
+            event.preventDefault();
+            th.click();
+          }
+        };
         sortHeaders.set(sKey, { th, label });
       }
     }
@@ -181,7 +188,7 @@ export function renderCoauthorsSection(
     });
 
     function renderRows() {
-      if (!isViewActive(epoch))
+      if (!view.isActive(epoch))
         return;
       searchValue = search.value;
       for (const [role, btn] of roleBtns) btn.setAttribute("aria-pressed", String(roleFilter === role));
@@ -219,9 +226,12 @@ export function renderCoauthorsSection(
         add(tr, "td", "coauthor-journal", jText).title = pair.topJournals.map(j => `${j.name} (${j.count})`).join(", ");
         const cycleTd = add(tr, "td", "coauthor-num");
         if (pair.medianCycleDays !== null) {
-          const delta = pair.deltaVsBaseline !== null ? ` (${pair.deltaVsBaseline > 0 ? "+" : ""}${pair.deltaVsBaseline})` : "";
-          add(cycleTd, "span", speedBadgeClass(pair.medianCycleDays), `${days(pair.medianCycleDays)}${delta}`);
-          const iqrPart = pair.q1CycleDays !== null && pair.q3CycleDays !== null ? ` · IQR ${pair.q1CycleDays}–${pair.q3CycleDays}` : "";
+          const enough = pair.cycleCount >= 4;
+          const delta = enough && pair.deltaVsBaseline !== null ? ` (${pair.deltaVsBaseline > 0 ? "+" : ""}${pair.deltaVsBaseline})` : "";
+          const time = add(cycleTd, "span", "", `${days(pair.medianCycleDays)}${delta}`);
+          if (!enough)
+            time.title = profileLabel("cycle-small");
+          const iqrPart = enough && pair.q1CycleDays !== null && pair.q3CycleDays !== null ? ` · IQR ${pair.q1CycleDays}–${pair.q3CycleDays}` : "";
           add(cycleTd, "span", "coauthor-sub", `n=${pair.cycleCount}${iqrPart}`);
         }
         else {
@@ -247,24 +257,5 @@ export function renderCoauthorsSection(
     renderRows();
   }
 
-  async function loadAndRender() {
-    const epoch = ++scopeEpoch;
-    if (collectionID === null && typeof Zotero.Items?.getAll !== "function") {
-      const scope = syncFallbackScope(libraryID, rows);
-      renderWithData(scope, new Map(), epoch);
-      void hydrateCachedResearchChunked(scope.papers, () => !isViewActive(epoch)).then(h => h && h.size > 0 && isViewActive(epoch) && renderWithData(scope, h, epoch)).catch(() => {});
-      return;
-    }
-    onExportReady?.(null);
-    body.replaceChildren();
-    renderMarker = add(body, "style", "", AUTHOR_STYLE + COAUTHOR_STYLE);
-    add(add(body, "section", "wide"), "p", "muted", t("running"));
-    const scope = await loadScopedAuthorPapers({ libraryID, collectionID, timelineRows: rows, journalFilter: context?.journalFilter, publisherByJournal: context?.publisherByJournal, yearFilter: context?.yearFilter, isStale: () => !isViewActive(epoch) });
-    if (!scope || !isViewActive(epoch))
-      return;
-    renderWithData(scope, new Map(), epoch);
-    void hydrateCachedResearchChunked(scope.papers, () => !isViewActive(epoch)).then(h => h && h.size > 0 && isViewActive(epoch) && renderWithData(scope, h, epoch)).catch(() => {});
-  }
-
-  void loadAndRender().catch(() => {});
+  view.reload(context?.collectionID ?? null);
 }

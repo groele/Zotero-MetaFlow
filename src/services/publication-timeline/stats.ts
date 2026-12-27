@@ -30,6 +30,7 @@ export interface TimelineAuditCsvRow {
   online: string;
   published: string;
   receivedToAcceptedDays: string;
+  receivedToOnlineDays: string;
   receivedToPublishedDays: string;
   source: string;
   manualOverride: string;
@@ -47,58 +48,58 @@ export function quantile(sorted: readonly number[], p: number): number | null {
   return sorted[base];
 }
 
-export function deduplicateEntries(entries: readonly StoredTimelineEntry[]): StoredTimelineEntry[] {
-  const seen = new Set<string>();
-  const out: StoredTimelineEntry[] = [];
-  const rank = (entry: StoredTimelineEntry) => {
-    const view = resolveTimelineView(entry);
-    return Number(!excluded(view)) * 8 + Number(view.hasManualOverride) * 4
-      + Number(!!view.published) + Number(!!view.online) + Number(!!view.revisions.length);
-  };
-  const ordered = entries.map(entry => ({ entry, score: rank(entry) }))
-    .sort((a, b) => b.score - a.score || (b.entry.auto?.extractedAt || 0) - (a.entry.auto?.extractedAt || 0));
-  for (const { entry } of ordered) {
+export function uniqueTimelineViews(entries: readonly StoredTimelineEntry[]) {
+  const best = new Map<string, ReturnType<typeof resolveTimelineView>>();
+  const rank = (view: ReturnType<typeof resolveTimelineView>) =>
+    Number(!excluded(view)) * 16 + Number(!invalidReason(view)) * 8 + Number(view.hasManualOverride) * 4
+    + Number(!!view.published) + Number(!!view.online) + Number(!!view.revisions.length);
+  for (const entry of entries) {
     const dedupKey = entry.doi?.trim()
-      ? `doi:${entry.doi.trim().toLowerCase().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "")}`
+      ? `doi:${entry.libraryID}:${entry.doi.trim().toLowerCase().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, "")}`
       : `item:${entry.libraryID}:${entry.itemKey}`;
-    if (seen.has(dedupKey))
-      continue;
-    seen.add(dedupKey);
-    out.push(entry);
+    const view = resolveTimelineView(entry);
+    const prev = best.get(dedupKey);
+    if (prev) {
+      const diff = rank(view) - rank(prev);
+      if (diff < 0 || (diff === 0 && (prev.entry.auto?.extractedAt || 0) >= (entry.auto?.extractedAt || 0)))
+        continue;
+    }
+    best.set(dedupKey, view);
   }
-  return out;
+  return [...best.values()];
+}
+
+export function deduplicateEntries(entries: readonly StoredTimelineEntry[]): StoredTimelineEntry[] {
+  return uniqueTimelineViews(entries).map(view => view.entry);
 }
 
 export function effectiveCycleDays(view: ReturnType<typeof resolveTimelineView>): number | null {
-  if (view.metrics.hasDateInversion)
-    return null;
-  if (view.metrics.receivedToAcceptedDays !== null)
-    return view.metrics.receivedToAcceptedDays;
-  const onlineSpan = diffCalendarDays(view.received?.date, view.online?.date);
-  if (onlineSpan !== null && onlineSpan >= 0)
-    return onlineSpan;
-  return view.metrics.receivedToPublishedDays;
+  return view.metrics.hasDateInversion ? null : view.metrics.receivedToAcceptedDays;
 }
 
-export function excluded(view: ReturnType<typeof resolveTimelineView>) {
+function invalidReason(view: ReturnType<typeof resolveTimelineView>) {
   if (view.metrics.hasDateInversion)
     return "inverted-order";
   if (view.entry.auto?.status === "doi-mismatch" && !view.hasManualOverride)
     return "doi-mismatch";
   if (view.effectiveStatus === "needs-review" || (view.hasCandidateConflict && !view.hasManualOverride))
     return "needs-review";
-  return effectiveCycleDays(view) === null ? view.effectiveStatus : "";
+  return "";
+}
+
+export function excluded(view: ReturnType<typeof resolveTimelineView>) {
+  return invalidReason(view) || (effectiveCycleDays(view) === null ? view.effectiveStatus : "");
 }
 
 export function computeJournalCycleStats(
   entries: readonly StoredTimelineEntry[],
   yearAxis: TimelineYearAxis = "received",
 ): JournalCycleGroupStats[] {
-  const unique = deduplicateEntries(entries);
+  const unique = uniqueTimelineViews(entries);
   const groups = new Map<string, { journal: string; year: string; total: number; days: number[]; excluded: Record<string, number> }>();
 
-  for (const entry of unique) {
-    const view = resolveTimelineView(entry);
+  for (const view of unique) {
+    const { entry } = view;
     const journal = (entry.journalTitle || "Unknown Journal").trim();
     const axisDate = yearAxis === "received"
       ? view.received?.date
@@ -149,7 +150,7 @@ function escapeCsvCell(value: string): string {
 
 /** Exports auditable CSV detail rows (intentionally excludes raw PDF snippets and local file paths). */
 export function buildTimelineAuditCSV(entries: readonly StoredTimelineEntry[]): string {
-  const unique = deduplicateEntries(entries);
+  const unique = uniqueTimelineViews(entries);
   const headers: (keyof TimelineAuditCsvRow)[] = [
     "itemKey",
     "doi",
@@ -162,14 +163,15 @@ export function buildTimelineAuditCSV(entries: readonly StoredTimelineEntry[]): 
     "online",
     "published",
     "receivedToAcceptedDays",
+    "receivedToOnlineDays",
     "receivedToPublishedDays",
     "source",
     "manualOverride",
     "excludeReason",
   ];
   const lines = [headers.join(",")];
-  for (const entry of unique) {
-    const view = resolveTimelineView(entry);
+  for (const view of unique) {
+    const { entry } = view;
     const excludeReason = excluded(view);
     const row: TimelineAuditCsvRow = {
       itemKey: entry.itemKey,
@@ -183,6 +185,7 @@ export function buildTimelineAuditCSV(entries: readonly StoredTimelineEntry[]): 
       online: view.online?.date || "",
       published: view.published?.date || "",
       receivedToAcceptedDays: view.metrics.receivedToAcceptedDays === null ? "" : String(view.metrics.receivedToAcceptedDays),
+      receivedToOnlineDays: String(diffCalendarDays(view.received?.date, view.online?.date) ?? ""),
       receivedToPublishedDays: view.metrics.receivedToPublishedDays === null ? "" : String(view.metrics.receivedToPublishedDays),
       source: view.received?.source || view.accepted?.source || "",
       manualOverride: view.hasManualOverride ? "true" : "false",

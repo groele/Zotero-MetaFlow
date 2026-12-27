@@ -6,6 +6,9 @@ import { validateBackupPayload } from "./backup-payload";
 import { OPERATION_HISTORY_FILE as history, PUBLICATION_TIMELINE_FILE as timeline } from "./cache-paths";
 import { normalizeRuntimeRun } from "./runtime-data-policy";
 
+import { replaceTracking, TRACKING_FILE, trackingBlocked, trackingEntries } from "./tracking-data";
+import { editTracking, loadTracking, rememberUndo } from "./tracking-store";
+
 const working = "/profile/metaflow-data";
 const timelinePath = posix.join(working, timeline);
 const historyPath = posix.join(working, history);
@@ -31,13 +34,13 @@ beforeEach(() => {
   files.set(timelinePath, original);
   failPostcheck = false;
   failRead = false;
-  vi.stubGlobal("Zotero", { Profile: { dir: "/profile" }, DataDirectory: { dir: "/data" }, Prefs: { get() {} } });
+  vi.stubGlobal("Zotero", { Profile: { dir: "/profile" }, DataDirectory: { dir: "/data" }, Prefs: { get() {}, set: vi.fn() } });
   vi.stubGlobal("PathUtils", { join: posix.join, parent: posix.dirname, normalize: posix.normalize });
   vi.stubGlobal("IOUtils", {
     stat: async (path: string) => {
       if (files.has(path))
         return { type: "regular", size: files.get(path)!.length };
-      if (path.endsWith(".json"))
+      if (path.endsWith(".json") || path.endsWith(".json.tmp"))
         throw new DOMException("Absent", "NotFoundError");
       return { type: "directory" };
     },
@@ -65,6 +68,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   resetTimelineMemoryForTests();
+  replaceTracking(new Map());
   vi.unstubAllGlobals();
 });
 
@@ -129,6 +133,45 @@ describe("independent MetaFlow backup", () => {
     await expect(restoreDataset(timeline, restored, () => true, async () => {})).rejects.toThrow("I/O fault");
     expect(files.get(timelinePath)).toBe(original);
     expect(getTimelineEntrySync(1, "TASK1234")?.manual?.received).toBe("2026-01-01");
+  });
+
+  it("backs up tracking, validates a restore, suspends scheduling and reloads field locks", async () => {
+    const path = posix.join(working, TRACKING_FILE);
+    const old = JSON.stringify({ version: 1, entries: [{ key: "1:LOCK1234", watched: true }] });
+    const next = JSON.stringify({ version: 1, entries: [{ key: "1:LOCK1234", locks: ["title"] }] });
+    files.set(path, old);
+    expect((await captureMetaFlowData())[TRACKING_FILE]).toBe(old);
+    const protect = vi.fn();
+    expect(await restoreDataset(TRACKING_FILE, next, () => true, protect)).toBe(true);
+    expect(protect).toHaveBeenCalledWith({ [TRACKING_FILE]: old });
+    expect(Zotero.Prefs.set).toHaveBeenCalledWith(expect.stringMatching(/maintenance\.background$/), false, true);
+    expect(trackingEntries().get("1:LOCK1234")?.locks).toEqual(["title"]);
+    expect(files.get(timelinePath)).toBe(original);
+    expect(files.get(historyPath)).toBe(historyText);
+  });
+
+  it("keeps externally changed or corrupted tracking data intact and does not bypass locks", async () => {
+    const path = posix.join(working, TRACKING_FILE);
+    files.set(path, JSON.stringify({ version: 1, entries: [] }));
+    await loadTracking();
+    files.set(path, "broken");
+    await expect(editTracking((map) => {
+      map.set("1:LOCK1234", { key: "1:LOCK1234", watched: true });
+    })).rejects.toThrow();
+    await loadTracking();
+    expect(trackingBlocked()).toBe(true);
+    await expect(editTracking(map => map.clear())).rejects.toThrow();
+    expect(files.get(path)).toBe("broken");
+  });
+
+  it("stores the exact undone field suggestion without suppressing independent changes", async () => {
+    const path = posix.join(working, TRACKING_FILE);
+    const key = "2:LOCK1234";
+    files.set(path, JSON.stringify({ version: 1, entries: [{ key, changes: ["volume=42", "pages=e123"] }] }));
+    await loadTracking();
+    await rememberUndo(new Map([[key, ["volume=42"]]]));
+    await loadTracking();
+    expect(trackingEntries().get(key)).toMatchObject({ suppressed: ["volume=42"], changes: ["pages=e123"] });
   });
 
   it("refuses to replace an active operation history", async () => {

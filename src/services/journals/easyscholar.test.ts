@@ -157,14 +157,18 @@ describe("easyScholar data integration", () => {
     const get = vi.fn().mockReturnValue("test-key");
     const request = vi.fn().mockResolvedValue({
       status: 200,
-      responseText: JSON.stringify({ code: 200, data: { officialRank: { all: { sciif: "9.1" } } } }),
+      responseText: JSON.stringify({ code: 200, data: { officialRank: { all: { sciif: "9.1", sciifYear: 2023 } } } }),
     });
     vi.stubGlobal("Zotero", { Prefs: { get }, HTTP: { request } });
 
     const first = await fetchEasyScholarRank("Journal of Tests");
     const second = await fetchEasyScholarRank("Journal of Tests");
 
-    expect(first).toEqual({ status: "success", data: expect.objectContaining({ impactFactor: "9.1" }) });
+    expect(first).toEqual({
+      status: "success",
+      data: expect.objectContaining({ impactFactor: "9.1" }),
+      provenance: { impactFactor: { source: "easyScholar", year: 2023, fetchedAt: expect.any(Number) } },
+    });
     expect(second).toEqual(first);
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0][1]).toMatch(/^https:\/\/www\.easyscholar\.cc\/open\/getPublicationRank\?/);
@@ -189,6 +193,7 @@ describe("easyScholar data integration", () => {
     expect(await fetchEasyScholarRank("Shared Journal", undefined, ["12345678"])).toEqual({
       status: "success",
       data: expect.objectContaining({ impactFactor: "34.9" }),
+      provenance: { impactFactor: { source: "easyScholar", fetchedAt: expect.any(Number) } },
     });
   });
 

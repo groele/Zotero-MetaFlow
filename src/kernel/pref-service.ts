@@ -28,9 +28,9 @@ function resolveHostAdapter(): HostPrefsAdapter | null {
 
 export class UnifiedPrefService {
   private readonly cache = new Map<string, unknown>();
-  private readonly hostObserverByKey = new Map<string, ObserverToken>();
+  private readonly hostObserverByKey = new Map<string, { token?: ObserverToken }>();
   private readonly keyListeners = new Map<string, Set<(value: unknown) => void>>();
-  private readonly observerIDs: ObserverToken[] = [];
+  private readonly subscriptions = new Set<Disposable>();
   private readonly prefixOption?: string | (() => string);
   private readonly defaults: Record<string, unknown>;
   private readonly bus?: TypedEventBus;
@@ -48,24 +48,31 @@ export class UnifiedPrefService {
   private resolveBoundAdapter(): HostPrefsAdapter | null {
     const nextAdapter = this.adapterOverride ?? resolveHostAdapter();
     if (nextAdapter !== this.boundAdapter) {
-      if (this.boundAdapter?.unregisterObserver) {
-        for (const token of this.observerIDs) {
-          try {
-            this.boundAdapter.unregisterObserver(token);
-          }
-          catch {
-            // ignore unregister error on previous adapter
-          }
-        }
-      }
-      this.cache.clear();
-      this.hostObserverByKey.clear();
-      this.observerIDs.length = 0;
+      this.disconnect();
       this.boundAdapter = nextAdapter;
       for (const key of this.keyListeners.keys())
         this.ensureHostObserver(key, nextAdapter);
     }
     return nextAdapter;
+  }
+
+  private unregister(adapter: HostPrefsAdapter | null, token?: ObserverToken) {
+    if (token === undefined)
+      return;
+    try {
+      adapter?.unregisterObserver?.(token);
+    }
+    catch {
+      // Callbacks have already lost their registration identity.
+    }
+  }
+
+  private disconnect() {
+    const previous = [...this.hostObserverByKey.values()];
+    this.hostObserverByKey.clear();
+    this.cache.clear();
+    for (const binding of previous)
+      this.unregister(this.boundAdapter, binding.token);
   }
 
   private resolvePrefix(): string {
@@ -87,21 +94,27 @@ export class UnifiedPrefService {
   private ensureHostObserver(key: string, adapter: HostPrefsAdapter | null): void {
     if (this.hostObserverByKey.has(key) || !adapter?.registerObserver)
       return;
-    const placeholder = Symbol(key);
-    this.hostObserverByKey.set(key, placeholder);
+    const binding: { token?: ObserverToken } = {};
+    this.hostObserverByKey.set(key, binding);
     try {
       const token = adapter.registerObserver(
         this.fullKey(key),
         () => {
+          if (this.hostObserverByKey.get(key) !== binding)
+            return;
           this.cache.delete(key);
           const listeners = this.keyListeners.get(key);
           const emitBus = Boolean(this.bus && this.writingKey !== key);
           if ((listeners && listeners.size > 0) || emitBus) {
             const next = this.get(key);
+            if (this.hostObserverByKey.get(key) !== binding)
+              return;
             if (emitBus)
               this.bus?.emit("prefs:changed", { key, value: next });
             if (listeners) {
               for (const fn of [...listeners]) {
+                if (!listeners.has(fn) || this.hostObserverByKey.get(key) !== binding)
+                  continue;
                 try {
                   fn(next);
                 }
@@ -114,11 +127,14 @@ export class UnifiedPrefService {
         },
         true,
       );
-      this.hostObserverByKey.set(key, token);
-      this.observerIDs.push(token);
+      if (this.hostObserverByKey.get(key) === binding)
+        binding.token = token;
+      else
+        this.unregister(adapter, token);
     }
     catch {
-      this.hostObserverByKey.delete(key);
+      if (this.hostObserverByKey.get(key) === binding)
+        this.hostObserverByKey.delete(key);
     }
   }
 
@@ -127,19 +143,9 @@ export class UnifiedPrefService {
     if (set && set.size > 0)
       return;
     this.keyListeners.delete(key);
-    const token = this.hostObserverByKey.get(key);
-    if (token !== undefined) {
-      this.hostObserverByKey.delete(key);
-      const idx = this.observerIDs.indexOf(token);
-      if (idx >= 0)
-        this.observerIDs.splice(idx, 1);
-      try {
-        adapter?.unregisterObserver?.(token);
-      }
-      catch {
-        // ignore unregister error
-      }
-    }
+    const binding = this.hostObserverByKey.get(key);
+    this.hostObserverByKey.delete(key);
+    this.unregister(adapter, binding?.token);
     this.cache.delete(key);
   }
 
@@ -169,8 +175,9 @@ export class UnifiedPrefService {
       if (!active)
         return;
       active = false;
+      this.subscriptions.delete(cleanup);
       signal?.removeEventListener("abort", cleanup);
-      const currentAdapter = this.resolveBoundAdapter();
+      const currentAdapter = this.boundAdapter;
       for (const [key, fn] of entries) {
         const set = this.keyListeners.get(key);
         set?.delete(fn);
@@ -178,8 +185,11 @@ export class UnifiedPrefService {
       }
     };
 
-    if (signal)
-      signal.addEventListener("abort", cleanup, { once: true });
+    this.subscriptions.add(cleanup);
+    if (signal?.aborted)
+      cleanup();
+    else
+      signal?.addEventListener("abort", cleanup, { once: true });
 
     return cleanup;
   }
@@ -258,21 +268,11 @@ export class UnifiedPrefService {
   }
 
   dispose(): void {
-    const adapter = this.resolveBoundAdapter();
-    if (adapter?.unregisterObserver) {
-      for (const token of this.observerIDs) {
-        try {
-          adapter.unregisterObserver(token);
-        }
-        catch {
-          // ignore unregister error
-        }
-      }
-    }
-    this.observerIDs.length = 0;
-    this.hostObserverByKey.clear();
+    this.disconnect();
+    for (const cleanup of this.subscriptions)
+      cleanup();
     this.keyListeners.clear();
-    this.cache.clear();
+    this.boundAdapter = null;
   }
 }
 

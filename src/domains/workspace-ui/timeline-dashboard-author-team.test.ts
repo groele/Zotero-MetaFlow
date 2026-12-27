@@ -170,8 +170,10 @@ describe("timeline-dashboard-author-team", () => {
       { itemKey: "P3", title: "Marine coral reef", journal: "Nature", year: "", span: null, creators: c2, researchMetadata: r2 },
     ];
     const summary = computeAuthorStats(inputs);
-    const wang = summary.authors.find(a => a.displayName === "Wei Wang")!;
-    expect(wang.verifiedOrcid).toBeNull();
+    const rows = summary.authors.filter(a => a.displayName.startsWith("Wei Wang · "));
+    expect(rows.map(a => a.itemKeys)).toEqual([["P1", "P2"], ["P3"]]);
+    // A legacy unsplit selection still needs the conflict and export safeguards.
+    const wang = { ...rows[0], key: rows[0].key.split("##")[0], displayName: "Wei Wang", verifiedOrcid: null, itemKeys: ["P1", "P2", "P3"] };
 
     const written: Array<{ file: string; content: string }> = [];
     const copied: string[] = [];
@@ -205,6 +207,10 @@ describe("timeline-dashboard-author-team", () => {
     const parent = new FakeNode("div", doc);
     const drilled: Array<{ keys: string[]; label: string }> = [];
 
+    const detail = new FakeNode("div", doc);
+    renderResearchTeam(detail as unknown as HTMLElement, rows[0], inputs, false, () => {});
+    expect(deepText(detail)).toContain("Lin Chen");
+    expect(deepText(detail)).not.toContain("Peer1 Lab");
     renderResearchTeam(parent as unknown as HTMLElement, wang, inputs, false, (keys, label) => drilled.push({ keys, label }));
 
     const nodes = collectNodes(parent);

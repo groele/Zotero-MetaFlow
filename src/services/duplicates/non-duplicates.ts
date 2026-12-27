@@ -1,6 +1,7 @@
 import { clearDuplicateSearchCache } from "../../utils/duplicate-search-cache";
 import { getString } from "../../utils/locale";
 import { createLogger } from "../../utils/logger";
+import { hasProtectedFields } from "../metadata/field-protection";
 import { getPref, setPref } from "../preferences/prefs";
 
 interface NonDuplicate { libraryID: number; key1: string; key2: string }
@@ -67,6 +68,20 @@ function readRecords(): NonDuplicate[] {
 export function isNonDuplicate(left: Zotero.Item, right: Zotero.Item): boolean {
   readRecords();
   return left.libraryID === right.libraryID && lookup.has(pairKey(left.libraryID, [left.key, right.key]));
+}
+
+/** Respect exclusions between any two members, even if they only meet through a third. */
+export function groupHasExclusions(items: readonly Zotero.Item[]): boolean {
+  if (items.some(hasProtectedFields))
+    return true;
+  const records = readRecords();
+  if (!records.length || !items.length)
+    return false;
+  if (items.length === 2)
+    return isNonDuplicate(items[0], items[1]);
+  const lib = items[0].libraryID;
+  const keys = new Set(items.map(item => item.key));
+  return records.some(record => record.libraryID === lib && keys.has(record.key1) && keys.has(record.key2));
 }
 
 export function markNonDuplicate(left: Zotero.Item, right: Zotero.Item) {

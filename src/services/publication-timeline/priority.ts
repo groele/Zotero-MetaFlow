@@ -1,6 +1,6 @@
 import type { OnlineTimelineDates } from "./online-dates";
 import type { ParsedTimelineResult, TimelineEventEvidence } from "./parser";
-import { parseTimelineDate } from "./dates";
+import { calendarDay } from "./dates";
 import { computeTimelineMetrics } from "./parser";
 
 const order = { received: 0, revision: 1, accepted: 2, online: 3, published: 4 };
@@ -23,7 +23,7 @@ export function mergeTimeline(local?: ParsedTimelineResult, online?: OnlineTimel
   const issues = [...local?.issues ?? []];
   const chosen: TimelineEventEvidence[] = [];
   const candidates = [...events(local), ...events(online)]
-    .filter(ev => ev.date && parseTimelineDate(ev.date)?.iso === ev.date && ev.conflictReason !== "doi-mismatch");
+    .filter(ev => calendarDay(ev.date) !== null && ev.conflictReason !== "doi-mismatch");
   // Within a source, prefer a receipt that can form a valid pair with an acceptance.
   const latest = new Map<number, string>();
   for (const ev of candidates) {

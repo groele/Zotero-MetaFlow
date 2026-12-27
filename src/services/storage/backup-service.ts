@@ -7,6 +7,7 @@ import { validateBackupPayload } from "./backup-payload";
 import { recordCacheAuditEvent } from "./cache-audit";
 import { cacheMutation } from "./cache-mutation";
 import { defaultMetaFlowCacheDirectory, metaflowCacheDirectory, OPERATION_HISTORY_FILE } from "./cache-paths";
+import { TRACKING_FILE } from "./tracking-data";
 
 function store() {
   return createBackup({
@@ -107,7 +108,7 @@ export async function restoreBackup(...args: Parameters<typeof restore>) {
     void recordCacheAuditEvent({
       category: "recovery",
       action: "backup-restored",
-      target: args[1] === OPERATION_HISTORY_FILE ? "operation-history" : "publication-timeline",
+      target: args[1] === TRACKING_FILE ? "publication-tracking" : args[1] === OPERATION_HISTORY_FILE ? "operation-history" : "publication-timeline",
       outcome: "ok",
       actor: "user",
     }).catch(() => {});

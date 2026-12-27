@@ -14,6 +14,7 @@ import {
   supportsRankings,
   supportsSection,
 } from "../../../services/metadata/preprint-status";
+import { getPref } from "../../../services/preferences/prefs";
 import { isWritableItem } from "../../../services/transactions/item-write-policy";
 import { getString } from "../../../utils/locale";
 import { createLogger } from "../../../utils/logger";
@@ -24,6 +25,7 @@ import {
   storeCachedJournalCardTemplate,
 } from "./fragment-cache";
 import { renderPreprintCard, renderSnapshotCard } from "./quick-actions";
+import { appendRankingEvidence, rankingEvidenceText } from "./ranking-evidence";
 import { isJournalPaneItemCurrent } from "./section-context";
 
 import { setupRefreshButton, setupShareButton } from "./share-button";
@@ -107,7 +109,7 @@ async function renderInsightsCard(
 
   const publication = String(item.getField(item.itemType === "conferencePaper" ? "proceedingsTitle" : "publicationTitle") || "").trim();
   const extraText = String(item.getField("extra") || "");
-  const rankings = journalRankingRows(extraText, item);
+  const rankings = journalRankingRows(extraText, item, getPref("easyscholar.showFieldProvenance" as any, true) !== false);
   const savedESI = rankings.find(row => row.key === "esi");
   if (isJournalIndexEnabled("esi") && rows.length && savedESI && !result.categories.length) {
     rows[0] = { ...rows[0], value: savedESI.value, matched: true, basis: "", source: getString("journal-insights-saved-source") };
@@ -117,6 +119,12 @@ async function renderInsightsCard(
   const hasIndexResults = rows.length > 0 || Boolean(sciRanking);
   const displayedRankings = rankings.filter(row => row.key !== "sci" && isEasyScholarFieldEnabled(row.key) && (item.itemType !== "journalArticle" || row.key !== "esi"));
 
+  const evidence: Record<string, string> = {};
+  const showSavedESI = isJournalIndexEnabled("esi") && (result.esiSource === "saved" || !result.categories.length);
+  for (const row of [...displayedRankings, sciRanking, showSavedESI && savedESI]) {
+    if (row && row.evidence)
+      evidence[row.key] = `${getString(row.labelID as any)} · ${rankingEvidenceText(row.evidence)}`;
+  }
   const itemTitle = String(item.getField("title") || "").trim();
   const headingText = publication || itemTitle || getString("journal-insights-unnamed");
   const badgeKind = extraText.includes("MetaFlow preprint")
@@ -129,6 +137,7 @@ async function renderInsightsCard(
   const messages = options.queryMessages.get(item.id)?.filter(message => message.message !== getString("journal-rankings-query-complete")) || [];
 
   const cardCacheKey = computeJournalCardCacheKey({
+    evidence,
     locale: String(Zotero.locale || ""),
     itemType: item.itemType,
     headingText,
@@ -148,6 +157,7 @@ async function renderInsightsCard(
   let container = getCachedJournalCardClone(doc, cardCacheKey);
   if (!container) {
     container = buildJournalCardTemplate(doc, {
+      evidence,
       item,
       headingText,
       badgeKind,
@@ -189,6 +199,7 @@ async function renderInsightsCard(
 function buildJournalCardTemplate(
   doc: Document,
   data: {
+    evidence: Record<string, string>;
     item: Zotero.Item;
     headingText: string;
     badgeKind: string;
@@ -270,6 +281,8 @@ function buildJournalCardTemplate(
         const label = text("dt", getString(ranking.labelID as any), "margin:0;font-size:13px;color:var(--fill-secondary);");
         const value = text("dd", ranking.value, "margin:0;min-width:0;font-size:14px;font-weight:600;white-space:pre-wrap;text-align:right;");
         value.setAttribute("data-journal-ranking", ranking.key);
+        if (data.evidence[ranking.key])
+          value.setAttribute("title", data.evidence[ranking.key]);
         fields.append(label, value);
       }
       rankingSection.append(fields);
@@ -289,6 +302,8 @@ function buildJournalCardTemplate(
     const node = text("div", "", "display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:24px;align-items:baseline;");
     const value = text("dd", sciRanking.value, "margin:0;min-width:0;font-size:14px;font-weight:600;text-align:right;white-space:pre-wrap;");
     value.setAttribute("data-journal-ranking", sciRanking.key);
+    if (data.evidence[sciRanking.key])
+      value.setAttribute("title", data.evidence[sciRanking.key]);
     node.append(text("dt", getString(sciRanking.labelID as any), "margin:0;font-size:13px;color:var(--fill-secondary);"), value);
     results.append(node);
   }
@@ -334,5 +349,6 @@ function buildJournalCardTemplate(
     indexSection.append(sources);
   if (hasIndexResults)
     container.append(indexSection);
+  appendRankingEvidence(doc, container, data.evidence);
   return container;
 }

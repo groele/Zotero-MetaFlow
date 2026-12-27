@@ -1,11 +1,13 @@
 import type { ResearchMetadataExtraction } from "../metadata/research-metadata";
-import type { AuthorPaperCreator, AuthorPaperInput } from "../publication-timeline/author-stats-types";
+import type { AuthorPaperInput } from "../publication-timeline/author-stats-types";
 import type { StoredTimelineEntry } from "../publication-timeline/store";
 import type { ResolvedTimelineView } from "../publication-timeline/timeline-types";
+import { normalizeDOI } from "../metadata/tool-update-metadata/policy";
 import { journalKey, matchesYearFilter } from "../publication-timeline/dashboard-data";
 import { journalPublishers } from "../publication-timeline/publishers";
 import { resolveTimelineView } from "../publication-timeline/store";
 import { classifyTimelineRowCycle, readCachedOpenAlexResearchByDOI } from "./author-attribution";
+import { readItemCreators } from "./primary-creators";
 
 export interface AuthorScopeOption {
   id: string;
@@ -25,7 +27,7 @@ export interface TimelineRowSummary {
   span: number | null;
   firstDays: number | null;
   totalDays: number | null;
-  source: "manual" | "pdf" | "fulltext" | "online";
+  source: "manual" | "pdf" | "fulltext" | "online" | "unknown";
   isUnusuallyLong: boolean;
 }
 
@@ -108,38 +110,51 @@ export function listLibraryCollections(libraryID: number): AuthorScopeOption[] {
   catch { return []; }
 }
 
-async function loadItemsByIdsChunked(ids: readonly number[], isStale: () => boolean): Promise<Zotero.Item[] | null> {
-  const items: Zotero.Item[] = [];
-  for (let i = 0; i < ids.length; i += ITEM_LOAD_CHUNK) {
+async function readPapers(
+  libraryID: number,
+  entries: readonly (number | Zotero.Item)[],
+  timeline: ReadonlyMap<string, TimelineRowSummary>,
+  isStale: () => boolean,
+): Promise<ScopedAuthorPaper[] | null> {
+  const seen = new Set<string>();
+  const papers: ScopedAuthorPaper[] = [];
+  // Project each chunk immediately. Do not accumulate a second full array of live host items.
+  let sliceStarted = Date.now();
+  for (let i = 0; i < entries.length; i += ITEM_LOAD_CHUNK) {
     if (isStale())
       return null;
-    const slice = ids.slice(i, i + ITEM_LOAD_CHUNK);
-    const loaded = typeof Zotero.Items?.getAsync === "function"
-      ? await Zotero.Items.getAsync(slice)
-      : (typeof Zotero.Items?.get === "function" ? Zotero.Items.get(slice) : []);
+    const batch = entries.slice(i, i + ITEM_LOAD_CHUNK);
+    const ids = batch.filter((value): value is number => typeof value === "number");
+    const loaded = !ids.length
+      ? []
+      : typeof Zotero.Items?.getAsync === "function"
+        ? await Zotero.Items.getAsync(ids)
+        : Zotero.Items.get(ids);
     if (isStale())
       return null;
-    if (Array.isArray(loaded)) {
-      for (const item of loaded) {
-        if (isRegularLiveItem(item))
-          items.push(item);
-      }
+    const group = ids.length === batch.length ? loaded : [...batch.filter(v => typeof v !== "number"), ...loaded];
+    for (const item of group) {
+      if (!isRegularLiveItem(item) || !item.key || (item.libraryID && item.libraryID !== libraryID) || seen.has(item.key))
+        continue;
+      seen.add(item.key);
+      papers.push(paperFromHostItem(libraryID, item, timeline.get(item.key)));
     }
-    if (i + ITEM_LOAD_CHUNK < ids.length)
+    if (i + ITEM_LOAD_CHUNK < entries.length && Date.now() - sliceStarted >= 8) {
       await yieldTick();
+      sliceStarted = Date.now();
+    }
   }
-  return items;
+  return isStale() ? null : papers;
 }
 
-function collectCollectionItems(collection: Zotero.Collection): { ids: number[]; directItems: Zotero.Item[] } {
-  const recursive = Boolean(Zotero.Prefs?.get?.("recursiveCollections"));
+function collectCollectionItems(collection: Zotero.Collection, recursive = Boolean(Zotero.Prefs?.get?.("recursiveCollections"))) {
   const idSet = new Set<number>();
   const directItems: Zotero.Item[] = [];
   const seenCols = new Set<number>();
   const queue: Zotero.Collection[] = [collection];
-  while (queue.length) {
-    const col = queue.shift()!;
-    if (!col || col.deleted || seenCols.has(col.id))
+  for (let position = 0; position < queue.length; position++) {
+    const col = queue[position];
+    if (!col || col.deleted || (col.libraryID && collection.libraryID && col.libraryID !== collection.libraryID) || seenCols.has(col.id))
       continue;
     seenCols.add(col.id);
     const raw = col.getChildItems?.(true, false) as unknown;
@@ -160,17 +175,19 @@ function collectCollectionItems(collection: Zotero.Collection): { ids: number[];
   return { ids: [...idSet], directItems };
 }
 
-function paperFromHostItem(libraryID: number, item: Zotero.Item, timeline?: TimelineRowSummary): ScopedAuthorPaper {
-  const creatorsRaw = item.getCreators?.();
-  const creators: AuthorPaperCreator[] = Array.isArray(creatorsRaw) ? creatorsRaw : [];
-  const doi = safeField(item, "DOI") || timeline?.entry.doi || undefined;
+export function paperFromHostItem(libraryID: number, item: Zotero.Item, timeline?: TimelineRowSummary): ScopedAuthorPaper {
+  const itemKey = String(item.key || timeline?.entry.itemKey || "");
+  const creators = readItemCreators(item);
+  const doi = safeField(item, "DOI") || undefined;
+  if (timeline?.entry.doi && normalizeDOI(timeline.entry.doi) !== normalizeDOI(doi))
+    timeline = undefined;
   const itemJournal = safeField(item, "publicationTitle") || safeField(item, "bookTitle") || safeField(item, "proceedingsTitle");
   const itemYear = extractItemPublicationYear(item);
   const timelineYear = timeline && /^\d{4}$/.test(timeline.year) ? timeline.year : "";
   const cycle = timeline ? classifyTimelineRowCycle(timeline) : { exactCycleDays: null, cycleKind: "missing" as const };
   return {
     libraryID,
-    itemKey: String(item.key || ""),
+    itemKey,
     itemType: String(item.itemType || timeline?.entry.itemType || "") || undefined,
     title: safeField(item, "title"),
     doi,
@@ -185,9 +202,9 @@ function paperFromHostItem(libraryID: number, item: Zotero.Item, timeline?: Time
   };
 }
 
-function paperFromTimelineFallback(libraryID: number, row: TimelineRowSummary): ScopedAuthorPaper {
+export function paperFromTimelineFallback(libraryID: number, row: TimelineRowSummary): ScopedAuthorPaper {
   const item = Zotero.Items?.getByLibraryAndKey?.(libraryID, row.entry.itemKey);
-  if (item && isRegularLiveItem(item))
+  if (item && isRegularLiveItem(item) && (!item.libraryID || item.libraryID === libraryID))
     return paperFromHostItem(libraryID, item, row);
   const year = /^\d{4}$/.test(row.year) ? row.year : "";
   const cycle = classifyTimelineRowCycle(row);
@@ -208,28 +225,20 @@ function paperFromTimelineFallback(libraryID: number, row: TimelineRowSummary): 
   };
 }
 
-function dedupeHostItems(libraryID: number, items: readonly Zotero.Item[], timelineByKey: ReadonlyMap<string, TimelineRowSummary>): ScopedAuthorPaper[] {
-  const seen = new Set<string>();
-  const out: ScopedAuthorPaper[] = [];
-  for (const item of items) {
-    if (!item.key || seen.has(item.key))
-      continue;
-    seen.add(item.key);
-    out.push(paperFromHostItem(libraryID, item, timelineByKey.get(item.key)));
-  }
-  return out;
-}
-
 export async function loadScopedAuthorPapers(options: {
   libraryID: number;
   collectionID?: number | null;
+  recursive?: boolean;
   timelineRows: readonly TimelineRowSummary[];
   journalFilter?: string;
   publisherByJournal?: ReadonlyMap<string, string>;
   yearFilter?: string;
   isStale: () => boolean;
 }): Promise<LoadedAuthorScope | null> {
-  const { libraryID, collectionID = null, timelineRows, journalFilter = "", yearFilter = "", isStale } = options;
+  const { libraryID, collectionID = null, journalFilter = "", yearFilter = "", isStale } = options;
+  if (isStale())
+    return null;
+  const timelineRows = options.timelineRows.filter(row => !row.entry.libraryID || row.entry.libraryID === libraryID);
   const timelineByKey = new Map(timelineRows.map(r => [r.entry.itemKey, r]));
   const lib = Zotero.Libraries?.get?.(libraryID);
   const libName = lib ? String(lib.name || "").trim() : "";
@@ -243,26 +252,29 @@ export async function loadScopedAuthorPapers(options: {
       : Zotero.Collections?.get?.(collectionID);
     if (isStale())
       return null;
-    if (col && !col.deleted) {
+    if (col && !col.deleted && (!col.libraryID || col.libraryID === libraryID)) {
       scopeKind = "collection";
       scopeLabel = libName ? `${libName} / ${col.name}` : String(col.name || `#${collectionID}`);
-      const { ids, directItems } = collectCollectionItems(col);
-      const loaded = ids.length ? await loadItemsByIdsChunked(ids, isStale) : directItems;
+      const { ids, directItems } = collectCollectionItems(col, options.recursive);
+      const loaded = await readPapers(libraryID, directItems.length ? [...ids, ...directItems] : ids, timelineByKey, isStale);
       if (loaded === null || isStale())
         return null;
-      rawPapers = dedupeHostItems(libraryID, loaded, timelineByKey);
+      rawPapers = loaded;
+    }
+    else {
+      throw new Error("Author collection is unavailable");
     }
   }
   else if (typeof Zotero.Items?.getAll === "function") {
     const rawAll = await (Zotero.Items.getAll as any)(libraryID, true, false, true);
     if (isStale())
       return null;
-    const items = Array.isArray(rawAll) && rawAll.length
-      ? (typeof rawAll[0] === "number" ? await loadItemsByIdsChunked(rawAll as number[], isStale) : (rawAll as Zotero.Item[]).filter(isRegularLiveItem))
-      : [];
-    if (items === null || isStale())
+    if (!Array.isArray(rawAll))
+      throw new Error("Author library is unavailable");
+    const items = await readPapers(libraryID, rawAll, timelineByKey, isStale);
+    if (!items || isStale())
       return null;
-    rawPapers = dedupeHostItems(libraryID, items, timelineByKey);
+    rawPapers = items;
   }
   else {
     scopeKind = "timeline-only";
@@ -270,21 +282,27 @@ export async function loadScopedAuthorPapers(options: {
   }
 
   const totalRegularBeforeFilter = rawPapers.length;
-  const numericYears = rawPapers.map(p => Number(p.year)).filter(y => Number.isFinite(y) && y >= 1000);
-  const latestYear = numericYears.length ? Math.max(...numericYears) : null;
+  let latestYear: number | null = null;
+  for (const paper of rawPapers) {
+    const year = Number(paper.year);
+    if (Number.isFinite(year) && year >= 1000 && (!latestYear || year > latestYear))
+      latestYear = year;
+  }
   const publisherMap = journalFilter.startsWith("publisher:")
-    ? journalPublishers(rawPapers.map(p => ({ journal: journalKey(p.journal) || "?", entry: { journalTitle: p.journal, publishing: timelineByKey.get(p.itemKey)?.entry.publishing } })) as any)
+    ? journalPublishers(rawPapers.map(p => ({ journal: journalKey(p.journal) || "?", entry: { journalTitle: p.journal, publishing: p.hasTimeline ? timelineByKey.get(p.itemKey)?.entry.publishing : undefined } })) as any)
     : options.publisherByJournal;
 
-  const filtered = rawPapers.filter((paper) => {
-    const jKey = journalKey(paper.journal) || "?";
-    if (journalFilter && (journalFilter.startsWith("publisher:") ? publisherMap?.get(jKey) !== journalFilter : jKey !== journalFilter))
-      return false;
-    if (yearFilter && !matchesYearFilter(paper.year || "?", yearFilter, latestYear))
-      return false;
-    return true;
-  });
-  const papersWithTimeline = filtered.filter(p => p.hasTimeline).length;
+  const filtered = !journalFilter && !yearFilter
+    ? rawPapers
+    : rawPapers.filter((paper) => {
+        const jKey = journalFilter ? journalKey(paper.journal) || "?" : "";
+        if (journalFilter && (journalFilter.startsWith("publisher:") ? publisherMap?.get(jKey) !== journalFilter : jKey !== journalFilter))
+          return false;
+        if (yearFilter && !matchesYearFilter(paper.year || "?", yearFilter, latestYear))
+          return false;
+        return true;
+      });
+  const papersWithTimeline = filtered.reduce((count, p) => count + Number(p.hasTimeline), 0);
   return { libraryID, collectionID, scopeLabel, scopeKind, totalRegularBeforeFilter, papersWithTimeline, papersWithoutTimeline: filtered.length - papersWithTimeline, papers: filtered };
 }
 
@@ -294,18 +312,23 @@ export async function hydrateCachedResearchChunked(
 ): Promise<Map<string, ResearchMetadataExtraction> | null> {
   const candidates = papers.filter(p => p.doi && p.creators.length);
   const hydrated = new Map<string, ResearchMetadataExtraction>();
+  let sliceStart = Date.now();
   for (let i = 0; i < candidates.length; i += HYDRATION_CHUNK) {
     if (isStale())
       return null;
-    const results = await Promise.all(candidates.slice(i, i + HYDRATION_CHUNK).map(async p => [p.itemKey, await readCachedOpenAlexResearchByDOI(p.doi, p.creators)] as const));
+    const results = await Promise.all(candidates.slice(i, i + HYDRATION_CHUNK).map(async p => [p.itemKey, await readCachedOpenAlexResearchByDOI(p.doi, p.creators).catch(() => null)] as const));
     if (isStale())
       return null;
     for (const [key, res] of results) {
       if (res)
         hydrated.set(key, res);
     }
-    if (i + HYDRATION_CHUNK < candidates.length)
+    // Bound both concurrency and time on the UI thread. A cache miss takes
+    // microseconds, so scheduling a timer after every eight misses is costly.
+    if (i + HYDRATION_CHUNK < candidates.length && Date.now() - sliceStart >= 8) {
       await yieldTick();
+      sliceStart = Date.now();
+    }
   }
   return hydrated;
 }
@@ -329,7 +352,7 @@ export function buildNoTimelineDrillRow(paper: ScopedAuthorPaper): TimelineRowSu
     span: null,
     firstDays: null,
     totalDays: null,
-    source: "pdf",
+    source: "unknown",
     isUnusuallyLong: false,
   };
 }

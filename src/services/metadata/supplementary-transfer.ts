@@ -26,7 +26,7 @@ export async function checkRemoteSizeLimit(
   headers: Record<string, string>,
   signal?: AbortSignal,
   pdfOnly = false,
-): Promise<{ oversized?: string; contentLength?: number; filtered?: boolean }> {
+): Promise<{ oversized?: string; contentLength?: number; filtered?: boolean; etag?: string }> {
   try {
     const head = await requestHEAD(url, { timeout: 8_000, headers }, signal);
     if (!head || head.status < 200 || head.status >= 300)
@@ -41,7 +41,8 @@ export async function checkRemoteSizeLimit(
     if (Number.isFinite(len) && len > 0) {
       if (len > maxBytes)
         return { oversized: tooLarge(len, maxBytes).reason, contentLength: len };
-      return { contentLength: len };
+      const etag = String(head.getResponseHeader?.("ETag") || "");
+      return { contentLength: len, ...(etag ? { etag } : {}) };
     }
   }
   catch {
@@ -50,7 +51,7 @@ export async function checkRemoteSizeLimit(
   return {};
 }
 
-type TransferResult = { ok: true; bytes: Uint8Array; contentType: string; disposition?: string } | { ok: false; reason: string; cancelled?: boolean; filtered?: boolean };
+type TransferResult = { ok: true; bytes: Uint8Array; contentType: string; disposition?: string; etag?: string } | { ok: false; reason: string; cancelled?: boolean; filtered?: boolean };
 
 function tooLarge(size: number, limit: number) {
   return { ok: false as const, reason: `File size ${(size / (1024 * 1024)).toFixed(1)} MiB exceeds limit (${Math.round(limit / (1024 * 1024))} MiB)` };
@@ -136,6 +137,7 @@ export async function downloadBytesWithSizeCap(
           return { ok: false, reason: `HTTP ${resp?.status || "error"}` };
         const contentType = String(resp.headers?.get?.("content-type") || "").split(";")[0].trim();
         const disposition = String(resp.headers?.get?.("content-disposition") || "");
+        const etag = String(resp.headers?.get?.("etag") || "");
         if (pdfOnly && knownNonPdf(disposition, contentType))
           return { ok: false, filtered: true, reason: "Non-PDF" };
         const declaredLen = Number(resp.headers?.get?.("content-length") || 0);
@@ -145,10 +147,10 @@ export async function downloadBytesWithSizeCap(
           const encoding = resp.headers?.get?.("content-encoding");
           const length = !encoding || encoding === "identity" ? declaredLen : 0;
           const payload = await readBoundedStream(resp.body.getReader(), length, maxBytes, streamSignal, progress);
-          return payload.ok ? { ...payload, contentType, disposition } : payload;
+          return payload.ok ? { ...payload, contentType, disposition, etag } : payload;
         }
         const bytes = new Uint8Array(await resp.arrayBuffer());
-        return bytes.byteLength > maxBytes ? tooLarge(bytes.byteLength, maxBytes) : { ok: true, bytes, contentType, disposition };
+        return bytes.byteLength > maxBytes ? tooLarge(bytes.byteLength, maxBytes) : { ok: true, bytes, contentType, disposition, etag };
       }, signal, timeoutMs, timeoutMessage, timeoutMs * 4);
     }
     catch (error) {
@@ -179,7 +181,7 @@ export async function downloadBytesWithSizeCap(
     if (bytes.byteLength > maxBytes)
       return tooLarge(bytes.byteLength, maxBytes);
     const contentType = String((res as any).getResponseHeader?.("Content-Type") || "").split(";")[0].trim();
-    return { ok: true, bytes, contentType, disposition: (res as any).getResponseHeader?.("Content-Disposition") || "" };
+    return { ok: true, bytes, contentType, disposition: (res as any).getResponseHeader?.("Content-Disposition") || "", etag: (res as any).getResponseHeader?.("ETag") || "" };
   }
   catch (error: any) {
     if (signal?.aborted)

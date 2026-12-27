@@ -1,57 +1,23 @@
-import type { ComplianceStyleProfileId } from "../../../services/preferences/style-profiles";
+import type { SubmissionIssue } from "../../../services/metadata/submission-audit";
 import { defineRule } from "../../../services/lint/rule-base";
-import {
-  evaluateSubmissionCompliance,
-  getActiveStyleProfile,
-} from "../../../services/preferences/style-profiles";
-import { getString } from "../../../utils/locale";
+import { auditSubmission } from "../../../services/metadata/submission-audit";
+import { getActiveStyleProfile } from "../../../services/preferences/style-profiles";
 
-const CHECKED_FIELDS = [
-  "title",
-  "publicationTitle",
-  "proceedingsTitle",
-  "journalAbbreviation",
-  "date",
-  "volume",
-  "issue",
-  "pages",
-  "DOI",
-  "publisher",
-  "place",
-  "university",
-] as const;
-
-export const ToolCheckSubmissionCompliance = defineRule({
+export const ToolCheckSubmissionCompliance = defineRule<Map<number, SubmissionIssue[]>>({
   id: "tool-check-submission-compliance",
   category: "tool",
   scope: "item",
-  prepare() {
-    return { profileId: getActiveStyleProfile() };
+  async prepare({ items, signal }) {
+    const results = new Map<number, SubmissionIssue[]>();
+    for (const issue of await auditSubmission(items, getActiveStyleProfile(), signal)) {
+      const row = results.get(issue.item.id) ?? [];
+      row.push(issue);
+      results.set(issue.item.id, row);
+    }
+    return results;
   },
   apply({ item, options, report }) {
-    const { profileId } = options as { profileId: ComplianceStyleProfileId };
-    const fields: Record<string, string> = {};
-    for (const field of CHECKED_FIELDS) {
-      try {
-        fields[field] = String(item.getField(field as any) || "").trim();
-      }
-      catch {
-        fields[field] = "";
-      }
-    }
-    const missing = evaluateSubmissionCompliance({
-      itemType: item.itemType,
-      creatorsCount: item.getCreators?.()?.length ?? 0,
-      fields,
-    }, profileId);
-
-    if (missing.length > 0) {
-      report({
-        level: "warning",
-        message: getString("compliance-report-missing" as any, {
-          args: { profile: profileId, fields: missing.join(", ") },
-        }),
-      });
-    }
+    for (const issue of options.get(item.id) ?? [])
+      report({ level: issue.level === "waiting" ? "info" : "warning", code: `submission-${issue.level}`, message: issue.message });
   },
 });

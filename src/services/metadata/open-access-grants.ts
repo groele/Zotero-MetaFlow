@@ -1,3 +1,4 @@
+import type { EditorialNotice } from "./editorial-notices";
 import type { CrossrefWork } from "./tool-update-metadata/services/crossref-service";
 import type { OpenAlexWork } from "./tool-update-metadata/services/openalex-service";
 import { parseResponseJSON, requestServiceGET } from "../network/http";
@@ -11,12 +12,13 @@ export interface OpenAccessGrantsInfo {
   grants: string[];
 }
 
-export type IntegrityRiskLevel = "retracted" | "concern" | "correction" | "warning" | "clean";
+export type IntegrityRiskLevel = "retracted" | "concern" | "correction" | "warning" | "clean" | "unchecked";
 
 export interface IntegrityRiskAssessment {
   level: IntegrityRiskLevel;
   reasons: string[];
   relatedDOIs: string[];
+  notices?: EditorialNotice[];
 }
 
 export function extractOpenAccessAndGrants(work?: OpenAlexWork | null): OpenAccessGrantsInfo | null {
@@ -60,11 +62,13 @@ export function assessIntegrityRisk(input: {
   casWarning?: string;
 }): IntegrityRiskAssessment {
   const reasons: string[] = [];
+  const notices: EditorialNotice[] = [];
   const relatedDOIs = new Set<string>();
-  let level: IntegrityRiskLevel = "clean";
+  let level: IntegrityRiskLevel = input.openAlex || input.crossref ? "clean" : "unchecked";
 
   const promote = (next: IntegrityRiskLevel) => {
     const rank: Record<IntegrityRiskLevel, number> = {
+      unchecked: -1,
       clean: 0,
       warning: 1,
       correction: 2,
@@ -77,6 +81,7 @@ export function assessIntegrityRisk(input: {
 
   if (input.openAlex?.is_retracted === true) {
     promote("retracted");
+    notices.push({ kind: "retracted" });
     reasons.push("OpenAlex: Retracted work");
   }
 
@@ -84,6 +89,7 @@ export function assessIntegrityRisk(input: {
     const editorial = extractCrossrefEditorialRelations(input.crossref);
     if (editorial) {
       for (const notice of editorial.incoming) {
+        notices.push(notice);
         if (notice.doi)
           relatedDOIs.add(notice.doi);
         if (notice.kind === "retracted") {
@@ -111,6 +117,7 @@ export function assessIntegrityRisk(input: {
     level,
     reasons: [...new Set(reasons)],
     relatedDOIs: [...relatedDOIs],
+    notices,
   };
 }
 
@@ -122,6 +129,8 @@ export async function fetchOpenAlexMetadataByDOI(doi: string, signal?: AbortSign
   try {
     const res = await requestServiceGET("openalex", url, { timeout: 10000 }, signal);
     const parsed = parseResponseJSON<OpenAlexWork>(res);
+    if (parsed?.doi && normalizeDOI(parsed.doi) !== clean)
+      return null;
     return parsed && (parsed.id || parsed.title || parsed.open_access || parsed.grants || typeof parsed.is_retracted === "boolean" || parsed.primary_location || parsed.authorships) ? parsed : null;
   }
   catch {
@@ -137,7 +146,7 @@ export async function fetchCrossrefWorkByDOI(doi: string, signal?: AbortSignal):
   try {
     const res = await requestServiceGET("crossref", url, { timeout: 10000 }, signal);
     const parsed = parseResponseJSON<{ message?: CrossrefWork }>(res);
-    return parsed?.message || null;
+    return parsed?.message && normalizeDOI(parsed.message.DOI) === clean ? parsed.message : null;
   }
   catch {
     return null;

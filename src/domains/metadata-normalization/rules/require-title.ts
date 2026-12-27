@@ -11,6 +11,7 @@ export const RequireTitle = defineRule({
     if (!title) {
       report({
         level: "warning",
+        code: "missing-title",
         field: "title",
         message: getString("rule-require-title-report-message"),
       });

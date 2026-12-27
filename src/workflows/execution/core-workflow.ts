@@ -28,7 +28,7 @@ function applyLocalDiagnosticInspection({ item, report }: Parameters<typeof Tool
   if (!defects.length)
     return;
   for (const defect of defects) {
-    if (defect.code === "missing-creators" && !getPref("rule.require-creators", true))
+    if (defect.field === "creators" && !getPref("rule.require-creators", true))
       continue;
     if (defect.code === "missing-title" && !getPref("rule.require-title", true))
       continue;
@@ -80,6 +80,22 @@ export function localDOICheck() {
       return buildLocalDOICheckRule();
   }
   return cachedLocalDOICheckRule;
+}
+
+/**
+ * Give each finding one owner. Keep field rules for books and any other
+ * types outside the local diagnostic rule, without changing the registry.
+ */
+export function appendLocalDiagnostics(rules: ReturnType<typeof Rules.getEnabledStandard>) {
+  const inspection = localDOICheck();
+  if ("targetItemTypes" in inspection && inspection.targetItemTypes?.length) {
+    const covered = inspection.targetItemTypes;
+    for (const [index, rule] of rules.entries()) {
+      if (rule.scope === "field" && (rule.id === "require-creators" || rule.id === "require-title") && !rule.targetItemTypes)
+        rules[index] = { ...rule, ignoreItemTypes: [...new Set([...(rule.ignoreItemTypes ?? []), ...covered])] };
+    }
+  }
+  rules.push(inspection);
 }
 
 const queue = new CoreWorkflowQueue<BatchResult | undefined>();
@@ -173,7 +189,7 @@ async function executeWorkflow(command: CoreCommand, items: Zotero.Item[]) {
       const localRules = Rules.getEnabledStandard().filter(rule => !REMOTE_STANDARD_RULES.has(rule.id)
         && subsystemAllowsRule(rule.id) && !(skipDuplicates && rule.id === "no-item-duplication"));
       if (pref("rule.require-doi", true))
-        localRules.push(localDOICheck());
+        appendLocalDiagnostics(localRules);
       if (localRules.length)
         return addon.runner.add({ items: current, rules: localRules, silent: true, history: false, signal: controller.signal, onProgress });
     }

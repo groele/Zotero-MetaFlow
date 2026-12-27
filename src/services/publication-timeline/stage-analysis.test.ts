@@ -99,6 +99,7 @@ describe("publication stage analysis", () => {
     expect(cycle.p50).toBeNull();
     expect(cycle.missing.map(r => r.entry.itemKey)).toEqual(["no-acc"]);
     expect(cycle.excluded.map(r => r.entry.itemKey).sort()).toEqual(["bad-cal", "doi-bad", "partial"]);
+    expect(data).toMatchObject({ invalid: cycle.excluded.length, missing: cycle.missing.length });
     expect(cycle.anomalies).toEqual({ inverted: 0, doiMismatch: 1, needsReview: 0, invalidDate: 2 });
 
     const total = stageSummary(data.rows, "total");
@@ -121,7 +122,7 @@ describe("publication stage analysis", () => {
     expect(stageGroups(data.rows, false, new Set(["journal k"]), false)[0].group).toHaveLength(6);
   });
 
-  it("computes chronological annual trends with consecutive-only YoY deltas and multi-journal series", () => {
+  it("keeps sparse annual points without implying changes from one paper and retains multi-journal series", () => {
     const entries: StoredTimelineEntry[] = [
       manualPaper("y22", "Nature", { received: "2022-01-01", accepted: "2022-01-31" }),
       manualPaper("y23", "Nature", { received: "2023-01-01", accepted: "2023-02-10" }),
@@ -135,7 +136,7 @@ describe("publication stage analysis", () => {
     const trend = stageAnnualTrend(data.rows.filter(r => r.journal === "nature"), "cycle");
     expect(trend.points.map(p => [p.year, p.summary.p50, p.yoyDelta])).toEqual([
       ["2022", 30, null],
-      ["2023", 40, 10],
+      ["2023", 40, null],
       ["2025", 20, null],
     ]);
     expect(trend.undated?.count).toBe(1);
@@ -146,7 +147,7 @@ describe("publication stage analysis", () => {
     expect(multi.series.map(s => s.journal)).toEqual(["nature", "science"]);
   });
 
-  it("builds complete 6-stage export rows and escapes CSV formulas, delimiters, newlines, and nulls", () => {
+  it("builds complete 7-stage export rows and escapes CSV formulas, delimiters, newlines, and nulls", () => {
     const data = dashboardData(baseEntries, 1);
     const groups = stageGroups(data.rows, false, new Set(), false);
     const exported = buildStageExportRows({

@@ -85,3 +85,16 @@ export function interpretSidebarActionResult(result: ActionResultSnapshot | null
     return { level: "warning", summaryKey: "warning" };
   return { level: "success", summaryKey: "clean" };
 }
+
+function formatClockTime(date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+export function formatDoneStatus(kind: SidebarActionKind, summaryKey: ActionSummaryKey): string {
+  const key = kind === "check" ? "actions-pane-status-last-check" : "actions-pane-status-last-update";
+  const summary = getString(`actions-pane-summary-${summaryKey}`);
+  const time = formatClockTime();
+  return getString(key, { args: { time, summary } });
+}

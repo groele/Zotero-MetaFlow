@@ -23,6 +23,7 @@ export interface ReviewProposal {
   candidate: TransformedData;
   identifier: IdentifierCandidate;
   source: string;
+  fieldSources?: Partial<Record<string, string>>;
   conflicts: string[];
   blocked: boolean;
   changes: ReviewChange[];

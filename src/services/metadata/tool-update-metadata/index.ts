@@ -3,11 +3,12 @@ import { getString } from "../../../utils/locale";
 import { isFieldValidForItemType } from "../../../utils/zotero";
 import { defineRule } from "../../lint/rule-base";
 import { getPref } from "../../preferences/prefs";
+import { isFieldProtected } from "../field-protection";
 import { discoverSnapshotIdentifiers, isSnapshotItem } from "../snapshot-reviver";
 import { applyCrossrefEditorial, applyItemCreators, applyItemFields, applyItemType, hasAuthors, normalizeMetadata } from "./applier";
 import { extractIdentifiers, isPreprint } from "./identifiers";
 import { resolveMissingISSN } from "./issn-resolver";
-import { creatorsHaveAbbreviatedNames, creatorsUseInitials, hasMissingJournalBiblio, isCreatorDowngrade, isFullerCreatorList, isPlaceholderCreator, mergeMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
+import { creatorsHaveAbbreviatedNames, creatorsUseInitials, hasMissingJournalBiblio, isCreatorDowngrade, isFullerCreatorList, isPlaceholderCreator, mergeSourcedMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
 import * as serviceRegistry from "./services";
 import { backfillItemTLDR } from "./tldr";
 
@@ -156,6 +157,11 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
         }
         const transformedData = normalizeMetadata(service.transform?.(res));
         if (transformedData) {
+          const identity = metadataIdentity(original, identifiers, transformedData, service.lookup);
+          if (!identity) {
+            report({ level: "warning", message: getString("rule-tool-update-metadata-identity-conflict", { args: { service: service.name } }) });
+            continue;
+          }
           // Creator name style preference: in "full" mode an initials-only
           // creator list is not authoritative, so hold it as fallback and let a
           // later service supply full names. Other fields from this service are kept.
@@ -167,26 +173,13 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
             debug(`Service ${service.name} returned initials-only creators; deferred.`);
             delete transformedData.creators;
           }
-          const identity = metadataIdentity(original, identifiers, transformedData, service.lookup);
-          if (!identity) {
-            report({ level: "warning", message: getString("rule-tool-update-metadata-identity-conflict", { args: { service: service.name } }) });
-            continue;
-          }
           // An echoed identifier alone is not a metadata update.
           if (!Object.entries(transformedData).some(([field, value]) => !["DOI", "itemType", "libraryCatalog"].includes(field) && (Array.isArray(value) ? value.length > 0 : Boolean(value))) && !initialsFallbackCreators?.length)
             continue;
-          const previousCreators = data?.creators;
-          const merged = mergeMetadata(data ?? {}, transformedData, preferFullCreators);
+          const merged = mergeSourcedMetadata(data ?? {}, transformedData, service.name, sources, preferFullCreators);
           if (options.repairCreators && !hasAuthors(data?.creators) && hasAuthors(transformedData.creators)) {
             merged.creators = transformedData.creators;
             sources.set("creators", service.name);
-          }
-          else if (merged.creators && merged.creators !== previousCreators) {
-            sources.set("creators", service.name);
-          }
-          for (const field of Object.keys(merged)) {
-            if (!sources.has(field) && (field === "creators" ? merged.creators?.length : merged[field as keyof TransformedData]))
-              sources.set(field, service.name);
           }
           data = merged;
           successfulServices.add(service.name);
@@ -272,6 +265,10 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
       report({ level: "warning", message: getString("rule-tool-update-metadata-incomplete", { args: { fields: missing.join(", ") } }) });
 
     const unchanged = (field: string, value: unknown) => {
+      if (isFieldProtected(item, field)) {
+        report({ level: "info", field, code: "metadata-protected", message: getString("review-protected" as any, { args: { field } }) });
+        return false;
+      }
       if (metadataValuesEqual(field, (original as Record<string, unknown>)[field], value))
         return true;
       report({ level: "warning", message: getString("rule-tool-update-metadata-edited", { args: { field } }) });

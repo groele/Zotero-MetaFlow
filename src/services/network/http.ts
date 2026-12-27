@@ -1,29 +1,25 @@
-import { abortableDelay, waitForOperation } from "../../utils/rule-execution";
+import { waitForOperation } from "../../utils/rule-execution";
 import { withThrottle } from "../../utils/throttle";
 import { PUBLIC_CACHE_BYTES, PUBLIC_CACHE_LIMIT, PUBLIC_CACHE_TTL, publicationCacheName, SERVICE_CACHE_ENTRY_BYTES, SERVICE_CACHE_MEMORY_LIMIT, SERVICE_MEMORY_BYTES, serviceCacheTTL } from "../storage/service-cache-policy";
 import { clearStoredServiceCache, readServiceCache, removeStoredServiceCache, storeServiceAliases, storeServiceCache } from "../storage/service-cache-storage";
 import { requestTransport } from "./http-transport";
+import { clearRetryState, containsCredentials, remainingCooldown, retryDelay, waitForCooldown } from "./request-policy";
+import { RequestPool } from "./request-pool";
 
 type RequestOptions = NonNullable<Parameters<typeof Zotero.HTTP.request>[2]>;
 
-interface CachedRequest {
-  promise: ReturnType<typeof requestGET>;
-  controller: AbortController;
-  users: number;
-  settled: boolean;
-  expires: number;
-  bytes: number;
-}
-const publicRequests = new Map<string, CachedRequest>();
-const serviceRequests = new Map<string, CachedRequest>();
-const hostCooldownUntil = new Map<string, number>();
+type ResponseValue = Awaited<ReturnType<typeof requestGET>>;
+const publicRequests = new RequestPool<ResponseValue>(PUBLIC_CACHE_LIMIT, PUBLIC_CACHE_BYTES);
+const serviceRequests = new RequestPool<ResponseValue>(SERVICE_CACHE_MEMORY_LIMIT, SERVICE_MEMORY_BYTES);
 const textEncoder = new TextEncoder();
-const SENSITIVE_HEADER_RE = /^(?:authorization|x-api-key|zotero-api-key)$/i;
+const semanticNetworks = new Map<string, typeof requestGET>();
+
+function publicKey(url: string, options: RequestOptions) {
+  return JSON.stringify([url, options.responseType || "text", normalizeSuccessCodes(options.successCodes), normalizeHeaders(options.headers)]);
+}
 
 export function hasWarmPublicGET(url: string, options: RequestOptions = {}): boolean {
-  const key = JSON.stringify([url, options.responseType || "text", normalizeSuccessCodes(options.successCodes), normalizeHeaders(options.headers)]);
-  const entry = publicRequests.get(key);
-  return Boolean(entry && entry.expires > Date.now());
+  return !containsCredentials(url, options) && publicRequests.has(publicKey(url, options));
 }
 
 export function parseResponseJSON<T = any>(res: any): T {
@@ -40,50 +36,63 @@ export function getRequestCacheStats() {
 }
 
 export function clearRequestCache() {
-  hostCooldownUntil.clear();
-  for (const store of [publicRequests, serviceRequests]) {
-    for (const entry of store.values()) {
-      if (!entry.settled)
-        entry.controller.abort(new Error("Request cache cleared"));
-    }
-    store.clear();
-  }
+  clearRetryState();
+  semanticNetworks.clear();
+  const reason = new Error("Request cache cleared");
+  publicRequests.clear(reason);
+  serviceRequests.clear(reason);
+}
+
+// Opportunistic writes must not turn a successful lookup into an unhandled
+// rejection. Explicit user-requested clears also await the durable store.
+function observeCacheWrite(operation: Promise<unknown>) {
+  void operation.catch(() => {
+    if (typeof Zotero !== "undefined")
+      Zotero.debug?.("[Zotero MetaFlow] Background service cache update failed");
+  });
 }
 
 export function clearServiceRequestCache(namespace: string) {
-  void clearStoredServiceCache(namespace);
-  for (const [key, entry] of serviceRequests) {
-    if (key.startsWith(`${namespace}:`)) {
-      if (!entry.settled)
-        entry.controller.abort(new Error("Service cache cleared"));
-      serviceRequests.delete(key);
-    }
-  }
+  if (namespace === "semantic-scholar")
+    semanticNetworks.clear();
+  observeCacheWrite(clearStoredServiceCache(namespace));
+  serviceRequests.clear(new Error("Service cache cleared"), `${namespace}:`);
 }
 
 export async function invalidateServiceRequest(namespace: string, url: string, options: RequestOptions = {}) {
   const key = serviceKey(namespace, url, options);
-  const entry = serviceRequests.get(key);
-  if (entry) {
-    if (!entry.settled)
-      entry.controller.abort(new Error("Service request invalidated"));
-    serviceRequests.delete(key);
-  }
+  serviceRequests.invalidate(key, new Error("Service request invalidated"));
   await removeStoredServiceCache(key);
 }
 
 export function requestServiceGET(namespace: string, url: string, options: RequestOptions = {}, signal?: AbortSignal) {
-  return cachedGET(url, options, signal, serviceRequests, serviceKey(namespace, url, options), serviceCacheTTL(namespace));
+  if (signal?.aborted)
+    return Promise.reject(signal.reason);
+  // Only the documented EasyScholar and Semantic Scholar credentials are partitioned.
+  if (containsCredentials(url, options, namespace))
+    return requestGET(url, options, signal);
+  const key = serviceKey(namespace, url, options);
+  return serviceRequests.get(key, async (shared) => {
+    const cached = await waitForOperation(() => readServiceCache(key), shared).catch(() => undefined);
+    shared.throwIfAborted();
+    if (cached) {
+      const stored = prepareResponse(cached as unknown as ResponseValue, key);
+      if (stored.expires > Date.now())
+        return stored;
+    }
+    const result = await networkGET(key, url, options, shared);
+    shared.throwIfAborted();
+    return prepareResponse(result, key);
+  }, signal);
 }
 
 const easyScholarNetwork = withThrottle(requestGET, 500, (_url, _options, signal) => signal);
-const semanticNetworks = new Map<string, typeof requestGET>();
 
 function networkGET(key: string, url: string, options: RequestOptions, signal: AbortSignal) {
   if (key.startsWith("easyscholar:"))
     return easyScholarNetwork(url, options, signal);
   if (key.startsWith("semantic-scholar:")) {
-    const token = String((options.headers as Record<string, string> | undefined)?.["x-api-key"] || "");
+    const token = String(Object.entries(options.headers ?? {}).find(([name]) => name.toLowerCase() === "x-api-key")?.[1] || "");
     let request = semanticNetworks.get(token);
     if (!request) {
       request = withThrottle(requestGET, token ? 1000 : 3000, (_url, _options, signal) => signal);
@@ -103,7 +112,7 @@ function normalizeSuccessCodes(successCodes: RequestOptions["successCodes"]): nu
 }
 
 function normalizeHeaders(headers: RequestOptions["headers"]) {
-  return Object.entries(headers || {}).sort(([a], [b]) => a.localeCompare(b));
+  return headers ? Object.entries(headers).sort(([a], [b]) => a.localeCompare(b)) : [];
 }
 
 function serviceKey(namespace: string, url: string, options: RequestOptions) {
@@ -115,43 +124,27 @@ function serviceKey(namespace: string, url: string, options: RequestOptions) {
   return `${namespace}:${JSON.stringify([url, normalizeHeaders(options.headers), options.responseType || "text", normalizeSuccessCodes(options.successCodes)])}`;
 }
 
-const SENSITIVE_QUERY_RE = /[?&](?:secretkey|secret_key|api[_-]?key|token|access_token|key)=/i;
-
 export async function rememberServiceAliases(namespace: string, url: string, aliases: string[], options: RequestOptions, response: Awaited<ReturnType<typeof requestGET>>) {
+  const key = serviceKey(namespace, url, options);
+  if (serviceRequests.peek(key) !== response)
+    return;
   const expires = Number((response as any)._metaflowCacheExpires);
   if (response.status !== 200 || !Number.isFinite(expires) || expires <= Date.now())
     return;
   const serialized = extractResponseText(response as { response?: unknown; responseText?: unknown });
-  await storeServiceAliases(serviceKey(namespace, url, options), aliases.map(alias => serviceKey(namespace, alias, options)), { status: 200, response: serialized, responseText: serialized }, expires);
+  await storeServiceAliases(key, aliases.map(alias => serviceKey(namespace, alias, options)), { status: 200, response: serialized, responseText: serialized }, expires);
 }
 
 /** Share public lookups only; authenticated metadata services never use this cache. */
 export async function requestCachedGET(url: string, options: RequestOptions = {}, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  if (SENSITIVE_QUERY_RE.test(url) || (options.headers && Object.keys(options.headers).some(header => SENSITIVE_HEADER_RE.test(header))))
+  if (containsCredentials(url, options))
     return requestGET(url, options, signal);
-  const key = JSON.stringify([url, options.responseType || "text", normalizeSuccessCodes(options.successCodes), normalizeHeaders(options.headers)]);
-  return cachedGET(url, options, signal, publicRequests, key, PUBLIC_CACHE_TTL);
-}
-
-function trimRequests(store: Map<string, CachedRequest>) {
-  const limit = store === serviceRequests ? SERVICE_CACHE_MEMORY_LIMIT : PUBLIC_CACHE_LIMIT;
-  const budget = store === serviceRequests ? SERVICE_MEMORY_BYTES : PUBLIC_CACHE_BYTES;
-  let bytes = 0;
-  for (const [key, entry] of store) {
-    if (entry.settled && entry.expires <= Date.now())
-      store.delete(key);
-    else
-      bytes += entry.bytes;
-  }
-  for (const [key, entry] of store) {
-    if (store.size <= limit && bytes <= budget)
-      break;
-    if (entry.settled) {
-      bytes -= entry.bytes;
-      store.delete(key);
-    }
-  }
+  return publicRequests.get(publicKey(url, options), async (shared) => {
+    const result = await requestGET(url, options, shared);
+    shared.throwIfAborted();
+    return prepareResponse(result);
+  }, signal);
 }
 
 function extractResponseText(result: { response?: unknown; responseText?: unknown }): string {
@@ -185,77 +178,39 @@ function isValidServiceResponse(key: string, data: Record<string, any>): boolean
   return true;
 }
 
-async function cachedGET(url: string, options: RequestOptions, signal: AbortSignal | undefined, store: Map<string, CachedRequest>, key: string, ttl: number) {
-  signal?.throwIfAborted();
-  let entry = store.get(key);
-  if (!entry || entry.expires <= Date.now()) {
-    store.delete(key);
-    const Controller = (typeof Zotero !== "undefined" && typeof Zotero.getMainWindow === "function" && (Zotero.getMainWindow() as any)?.AbortController) || AbortController;
-    const controller = new Controller();
-    const fetch = () => networkGET(key, url, options, controller.signal);
-    const created: CachedRequest = { controller, users: 0, settled: false, expires: Number.POSITIVE_INFINITY, bytes: 0, promise: store === serviceRequests ? readServiceCache(key).then(value => value as unknown as Awaited<ReturnType<typeof requestGET>> || fetch()) : fetch() };
-    created.promise = created.promise.then((result) => {
-      controller.signal.throwIfAborted();
-      created.settled = true;
-      let valid = result.status === undefined || result.status === 200;
-      let lifetime = ttl;
-      const serialized = extractResponseText(result as { response?: unknown; responseText?: unknown });
-      if (store === serviceRequests) {
-        try {
-          const data = typeof result.response === "object" && result.response !== null
-            ? result.response as Record<string, any>
-            : JSON.parse(serialized);
-          valid = result.status === 200 && Boolean(data && typeof data === "object") && isValidServiceResponse(key, data);
-          if (key.startsWith("easyscholar:") && valid) {
-            const all = data.data?.officialRank?.all;
-            const custom = data.data?.customRank;
-            const found = (all && Object.values(all).some(value => value !== null && value !== undefined && String(value).trim())) || custom?.rankInfo?.length;
-            if (!found)
-              lifetime = Math.min(ttl, PUBLIC_CACHE_TTL);
-          }
-        }
-        catch { valid = false; }
+function prepareResponse(result: ResponseValue, key?: string) {
+  const serialized = extractResponseText(result as { response?: unknown; responseText?: unknown });
+  const bytes = textEncoder.encode(serialized).byteLength;
+  const now = Date.now();
+  let valid = bytes <= SERVICE_CACHE_ENTRY_BYTES && (result.status === undefined || result.status === 200);
+  if (!key)
+    return { value: result, bytes, expires: valid ? now + PUBLIC_CACHE_TTL : 0 };
+
+  let lifetime = serviceCacheTTL(key.split(":", 1)[0]);
+  if (valid) {
+    try {
+      const data = typeof result.response === "object" && result.response !== null
+        ? result.response as Record<string, any>
+        : JSON.parse(serialized);
+      valid = result.status === 200 && Boolean(data && typeof data === "object") && isValidServiceResponse(key, data);
+      if (key.startsWith("easyscholar:") && valid) {
+        const all = data.data?.officialRank?.all;
+        const custom = data.data?.customRank;
+        const found = (all && Object.values(all).some(value => value !== null && value !== undefined && String(value).trim())) || custom?.rankInfo?.length;
+        if (!found)
+          lifetime = Math.min(lifetime, PUBLIC_CACHE_TTL);
       }
-      created.bytes = textEncoder.encode(serialized).byteLength;
-      if (created.bytes > SERVICE_CACHE_ENTRY_BYTES)
-        valid = false;
-      if (!valid && store.get(key) === created)
-        store.delete(key);
-      created.expires = Math.min(Date.now() + lifetime, Number((result as any)._metaflowCacheExpires) || Number.POSITIVE_INFINITY);
-      if (valid && store === serviceRequests && !(result as any)._metaflowCacheExpires)
-        void storeServiceCache(key, { status: 200, response: serialized, responseText: serialized }, created.expires);
-      trimRequests(store);
-      if (store === serviceRequests)
-        return { status: result.status, response: result.response, responseText: serialized, _metaflowCacheExpires: created.expires } as unknown as Awaited<ReturnType<typeof requestGET>>;
-      return result;
-    }).catch((error) => {
-      created.settled = true;
-      if (store.get(key) === created)
-        store.delete(key);
-      throw error;
-    });
-    // The eager shared request can reject before a cancelled subscriber starts
-    // waiting. Observe it without changing the rejection seen by active users.
-    void created.promise.catch(() => {});
-    store.set(key, created);
-    trimRequests(store);
-    entry = created;
-  }
-  store.delete(key);
-  store.set(key, entry);
-  const current = entry;
-  current.users++;
-  try {
-    return await (signal ? waitForOperation(() => current.promise, signal) : current.promise);
-  }
-  finally {
-    current.users--;
-    if (!current.users && !current.settled) {
-      current.controller.abort(new Error("All request subscribers cancelled"));
-      if (store.get(key) === current)
-        store.delete(key);
     }
+    catch { valid = false; }
   }
+  const previous = result as { _metaflowCacheExpires?: number; _metaflowFetchedAt?: number };
+  const expires = valid ? Math.min(now + lifetime, previous._metaflowCacheExpires ?? Infinity) : 0;
+  const fetchedAt = previous._metaflowCacheExpires ? previous._metaflowFetchedAt : now;
+  const stamp = key.startsWith("easyscholar:") && fetchedAt ? { _metaflowFetchedAt: fetchedAt } : {};
+  if (expires > now && !previous._metaflowCacheExpires)
+    observeCacheWrite(storeServiceCache(key, { status: 200, response: serialized, responseText: serialized, ...stamp }, expires));
+  const value = { status: result.status, response: result.response, responseText: serialized, _metaflowCacheExpires: expires, ...stamp };
+  return { value: value as unknown as ResponseValue, expires, bytes };
 }
 
 /** Bound public API requests and connect the rule deadline to Gecko's canceller. */
@@ -275,13 +230,12 @@ export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, 
   catch {
     hostname = "";
   }
+  let wait = remainingCooldown(hostname);
   for (let attempt = 0; ; attempt++) {
     signal?.throwIfAborted();
-    if (hostname) {
-      const pendingWait = (hostCooldownUntil.get(hostname) || 0) - Date.now();
-      if (pendingWait > 0)
-        await abortableDelay(pendingWait, signal);
-    }
+    if (wait > 0)
+      await waitForCooldown(hostname, wait, signal);
+    signal?.throwIfAborted();
     let abort: (() => void) | undefined;
     try {
       // The native throttle opt-out is verified on Zotero 10.0.6 but is not
@@ -293,6 +247,8 @@ export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, 
         errorDelayMax: 0,
         noRetryOnThrottle: true,
         cancellerReceiver(cancel: () => void) {
+          if (abort)
+            signal?.removeEventListener("abort", abort);
           abort = cancel;
           if (signal?.aborted)
             cancel();
@@ -308,18 +264,10 @@ export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, 
     }
     catch (error) {
       signal?.throwIfAborted();
-      const response = error as { status?: number; xmlhttp?: XMLHttpRequest };
-      if (attempt || ![429, 503].includes(response.status || 0))
+      const delay = retryDelay(hostname, error);
+      if (attempt || delay === undefined)
         throw error;
-      const retryAfter = response.xmlhttp?.getResponseHeader?.("Retry-After");
-      const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined;
-      const wait = seconds !== undefined ? seconds * 1000 : retryAfter ? Date.parse(retryAfter) - Date.now() : 1000;
-      if (hostname && Number.isFinite(wait) && wait > 0 && wait <= 5000)
-        hostCooldownUntil.set(hostname, Date.now() + wait);
-      // Respect long server backoffs by returning the error, rather than retrying early.
-      if (!Number.isFinite(wait) || wait > 5000)
-        throw error;
-      await abortableDelay(Math.max(0, wait), signal);
+      wait = Math.max(delay, remainingCooldown(hostname));
     }
     finally {
       if (abort)

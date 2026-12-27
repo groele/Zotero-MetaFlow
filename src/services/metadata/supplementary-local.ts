@@ -83,7 +83,7 @@ export async function collectExistingAttachmentHashes(item: Zotero.Item, maxByte
       if (urlMatch?.[1])
         existingSourceUrls.add(sanitizeProvenanceUrl(urlMatch[1]));
 
-      if (signal?.aborted || !subtleAvailable || typeof io?.read !== "function" || typeof io?.stat !== "function" || typeof att.getFilePathAsync !== "function") {
+      if (signal?.aborted || (!io?.computeHexDigest && (!subtleAvailable || typeof io?.read !== "function")) || typeof io?.stat !== "function" || typeof att.getFilePathAsync !== "function") {
         skippedCount++;
         continue;
       }
@@ -95,6 +95,14 @@ export async function collectExistingAttachmentHashes(item: Zotero.Item, maxByte
       const stat = await io.stat(filePath);
       if (!stat || stat.type !== "regular" || Number(stat.size || 0) <= 0 || Number(stat.size) > maxBytes || signal?.aborted) {
         skippedCount++;
+        continue;
+      }
+      if (typeof io.computeHexDigest === "function") {
+        const hash = String(await io.computeHexDigest(filePath, "sha256")).toLowerCase();
+        if (/^[a-f0-9]{64}$/.test(hash))
+          hashes.add(hash);
+        else
+          skippedCount++;
         continue;
       }
       const bytes: Uint8Array = await io.read(filePath, { maxBytes: maxBytes + 1 });

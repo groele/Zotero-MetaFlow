@@ -7,7 +7,7 @@ import { selectedCollections, selectedLibraryIDs } from "../../utils/selection";
 import { mountDashboard } from "./timeline-dashboard";
 
 type DashboardTab = "overview" | "compare" | "audit" | "authors" | "coauthors";
-type DashboardRefresh = () => void | Promise<void>;
+type DashboardRefresh = (() => void | Promise<void>) & { dispose?: () => void };
 
 const OBSERVED_PREFS = [
   "timeline.showStats",
@@ -15,6 +15,8 @@ const OBSERVED_PREFS = [
   "timeline.publisherGroups",
   "subsystem.timeline",
   "subsystem.authors",
+  "authors.works.enabled",
+  "authors.onlineWorks.enabled",
   "authors.team.enabled",
   "authors.stats.showAuditBanner",
   "authors.stats.minPapers",
@@ -41,6 +43,7 @@ export function bindStatisticsTab(win: Window) {
   const iconUrl = `${rootURI}content/icons/timeline-statistics.svg`;
   const allowed = () => isSubsystemEnabled("timeline") && getPref("timeline.showStats", true) !== false;
   function clearCurrent() {
+    refreshDashboard?.dispose?.();
     refreshDashboard = undefined;
     current = undefined;
   }
@@ -72,6 +75,7 @@ export function bindStatisticsTab(win: Window) {
     `;
   }
   function mount(container: HTMLElement, library: number, journal: string, tab?: DashboardTab, collectionID?: number | null) {
+    refreshDashboard?.dispose?.();
     refreshDashboard = undefined;
     const host = doc.createElementNS("http://www.w3.org/1999/xhtml", "div") as HTMLElement;
     host.id = "metaflow-statistics-page";

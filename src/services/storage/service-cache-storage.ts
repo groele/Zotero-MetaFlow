@@ -8,8 +8,7 @@ import { API_CACHE_FILE, ensureMetaFlowCacheDirectory, metaflowCacheDirectory } 
 import { createEmptyNamespaceStats, SERVICE_CACHE_ENTRY_BYTES, SERVICE_CACHE_KEY_RE, SERVICE_CACHE_TTL, serviceCacheBytes, serviceCacheLimit, serviceCacheTTL } from "./service-cache-policy";
 
 export type { ServiceNamespace, ServiceNamespaceStats };
-
-interface StoredResponse { status: number; response: string; responseText?: string }
+interface StoredResponse { status: number; response: string; responseText?: string; _metaflowFetchedAt?: number }
 interface Entry { expires: number; value?: StoredResponse; alias?: string }
 const logger = createLogger("service-cache");
 const textEncoder = new TextEncoder();
@@ -53,7 +52,7 @@ function entryBytes(key: string, entry: Entry): number {
   if (!responseText || response === responseText) {
     delete entry.value.responseText;
     const bodyBytes = textEncoder.encode(JSON.stringify(response)).byteLength;
-    return key.length + String(entry.expires).length + bodyBytes + 40;
+    return key.length + String(entry.expires).length + bodyBytes + 40 + (entry.value._metaflowFetchedAt ? 36 : 0);
   }
   return textEncoder.encode(JSON.stringify([key, entry])).byteLength + 1;
 }
@@ -153,7 +152,8 @@ async function load() {
       if ((entry.value?.status === 200 && typeof entry.value.response === "string") || (typeof entry.alias === "string" && validKey.test(entry.alias) && entry.alias.split(":")[0] === key.split(":")[0] && entry.alias !== key)) {
         const response = entry.value?.response;
         const responseText = entry.value?.responseText && entry.value.responseText !== response ? entry.value.responseText : undefined;
-        valid.push([key, entry.value ? { expires, value: responseText ? { status: 200, response: response!, responseText } : { status: 200, response: response! } } : { expires, alias: entry.alias }]);
+        const stamp = Number(entry.value?._metaflowFetchedAt);
+        valid.push([key, entry.value ? { expires, value: { status: 200, response: response!, ...responseText && { responseText }, ...Number.isSafeInteger(stamp) && stamp > 0 && stamp <= now && { _metaflowFetchedAt: stamp } } } : { expires, alias: entry.alias }]);
       }
     }
     for (const [key, entry] of valid.filter(([, entry]) => entry.value))

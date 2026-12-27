@@ -35,7 +35,7 @@ export interface HygieneRoleClassification {
 
 const SNAPSHOT_TITLE_RE = /(?:^|\s)(?:snapshot|web\s*page|网页快照|快照)(?:\s|$)/i;
 const MAIN_PLACEHOLDER_RE = /^(?:full\s*text(?:\s*pdf)?|accepted\s*(?:version|manuscript)|submitted\s*version|published\s*version|preprint|pdf|已提交版本|已接受版本|正式版|全文|正文)$/i;
-const NON_PDF_SI_EXT_RE = /\.(?:docx?|xlsx?|csv|tsv|zip|rar|7z|tar\.gz|mp4|mov|avi|webm|pptx?|cif|pdb|mol2|sdf|mat|h5|ipynb)$/i;
+const NON_PDF_SI_LABEL_RE = /(?:^|[\s._-])(?:(?:table|fig(?:ure)?|movie|video|data(?:set)?)[\s._-]*s\d+|source[\s._-]*data)(?:[\s._-]|$)|源数据|补充表/i;
 const MAX_FILENAME_BYTES = 240;
 
 export function isHygieneTagTarget(value: unknown): value is HygieneTagTarget {
@@ -121,7 +121,7 @@ export function isSnapshotAttachment(filename: string, title: string, contentTyp
   return false;
 }
 
-function matchesParentTitleInName(name: string, parentTitle?: string): boolean {
+function matchesParentTitleInName(name: string, parentTitle?: string, fullOnly = false): boolean {
   if (!name || !parentTitle)
     return false;
   const normName = normalizeForMatch(name);
@@ -129,6 +129,8 @@ function matchesParentTitleInName(name: string, parentTitle?: string): boolean {
   const minLen = /[\u3400-\u9FFF]/.test(parentTitle) ? 6 : 12;
   if (normTitle.length >= minLen && normName.includes(normTitle))
     return true;
+  if (fullOnly)
+    return false;
   const words = normTitle.split(/\s+/).filter(w => w.length >= 3);
   if (words.length >= 3) {
     const prefix = words.slice(0, 3).join(" ");
@@ -170,6 +172,9 @@ export function classifyHygieneAttachment(input: {
 
   if (isPdfAttachment(filename, contentType)) {
     const base = classifyAttachment(combinedName || filename, headText, input.parentMeta || {});
+    // A generated "_Main.pdf" suffix must not hide the complete parent title on the next scan.
+    if (base.role === "main_pdf" && matchesParentTitleInName(filename, input.parentMeta?.title, true))
+      base.evidence.push("filename-matches-parent-title");
     if (base.role !== "other")
       return base;
     if (matchesParentTitleInName(combinedName, input.parentMeta?.title)) {
@@ -201,7 +206,7 @@ export function classifyHygieneAttachment(input: {
   if (
     SUPPLEMENT_FILENAME_RE.test(combinedName)
     || SUPPLEMENT_FILENAME_RE.test(normalizeForMatch(combinedName))
-    || NON_PDF_SI_EXT_RE.test(filename)
+    || NON_PDF_SI_LABEL_RE.test(combinedName)
   ) {
     return {
       role: "supplement",

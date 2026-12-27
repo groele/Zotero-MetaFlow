@@ -215,7 +215,8 @@ export const ToolUpdateEasyScholar = defineRule<{ mode?: "blank" | "all" }>({
     }
     const mode = options.mode || "all";
     const indexFields = new Set([...enabledFields].filter(key => mode !== "blank" || !originalRankings.has(key)));
-    const persistence = await saveJournalRankingIndex(item, data, indexFields, mode);
+    const provenance = { ...result.status === "success" ? result.provenance : {}, ...supplemental.provenance };
+    const persistence = await saveJournalRankingIndex(item, data, indexFields, mode, provenance);
     if (persistence?.sessionOnly)
       report({ level: "warning", code: "journal-index-session-only", message: getString("rule-tool-update-easyscholar-session-only") });
     if (!getPref("easyscholar.writeToExtra", false)) {

@@ -107,7 +107,7 @@ export function renderStagePanel(
   axis: string,
   period: string,
   options: StageOptions,
-  drill: (rows: Rows, label: string) => void,
+  drill: (rows: Rows, label: string, stage?: Stage) => void,
 ) {
   add(card, "style", "", STAGE_PANEL_CSS);
   const cardHead = card.querySelector<HTMLElement>(".card-head") || add(card, "div", "card-head");
@@ -273,7 +273,7 @@ export function renderStagePanel(
           btn.type = "button";
           btn.title = bucket.extra ? `${label} · ${bucket.extra}` : label;
           btn.setAttribute("aria-label", btn.title);
-          btn.onclick = () => drill(bucket.rows, label);
+          btn.onclick = () => drill(bucket.rows, label, item.stage);
         }
         else {
           cell.textContent = text;
@@ -301,10 +301,12 @@ export function renderStagePanel(
     trendSlot.replaceChildren();
     const groups = currentGroups();
     if (options.annual && options.stage !== "all" && groups.length) {
+      const stage = options.stage;
+      const open = (rows: Rows, label: string) => drill(rows, label, stage);
       if (picks)
-        renderMultiJournalStageTrend(trendSlot, model.period, picks, model.journals, options.stage, drill);
+        renderMultiJournalStageTrend(trendSlot, model.period, picks, model.journals, stage, open);
       else
-        renderStageAnnualChart(trendSlot, model.rows, options.stage, scope, drill);
+        renderStageAnnualChart(trendSlot, model.rows, stage, scope, open);
     }
     const stages = options.stage === "all" ? stageKeys : [options.stage];
     rowsList = groups.flatMap(g => stages.map(key => buildDisplayRow(g, key)));

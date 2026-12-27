@@ -6,7 +6,15 @@ import path from "node:path";
 import { test } from "node:test";
 import { checkReadmeLinks } from "./check-readme.mjs";
 
-const read = file => readFileSync(file, "utf8");
+// Each guard runs in one process over a single source snapshot. Reuse file text
+// across checks, including callers using different path separators on Windows.
+const sourceText = new Map();
+function read(file) {
+  const key = path.normalize(file);
+  if (!sourceText.has(key))
+    sourceText.set(key, readFileSync(key, "utf8"));
+  return sourceText.get(key);
+}
 const json = file => JSON.parse(read(file));
 const pkg = json("package.json");
 const files = folder => readdirSync(folder, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? files(path.join(folder, entry.name)) : [path.join(folder, entry.name)]);

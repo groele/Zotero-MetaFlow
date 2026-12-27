@@ -3,6 +3,8 @@ import type { BatchResult } from "./runner";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { redrawItemValues } from "../../utils/item-value-refresh";
 import { isFieldValidForItemType } from "../../utils/zotero";
+import { trackKey } from "../storage/tracking-data";
+import { rememberUndo } from "../storage/tracking-store";
 import { isWritableItem } from "../transactions/item-write-policy";
 import { committedChanges, sameValue, saveRevert } from "./undo-transaction";
 
@@ -117,6 +119,7 @@ export async function revertSingleFieldChange(
       return false;
     if (!await saveRevert(item, () => applySingleRevert(item, itemChanges[0])))
       return false;
+    await rememberUndo(new Map([[trackKey(item), itemChanges.map(c => `${field}=${c.after}`)]]));
     for (const change of itemChanges)
       change.status = "reverted";
     revertedSet.add(key);
@@ -162,6 +165,7 @@ export async function undoLastBatch(explicitResult?: BatchResult, onlyItemID?: n
     let partial = 0;
     let conflicts = 0;
     const touchedIDs: number[] = [];
+    const suppressed = new Map<string, string[]>();
     for (const [itemID, history] of byItem) {
       const changes = committedChanges(history);
       if (!changes.length)
@@ -236,6 +240,7 @@ export async function undoLastBatch(explicitResult?: BatchResult, onlyItemID?: n
           if (applied.has(change.field))
             change.status = "reverted";
         }
+        suppressed.set(trackKey(item), changes.filter(c => applied.has(c.field)).map(c => `${c.field}=${c.after}`));
         touchedIDs.push(item.id);
       }
       else {
@@ -244,6 +249,7 @@ export async function undoLastBatch(explicitResult?: BatchResult, onlyItemID?: n
     }
     if (!hasUndoableSavedChanges(result))
       undoneResults.add(result);
+    await rememberUndo(suppressed);
     if (touchedIDs.length && addon?.data?.alive) {
       await redrawItemValues(touchedIDs);
       await resolveAddonHost()?.kernel?.ports?.get?.("journal-insights")?.refreshPane(touchedIDs);

@@ -1,4 +1,6 @@
+import { MIN_PERIOD_SAMPLE } from "../../services/publication-timeline/journal-period";
 import { add, t } from "../../services/publication-timeline/timeline-view";
+import { periodText } from "./journal-period-view";
 
 export { renderTrendChart } from "./trend-chart";
 
@@ -91,39 +93,12 @@ export function renderBoxPlot(
   add(ticks, "span", "", `Max ${stat.max} ${unit}`);
 }
 
-export function renderStageBreakdown(
-  parent: HTMLElement,
-  first: number | null,
-  last: number | null,
-  pub: number | null,
-) {
-  const parts = [
-    { key: "first", val: first ?? 0, cls: "seg-a" },
-    { key: "last", val: last ?? 0, cls: "seg-b" },
-    { key: "print", val: pub ?? 0, cls: "seg-c" },
-  ].filter(p => p.val > 0);
-  const sum = parts.reduce((acc, p) => acc + p.val, 0);
-  if (!sum)
-    return;
-  const wrap = add(parent, "div", "stage-seg-wrap");
-  const bar = add(wrap, "div", "stage-seg-bar");
-  const legend = add(wrap, "div", "stage-seg-legend");
-  for (const part of parts) {
-    const pct = Math.round((part.val / sum) * 100);
-    const seg = add(bar, "div", `stage-seg ${part.cls}`);
-    seg.style.width = `${(part.val / sum) * 100}%`;
-    seg.title = `${t(part.key)}: ${part.val} ${t("unit")} (${pct}%)`;
-    const item = add(legend, "span", "seg-legend-item");
-    add(item, "span", `seg-dot ${part.cls}`);
-    item.append(`${t(part.key)} ${pct}%`);
-  }
-}
-
 export function renderRevisionAndSources(
   parent: HTMLElement,
-  rounds: readonly { rounds: string; count: number; median: number | null }[],
+  rounds: readonly { rounds: string; count: number; median: number | null; cycleN: number }[],
   sources: readonly { key: string; count: number }[],
   onSelectRound?: (rounds: string) => void,
+  onSelectSource?: (source: string) => void,
 ) {
   const maxCount = Math.max(1, ...rounds.map(r => r.count));
   const list = add(parent, "div", "rev-list");
@@ -134,16 +109,19 @@ export function renderRevisionAndSources(
       (row as HTMLButtonElement).type = "button";
       row.onclick = () => onSelectRound?.(r.rounds);
     }
-    add(row, "span", "", `${r.rounds} ${t("roundUnit")}`);
+    add(row, "span", "", r.rounds === "unknown" ? t("noRevisionRecord") : `${r.rounds} ${t("roundUnit")}`);
     add(add(row, "div", "track"), "div", "bar").style.width = `${Math.round((r.count / maxCount) * 100)}%`;
     const val = add(row, "strong", "", String(r.count));
     if (r.median !== null)
-      add(val, "span", "n-meta", `${r.median}${t("unit")}`);
+      add(val, "span", "n-meta", `${r.median} ${t("unit")} · n=${r.cycleN}`);
   }
   if (sources.length) {
+    add(parent, "p", "journal-period-caption", periodText("sources"));
     const srcWrap = add(parent, "div", "src-pills");
     for (const s of sources) {
-      const pill = add(srcWrap, "span", "src-pill");
+      const pill = add(srcWrap, "button", "src-pill");
+      pill.type = "button";
+      pill.onclick = () => onSelectSource?.(s.key);
       add(pill, "span", `src-dot src-${s.key}`);
       pill.append(`${t(s.key)} · ${s.count}`);
     }
@@ -160,21 +138,24 @@ export function renderJournalCompare(
     q1: number | null;
     q3: number | null;
     firstMedian: number | null;
+    firstN: number;
     totalMedian: number | null;
+    totalN: number;
   }[],
   names: ReadonlyMap<string, string>,
   selectedKey: string,
   onPick: (key: string) => void,
 ) {
-  const valid = items.filter(g => g.n > 0 && g.median !== null);
-  if (!valid.length) {
-    add(parent, "div", "empty-state", t("none"));
+  if (!items.length) {
+    add(parent, "div", "empty-state", t("emptyPeriod"));
     return;
   }
+  parent.classList.add("journal-period-compare");
+  add(parent, "p", "journal-period-caption", periodText("compare-note"));
   type CmpSort = "name" | "median" | "firstMedian" | "totalMedian";
   let sortBy: CmpSort = "median";
   let asc = true;
-  const scaleMax = Math.max(1, ...valid.map(g => g.q3 ?? g.median ?? 0));
+  const scaleMax = items.reduce((max, g) => Math.max(max, g.q3 ?? g.median ?? 0), 1);
   const head = add(parent, "div", "cmp-head");
   const sortBtns = new Map<CmpSort, HTMLButtonElement>();
   const list = add(parent, "div", "cmp-list");
@@ -199,7 +180,7 @@ export function renderJournalCompare(
   drawRows = () => {
     for (const [k, b] of sortBtns)
       b.dataset.direction = sortBy === k ? (asc ? " ↑" : " ↓") : "";
-    const ordered = [...valid].sort((a, b) => {
+    const ordered = [...items].sort((a, b) => {
       if (sortBy === "name") {
         const an = a.name === "?" ? t("unknown") : names.get(a.name) || a.name;
         const bn = b.name === "?" ? t("unknown") : names.get(b.name) || b.name;
@@ -216,28 +197,50 @@ export function renderJournalCompare(
       return (asc ? av - bv : bv - av) || b.n - a.n;
     });
     list.replaceChildren();
-    for (const g of ordered) {
-      const title = g.name === "?" ? t("unknown") : names.get(g.name) || g.name;
-      const row = add(list, "button", g.name === selectedKey ? "cmp-row is-active" : "cmp-row");
-      row.type = "button";
-      row.onclick = () => onPick(g.name);
-      const nameWrap = add(row, "span", "cmp-name");
-      add(nameWrap, "strong", "", title);
-      add(nameWrap, "span", "n-meta", `n=${g.n}/${g.total}`);
-      const track = add(row, "span", "cmp-track");
-      const q1 = ((g.q1 ?? g.median!) / scaleMax) * 100;
-      const q3 = ((g.q3 ?? g.median!) / scaleMax) * 100;
-      const med = (g.median! / scaleMax) * 100;
-      const band = add(track, "span", "cmp-band");
-      band.style.left = `${Math.max(0, q1)}%`;
-      band.style.width = `${Math.max(2, q3 - q1)}%`;
-      const dot = add(track, "span", "cmp-dot");
-      dot.style.left = `${Math.max(0, Math.min(100, med))}%`;
-      track.title = `Q1 ${g.q1 ?? "—"} · Med ${g.median} · Q3 ${g.q3 ?? "—"} ${t("unit")}`;
-      add(row, "span", "cmp-num is-accent", `${g.median} ${t("unit")}`);
-      add(row, "span", "cmp-num", g.firstMedian === null ? "—" : `${g.firstMedian} ${t("unit")}`);
-      add(row, "span", "cmp-num", g.totalMedian === null ? "—" : `${g.totalMedian} ${t("unit")}`);
+    let offset = 0;
+    function nextPage() {
+      for (const g of ordered.slice(offset, offset + 60)) {
+        const title = g.name === "?" ? t("unknown") : names.get(g.name) || g.name;
+        const row = add(list, "button", g.name === selectedKey ? "cmp-row is-active" : "cmp-row");
+        row.type = "button";
+        row.onclick = () => onPick(g.name);
+        const nameWrap = add(row, "span", "cmp-name");
+        add(nameWrap, "strong", "", title);
+        add(nameWrap, "span", "n-meta", `${t("sample")} ${g.total}`);
+        const track = add(row, "span", "cmp-track");
+        if (g.median !== null) {
+          const q1 = ((g.q1 ?? g.median!) / scaleMax) * 100;
+          const q3 = ((g.q3 ?? g.median!) / scaleMax) * 100;
+          const med = (g.median! / scaleMax) * 100;
+          const band = add(track, "span", "cmp-band");
+          band.style.left = `${Math.max(0, q1)}%`;
+          band.style.width = `${Math.max(0, q3 - q1)}%`;
+          const dot = add(track, "span", "cmp-dot");
+          dot.style.left = `${Math.max(0, Math.min(100, med))}%`;
+          track.title = `P25 ${g.q1 ?? "—"} · P50 ${g.median} · P75 ${g.q3 ?? "—"} ${t("unit")}`;
+        }
+        else {
+          track.dataset.empty = "true";
+          track.title = periodText("no-acceptance");
+        }
+        for (const [stage, median, count] of [["cycle", g.median, g.n], ["first", g.firstMedian, g.firstN], ["total", g.totalMedian, g.totalN]] as const) {
+          const val = add(row, "span", stage === "cycle" ? "cmp-num is-accent" : "cmp-num", median === null ? "—" : `${median} ${t("unit")}`);
+          const thin = count > 0 && count < MIN_PERIOD_SAMPLE;
+          add(val, "small", thin ? "journal-period-thin" : "", `${count}/${g.total}${thin ? "*" : ""}`);
+          val.title = `${t(stage)} · ${t("sampleRatio")} ${count}/${g.total}`;
+        }
+      }
+      offset += 60;
+      if (offset < ordered.length) {
+        const more = add(list, "button", "stage-more", `${t("more")} · ${offset}/${ordered.length}`);
+        more.type = "button";
+        more.onclick = () => {
+          more.remove();
+          nextPage();
+        };
+      }
     }
+    nextPage();
   };
   drawRows();
 }

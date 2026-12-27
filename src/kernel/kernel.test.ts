@@ -153,7 +153,7 @@ describe("kernel primitives", () => {
     hub.start();
     expect(hub.isStarted).toBe(true);
     expect(registerObserver).toHaveBeenCalledOnce();
-    expect(registerObserver).toHaveBeenCalledWith(expect.any(Object), ["item"], "metaref", 666);
+    expect(registerObserver).toHaveBeenCalledWith(expect.any(Object), ["item", "collection-item", "collection"], "metaref", 666);
     const subCalls: string[] = [];
     const unsub = hub.subscribe(["item"], async (payload) => {
       await Promise.resolve();

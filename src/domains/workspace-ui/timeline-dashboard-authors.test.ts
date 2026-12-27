@@ -149,7 +149,8 @@ describe("timeline-dashboard-authors", () => {
     const body = new FakeNode("div", doc);
     const drilled: Array<{ keys: string[]; label: string }> = [];
 
-    renderAuthorsSection(body as unknown as HTMLElement, 1, model.rows, v => (v === null ? "—" : `${v} d`), (items, label) => drilled.push({ keys: items.map(i => i.entry.itemKey), label }), undefined, new Map([["K1", k1Research]]));
+    const k2Research = { ...k1Research, authors: k1Research.authors.slice(0, 2).map(author => ({ ...author, affiliations: [], explicitCorresponding: false })) };
+    renderAuthorsSection(body as unknown as HTMLElement, 1, model.rows, v => (v === null ? "—" : `${v} d`), (items, label) => drilled.push({ keys: items.map(i => i.entry.itemKey), label }), undefined, new Map([["K1", k1Research], ["K2", k2Research]]));
     expect(fetchSpy).not.toHaveBeenCalled();
 
     const initial = collectNodes(body);
@@ -160,7 +161,7 @@ describe("timeline-dashboard-authors", () => {
     const yearTotalBtns = initial.filter(n => n.className === "author-heat-total-btn");
     expect(yearTotalBtns.map(b => b.textContent)).toEqual(["1", "2"]);
     // Heatmap cell click drills down to exact papers (Wei Zhang 2024 -> K1)
-    const heatCell = initial.find(n => n.className === "author-heat-cell" && n.title.startsWith("Wei Zhang · 2024"))!;
+    const heatCell = initial.find(n => n.className === "author-heat-cell" && n.title.startsWith("Wei Zhang · A1 · 2024"))!;
     heatCell.click();
     expect(drilled[0].keys).toEqual(["K1"]);
     // Repeated inferred team card drills down to shared papers (K1, K2)
@@ -180,6 +181,8 @@ describe("timeline-dashboard-authors", () => {
     expect(afterOpen.find(n => n.className === "author-detail-name")?.textContent).toBe("Lin Chen");
     expect(afterOpen.some(n => n.textContent.includes("ORCID 0000-0002-1825-0097"))).toBe(true);
     expect(afterOpen.find(n => n.tagName === "INPUT")?.value).toBe("Lin");
+    afterOpen.find(n => n.className === "author-evidence-record" && n.textContent === "Peking University")!.click();
+    expect(drilled.at(-1)?.keys).toEqual(["K1"]);
     // Explicit close collapses detail and keeps search + filter active
     afterOpen.find(n => n.className.includes("author-detail-close"))!.click();
     const afterClose = collectNodes(body);
@@ -251,6 +254,23 @@ describe("timeline-dashboard-authors", () => {
     expect(staleExport).toHaveBeenCalledWith(null);
   });
 
+  it("keeps export disabled until cached identities are resolved for the selected library", async () => {
+    const creators = [{ firstName: "Lin", lastName: "Chen", creatorType: "author" }];
+    const item = { key: "P1", itemType: "journalArticle", getCreators: () => creators, getField: (f: string) => f === "DOI" ? "10.1000/p1" : "" };
+    vi.stubGlobal("Zotero", { Items: { getAll: async () => [item] } });
+    let finish!: (data: ResearchMetadataExtraction | null) => void;
+    readCachedResearchSpy.mockImplementation(() => new Promise((resolve) => {
+      finish = resolve;
+    }));
+    const body = new FakeNode("div", new FakeDocument());
+    const ready = vi.fn();
+    renderAuthorsSection(body as unknown as HTMLElement, 1, [], String, vi.fn(), ready);
+    await vi.waitFor(() => expect(readCachedResearchSpy).toHaveBeenCalledTimes(1));
+    expect(ready.mock.calls).toEqual([[null]]);
+    finish(null);
+    await vi.waitFor(() => expect(ready.mock.calls.at(-1)?.[0]?.rows[0]?.itemKeys).toEqual(["P1"]));
+  });
+
   it("stops obsolete chunked cache hydration after tab switch and preserves filters across hydration", async () => {
     const creatorsByKey: Record<string, Array<{ firstName: string; lastName: string; creatorType: string }>> = {};
     const entries: StoredTimelineEntry[] = [];
@@ -294,6 +314,24 @@ describe("timeline-dashboard-authors", () => {
     expect(doc.activeElement).toBe(hydrated.find(n => n.tagName === "INPUT"));
     expect(hydrated.find(n => n.textContent === "quick-authorRoleCorr")?.attributes.get("aria-pressed")).toBe("true");
     expect(hydrated.find(n => n.className === "author-detail-name")).toBeUndefined();
-    expect(onExportReady.mock.calls.at(-1)?.[0]?.rows.map((r: any) => r.displayName)).toEqual(["Lin Chen"]);
+    expect(onExportReady.mock.calls.at(-1)?.[0]?.rows).toEqual([]);
+    hydrated.find(n => n.textContent === "quick-authorMin1")!.click();
+    expect(onExportReady.mock.calls.at(-1)?.[0]?.rows.map((r: any) => r.itemKeys)).toEqual([["P1"]]);
+  });
+
+  it("keeps export disabled after the collection disappears and widens only on user choice", async () => {
+    const getAll = vi.fn(async () => []);
+    vi.stubGlobal("Zotero", { Items: { getAll }, Collections: { get: () => null } });
+    const body = new FakeNode("div", new FakeDocument());
+    const onExport = vi.fn();
+    const change = vi.fn();
+    renderAuthorsSection(body as unknown as HTMLElement, 1, [], String, vi.fn(), onExport, undefined, { collectionID: 101, onCollectionChange: change });
+    const find = (name: string) => collectNodes(body).find(n => n.textContent === name);
+    await vi.waitFor(() => expect(find("quick-retry")).toBeDefined());
+    expect(onExport).toHaveBeenLastCalledWith(null);
+    expect(getAll).not.toHaveBeenCalled();
+    find("quick-authorScopeEntireLibrary")!.click();
+    expect(change).toHaveBeenCalledWith(null);
+    await vi.waitFor(() => expect(getAll).toHaveBeenCalledTimes(1));
   });
 });

@@ -5,7 +5,7 @@ import type { AsyncDisposable, Disposable } from "./types";
  * Guarantees idempotent cleanup and isolates per-disposer failures.
  */
 export class DisposableStack {
-  private readonly items: Disposable[] = [];
+  private readonly items = new Set<Disposable>();
   private disposed = false;
 
   add(disposer: Disposable | null | undefined): Disposable {
@@ -25,27 +25,22 @@ export class DisposableStack {
       if (!active)
         return;
       active = false;
-      const idx = this.items.indexOf(wrapped);
-      if (idx >= 0)
-        this.items.splice(idx, 1);
+      this.items.delete(wrapped);
       disposer();
     };
-    this.items.push(wrapped);
+    this.items.add(wrapped);
     return wrapped;
   }
 
   get size(): number {
-    return this.items.length;
+    return this.items.size;
   }
 
   disposeAll(onError?: (error: unknown) => void): void {
     if (this.disposed)
       return;
     this.disposed = true;
-    while (this.items.length > 0) {
-      const fn = this.items.pop();
-      if (!fn)
-        continue;
+    for (const fn of [...this.items].reverse()) {
       try {
         fn();
       }
@@ -70,16 +65,30 @@ export class DisposableStack {
  * Awaits each disposer sequentially in reverse registration order with error isolation.
  */
 export class AsyncDisposableStack {
-  private readonly items: AsyncDisposable[] = [];
+  private readonly items = new Set<AsyncDisposable>();
   private disposed = false;
   private disposingPromise: Promise<void> | null = null;
+  private invoking = false;
+
+  constructor(private readonly invoke: (action: AsyncDisposable) => ReturnType<AsyncDisposable> = action => action()) {}
+
+  private run(action: AsyncDisposable) {
+    const previous = this.invoking;
+    this.invoking = true;
+    try {
+      return this.invoke(action);
+    }
+    finally {
+      this.invoking = previous;
+    }
+  }
 
   add(disposer: AsyncDisposable | null | undefined): AsyncDisposable {
     if (!disposer)
       return async () => {};
     if (this.disposed) {
       try {
-        const result = disposer();
+        const result = this.run(disposer);
         if (result && typeof (result as Promise<void>).catch === "function") {
           (result as Promise<void>).catch(() => {
             // ignore late async dispose error
@@ -96,49 +105,42 @@ export class AsyncDisposableStack {
       if (!active)
         return;
       active = false;
-      const idx = this.items.indexOf(wrapped);
-      if (idx >= 0)
-        this.items.splice(idx, 1);
-      await disposer();
+      this.items.delete(wrapped);
+      await this.run(disposer);
     };
-    this.items.push(wrapped);
+    this.items.add(wrapped);
     return wrapped;
   }
 
   get size(): number {
-    return this.items.length;
+    return this.items.size;
   }
 
   disposeAll(onError?: (error: unknown) => void): Promise<void> {
     if (this.disposingPromise)
-      return this.disposingPromise;
+      return this.invoking ? Promise.resolve() : this.disposingPromise;
     if (this.disposed)
       return Promise.resolve();
     this.disposed = true;
-    this.disposingPromise = (async () => {
-      try {
-        while (this.items.length > 0) {
-          const fn = this.items.pop();
-          if (!fn)
-            continue;
-          try {
-            await fn();
-          }
-          catch (error) {
-            onError?.(error);
-          }
+    const drain = async () => {
+      for (const fn of [...this.items].reverse()) {
+        try {
+          await fn();
+        }
+        catch (error) {
+          onError?.(error);
         }
       }
-      finally {
-        this.disposingPromise = null;
-      }
-    })();
+    };
+    this.disposingPromise = drain().finally(() => {
+      this.disposingPromise = null;
+    });
     return this.disposingPromise;
   }
 
   async reset(onError?: (error: unknown) => void): Promise<void> {
     await this.disposeAll(onError);
-    this.disposed = false;
+    this.reopen();
   }
 
   reopen(): void {

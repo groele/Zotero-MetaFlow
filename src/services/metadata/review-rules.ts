@@ -1,3 +1,4 @@
+import type { ApplyContext } from "../lint/rule-base";
 import type { BatchResult } from "../lint/runner";
 import type { MetadataDecision, ReviewProposal } from "./review-policy";
 import type { TransformedData } from "./tool-update-metadata/services/base-service";
@@ -28,6 +29,7 @@ export interface ReviewOptions {
 }
 
 export interface ReviewFeatures {
+  applyVerifiedLocators?: (context: Pick<ApplyContext, "item" | "report">) => void;
   signal?: AbortSignal;
   history?: boolean;
   automatic?: boolean;
@@ -60,6 +62,8 @@ export function reviewRule(
       ? ["preprint", "journalArticle", "conferencePaper"]
       : ["journalArticle", "preprint", "conferencePaper", "webpage", "blogPost", "book", "bookSection"],
     async prepare({ items, signal, onProgress }) {
+      if (features.applyVerifiedLocators)
+        return { selections: [], selectionsByItem: new Map(), failures: new Map(), failureCodes: new Map() };
       const repairCreators = features.repairCreators ?? (getPref("metadata.repairCreators", true) === true);
       const overwrite = features.overwrite ?? (getPref("rule.tool-update-metadata.option.mode") === "all");
       const reviveSnapshots = features.reviveSnapshots ?? (getPref("workflow.reviveSnapshots" as any, true) === true);
@@ -165,6 +169,8 @@ export function reviewRule(
       return options;
     },
     async apply({ item, options, report, signal }) {
+      if (features.applyVerifiedLocators)
+        return features.applyVerifiedLocators({ item, report });
       if (options.failures.has(item.id)) {
         report({
           level: "warning",
@@ -189,10 +195,18 @@ export function reviewRule(
       }
       const selection = options.selectionsByItem.get(item.id);
       if (selection) {
-        applyReviewedMetadata(item, selection, report);
-        const resolved = selection.proposal.conflicts.filter(field => selection.fields.has(field));
-        if (resolved.length)
-          report({ level: "info", code: "metadata-cloud-priority", source: selection.proposal.source, message: getString("review-cloud-priority", { args: { fields: resolved.join(", ") } }) });
+        const resolved = new Map<string, string[]>();
+        applyReviewedMetadata(item, selection, (info) => {
+          report(info);
+          if (info.code !== "metadata-field-filled" || !info.field || !selection.proposal.conflicts.includes(info.field))
+            return;
+          const source = info.source || getString("review-source-unknown" as any);
+          const fields = resolved.get(source) ?? [];
+          fields.push(info.field);
+          resolved.set(source, fields);
+        });
+        for (const [source, fields] of resolved)
+          report({ level: "info", code: "metadata-cloud-priority", source, message: getString("review-cloud-priority", { args: { fields: fields.join(", ") } }) });
 
         if (!features.creatorsOnly && getPref("workflow.tldrEnabled" as any, true) === true) {
           const identifiers = extractIdentifiers(item);

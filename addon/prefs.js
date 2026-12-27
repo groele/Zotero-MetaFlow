@@ -4,6 +4,10 @@ pref("subsystem.journals", true);
 pref("subsystem.duplicates", true);
 pref("subsystem.timeline", true);
 pref("subsystem.authors", true);
+pref("authors.showItemCard", true);
+pref("authors.works.enabled", true);
+pref("authors.onlineWorks.enabled", true);
+pref("authors.openAlexApiKey", "");
 pref("authors.columns.enabled", true);
 pref("authors.columns.showCount", true);
 pref("authors.columns.includeThesisAdvisor", false);
@@ -18,6 +22,14 @@ pref("subsystem.tools", true);
 // Lint global settings
 // --------------------
 pref("lint.onAdded", true);
+pref("maintenance.tracking", true);
+pref("maintenance.background", false);
+pref("maintenance.integrity", false);
+pref("maintenance.protect", true);
+pref("maintenance.preflight", true);
+pref("supplementary.download.incremental", true);
+pref("duplicates.hygiene.renameHistory", true);
+pref("easyscholar.showFieldProvenance", true);
 pref("metadata.repairCreators", true);
 pref("creators.disambiguation.format", "full-western");
 pref("creators.format.western", "preserve");

@@ -21,7 +21,7 @@ export function formatAuthorQuery(name: string): string {
  * check digit. Returns null when the value is not a valid ORCID iD.
  */
 export function normalizeValidOrcid(raw?: string | null): string | null {
-  const match = String(raw || "").trim().match(/(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dX])\s*$/i);
+  const match = String(raw || "").trim().match(/^(?:https?:\/\/orcid\.org\/)?(\d{4})-?(\d{4})-?(\d{4})-?(\d{3}[\dX])\/?$/i);
   if (!match)
     return null;
   const digits = match.slice(1).join("").toUpperCase();

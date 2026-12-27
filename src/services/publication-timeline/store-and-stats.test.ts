@@ -5,6 +5,7 @@ import {
   clearAutoTimelineCache,
   flushTimelineStore,
   getAllTimelineEntriesSync,
+  journalEntriesSync,
   loadTimelineStore,
   resetTimelineMemoryForTests,
   resolveTimelineStorageFilePath,
@@ -19,6 +20,21 @@ describe("publication-timeline 3-layer store & journal stats", () => {
   afterEach(() => {
     resetTimelineMemoryForTests();
     vi.unstubAllGlobals();
+  });
+
+  it("indexes journals by library and refreshes after manual, automatic and cache changes", () => {
+    for (const libraryID of [1, 2])
+      saveAutoTimelineResult({ libraryID, itemKey: "A", journalTitle: "ACS Nano", status: "complete" });
+    const records = journalEntriesSync(1, "  ACS  Nano ");
+    expect(records).toHaveLength(1);
+    expect(journalEntriesSync(1, "acs nano")).toBe(records);
+    setManualTimelineOverride(1, "A", { received: "2024-01-01" });
+    expect(journalEntriesSync(1, "acs nano")[0].manual?.received).toBe("2024-01-01");
+    expect(journalEntriesSync(2, "acs nano")[0].manual).toBeUndefined();
+    undoManualTimelineOverride(1, "A");
+    expect(journalEntriesSync(1, "acs nano")[0].manual).toBeUndefined();
+    clearAutoTimelineCache();
+    expect(journalEntriesSync(1, "acs nano")).toHaveLength(0);
   });
 
   it("preserves manual overrides across auto re-extraction and cache clearing, and supports undo", () => {

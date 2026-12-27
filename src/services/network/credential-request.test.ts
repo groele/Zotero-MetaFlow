@@ -82,6 +82,16 @@ it("routes query credentials and API-key headers through the private transport",
   expect(Zotero.HTTP.request).toHaveBeenCalledOnce();
 });
 
+it.each(["secret_key", "api%5Fkey", "access-token"])("routes authenticated HEAD with %s through the privileged transport", async (name) => {
+  const { requestTransport } = await vi.importActual<typeof import("./http-transport")>("./http-transport");
+  const target = `https://example.org/metadata?${name}=${secret}`;
+  const request = requestTransport("HEAD", target, {});
+  expect(Request.instances[0].open).toHaveBeenCalledWith("HEAD", target, true);
+  Request.instances[0].onload!();
+  await request;
+  expect(Zotero.HTTP.request).not.toHaveBeenCalled();
+});
+
 it("uses a live detached-window request context when no main window remains", async () => {
   (Zotero as any).getMainWindow = () => undefined;
   let available = true;

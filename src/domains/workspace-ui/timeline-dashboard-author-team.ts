@@ -1,3 +1,4 @@
+import type { PreparedAuthorPaper } from "../../services/authors/analysis-identities";
 import type { ResearchTeamIdentityGroup } from "../../services/authors/research-team";
 import type { AuthorPaperInput, AuthorStatRow } from "../../services/publication-timeline/author-stats-types";
 import {
@@ -157,6 +158,7 @@ export function renderResearchTeam(
   inputs: readonly AuthorPaperInput[],
   includeAdvisor: boolean,
   drill: (keys: string[], label: string) => void,
+  evidence?: ReadonlyMap<string, PreparedAuthorPaper>,
 ) {
   const box = add(parent, "div", "author-detail-box author-team-box");
   const head = add(box, "div", "author-detail-box-head");
@@ -165,6 +167,7 @@ export function renderResearchTeam(
   const keys = new Set(author.itemKeys);
   const analysis = analyzeResearchTeams(author.key, inputs.filter(p => keys.has(p.itemKey)), {
     includeThesisAdvisor: includeAdvisor,
+    evidence,
     authorName: author.displayName,
   });
 

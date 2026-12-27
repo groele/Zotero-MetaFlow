@@ -79,7 +79,17 @@ export interface AuthorDataCoverage {
   exactCycleIqrDays: number | null;
 }
 
+export interface AuthorIdentityEvidence {
+  status: "verified" | "name" | "review";
+  orcid: string | null;
+  openAlexId: string | null;
+  aliases: string[];
+  reasons: string[];
+  linkedPapers: number;
+}
+
 export interface AuthorStatRow {
+  identityEvidence?: AuthorIdentityEvidence;
   key: string;
   displayName: string;
   totalPapers: number;

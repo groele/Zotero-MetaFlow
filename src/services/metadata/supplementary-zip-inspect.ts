@@ -205,6 +205,7 @@ export async function extractSafeZipEntries(
   maxSingleBytes: number,
   maxTotalBytes: number,
   shouldInclude: (basename: string, fullName: string) => boolean,
+  oversized?: (filename: string) => void,
 ): Promise<{ ok: true; entries: ExtractedZipEntry[]; oversizedSkippedCount: number } | ZipInspectionError> {
   const parsed = parseAndValidateZipEntries(bytes, maxTotalBytes);
   if (!parsed.ok)
@@ -223,6 +224,7 @@ export async function extractSafeZipEntries(
     const entrySize = entry.method === 0 ? Math.max(entry.uncompressedSize, entry.compressedSize) : entry.uncompressedSize;
     if (entrySize > maxSingleBytes || actualTotal + entrySize > maxTotalBytes) {
       oversizedSkippedCount++;
+      oversized?.(basename);
       continue;
     }
 

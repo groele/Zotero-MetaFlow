@@ -13,6 +13,25 @@ describe("menu module", () => {
     registerMenu();
     return options.find(option => option.target === "main/library/item").menus[0];
   };
+  it("stops scanning large selections after the first eligible record and permits read-only submission checks", () => {
+    try {
+      const root = registered();
+      const isEditable = vi.fn(() => true);
+      const item = { isRegularItem: () => true, deleted: false, isEditable, itemType: "journalArticle" };
+      const check = (id: string, items: unknown[]) => {
+        const setEnabled = vi.fn();
+        root.menus.find((menu: any) => menu.l10nID === id).onShowing(null, { items, setVisible: vi.fn(), setEnabled });
+        expect(setEnabled).toHaveBeenCalledWith(true);
+      };
+      check("metaref-menuitem-stdFormatFlow", Array.from({ length: 50000 }).fill(item));
+      expect(isEditable).toHaveBeenCalledTimes(1);
+      check("metaref-rule-tool-check-submission-compliance-menu-item", [{ ...item, isEditable: () => false }]);
+    }
+    finally {
+      unregisterMenu();
+      vi.unstubAllGlobals();
+    }
+  });
   it("registers every command directly with no nested submenus", () => {
     try {
       const root = registered();
