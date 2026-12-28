@@ -7,12 +7,24 @@ import { quarantineCorruptCacheFile, readJsonOutcome } from "./cache-io";
 import { cacheMutation } from "./cache-mutation";
 import { metaflowCacheDirectory, OPERATION_HISTORY_FILE } from "./cache-paths";
 import { ItemHistoryIndex } from "./item-history-index";
-import { boundRuntimeRuns, normalizeRuntimeRun, RUNTIME_HISTORY_BYTES } from "./runtime-data-policy";
+import { boundRuntimeRuns, normalizeRuntimeRun, retainRuntimeRuns, RUNTIME_HISTORY_BYTES } from "./runtime-data-policy";
 
 const logger = { debug: (...args: unknown[]) => resolveZoteroHost()?.debug?.(`[MetaFlow runtime-data] ${args.map(String).join(" ")}`) };
 
 export class RuntimeDataStore {
   private readonly history = new ItemHistoryIndex();
+  // Rows are copied and sanitized on load/append. Expose only detached copies.
+  private readonly sizes = new WeakMap<RuntimeRun, number>();
+
+  private retained(rows = this.runs) {
+    return retainRuntimeRuns(rows, Date.now(), this.sizes);
+  }
+
+  public async readRun(id: string) {
+    await this.load();
+    const found = this.retained().find(run => run.id === id);
+    return found && normalizeRuntimeRun(found);
+  }
 
   public async itemHistory(libraryID: number, key: string) {
     await this.load();
@@ -69,7 +81,7 @@ export class RuntimeDataStore {
           this.readOnly = true;
           return;
         }
-        this.runs = boundRuntimeRuns(data.runs).map(run => run.status === "running" ? { ...run, status: "interrupted", stages: run.stages.map(stage => stage.status === "running" ? { ...stage, status: "interrupted" } : stage) } : run);
+        this.runs = boundRuntimeRuns(data.runs, Date.now(), this.sizes).map(run => run.status === "running" ? { ...run, status: "interrupted", stages: run.stages.map(stage => stage.status === "running" ? { ...stage, status: "interrupted" } : stage) } : run);
         this.healthy = path === this.file;
         this.persisted = { version: 1, updatedAt: typeof data.updatedAt === "number" && Number.isFinite(data.updatedAt) ? data.updatedAt : 0, runs: this.runs };
         if (!this.healthy || this.runs.length !== data.runs.length || data.runs.some(old => old?.status === "running")) {
@@ -90,7 +102,7 @@ export class RuntimeDataStore {
 
   public async read(): Promise<RuntimeData> {
     await this.load();
-    return JSON.parse(JSON.stringify({ version: 1, updatedAt: this.persisted?.updatedAt || 0, runs: boundRuntimeRuns(this.runs) }));
+    return JSON.parse(JSON.stringify({ version: 1, updatedAt: this.persisted?.updatedAt || 0, runs: this.retained() }));
   }
 
   public async status() {
@@ -104,7 +116,7 @@ export class RuntimeDataStore {
     await this.load();
     if (!entry || token !== this.generation || this.readOnly)
       return;
-    this.runs = boundRuntimeRuns([...this.runs, entry]);
+    this.runs = this.retained([...this.runs, entry]);
     this.dirty = true;
     this.revision++;
     clearTimeout(this.timer);
@@ -118,10 +130,10 @@ export class RuntimeDataStore {
     clearTimeout(this.timer);
     this.timer = undefined;
     await this.load();
-    const retained = boundRuntimeRuns(this.runs);
+    const retained = this.retained();
     const lengthChanged = retained.length !== this.runs.length;
-    this.runs = retained;
     if (lengthChanged) {
+      this.runs = retained;
       this.dirty = true;
       this.revision++;
     }
@@ -228,7 +240,7 @@ async function recordRuntimeResultImpl(result: BatchResult, kind = "rules", oper
       if (item)
         items.set(id, { libraryID: item.libraryID, key: item.key, saved: changes.some(change => change.itemID === id && change.saved) || rows.some(row => row.itemID === id && ["duplicate-merged", "duplicate-related"].includes(row.code || "")), fields: [...new Set(changes.filter(change => change.itemID === id).map(change => change.field))], reasons: [...new Set(rows.filter(row => row.itemID === id).map(row => row.code || row.level || "info"))] });
     }
-    const existing = operationID ? (await runtimeStore().read()).runs.find(run => run.id === operationID) : undefined;
+    const existing = operationID ? await runtimeStore().readRun(operationID) : undefined;
     const entry: RuntimeRun = { ...existing, id: operationID || runIDs.get(result)!, at: existing?.at || Date.now(), kind, total: result.total, processed: result.processed, saved: result.saved, failed: result.failed, warnings: result.warnings, cancelled: result.cancelled, durationMs: result.durationMs || 0, rules: [...new Set([...rows.map(row => row.ruleID), ...changes.map(change => change.ruleID), ...(existing?.rules || [])])], reasons: [...new Set([...rows.map(row => row.code || row.level || "info"), ...(existing?.reasons || [])])], items: [...items.values()], status: result.cancelled ? "cancelled" : result.failed || result.preparationFailed ? "failed" : "completed", stages: existing?.stages || [], truncated: result.records.length > 200 || result.changes.length > 200 || ids.size > 50 || existing?.truncated || false };
     await runtimeStore().append(entry);
     if (operationID)
@@ -256,7 +268,7 @@ async function beginRuntimeOperationImpl(kind: string, total: number) {
 
 async function updateRuntimeOperationImpl(id: string, update: (run: RuntimeRun) => RuntimeRun) {
   try {
-    const current = (await runtimeStore().read()).runs.find(run => run.id === id);
+    const current = await runtimeStore().readRun(id);
     if (!current)
       return;
     await runtimeStore().append(update(current));

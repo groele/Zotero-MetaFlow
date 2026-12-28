@@ -10,6 +10,7 @@ describe("commercial metadata evidence and import consistency", function () {
   let Search: typeof Zotero.Translate.Search;
   let request: typeof Zotero.HTTP.request;
   let calls = 0;
+  const paperRequests: string[] = [];
   const pref = (key: string, value: boolean | number | string) => {
     const name = `${config.prefsPrefix}.${key}`;
     if (!saved.has(name))
@@ -28,9 +29,12 @@ describe("commercial metadata evidence and import consistency", function () {
   beforeEach(function () {
     Search = Zotero.Translate.Search;
     request = Zotero.HTTP.request;
+    paperRequests.length = 0;
     Zotero.HTTP.request = (async (method: string, url: string, options: any) => {
       if (new URL(url).hostname === "localhost")
         return request.call(Zotero.HTTP, method, url, options);
+      if (new URL(url).hostname === "api.semanticscholar.org")
+        paperRequests.push(decodeURIComponent(new URL(url).pathname).toLowerCase());
       throw new Error("Unexpected external request in controlled metadata tests");
     }) as any;
     calls = 0;
@@ -127,7 +131,9 @@ describe("commercial metadata evidence and import consistency", function () {
     item.setCreators(creators);
     await item.saveTx();
     pref("rule.tool-update-metadata.option.mode", "all");
+    pref("workflow.tldrEnabled", true);
     await plugin().hooks.onLintInBatch("tool-update-metadata", [item]);
+    assert.deepEqual(paperRequests, ["/graph/v1/paper/doi:10.1234/commercial-evidence"]);
     assert.deepEqual((item.toJSON() as any).creators, creators);
     assert.equal(item.getField("date"), "2026");
   });
@@ -151,6 +157,7 @@ describe("commercial metadata evidence and import consistency", function () {
 
   it("bounds concurrent metadata preparation and preserves each identifier's result", async function () {
     pref("lint.numConcurrent", 4);
+    pref("workflow.tldrEnabled", true);
     let active = 0;
     let maximum = 0;
     Zotero.Translate.Search = class {
@@ -171,6 +178,7 @@ describe("commercial metadata evidence and import consistency", function () {
       items.push(await create(`10.1234/commercial-concurrent-${index}`));
     const result = await plugin().hooks.onLintInBatch("tool-update-metadata", items, { review: true });
     assert.equal(calls, 6);
+    assert.sameMembers(paperRequests, items.map((_, index) => `/graph/v1/paper/doi:10.1234/commercial-concurrent-${index}`), "a failed metadata request must not be requeued for TL;DR in the same update");
     assert.isAbove(maximum, 1);
     assert.isAtMost(maximum, 4);
     assert.equal(result.saved, 6);

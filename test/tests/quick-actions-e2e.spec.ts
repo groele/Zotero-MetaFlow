@@ -61,8 +61,6 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     setTestPref("subsystem.duplicates", true);
     setTestPref("duplicates.hygiene.renameHistory", true);
     setTestPref("supplementary.download.incremental", true);
-    setTestPref("maintenance.preflight", false);
-    setTestPref("maintenance.tracking", true);
     setTestPref("maintenance.background", false);
     setTestPref("duplicates.hygiene.classifyRoles.mainLabel", "Main");
     setTestPref("duplicates.hygiene.classifyRoles", true);
@@ -129,6 +127,7 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     assert.isNotNull(getChip("tool-download-supplementary"), "SI chip visible");
     assert.isNotNull(getChip("tool-extract-publication-timeline"), "Timeline chip visible");
     assert.isNotNull(getChip("tool-audit-attachment-hygiene"), "Hygiene chip visible");
+    assert.isNull(body.querySelector(".metaref-maintenance-button"), "no separate single-item maintenance entry");
 
     const waitForReady = async () => {
       for (let i = 0; i < 200; i++) {
@@ -306,34 +305,42 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
       restoreHttp?.();
     }
 
-    // 4. Exercise both maintenance actions using the active profile's configured storage.
-    const openMaintenance = body.querySelector<HTMLButtonElement>(".metaref-maintenance-button");
-    assert.isOk(openMaintenance, "maintenance entry is visible");
-    openMaintenance!.click();
-    const panel = win.document.querySelector<HTMLDialogElement>("#metaref-maintenance-panel");
-    assert.isTrue(panel?.open, "maintenance dialog opened");
-    const action = (pattern: RegExp) => Array.from(panel!.querySelectorAll("button") as ArrayLike<HTMLButtonElement>)
-      .find(button => pattern.test(button.textContent || "") && !button.closest("[inert]"));
+    // 4. Open the inventory and restore names directly inside their respective reports.
+    assert.isNull(body.querySelector(".metaref-maintenance-button"));
+    const action = (id: string, pattern: RegExp) => {
+      const report = body.querySelector<HTMLDetailsElement>(`details[data-report-id="${id}"]`)!;
+      if (!report.open)
+        report.querySelector("summary")!.click();
+      assert.isTrue(report.open);
+      return Array.from(report.querySelectorAll("button") as ArrayLike<HTMLButtonElement>).find(button => pattern.test(button.textContent || "") && !button.disabled);
+    };
     const inventory = () => Array.from(win.document.querySelectorAll("dialog[open]") as ArrayLike<HTMLDialogElement>)
-      .find(dialog => dialog !== panel && dialog.textContent?.includes("si_fig1.pdf"));
+      .find(dialog => dialog.textContent?.includes("si_fig1.pdf"));
     const confirm = win.confirm;
     try {
-      const show = action(/Supplementary files|补充材料清单/i);
+      const show = action("tool-download-supplementary", /Supplementary files|补充材料清单/i);
       assert.isOk(show, "file manifest command");
       show!.click();
       for (let i = 0; i < 100 && !inventory(); i++)
         await Zotero.Promise.delay(50);
-      assert.isOk(inventory(), `the file appears in the manifest, status ${panel!.querySelector("[role=status]")?.textContent}`);
+      assert.isOk(inventory(), `the file appears in the manifest, status ${getStatusText()}`);
       assert.include(inventory()!.textContent || "", "SHA-256", "the manifest includes a content fingerprint");
       inventory()!.close();
-      const restore = action(/Restore filenames|恢复附件名/i);
+      await waitForReady();
+      const restore = action("tool-audit-attachment-hygiene", /Restore filenames|恢复附件名/i);
       assert.isOk(restore, "verified filename recovery command");
+      win.confirm = () => false;
+      restore!.click();
+      assert.notEqual(mainAtt.attachmentFilename, originalName, "cancelling preserves the current name");
       win.confirm = () => true;
       restore!.click();
       win.confirm = confirm;
-      for (let i = 0; i < 140 && (mainAtt.attachmentFilename !== originalName || panel!.querySelector("[inert]")); i++)
+      for (let i = 0; i < 140 && mainAtt.attachmentFilename !== originalName; i++)
         await Zotero.Promise.delay(50);
-      assert.equal(mainAtt.attachmentFilename, originalName, panel!.querySelector("[role=status]")?.textContent || "");
+      await waitForReady();
+      assert.equal(mainAtt.attachmentFilename, originalName, getStatusText());
+      assert.include(getStatusText(), originalName, "refreshed audit shows the restored filename");
+      assert.isNull(win.document.querySelector("#metaref-maintenance-panel"), "no single-item verification dialog");
       assert.equal(await mainAtt.getFilePathAsync(), originalPath);
       assert.isTrue(await IOUtils.exists(String(originalPath)));
       assert.deepEqual(Array.from(await IOUtils.read(String(originalPath))), Array.from(pdfBytes));
@@ -341,7 +348,6 @@ describe("sidebar quick actions (SI, timeline, attachment audit) live Zotero 10 
     finally {
       win.confirm = confirm;
       inventory()?.close();
-      panel?.close();
     }
 
     // 5. Verify live toggle of individual chip visibility via preferences

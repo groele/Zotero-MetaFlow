@@ -1,7 +1,8 @@
 import type { HTTPTransport } from "../network/http-transport";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearRequestCache, getRequestCacheStats } from "../network/http";
-import { AuthorWorksError, fetchAuthorWorksPage } from "./author-works-online";
+import { AuthorWorksIndex } from "./author-works-index";
+import { AuthorWorksError, createAuthorWorksReader, fetchAuthorWorksPage } from "./author-works-online";
 
 const prefs = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("../preferences/prefs", () => ({
@@ -239,5 +240,101 @@ describe("manual OpenAlex author works", () => {
     expect(cancel).toHaveBeenCalled();
     await expect(fetchPage()).rejects.toMatchObject({ name: "AbortError" });
     expect(request).toHaveBeenCalledOnce();
+  });
+
+  it.each(["A12", null])("checks ORCID once per uninterrupted load with starting ID %s", async (openAlexId) => {
+    prefs.set("authors.openAlexApiKey", key);
+    let pageNumber = 0;
+    request.mockImplementation(async (_, endpoint) => {
+      const path = new URL(endpoint).pathname;
+      const profile = path === "/authors" ? { meta: { count: 1 }, results: [author] } : author;
+      const n = path === "/works" ? ++pageNumber : 0;
+      const data = !n
+        ? profile
+        : {
+            meta: { count: 100, next_cursor: n === 100 ? null : `cursor${n}` },
+            results: [{ ...valid, id: `W${n}` }],
+          };
+      return { status: 200, response: data } as Awaited<ReturnType<HTTPTransport>>;
+    });
+    const index = new AuthorWorksIndex({ openAlexId, orcid });
+    await index.load(controller.signal, true, vi.fn());
+    expect(index.works.map(w => w.id)).toEqual(Array.from({ length: 100 }, (_, i) => `W${i + 1}`));
+    const paths = request.mock.calls.map(([, endpoint]) => new URL(endpoint).pathname);
+    expect(paths.filter(p => p !== "/works")).toEqual([openAlexId ? "/authors/A12" : "/authors"]);
+    expect(paths.filter(p => p === "/works")).toHaveLength(100);
+  });
+
+  it("revalidates the profile on retry and never lets an ORCID conflict enter later pages", async () => {
+    prefs.set("authors.openAlexApiKey", key);
+    response(author);
+    page([valid], cursor, 2);
+    page([{ ...valid, id: "W100", authorships: [{ author: { ...author, orcid: other } }] }], null, 2);
+    const index = new AuthorWorksIndex({ openAlexId: "A12", orcid });
+    await expect(index.load(controller.signal, true, vi.fn())).rejects.toMatchObject({ code: "identity" });
+    expect(index.works.map(w => w.id)).toEqual(["W99"]);
+    expect(url(2).pathname).toBe("/works");
+    response({ ...author, orcid: other });
+    await expect(index.load(controller.signal, true, vi.fn())).rejects.toMatchObject({ code: "identity" });
+    expect(url(3).pathname).toBe("/authors/A12");
+    expect(index.works).toHaveLength(1);
+    response(author);
+    page([{ ...valid, id: "W100" }], null, 2);
+    await index.load(controller.signal, true, vi.fn());
+    expect(url(5).searchParams.get("cursor")).toBe(cursor);
+    expect(index.works).toHaveLength(2);
+  });
+
+  it("stops before the next page if permission is withdrawn between batches", async () => {
+    prefs.set("authors.openAlexApiKey", key);
+    response(author);
+    page([valid], cursor, 2);
+    const index = new AuthorWorksIndex({ openAlexId: "A12", orcid });
+    await expect(index.load(controller.signal, true, () => {
+      prefs.set("authors.onlineWorks.enabled", false);
+    })).rejects.toMatchObject({ code: "authorization" });
+    expect(index.works).toHaveLength(1);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not continue a verified stream with a replacement API key", async () => {
+    prefs.set("authors.openAlexApiKey", key);
+    response(author);
+    page([valid], cursor, 2);
+    page([{ ...valid, id: "W100" }], null, 2);
+    const index = new AuthorWorksIndex({ openAlexId: "A12", orcid });
+    await expect(index.load(controller.signal, true, () => {
+      prefs.set("authors.openAlexApiKey", "replacement");
+    })).rejects.toMatchObject({ code: "authorization" });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(index.works.map(w => w.id)).toEqual(["W99"]);
+  });
+
+  it("drops the prior verification even when the next attempt fails before transport", async () => {
+    prefs.set("authors.openAlexApiKey", key);
+    const read = createAuthorWorksReader();
+    const query = { signal: controller.signal, openAlexId: "A12", orcid };
+    response(author);
+    page([valid], cursor, 2);
+    await read(query);
+    prefs.set("authors.onlineWorks.enabled", false);
+    await expect(read({ ...query, cursor })).rejects.toMatchObject({ code: "authorization" });
+    prefs.set("authors.onlineWorks.enabled", true);
+    response({ ...author, orcid: other });
+    await expect(read({ ...query, cursor })).rejects.toMatchObject({ code: "identity" });
+    expect(url(2).pathname).toBe("/authors/A12");
+  });
+
+  it.each(["authors.onlineWorks.enabled", "authors.openAlexApiKey"])("discards a pending response when %s changes", async (pref) => {
+    prefs.set("authors.openAlexApiKey", key);
+    request.mockImplementationOnce(async () => {
+      prefs.set(pref, pref.endsWith("enabled") ? false : "replacement");
+      return { status: 200, response: { meta: { count: 1, next_cursor: null }, results: [valid] } } as Awaited<ReturnType<HTTPTransport>>;
+    });
+    const index = new AuthorWorksIndex({ openAlexId: "A12", orcid: null });
+    const changed = vi.fn();
+    await expect(index.load(controller.signal, true, changed)).rejects.toMatchObject({ code: "authorization" });
+    expect(index.works).toHaveLength(0);
+    expect(changed).not.toHaveBeenCalled();
   });
 });

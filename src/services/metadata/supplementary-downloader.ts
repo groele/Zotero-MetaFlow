@@ -180,17 +180,22 @@ export async function discoverSupplementaryWithDiagnostics(input: {
     if (refs.directUrls.length || refs.zenodoIds.length || refs.figshareIds.length)
       triedSources.push("local-refs");
     pushUnique(refs.directUrls.filter(c => matchesSupplementaryFilter(c.url, c.filename, input.filter)));
-    for (const zId of refs.zenodoIds.slice(0, 3)) {
-      if (signal?.aborted)
-        break;
-      const r = await discoverFromZenodoId(zId, input.filter, signal);
-      pushUnique(r.candidates);
-      recordError(r.error);
-    }
-    for (const fId of refs.figshareIds.slice(0, 3)) {
-      if (signal?.aborted)
-        break;
-      const r = await discoverFromFigshareId(fId, input.filter, signal);
+    // One lookup at a time per provider. Merge in source order even if the
+    // Figshare requests complete before the corresponding Zenodo requests.
+    const resolveIds = async (ids: readonly string[], lookup: typeof discoverFromZenodoId) => {
+      const results = [];
+      for (const id of ids.slice(0, 3)) {
+        if (signal?.aborted)
+          break;
+        results.push(await lookup(id, input.filter, signal));
+      }
+      return results;
+    };
+    const repositories = await Promise.all([
+      resolveIds(refs.zenodoIds, discoverFromZenodoId),
+      resolveIds(refs.figshareIds, discoverFromFigshareId),
+    ]);
+    for (const r of repositories.flat()) {
       pushUnique(r.candidates);
       recordError(r.error);
     }

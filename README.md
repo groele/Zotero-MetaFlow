@@ -29,18 +29,18 @@
 
 <!-- release:begin -->
 
-**[v20.0.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.5/zotero-metaflow.xpi) · 3,643,637 字节
+**[v20.0.8](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.8)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.8/zotero-metaflow.xpi) · 3,646,550 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.8/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.8/dist/verification.json)
 
 ```text
-SHA-256  d110069892868aedec7e4c8ff65cc240ebf60e16d00540a300358d1760b63941
-SHA-512  1d8e41244fe8153e82fbcd6e74fc22f0afdcdf3abce07997b68d480177e5bac736bdf6b5c06d133a8a2f2879423db83a6565199eef1b155fc33d7c6a521b803b
+SHA-256  f15d9b40d9674330c028db900bf2d9d61f2249b3b8c52d43a7f8183b37b6ddd5
+SHA-512  dbd3d4e27ed5eceac268b0481f2108576e7c891ad4b8f6c0e233b8abad5a3135b885e632922382bcc3ada07a4831f8b322093a7a2981424211b030dfc465d0fe
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -53,13 +53,15 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[发布说明](docs/releases/metaflow-v20.0.5.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
+[发布说明](docs/releases/metaflow-v20.0.8.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
 
 <a id="tools"></a>
 
 ## 投稿预检与字段保护
 
-打开侧栏的 **变更追踪与投稿预检**，选好目标格式，点击 **离线预检**。选中分类时，可以切换到 **核对当前分类**。要检查多篇论文，也可以在[完整右键菜单](#faq)里选 **投稿前合规缺失预检**。切换预设只重算当前报告，参考文献的最终排版由 Zotero 的 CSL 样式决定。
+先在「总览」关闭默认开启的[精简右键菜单](#faq)。选中至少两条不同的文献主条目，右键选择 **Zotero MetaFlow → 投稿前合规缺失预检**。附件、笔记和回收站条目不计入篇数。也可以右键点击左侧分类执行预检，即使分类里只有一篇文献。
+
+在报告中选择目标格式，点击 **离线预检**。切换预设只重算当前报告，参考文献的最终排版由 Zotero 的 CSL 样式决定。
 
 ![IEEE / ACM 预检示例，5 篇模拟论文检出 3 个问题，按处理方式分为三组](docs/assets/preflight-zh-CN.png)
 
@@ -69,7 +71,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 - **可修复** · 其他信息（Extra）里有 DOI。核对无误后再补入 DOI 字段。
 - **等待新信息** · 论文已在线首发，还没有卷页或文章号。保留已有信息，等正式出版后再查。
 
-选中**单个可编辑条目**时，可锁定已核实的题名、作者或日期。锁只约束 MetaFlow，Zotero 和其他插件仍可编辑这些字段。
+右键点击**单个可编辑的文献主条目**，在 Zotero MetaFlow 菜单中分别保护题名、作者或日期，再次选择可解除保护。锁只约束 MetaFlow，Zotero 和其他插件仍可编辑这些字段。期刊论文和预印本还可在此开启或取消单篇追踪，所属分类的追踪设置不受影响。
 
 对期刊论文和预印本，可用 **联网试算** 查看追踪结果。这一步可能更新服务缓存，不写入条目或追踪记录。确认后，**核验并补空** 可为符合条件的期刊论文补齐卷、期或页码。关闭书目信息更新后，按钮变为 **联网核验**。
 
@@ -109,7 +111,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 - **仅撤销此条目** 是侧栏的独立按钮。点击后立即尝试恢复本次会话最近一个可撤销批次中该条目的改动。后续批次可能替换撤销记录，手动改过的字段可能被跳过。
 - **停止批次** 只终止后续处理，已保存的结果会保留。
-- **附件体检** 检查断链和重复文件。书目记录重复时，请核对[重复条目与批量合并](docs/native-duplicate-batch.md)。合并和附件重命名超出普通批次撤销范围，操作前请备份文库及附件。
+- **附件体检** 检查断链和重复文件。展开侧栏里的体检结果，点击 **恢复附件名** 可恢复通过校验的文件名。书目记录重复时，请核对[重复条目与批量合并](docs/native-duplicate-batch.md)。合并和附件重命名超出普通批次撤销范围，操作前请备份文库及附件。
 
 <a id="enrichment"></a>
 
@@ -127,7 +129,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 ### 查找补充材料和原始数据
 
-只想找附件时，直接点侧栏 **补充材料**。插件会检查已有链接、出版商来源及开放仓储。下载仍受文件公开范围和访问权限限制。
+只想找附件时，直接点侧栏 **补充材料**。插件会检查已有链接、出版商来源及开放仓储。展开结果，点击 **补充材料清单** 查看已发现的文件及处理原因。下载仍受文件公开范围和访问权限限制。
 
 <details>
 <summary>只收 PDF、保留数据表，或排查为什么没有新增附件</summary>
@@ -228,7 +230,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 | 遇到的情况                      | 先检查这里                                                                                               |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | 右键只有两个命令                | 在「总览」取消「右键仅显示“检查并修复元数据”和“更新元数据”」。侧栏缺少按钮时，检查对应功能和快捷操作开关 |
-| 看不到「核对当前分类」或字段锁  | 在左侧选中分类，或切换到单个可编辑的论文主条目查看锁。[预检步骤](#tools)                                 |
+| 看不到预检或字段保护            | 使用完整右键菜单。多选文献或右键分类做预检，右键单个可编辑的文献主条目保护字段。[预检步骤](#tools)       |
 | 同名论文很多，无法查询 OpenAlex | 展开候选论文，核实 ORCID 或 OpenAlex 作者标识。只有姓名时可先用「本库论文」。[判断署名](#authors)        |
 | 找到补充材料链接，附件数没增加  | 检查已有附件、文件类型、大小和访问权限。需要表格时关闭「仅导入 PDF」。[下载设置](#supplements)           |
 | 作者有发文，期刊周期为空        | 查看同一篇论文是否具备两个有效日期。缺失日期不会算成零天。[查看有效样本](#intervals)                     |
@@ -244,7 +246,7 @@ MetaFlow 可独立安装。要管理自己的投稿轮次，可使用 [Zotero Pa
 
 ## 开发与验证
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.5-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.8-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 

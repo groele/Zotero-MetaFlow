@@ -19,7 +19,7 @@ import { identityConflicts, reviewChanges } from "./review-policy";
 import { isSnapshotItem } from "./snapshot-reviver";
 import { CompleteMissingISSN } from "./tool-update-metadata/complete-issn";
 import { extractIdentifiers } from "./tool-update-metadata/identifiers";
-import { backfillItemTLDR } from "./tool-update-metadata/tldr";
+import { backfillItemTLDR, resolvePaperIDForTLDR } from "./tool-update-metadata/tldr";
 
 export interface ReviewOptions {
   selections: MetadataDecision[];
@@ -92,12 +92,15 @@ export function reviewRule(
             const allCandidates = await discoverIdentifiers(item, signal, features.scanPDF !== false, reviveSnapshots);
             if (!version && features.searchTitle !== false && !allCandidates.length && original.title)
               allCandidates.push({ kind: "Title", value: original.title, source: getString("review-source-title") });
-            const isPreprintItem = isUnconvertedArxivPreprint(item) || isUnconvertedBiorxivPreprint(item);
-            const arxiv = allCandidates.filter(candidate => candidate.kind === "arXiv");
-            const otherPreprint = allCandidates.filter(candidate => candidate.kind === "DOI" && isSupportedPreprintDOI(candidate.value));
-            const preprintCandidates = arxiv.length ? arxiv : otherPreprint;
-            const shouldInspectPreprint = version || (integrated && isPreprintItem && preprintCandidates.length > 0);
-            const candidates = shouldInspectPreprint ? preprintCandidates : allCandidates;
+            let candidates = allCandidates;
+            let shouldInspectPreprint = version;
+            if (version || integrated) {
+              const arxiv = allCandidates.filter(candidate => candidate.kind === "arXiv");
+              const preprints = arxiv.length ? arxiv : allCandidates.filter(candidate => candidate.kind === "DOI" && isSupportedPreprintDOI(candidate.value));
+              shouldInspectPreprint ||= preprints.length > 0 && (isUnconvertedArxivPreprint(item) || isUnconvertedBiorxivPreprint(item));
+              if (shouldInspectPreprint)
+                candidates = preprints;
+            }
             if (!candidates.length)
               throw new Error(getString(version ? "review-no-arxiv" : "review-no-identifier"));
             const identifier = automaticIdentifier(candidates);
@@ -119,6 +122,10 @@ export function reviewRule(
               evidence.set(key, request);
             }
             const proposal = await request;
+            // Only the originating record was already compared with this exact snapshot.
+            // Other items sharing the lookup still need independent checks and changes.
+            if (proposal.original === original && !proposal.blocked && !proposal.revival && !preprint && !proposal.preprintURL)
+              return proposal;
             const conflicts = proposal.revival ? [] : identityConflicts(original, proposal.candidate, preprint || !!proposal.preprintURL);
             const rawChanges = reviewChanges(original, proposal.candidate, !!proposal.preprintURL || !!proposal.revival);
             const changes = proposal.revival && original.url ? rawChanges.filter(change => change.field !== "url") : rawChanges;
@@ -210,6 +217,9 @@ export function reviewRule(
 
         if (!features.creatorsOnly && getPref("workflow.tldrEnabled" as any, true) === true) {
           const identifiers = extractIdentifiers(item);
+          const unavailable = selection.proposal.unavailableSemanticScholarDOI;
+          if (unavailable && resolvePaperIDForTLDR(item, identifiers)?.toLowerCase() === `doi:${unavailable.toLowerCase()}`)
+            return;
           await backfillItemTLDR(item, identifiers, {
             signal,
             target: getPref("workflow.tldrTarget" as any, "note"),

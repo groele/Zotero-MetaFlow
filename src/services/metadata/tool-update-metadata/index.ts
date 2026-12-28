@@ -10,7 +10,8 @@ import { extractIdentifiers, isPreprint } from "./identifiers";
 import { resolveMissingISSN } from "./issn-resolver";
 import { creatorsHaveAbbreviatedNames, creatorsUseInitials, hasMissingJournalBiblio, isCreatorDowngrade, isFullerCreatorList, isPlaceholderCreator, mergeSourcedMetadata, metadataIdentity, metadataMissing, metadataValuesEqual, normalizeDOI } from "./policy";
 import * as serviceRegistry from "./services";
-import { backfillItemTLDR } from "./tldr";
+import { semanticScholarPaperID } from "./services/semantic-scholar-service";
+import { backfillItemTLDR, resolvePaperIDForTLDR } from "./tldr";
 
 export { normalizeMetadata } from "./applier";
 
@@ -133,6 +134,7 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
     const metadataServices = orderedServices.filter(isAvailable);
     const crossref = options.creatorsOnly ? undefined : metadataServices.find(service => service.id === "crossref-service" && service.fetch);
     let triedCrossref = false;
+    let unavailablePaperID: string | undefined;
     const expectedType = (result: TransformedData) => options.mode === "all" && options.allowTypeChanged && result.itemType
       && Zotero.ItemTypes.getID(result.itemType)
       ? result.itemType
@@ -149,8 +151,13 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
       debug(`Service ${service.name} processing...`);
 
       try {
+        const semantic = service.id === "semantic-scholar-service";
+        if (semantic)
+          unavailablePaperID = semanticScholarPaperID(identifiers);
         const res = await service.fetch(createServiceContext(service));
         signal?.throwIfAborted();
+        if (semantic && res)
+          unavailablePaperID = undefined;
         if (!res) {
           debug(`Service ${service.name} failed: no response`);
           continue;
@@ -232,18 +239,23 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
       }
     }
 
+    const fillSummary = async () => {
+      if (!options.tldrEnabled || options.creatorsOnly)
+        return false;
+      // Only suppress the exact request that just failed during this item update.
+      if (unavailablePaperID && unavailablePaperID === resolvePaperIDForTLDR(item, identifiers))
+        return false;
+      return backfillItemTLDR(item, identifiers, {
+        target: options.tldrTarget,
+        extraFormat: options.tldrExtraFormat,
+        report,
+        debug,
+        signal,
+      });
+    };
     if (!data) {
-      if (options.tldrEnabled && !options.creatorsOnly) {
-        const tldrSuccess = await backfillItemTLDR(item, identifiers, {
-          target: options.tldrTarget,
-          extraFormat: options.tldrExtraFormat,
-          report,
-          debug,
-          signal,
-        });
-        if (tldrSuccess)
-          return;
-      }
+      if (await fillSummary())
+        return;
       report({
         level: "error",
         message: getString("rule-tool-update-metadata-no-data", { args: { errors: errorMessage } }),
@@ -295,15 +307,7 @@ export const ToolUpdateMetadata = defineRule<UpdateMetadataOption>({
         report({ level: "info", code: "metadata-editorial-notice", field: "extra", source: "Crossref", message: getString("rule-tool-update-metadata-field-source", { args: { field: "Extra", source: "Crossref" } }) });
     }
 
-    if (options.tldrEnabled && !options.creatorsOnly) {
-      await backfillItemTLDR(item, identifiers, {
-        target: options.tldrTarget,
-        extraFormat: options.tldrExtraFormat,
-        report,
-        debug,
-        signal,
-      });
-    }
+    await fillSummary();
 
     // if (options.lint)
     //   addon.runner.add({ rules: "standard", items: item });

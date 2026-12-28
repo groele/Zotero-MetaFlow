@@ -35,6 +35,8 @@ it("refreshes cached column values on local role edits without an item version c
   registerAuthorColumns();
   const read = () => ["firstAuthor", "lastAuthor", "authorCount"].map(key => columns.get(key)!.dataProvider(item));
   expect(read()).toEqual(["Writer A", "Writer C", "2"]);
+  creators[0].name = "Writer D";
+  expect(read()).toEqual(["Writer D", "Writer C", "2"]);
   creators[0].creatorTypeID = 2;
   expect(read()).toEqual(["Writer C", "", "1"]);
   creators[2].creatorTypeID = 2;

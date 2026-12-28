@@ -1,4 +1,4 @@
-import type { AuthorColumnFormat, FirstLastAuthors } from "../../services/authors/primary-creators";
+import type { AuthorColumnFormat, FirstLastAuthors, RawCreatorLike } from "../../services/authors/primary-creators";
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { extractFirstLastAuthors } from "../../services/authors/primary-creators";
 import { getPref } from "../../services/preferences/prefs";
@@ -11,7 +11,7 @@ import { logger } from "../../utils/logger";
 const authorColumnIDs = new Map<string, string>();
 let stopAuthorPrefObserver: (() => void) | undefined;
 let authorCache = new WeakMap<Zotero.Item, {
-  signature: string;
+  creators: RawCreatorLike[];
   mode: AuthorColumnFormat;
   includeAdvisor: boolean;
   type: string;
@@ -27,10 +27,21 @@ function readIncludeAdvisor(): boolean {
   return getPref("authors.columns.includeThesisAdvisor" as any, false) === true;
 }
 
-function creatorSignature(creators: unknown): string {
-  if (!Array.isArray(creators))
-    return "";
-  return creators.map((c: any) => `${c?.creatorType ?? ""}\u0001${c?.creatorTypeID ?? ""}\u0001${c?.fieldMode ?? ""}\u0001${c?.firstName ?? ""}\u0001${c?.lastName ?? ""}\u0001${c?.name ?? ""}`).join("\u0002");
+// Host creator objects may be modified in place. Compare the exact inputs and
+// copy only on a cache miss, without concatenating the whole byline per cell.
+function sameCreators(previous: RawCreatorLike[], current: RawCreatorLike[]) {
+  if (previous.length !== current.length)
+    return false;
+  for (let i = 0; i < current.length; i++) {
+    const a = previous[i];
+    const b = current[i];
+    if (a?.creatorType !== b?.creatorType || a?.creatorTypeID !== b?.creatorTypeID
+      || a?.fieldMode !== b?.fieldMode || a?.firstName !== b?.firstName
+      || a?.lastName !== b?.lastName || a?.name !== b?.name) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function cachedFirstLast(item: Zotero.Item): FirstLastAuthors {
@@ -42,12 +53,19 @@ function cachedFirstLast(item: Zotero.Item): FirstLastAuthors {
   const creators = item.getCreators?.() || [];
   // item.version only changes on sync, so local name edits must be detected
   // from the creator content itself to avoid stale column values.
-  const signature = creatorSignature(creators);
   const cached = authorCache.get(item);
-  if (cached && cached.mode === mode && cached.includeAdvisor === includeAdvisor && cached.type === type && cached.signature === signature)
+  if (cached && cached.mode === mode && cached.includeAdvisor === includeAdvisor && cached.type === type && sameCreators(cached.creators, creators))
     return cached.result;
   const result = extractFirstLastAuthors(creators, type, mode, { includeThesisAdvisor: includeAdvisor });
-  authorCache.set(item, { signature, mode, includeAdvisor, type, result });
+  const snapshot = creators.map((creator: RawCreatorLike) => ({
+    creatorType: creator?.creatorType,
+    creatorTypeID: creator?.creatorTypeID,
+    fieldMode: creator?.fieldMode,
+    firstName: creator?.firstName,
+    lastName: creator?.lastName,
+    name: creator?.name,
+  }));
+  authorCache.set(item, { creators: snapshot, mode, includeAdvisor, type, result });
   return result;
 }
 

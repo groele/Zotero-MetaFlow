@@ -113,16 +113,27 @@ export async function readLocalFileAuditMeta(filePath: string, hash = true): Pro
 }> {
   const io = (globalThis as any).IOUtils;
   try {
-    if (!await io.exists(filePath))
+    // A successful stat already proves existence. Only probe separately when
+    // the host lacks stat or cannot distinguish a missing file from an I/O error.
+    let fileSize: number | undefined;
+    if (typeof io.stat === "function") {
+      try {
+        fileSize = (await io.stat(filePath)).size;
+      }
+      catch {
+        return await io.exists(filePath) ? { exists: true, unverified: true } : { exists: false };
+      }
+    }
+    else if (!await io.exists(filePath)) {
       return { exists: false };
-    const fileSize = (await io.stat?.(filePath))?.size;
+    }
     if (fileSize === 0)
       return { exists: true, unverified: true };
     if (!hash)
       return fileSize === undefined ? { exists: true } : { exists: true, fileSize };
-    if (!io.computeHexDigest && (!Number.isSafeInteger(fileSize) || fileSize > 32 * 1024 * 1024))
+    if (!io.computeHexDigest && (fileSize === undefined || !Number.isSafeInteger(fileSize) || fileSize > 32 * 1024 * 1024))
       return { exists: true, unverified: true };
-    const bytes = io.computeHexDigest ? undefined : await io.read(filePath, { maxBytes: fileSize + 1 });
+    const bytes = io.computeHexDigest ? undefined : await io.read(filePath, { maxBytes: fileSize! + 1 });
     if (bytes && bytes.byteLength !== fileSize)
       return { exists: true, unverified: true };
     const sha256 = bytes ? await computeBytesSha256Hex(bytes) : await io.computeHexDigest(filePath, "sha256");

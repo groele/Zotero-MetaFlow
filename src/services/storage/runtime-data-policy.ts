@@ -85,21 +85,35 @@ export function normalizeRuntimeRun(value: unknown): RuntimeRun | undefined {
   return { id: row.id, at: row.at, kind: names([row.kind])[0] || "batch", total: count(row.total), processed: count(row.processed), saved: count(row.saved), failed: count(row.failed), warnings: count(row.warnings), cancelled: row.cancelled === true, durationMs: typeof row.durationMs === "number" && Number.isFinite(row.durationMs) ? Math.max(0, Math.round(row.durationMs)) : 0, rules: names(row.rules), reasons: names(row.reasons), items, status, stages, truncated: row.truncated === true || (Array.isArray(row.items) && row.items.length > 50) };
 }
 
-export function boundRuntimeRuns(values: unknown[], now = Date.now()): RuntimeRun[] {
+export function boundRuntimeRuns(values: unknown[], now = Date.now(), sizes?: WeakMap<RuntimeRun, number>): RuntimeRun[] {
+  function* sanitized() {
+    for (const value of values)
+      yield normalizeRuntimeRun(value);
+  }
+  return retainRuntimeRuns(sanitized(), now, sizes);
+}
+
+/** Only for private, already normalized rows. Never cache the size of external input. */
+export function retainRuntimeRuns(values: Iterable<RuntimeRun | undefined>, now: number, sizes?: WeakMap<RuntimeRun, number>): RuntimeRun[] {
   const ttl = runtimeHistoryTTL();
   const limit = runtimeHistoryLimit();
   const unique = new Map<string, RuntimeRun>();
-  for (const value of values) {
-    const row = normalizeRuntimeRun(value);
+  for (const row of values) {
     if (row && row.at > now - ttl && row.at <= now + 300_000)
       unique.set(row.id, row);
   }
   const recent = [...unique.values()].sort((a, b) => a.at - b.at).slice(-limit);
   let bytes = 128;
   const kept: RuntimeRun[] = [];
-  const encoder = new TextEncoder();
+  let encoder: TextEncoder | undefined;
   for (const row of recent.reverse()) {
-    bytes += encoder.encode(JSON.stringify(row)).byteLength + 1;
+    let size = sizes?.get(row);
+    if (size === undefined) {
+      encoder ??= new TextEncoder();
+      size = encoder.encode(JSON.stringify(row)).byteLength + 1;
+      sizes?.set(row, size);
+    }
+    bytes += size;
     if (bytes > RUNTIME_HISTORY_BYTES)
       break;
     kept.push(row);

@@ -28,6 +28,8 @@ export interface ReviewProposal {
   blocked: boolean;
   changes: ReviewChange[];
   preprintURL?: string;
+  /** Scoped to this review. Metadata and TL;DR request the same Semantic Scholar paper. */
+  unavailableSemanticScholarDOI?: string;
   excludedFields?: ReviewField[];
   revival?: { from: string; to: string; replaced: string[] };
 }
@@ -80,21 +82,31 @@ export function identifiersFromText(text: string, source: string): IdentifierCan
     while (doi.endsWith(")") && (doi.match(/\)/g)?.length || 0) > (doi.match(/\(/g)?.length || 0))
       doi = doi.slice(0, -1);
     add("DOI", normalizeDOI(doi), match.index!);
+    if (result.length === 20)
+      return result;
   }
-  for (const match of text.matchAll(/(?:arxiv\s*:\s*|arxiv\.org\/(?:abs|pdf)\/)((?:\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})(?:v[1-9]\d*)?)/gi))
+  for (const match of text.matchAll(/(?:arxiv\s*:\s*|arxiv\.org\/(?:abs|pdf)\/)((?:\d{4}\.\d{4,5}|[a-z.-]+\/\d{7})(?:v[1-9]\d*)?)/gi)) {
     add("arXiv", normalizeArxiv(match[1]), match.index!);
+    if (result.length === 20)
+      break;
+  }
   return result;
 }
 
+const reviewFieldsWithType = [...REVIEW_FIELDS, "itemType"] as const;
 export function reviewChanges(original: TransformedData, candidate: TransformedData, includeType = false): ReviewChange[] {
-  const fields: (ReviewField | "itemType")[] = [...REVIEW_FIELDS, ...includeType ? ["itemType" as const] : []];
-  return fields.flatMap((field) => {
+  const changes: ReviewChange[] = [];
+  for (const field of includeType ? reviewFieldsWithType : REVIEW_FIELDS) {
     const after = candidate[field as keyof TransformedData];
-    const before = original[field as keyof TransformedData];
-    if (!after || (Array.isArray(after) && !after.length) || JSON.stringify(before ?? "") === JSON.stringify(after))
-      return [];
-    return [{ field, before: before ?? "", after }];
-  });
+    if (!after || (Array.isArray(after) && !after.length))
+      continue;
+    const before = original[field as keyof TransformedData] ?? "";
+    // Long abstracts and other scalar text need no JSON escaping or allocation.
+    if (typeof before === "string" && typeof after === "string" ? before === after : JSON.stringify(before) === JSON.stringify(after))
+      continue;
+    changes.push({ field, before, after });
+  }
+  return changes;
 }
 
 export function creatorTokens(creator?: any): string[] {
@@ -135,21 +147,29 @@ export function creatorTokens(creator?: any): string[] {
 }
 
 export function creatorsAgree(original: TransformedData, candidate: TransformedData): boolean {
-  const origList = (original.creators || []).filter(c => c && !isPlaceholderCreator(c));
-  const candList = (candidate.creators || []).filter(c => c && !isPlaceholderCreator(c));
-  if (!origList.length || !candList.length)
+  const left = original.creators || [];
+  const right = candidate.creators || [];
+  const first = left.findIndex(c => !isPlaceholderCreator(c));
+  const other = right.findIndex(c => !isPlaceholderCreator(c));
+  if (first < 0 || other < 0)
     return true;
 
-  // Cross-author match: if any author from original matches any author from candidate
-  for (const orig of origList) {
-    const aTokens = creatorTokens(orig);
-    if (!aTokens.length)
-      continue;
-    for (const cand of candList) {
-      const bTokens = creatorTokens(cand);
-      if (aTokens.some(token => token.length >= 2 && bTokens.includes(token)))
-        return true;
+  // Most records agree on the first byline. Only index more names on a miss.
+  const tokens = new Set(creatorTokens(left[first]).filter(token => token.length >= 2));
+  const head = creatorTokens(right[other]);
+  if (head.some(token => tokens.has(token)))
+    return true;
+  for (let i = first + 1; i < left.length; i++) {
+    for (const token of creatorTokens(left[i])) {
+      if (token.length >= 2)
+        tokens.add(token);
     }
+  }
+  if (first + 1 < left.length && head.some(token => tokens.has(token)))
+    return true;
+  for (let i = other + 1; i < right.length; i++) {
+    if (creatorTokens(right[i]).some(token => tokens.has(token)))
+      return true;
   }
   return false;
 }

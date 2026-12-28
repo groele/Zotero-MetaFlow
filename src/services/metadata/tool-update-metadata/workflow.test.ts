@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToolUpdateMetadata } from "./index";
 import { resolveMissingISSN } from "./issn-resolver";
 import { services } from "./services";
+import * as summaries from "./tldr";
 
 vi.mock("./issn-resolver", () => ({ resolveMissingISSN: vi.fn() }));
 vi.mock("./services", () => ({ services: [] }));
@@ -23,7 +24,7 @@ function createItem() {
   };
 }
 const response = (name: string, data: Record<string, any>, fetch = async () => data) => ({ id: name, name, lookup: "identifier" as const, cooldown: 0, shouldApply: () => true, fetch, transform: (data: any) => data });
-function run(item: ReturnType<typeof createItem>, mode: "blank" | "all" = "blank", options: { repairCreators?: boolean; creatorsOnly?: boolean; allowTypeChanged?: boolean } = {}) {
+function run(item: ReturnType<typeof createItem>, mode: "blank" | "all" = "blank", options: { repairCreators?: boolean; creatorsOnly?: boolean; tldrEnabled?: boolean; allowTypeChanged?: boolean } = {}) {
   const report = vi.fn();
   return { report, pending: ToolUpdateMetadata.apply({ item: item as unknown as Zotero.Item, options: { mode, allowTypeChanged: false, ...options }, debug: vi.fn(), report }) };
 }
@@ -35,6 +36,33 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("trusted metadata update workflow", () => {
+  it.each([true, false])("skips duplicate TL;DR requests only for the current failed lookup, with another source: %s", async (hasOtherSource) => {
+    const item = createItem();
+    const fetch = vi.fn(async () => {
+      throw new Error("temporary outage");
+    });
+    const summary = vi.spyOn(summaries, "backfillItemTLDR").mockResolvedValue(false);
+    try {
+      services.push(response("semantic-scholar-service", {}, fetch));
+      if (hasOtherSource)
+        services.push(response("other", { DOI: item.getField("DOI"), volume: "5" }));
+      const { pending, report } = run(item, "blank", { tldrEnabled: true });
+      await pending;
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(summary).not.toHaveBeenCalled();
+      if (hasOtherSource)
+        expect(item.getField("volume")).toBe("5");
+      else
+        expect(report).toHaveBeenCalledWith(expect.objectContaining({ level: "error" }));
+      services.splice(0, 1, response("semantic-scholar-service", { DOI: item.getField("DOI"), date: "2026" }));
+      await run(item, "blank", { tldrEnabled: true }).pending;
+      expect(summary).toHaveBeenCalledOnce();
+    }
+    finally {
+      summary.mockRestore();
+    }
+  });
+
   it("fills blank ISSN even when no article metadata service succeeds", async () => {
     const item = createItem();
     item.setField("ISSN", "  ");

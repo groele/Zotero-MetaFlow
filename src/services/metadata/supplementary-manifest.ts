@@ -106,20 +106,33 @@ export async function startSupplementaryManifest(
   const parent = item.key;
   const libraryID = item.libraryID;
   const prior = (await ledger.read()).filter(entry => sameParent(entry, item));
-  const previous = new Map(prior.map(entry => [entry.id, entry]));
+  const previous = new Map<string, Material[]>();
+  for (const entry of prior) {
+    const members = previous.get(entry.id);
+    if (members)
+      members.push(entry);
+    else
+      previous.set(entry.id, [entry]);
+  }
   const isArchive = (index: number) => candidates[index].source === "europepmc" && /\.zip$/i.test(candidates[index].filename);
   const list: Material[] = [];
   const time = Date.now();
   const ids: string[] = [];
-  const previousMembers = (index: number) => prior.filter(entry => entry.id === ids[index]);
-  for (const c of candidates.slice(0, maxPerItem)) {
+  // Only hash short URL identifiers here. File payloads remain sequential.
+  const limit = Math.min(maxPerItem, candidates.length);
+  for (let start = 0; start < limit; start += 8) {
     if (signal?.aborted)
       return;
     // Persist no raw URL, temporary access token, publisher text or request error.
-    const id = await hashText(`${filter}\n${c.source}\n${c.url}`);
-    if (!id)
-      throw new Error("Unavailable digest service");
-    ids.push(id);
+    const batch = await Promise.all(candidates.slice(start, Math.min(start + 8, limit))
+      .map(c => hashText(`${filter}\n${c.source}\n${c.url}`)));
+    if (signal?.aborted)
+      return;
+    for (const id of batch) {
+      if (!id)
+        throw new Error("Unavailable digest service");
+      ids.push(id);
+    }
   }
   const base = (index: number, name: string, state: State): Material => {
     const candidate = candidates[index];
@@ -143,11 +156,11 @@ export async function startSupplementaryManifest(
   const observed = new Set<number>();
   return {
     async skip(index: number, hashes: Set<string>, signal?: AbortSignal): Promise<"existing" | "restricted" | "oversized" | undefined> {
-      const prior = previous.get(ids[index]);
+      const members = previous.get(ids[index]) || [];
+      const prior = members.at(-1);
       if (!prior || !enabled())
         return;
       if (isArchive(index) && prior.state !== "restricted") {
-        const members = previousMembers(index);
         if (!prior.members || prior.members !== members.length
           || members.some(m => m.members !== members.length || m.limit !== maxBytes || !m.digest || !hashes.has(m.digest)
             || m.tag !== prior.tag || m.bytes !== prior.bytes || !["attached", "existing"].includes(m.state))) {
@@ -174,7 +187,7 @@ export async function startSupplementaryManifest(
         return "existing";
       }
     },
-    verifiedCount: (index: number) => previous.get(ids[index])?.members || 1,
+    verifiedCount: (index: number) => previous.get(ids[index])?.at(-1)?.members || 1,
     async record(index: number, outcome: SupplementaryAttachOutcome, files: SupplementaryObservation[]) {
       if (!ids[index])
         return;

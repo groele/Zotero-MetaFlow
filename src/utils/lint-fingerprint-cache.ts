@@ -2,7 +2,9 @@ import type { Rule } from "../services/lint/rule-base";
 import { getPref } from "../services/preferences/prefs";
 
 const MAX_FINGERPRINTS = 20_000;
-const cleanFingerprints = new Map<string, number>();
+// Insertion order is the LRU. A single signature is the common case per item.
+const cleanFingerprints = new Set<string>();
+const byItem = new Map<string, string | Set<string>>();
 const ruleFnIds = new WeakMap<(...args: any[]) => any, number>();
 let nextRuleFnId = 1;
 let cacheHits = 0;
@@ -142,13 +144,11 @@ export function hasCleanLintFingerprint(signature: string): boolean {
     cacheMisses++;
     return false;
   }
-  const existing = cleanFingerprints.get(signature);
-  if (existing === undefined) {
+  if (!cleanFingerprints.delete(signature)) {
     cacheMisses++;
     return false;
   }
-  cleanFingerprints.delete(signature);
-  cleanFingerprints.set(signature, Date.now());
+  cleanFingerprints.add(signature);
   cacheHits++;
   return true;
 }
@@ -156,35 +156,62 @@ export function hasCleanLintFingerprint(signature: string): boolean {
 export function recordCleanLintFingerprint(signature: string): void {
   if (!signature || signature.startsWith("0:"))
     return;
-  cleanFingerprints.delete(signature);
-  while (cleanFingerprints.size >= MAX_FINGERPRINTS) {
-    const oldest = cleanFingerprints.keys().next().value;
-    if (oldest === undefined)
-      break;
-    cleanFingerprints.delete(oldest);
+  if (cleanFingerprints.delete(signature)) {
+    cleanFingerprints.add(signature);
+    return;
   }
-  cleanFingerprints.set(signature, Date.now());
+  if (cleanFingerprints.size >= MAX_FINGERPRINTS) {
+    const oldest = cleanFingerprints.values().next().value!;
+    cleanFingerprints.delete(oldest);
+    const id = oldest.slice(0, oldest.indexOf(":"));
+    const bucket = byItem.get(id);
+    if (typeof bucket === "string") {
+      byItem.delete(id);
+    }
+    else if (bucket) {
+      bucket.delete(oldest);
+      if (bucket.size === 1)
+        byItem.set(id, bucket.values().next().value!);
+    }
+  }
+  const id = signature.slice(0, signature.indexOf(":"));
+  const bucket = byItem.get(id);
+  if (bucket === undefined)
+    byItem.set(id, signature);
+  else if (typeof bucket === "string")
+    byItem.set(id, new Set([bucket, signature]));
+  else
+    bucket.add(signature);
+  cleanFingerprints.add(signature);
 }
 
 export function invalidateItemLintFingerprint(itemID?: number): void {
   if (itemID === undefined) {
     cleanFingerprints.clear();
+    byItem.clear();
     return;
   }
-  const prefix = `${itemID}:`;
-  for (const key of cleanFingerprints.keys()) {
-    if (key.startsWith(prefix))
-      cleanFingerprints.delete(key);
+  const id = String(itemID);
+  const bucket = byItem.get(id);
+  if (bucket === undefined)
+    return;
+  if (typeof bucket === "string") {
+    cleanFingerprints.delete(bucket);
   }
+  else {
+    for (const signature of bucket)
+      cleanFingerprints.delete(signature);
+  }
+  byItem.delete(id);
 }
 
 export function bumpLintPrefsRevision(): void {
   prefsRevision++;
-  cleanFingerprints.clear();
+  invalidateItemLintFingerprint();
 }
 
 export function clearLintFingerprintCache(): void {
-  cleanFingerprints.clear();
+  invalidateItemLintFingerprint();
   cacheHits = 0;
   cacheMisses = 0;
 }

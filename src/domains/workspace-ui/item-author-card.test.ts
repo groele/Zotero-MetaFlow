@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as attribution from "../../services/authors/author-attribution";
 import { extractResearchMetadataFromOpenAlex } from "../../services/metadata/research-metadata";
+import * as works from "./author-works";
 import { appendItemAuthorCard } from "./item-author-card";
 
 const prefs = vi.hoisted(() => new Map<string, unknown>());
@@ -11,6 +12,8 @@ vi.mock("../../services/preferences/prefs", () => ({ getPref: (key: string, fall
 class TestNode {
   children: TestNode[] = [];
   className = "";
+  classList = { add: (name: string) => { this.className += ` ${name}`; } };
+  querySelector() { return null; }
   textContent = "";
   open = false;
   isConnected = true;
@@ -84,6 +87,24 @@ describe("item author card", () => {
     expect(card.find("Lin Chen")).toBeDefined();
     await card.expand();
     expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens only the chosen author with their verified identifier and the current paper", async () => {
+    vi.spyOn(attribution, "readCachedOpenAlexResearchByDOI").mockResolvedValue(cacheData);
+    const show = vi.spyOn(works, "appendAuthorWorks").mockImplementation(() => {});
+    const item = Object.assign(makeItem(), { libraryID: 1, key: "TEST0001" });
+    const card = attach(item);
+    await card.expand();
+    card.all().find(node => node.className.includes("mf-byline-works"))!.onclick();
+    expect(show).toHaveBeenCalledTimes(1);
+    const [, author, evidence] = show.mock.calls[0];
+    expect(author).toMatchObject({
+      displayName: "Wei Wang",
+      totalPapers: 1,
+      itemKeys: [item.key],
+      verifiedOrcid: "0000-0002-1825-0097",
+    });
+    expect(evidence.get(item.key)?.authors.find(person => person.key === author.key)?.displayName).toBe(author.displayName);
   });
 
   it("suppresses the card when disabled, cancelled or missing usable names", () => {

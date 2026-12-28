@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **20.0.8**](releases/metaflow-v20.0.8.md) · 2026-12-29
+
+Each continuous OpenAlex lookup verifies the author profile once and checks each work separately. A retry starts a new verification. A 100-page transport fixture made one profile request and 100 works requests for both supported ORCID lookup paths. The release also includes the local 20.0.6 and 20.0.7 changes to preflight, metadata updates and batch processing.
+
 [Release **20.0.5**](releases/metaflow-v20.0.5.md) · 2026-12-27
 
 Local and online works now share a search function for scientific text and DOI links. Full links match exact identifiers. While additional pages arrive, the online list keeps the current rows and presents new matches immediately. Author identity checks and permissions remain unchanged.

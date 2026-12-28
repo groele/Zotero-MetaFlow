@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as zoteroFields from "../../utils/zotero";
 import { inspectMetadata, inspectPreprint } from "./metadata-inspector";
+import * as issn from "./tool-update-metadata/issn-resolver";
 import * as serviceRegistry from "./tool-update-metadata/services";
 import { CrossrefService } from "./tool-update-metadata/services/crossref-service";
 import { IdentifiersTranslateService, URLTranslateService } from "./tool-update-metadata/services/translate-service";
 
 vi.mock("../../utils/locale", () => ({ getString: (id: string) => id }));
-vi.mock("../../utils/zotero", () => ({ isFieldValidForItemType: () => false }));
+vi.mock("../../utils/zotero", () => ({ isFieldValidForItemType: vi.fn(() => false) }));
 
 describe("metadata-inspector fallback and URL scheme validation", () => {
   beforeEach(() => {
@@ -14,6 +16,64 @@ describe("metadata-inspector fallback and URL scheme validation", () => {
       getMainWindow: () => ({ AbortController }),
       HTTP: { processDocuments: vi.fn() },
     });
+  });
+
+  it("overlaps mandatory editorial lookup with translation and still gives the translator first choice", async () => {
+    const original = { itemType: "journalArticle", title: "Source title", DOI: "10.1234/overlap", ISSN: "0028-0836" } as const;
+    const item = { id: 1, itemType: original.itemType, getField: () => "" } as unknown as Zotero.Item;
+    vi.spyOn(serviceRegistry, "hasConfiguredSemanticScholarAPI").mockReturnValue(false);
+    let finish!: () => void;
+    const gate = new Promise<void>(resolve => (finish = resolve));
+    const translation = vi.spyOn(IdentifiersTranslateService, "fetch").mockImplementation(async () => {
+      await gate;
+      return { ...original, libraryCatalog: "Translator" };
+    });
+    const crossref = vi.spyOn(CrossrefService, "fetch").mockResolvedValue({
+      status: "ok",
+      message: { DOI: original.DOI, title: ["Another title"], volume: "9" },
+    });
+    const semantic = serviceRegistry.services.find(s => s.id === "semantic-scholar-service")!;
+    vi.spyOn(semantic, "fetch").mockRejectedValue(new Error("offline"));
+    const pending = inspectMetadata(item, { kind: "DOI", value: original.DOI, source: "item" }, original);
+    try {
+      await vi.waitFor(() => {
+        expect(translation).toHaveBeenCalledOnce();
+        expect(crossref).toHaveBeenCalledOnce();
+      });
+    }
+    finally {
+      finish();
+    }
+    const proposal = await pending;
+    expect(proposal.candidate.title).toBe(original.title);
+    expect(proposal.candidate.volume).toBe("9");
+    expect(proposal.unavailableSemanticScholarDOI).toBe(original.DOI);
+    expect(crossref).toHaveBeenCalledOnce();
+  });
+
+  it("skips journal-only lookups in an authors-only review and keeps them for full updates", async () => {
+    const original = { itemType: "journalArticle", title: "Source title", DOI: "10.1234/authors" } as const;
+    const identifier = { kind: "DOI", value: original.DOI, source: "item" } as const;
+    const item = { id: 1, itemType: original.itemType, getField: () => "" } as unknown as Zotero.Item;
+    vi.spyOn(serviceRegistry, "hasConfiguredSemanticScholarAPI").mockReturnValue(false);
+    vi.spyOn(IdentifiersTranslateService, "fetch").mockResolvedValue({
+      ...original,
+      creators: [{ firstName: "Emily", lastName: "Smith", creatorType: "author" }],
+    });
+    const crossref = vi.spyOn(CrossrefService, "fetch").mockResolvedValue(undefined);
+    const semantic = serviceRegistry.services.find(s => s.id === "semantic-scholar-service")!;
+    vi.spyOn(semantic, "fetch").mockResolvedValue(undefined);
+    vi.mocked(zoteroFields.isFieldValidForItemType).mockReturnValueOnce(true).mockReturnValueOnce(true);
+    const lookup = vi.spyOn(issn, "resolveMissingISSN").mockResolvedValue({ issn: "0028-0836", source: "Crossref" });
+    const authors = await inspectMetadata(item, identifier, original, undefined, true, false);
+    expect(authors.candidate.creators).toHaveLength(1);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(crossref).not.toHaveBeenCalled();
+    const full = await inspectMetadata(item, identifier, original);
+    expect(full.candidate.ISSN).toBe("0028-0836");
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(crossref).toHaveBeenCalledOnce();
+    vi.mocked(zoteroFields.isFieldValidForItemType).mockReset();
   });
 
   it("checks Crossref notices even when the DOI translator already matches", async () => {
@@ -81,6 +141,7 @@ describe("metadata-inspector fallback and URL scheme validation", () => {
     );
 
     expect(s2Calls).toBe(2);
+    expect(proposal.unavailableSemanticScholarDOI).toBeUndefined();
     expect(proposal.blocked).toBe(false);
     expect(proposal.candidate.DOI).toBe("10.1234/layered");
     expect(proposal.candidate.publicationTitle).toBe("Journal of Crystals");

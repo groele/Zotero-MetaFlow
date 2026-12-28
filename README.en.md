@@ -29,18 +29,18 @@ Check and repair references in Zotero, follow a byline to more papers by the sam
 
 <!-- release:begin -->
 
-**[v20.0.5](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.5)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.5/zotero-metaflow.xpi) · 3,643,637 bytes
+**[v20.0.8](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.8)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.8/zotero-metaflow.xpi) · 3,646,550 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.5/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.8/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.8/dist/verification.json)
 
 ```text
-SHA-256  d110069892868aedec7e4c8ff65cc240ebf60e16d00540a300358d1760b63941
-SHA-512  1d8e41244fe8153e82fbcd6e74fc22f0afdcdf3abce07997b68d480177e5bac736bdf6b5c06d133a8a2f2879423db83a6565199eef1b155fc33d7c6a521b803b
+SHA-256  f15d9b40d9674330c028db900bf2d9d61f2249b3b8c52d43a7f8183b37b6ddd5
+SHA-512  dbd3d4e27ed5eceac268b0481f2108576e7c891ad4b8f6c0e233b8abad5a3135b885e632922382bcc3ada07a4831f8b322093a7a2981424211b030dfc465d0fe
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -53,13 +53,15 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[Release notes](docs/releases/metaflow-v20.0.5.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
+[Release notes](docs/releases/metaflow-v20.0.8.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
 
 <a id="tools"></a>
 
 ## Check references before submission
 
-Open **Tracking and submission checks** in the item pane. Pick a preset and click **Check offline**. With a collection selected, you can choose **Check current collection**. To check several papers, use **Audit Submission Compliance Gaps** in the [full context menu](#faq). Switching presets recalculates this report only. Zotero’s CSL style determines the final bibliography.
+In **Overview**, turn off the [two-command context menu](#faq), which is enabled by default. Select at least two distinct references, right-click and choose **Zotero MetaFlow → Audit Submission Compliance Gaps**. Attachments, notes and items in the trash do not count. You can also right-click a collection to run the check, even if it contains just one reference.
+
+In the report, pick a preset and click **Check offline**. Switching presets recalculates this report only. Zotero’s CSL style determines the final bibliography.
 
 ![An IEEE / ACM check finds three issues in five simulated papers and groups them by next action](docs/assets/preflight-en-US.png)
 
@@ -69,7 +71,7 @@ Open **Tracking and submission checks** in the item pane. Pick a preset and clic
 - **Fixable** · The Extra field contains a DOI. Verify it before moving it to the DOI field.
 - **Awaiting information** · The paper is online ahead of print. Check again when the publisher assigns volume and page numbers or an article number.
 
-Select **one editable item** to lock a verified title, creators or date. Locks apply to MetaFlow. Zotero and other plugins can still edit these fields.
+Right-click **one editable reference** and use the Zotero MetaFlow menu to lock or unlock the title, creators or date individually. Locks apply to MetaFlow. Zotero and other plugins can still edit these fields. For journal articles and preprints, you can watch or unwatch the item here without changing any collection watches.
 
 For journal articles and preprints, choose **Preview online** to see tracking results. It may update service caches but leaves items and tracking records unchanged. **Check and fill gaps** can then add a missing volume, issue or page range to eligible journal articles. With bibliographic updates disabled, the button reads **Check online**.
 
@@ -107,7 +109,7 @@ The first step removes the final period. The second formats the digit in MoS₂ 
 
 - **Undo this item only** is a separate button in the item pane. It immediately tries to restore this item from the most recent reversible batch in the current session. A later batch may replace the undo record. MetaFlow may skip fields you edited manually.
 - **Stopping a batch** stops subsequent work. Changes already saved remain in place.
-- The **Hygiene** shortcut helps identify broken links and duplicate files. For duplicate references, review the [batch merge guide](docs/native-duplicate-batch.md). Back up your library and files before merging items or renaming attachments. Ordinary batch undo does not reverse these operations.
+- The **Hygiene** shortcut helps identify broken links and duplicate files. Expand the results in the item pane and choose **Restore filenames** to recover verified names. For duplicate references, review the [batch merge guide](docs/native-duplicate-batch.md). Back up your library and files before merging items or renaming attachments. Ordinary batch undo does not reverse these operations.
 
 <a id="enrichment"></a>
 
@@ -125,7 +127,7 @@ You can also retrieve a short summary from Semantic Scholar. Optional checks for
 
 ### Find supplementary files and data
 
-Click **Get SI** in the item pane to look for files independently. MetaFlow checks existing links, publisher sources and open repositories. Access depends on what the publisher or repository makes available to you.
+Click **Get SI** in the item pane to look for files independently. MetaFlow checks existing links, publisher sources and open repositories. Expand the results and choose **Supplementary files** to see what MetaFlow found and how it handled each file. Access depends on what the publisher or repository makes available to you.
 
 <details>
 <summary>Choose PDFs, keep data tables or troubleshoot missing downloads</summary>
@@ -226,7 +228,7 @@ Back up your library and attachments separately. Plugin snapshots exclude your Z
 | Symptom                                                  | What to check                                                                                                                               |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Only two context menu commands                           | Disable the two-command context menu setting in **Overview**. For a missing item pane button, check feature and shortcut settings           |
-| No collection check or field locks                       | Select a collection for the collection check. Select one editable parent item for locks. [Submission checks](#tools)                        |
+| No submission check or field locks                       | In the full menu, check multiple references or a collection. Lock fields on one editable reference. [Steps](#tools)                         |
 | Several authors share a name and OpenAlex is unavailable | Inspect their papers and verify an ORCID or OpenAlex author ID. With a name alone, start with **Local papers**. [Byline evidence](#authors) |
 | A supplement link produced no attachment                 | Check existing files, type, size and access. Disable PDF-only imports for spreadsheets. [Download settings](#supplements)                   |
 | Authors have papers but the interval chart is empty      | Check both dates on the same paper. Missing dates never count as zero days. [Valid samples](#intervals)                                     |
@@ -242,7 +244,7 @@ MetaFlow runs independently. [Zotero PaperFlow](https://github.com/groele/Zotero
 
 ## Development and verification
 
-Source version [![Source version](https://img.shields.io/badge/version-20.0.5-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+Source version [![Source version](https://img.shields.io/badge/version-20.0.8-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 

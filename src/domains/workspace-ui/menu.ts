@@ -3,7 +3,10 @@ import { resolveAddonHost } from "../../kernel/host-globals";
 import { getJournalInsights } from "../../services/journals/journal-insights";
 import { canRunJournalRule } from "../../services/journals/journal-permissions";
 import { Rules } from "../../services/lint/rule-registry";
+import { canTrack, enabled, supported } from "../../services/metadata/publication-tracker";
+import { isWatched, setProtected, setWatched } from "../../services/metadata/tracking-session";
 import { getPref } from "../../services/preferences/prefs";
+import { protectedFields, trackingBlocked, trackingEntries, trackKey } from "../../services/storage/tracking-data";
 import { isTrashedItem, isWritableItem } from "../../services/transactions/item-write-policy";
 import { cleanupResourcesSync } from "../../utils/cleanup";
 import { showZoteroDirectory } from "../../utils/directories";
@@ -13,6 +16,7 @@ import { logger } from "../../utils/logger";
 import { commandPrimary, commandVisible } from "../../workflows/planning/workflow-policy";
 
 import { openMaintenancePanel } from "./maintenance-panel";
+import { message } from "./maintenance-results";
 
 const submission = "tool-check-submission-compliance";
 
@@ -56,7 +60,8 @@ export function unregisterMenu() {
 export function registerMenu() {
   if (registeredMenus.length)
     return;
-  registerItemMenus();
+  registerItemMenus("main/library/item");
+  registerItemMenus("main/library/collection");
   registerFieldMenus();
 }
 
@@ -130,11 +135,95 @@ export function isPrimaryMenu(key: string) {
   return commandPrimary(key, getPref("menu.compact" as any, true) === true, getPref(`menu.primary.${key}` as any, MENU_SECTIONS.primary.includes(key)) === true);
 }
 
-function registerItemMenus() {
+function hasBatch(items: Zotero.Item[] = []) {
+  let first: Zotero.Item | undefined;
+  for (const item of items) {
+    if (!item.isRegularItem() || isTrashedItem(item))
+      continue;
+    if (first && item.id !== first.id)
+      return true;
+    first = item;
+  }
+  return false;
+}
+
+const itemSwitches = [...protectedFields, "watch"] as const;
+type ItemSwitch = typeof itemSwitches[number];
+
+function switchItem(context: LibraryContext, key: ItemSwitch) {
+  if (context.items?.length !== 1 || getPref("menu.compact", true) || trackingBlocked())
+    return;
+  const item = context.items[0];
+  if (!item.isRegularItem() || !trackKey(item) || !isWritableItem(item))
+    return;
+  if (key === "watch" ? canTrack() && supported(item) : enabled("maintenance.protect"))
+    return item;
+}
+
+function switchState(item: Zotero.Item, key: ItemSwitch) {
+  const row = trackingEntries().get(trackKey(item));
+  if (key !== "watch")
+    return row?.locks?.includes(key) ? "active" : "inactive";
+  // Only a direct watch can be removed here. Collection watches remain in force.
+  return row?.watched ? "active" : isWatched(item) ? "inherited" : "inactive";
+}
+
+function makeSwitch(key: ItemSwitch): ItemMenu {
+  const pending = new Map<string, Promise<void>>();
+  const showing = new WeakMap<XULElement, LibraryContext>();
+  return {
+    menuType: "menuitem",
+    icon,
+    l10nID: getLocaleID(`menu-item-${key}` as Parameters<typeof getLocaleID>[0]),
+    async onShowing(_event, context) {
+      const element = context.menuElem;
+      showing.set(element, context);
+      const item = switchItem(context, key);
+      context.setVisible(!!item);
+      if (!item)
+        return;
+      // The native menu may reopen before the previous change reaches disk.
+      const saving = pending.get(trackKey(item));
+      if (saving) {
+        context.setEnabled(false);
+        await saving;
+        if (!element.isConnected || showing.get(element) !== context || !switchItem(context, key))
+          return;
+      }
+      context.setEnabled(true);
+      element.setAttribute("data-l10n-args", JSON.stringify({ state: switchState(item, key) }));
+    },
+    async onCommand(event, context) {
+      const item = switchItem(context, key);
+      if (!item || !acceptCommand(event) || pending.has(trackKey(item)))
+        return;
+      const id = trackKey(item);
+      const selected = switchState(item, key) !== "active";
+      const saving = (key === "watch" ? setWatched([item], [], selected) : setProtected(item, key, selected))
+        .catch((error) => {
+          logger.error("Item preference update failed:", error);
+          const win = context.menuElem?.ownerDocument?.defaultView;
+          if (win && !win.closed)
+            win.alert(message("error"));
+        });
+      pending.set(id, saving);
+      try {
+        await saving;
+      }
+      finally {
+        pending.delete(id);
+      }
+    },
+  };
+}
+
+function registerItemMenus(target: "main/library/item" | "main/library/collection") {
+  const itemMenu = target === "main/library/item";
   const isMenuVisible = (key: string): boolean => canRunJournalRule(key)
     && (key !== submission || (getPref("maintenance.preflight", true) === true && getPref("subsystem.tools", true) !== false))
     && commandVisible(key, getPref("menu.compact", true) === true, getPref(`menu.${key}` as any, true) !== false);
-  const nestedVisible = (key: string) => isMenuVisible(key) && !isPrimaryMenu(key);
+  const inScope = (key: string, context: LibraryContext) => key !== submission || !itemMenu || hasBatch(context.items);
+  const nestedVisible = (key: string, context: LibraryContext) => isMenuVisible(key) && !isPrimaryMenu(key) && inScope(key, context);
   const makeItem = (key: string, primary = false): ItemMenu => {
     const directory = key === "show-data-directory" || key === "show-profile-directory";
     const indexing = ["tool-query-esi", "tool-query-nature-index"].includes(key);
@@ -146,6 +235,11 @@ function registerItemMenus() {
       icon,
       l10nID,
       onShowing(_event, context) {
+        if (key === submission && !inScope(key, context)) {
+          context.setVisible(false);
+          context.setEnabled(false);
+          return;
+        }
         context.setVisible(isMenuVisible(key) && isPrimaryMenu(key) === primary);
         const eligible = context.items?.some((item) => {
           if (isTrashedItem(item) || (!indexing && key !== submission && !item.isEditable()))
@@ -171,11 +265,11 @@ function registerItemMenus() {
         }
         const items = await menuItems(context);
         if (key === submission) {
-          if (!isMenuVisible(key))
+          if (!isMenuVisible(key) || !inScope(key, context))
             return;
-          const rows = (context as LibraryContext).collectionTreeRows || [];
+          const rows = itemMenu ? [] : (context as LibraryContext).collectionTreeRows || [];
           const collections = rows.filter(row => row.isCollection?.()).map(row => row.ref as Zotero.Collection);
-          openMaintenancePanel(Zotero.getMainWindow(), items, collections, true);
+          openMaintenancePanel(Zotero.getMainWindow(), items, collections);
           return;
         }
         if (indexing) {
@@ -203,22 +297,22 @@ function registerItemMenus() {
     l10nID: getLocaleID("menuitem-label"),
     icon,
     onShowing(_event, context) {
-      context.setVisible(Object.values(MENU_SECTIONS).flat().some(nestedVisible));
+      context.setVisible(sections.some(keys => keys.some(key => nestedVisible(key, context)))
+        || (itemMenu && itemSwitches.some(key => switchItem(context, key))));
       context.setEnabled(["show-data-directory", "show-profile-directory"].some(isMenuVisible) || (context.items?.length ? context.items.some(item => item.isRegularItem() && !isTrashedItem(item)) : Boolean((context as LibraryContext).collectionTreeRows?.length)));
     },
     menus: sections.flatMap((keys, index): ItemMenu[] => [
       ...keys.map(key => makeItem(key)),
+      ...(itemMenu && keys === MENU_SECTIONS.maintenance ? itemSwitches.map(makeSwitch) : []),
       ...(index < sections.length - 1
         ? [{ menuType: "separator", onShowing(_event, context) {
-            context.setVisible(shouldShowSeparator(keys, sections.slice(index + 1), nestedVisible));
+            context.setVisible(shouldShowSeparator(keys, sections.slice(index + 1), key => nestedVisible(key, context)));
           } } as ItemMenu]
         : []),
     ]),
   }];
   menus.push(...sections.flat().map(key => makeItem(key, true)));
-  for (const target of ["main/library/item", "main/library/collection"] as const) {
-    addMenu({ pluginID: addon.data.config.addonID, menuID: target.endsWith("item") ? "item-menu" : "collection-menu", target, menus });
-  }
+  addMenu({ pluginID: addon.data.config.addonID, menuID: itemMenu ? "item-menu" : "collection-menu", target, menus });
 }
 
 function checkL10nString(menuElem: XULElement, ruleID: string, l10nID?: string) {

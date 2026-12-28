@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { Rules } from "../../rule-catalog";
+import * as tracking from "../../services/metadata/tracking-session";
+import { replaceTracking } from "../../services/storage/tracking-data";
 import { MENU_SECTIONS, registerMenu, shouldShowSeparator, unregisterMenu } from "./menu";
 
 describe("menu module", () => {
-  const registered = () => {
+  const registered = (target = "main/library/item") => {
     const options: any[] = [];
     vi.stubGlobal("addon", { data: { config: { addonRef: "metaref", addonID: "test", prefsPrefix: "test" } } });
     vi.stubGlobal("Zotero", { Prefs: { get: (key: string) => key.endsWith("menu.compact") ? false : undefined }, MenuManager: { registerMenu: (option: any) => {
@@ -11,7 +13,7 @@ describe("menu module", () => {
       return String(options.length);
     }, unregisterMenu: vi.fn() } });
     registerMenu();
-    return options.find(option => option.target === "main/library/item").menus[0];
+    return options.find(option => option.target === target).menus[0];
   };
   it("stops scanning large selections after the first eligible record and permits read-only submission checks", () => {
     try {
@@ -25,9 +27,74 @@ describe("menu module", () => {
       };
       check("metaref-menuitem-stdFormatFlow", Array.from({ length: 50000 }).fill(item));
       expect(isEditable).toHaveBeenCalledTimes(1);
-      check("metaref-rule-tool-check-submission-compliance-menu-item", [{ ...item, isEditable: () => false }]);
+      check("metaref-rule-tool-check-submission-compliance-menu-item", [1, 2].map(id => ({ ...item, id, isEditable: () => false })));
     }
     finally {
+      unregisterMenu();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("rejects single, duplicate and mixed one-paper selections even when invoked directly", async () => {
+    try {
+      const root = registered();
+      const entry = root.menus.find((menu: any) => menu.l10nID === "metaref-rule-tool-check-submission-compliance-menu-item");
+      const item = { id: 1, isRegularItem: () => true };
+      for (const other of [[], [item], [{ ...item, id: 2, deleted: true }], [{ id: 3, isRegularItem: () => false }]]) {
+        const context = { items: [item, ...other], setVisible: vi.fn(), setEnabled: vi.fn() };
+        entry.onShowing(null, context);
+        expect(context.setVisible).toHaveBeenCalledWith(false);
+        expect(context.setEnabled).toHaveBeenCalledWith(false);
+        await entry.onCommand(new Event("command"), context);
+      }
+    }
+    finally {
+      unregisterMenu();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("keeps collection preflight available without single-item switches", () => {
+    try {
+      const root = registered("main/library/collection");
+      const entry = root.menus.find((menu: any) => menu.l10nID === "metaref-rule-tool-check-submission-compliance-menu-item");
+      const context = { collectionTreeRows: [{}], setVisible: vi.fn(), setEnabled: vi.fn() };
+      entry.onShowing(null, context);
+      expect(context.setVisible).toHaveBeenCalledWith(true);
+      expect(context.setEnabled).toHaveBeenCalledWith(true);
+      expect(root.menus.some((menu: any) => menu.l10nID === "metaref-menu-item-title")).toBe(false);
+    }
+    finally {
+      unregisterMenu();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("waits for a pending lock before reenabling a reopened menu and ignores duplicate saves", async () => {
+    const key = "1:AAAAAAAB";
+    let finish!: () => void;
+    const save = vi.spyOn(tracking, "setProtected").mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      replaceTracking(new Map([[key, { key, locks: ["title"] }]]));
+    });
+    try {
+      const root = registered();
+      const command = root.menus.find((menu: any) => menu.l10nID === "metaref-menu-item-title");
+      const item = { id: 1, libraryID: 1, key: "AAAAAAAB", isRegularItem: () => true, isEditable: () => true };
+      const menuElem = { isConnected: true, setAttribute: vi.fn() };
+      const context = { items: [item], menuElem, setEnabled: vi.fn(), setVisible: vi.fn() };
+      const saving = command.onCommand(new Event("command"), context);
+      const reopening = command.onShowing(null, context);
+      expect(context.setEnabled).toHaveBeenLastCalledWith(false);
+      await command.onCommand(new Event("command"), context);
+      expect(save).toHaveBeenCalledTimes(1);
+      finish();
+      await Promise.all([saving, reopening]);
+      expect(context.setEnabled).toHaveBeenLastCalledWith(true);
+      expect(menuElem.setAttribute).toHaveBeenLastCalledWith("data-l10n-args", JSON.stringify({ state: "active" }));
+    }
+    finally {
+      save.mockRestore();
+      replaceTracking(new Map());
       unregisterMenu();
       vi.unstubAllGlobals();
     }
@@ -36,7 +103,7 @@ describe("menu module", () => {
     try {
       const root = registered();
       expect(root.menus.filter((menu: any) => menu.menuType === "submenu")).toHaveLength(0);
-      expect(root.menus.filter((menu: any) => menu.menuType === "menuitem")).toHaveLength(48);
+      expect(root.menus.filter((menu: any) => menu.menuType === "menuitem")).toHaveLength(52);
     }
     finally {
       unregisterMenu();

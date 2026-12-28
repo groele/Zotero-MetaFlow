@@ -7,7 +7,7 @@ import { FakeDocument, FakeNode } from "./journal-period-fixtures";
 const fetchPage = vi.hoisted(() => vi.fn());
 vi.mock("../../services/authors/author-works-online", async (original) => {
   const actual = await original<typeof import("../../services/authors/author-works-online")>();
-  return { ...actual, fetchAuthorWorksPage: fetchPage };
+  return { ...actual, createAuthorWorksReader: () => fetchPage };
 });
 vi.mock("../../services/preferences/prefs", () => ({ getPref: (key: string, fallback: unknown) => key === "authors.openAlexApiKey" ? "fixture" : fallback }));
 vi.mock("../../services/preferences/subsystems", () => ({ isSubsystemEnabled: () => true }));

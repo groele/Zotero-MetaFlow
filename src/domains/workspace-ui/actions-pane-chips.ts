@@ -3,13 +3,17 @@ import type { BatchResult } from "../../services/lint/runner";
 import type { SubsystemId } from "../../services/preferences/subsystems";
 import { resolveAddonHost } from "../../kernel/host-globals";
 import { applyAudit, scanAttachments } from "../../services/duplicates/attachment-audit";
+import { restoreAttachmentNames } from "../../services/duplicates/attachment-recovery";
+import { showSupplementaryManifest } from "../../services/metadata/supplementary-manifest";
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
 import { ensureTimelineStyles } from "../../services/publication-timeline/timeline-styles";
 import { currentTimelineEntry } from "../../services/publication-timeline/timeline-summary";
 import { t, timeline } from "../../services/publication-timeline/timeline-view";
+import { isWritableItem } from "../../services/transactions/item-write-policy";
 import { getString } from "../../utils/locale";
 import { createAbortController } from "../../utils/rule-execution";
+import { message } from "./maintenance-results";
 import { auditView, icon, supplementView } from "./quick-report-view";
 
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
@@ -20,9 +24,6 @@ export const ACTIONS_PANE_OBSERVED_PREFS = [
   "authors.works.enabled",
   "authors.onlineWorks.enabled",
   "authors.showItemCard",
-  "maintenance.preflight",
-  "maintenance.tracking",
-  "maintenance.protect",
   "supplementary.download.incremental",
   "duplicates.hygiene.renameHistory",
   "workflow.showActionsPane",
@@ -108,6 +109,7 @@ export function clearQuickReports() {
 }
 
 function renderReports(row: HTMLElement, doc: Document, options: Parameters<typeof createQuickActionChips>[1], visible: readonly QuickChipSpec[]) {
+  const signal = session.signal;
   const itemID = options.item.id;
   const history = reports.get(itemID) ?? new Map<ID, QuickChipStatusUpdate>();
   const entries = [...history].reverse();
@@ -150,37 +152,77 @@ function renderReports(row: HTMLElement, doc: Document, options: Parameters<type
         continue;
     }
     if (!structured || status.level === "warning") {
-      const message = doc.createElementNS(XHTML_NS, "div");
-      message.className = "mf-note";
-      message.textContent = structured && status.message.includes("\n") ? status.message.split("\n").slice(0, -1).join("\n") : status.message;
-      if (message.textContent)
-        content.append(message);
+      const note = doc.createElementNS(XHTML_NS, "div");
+      note.className = "mf-note";
+      note.textContent = structured && status.message.includes("\n") ? status.message.split("\n").slice(0, -1).join("\n") : status.message;
+      if (note.textContent)
+        content.append(note);
     }
+    const run = async (action: () => Promise<QuickChipStatusUpdate>) => {
+      if (signal.aborted || options.disabled || !content.isConnected || options.tryStart?.() === false)
+        return;
+      const running: QuickChipStatusUpdate = { level: "running", message: t("running") };
+      history.delete(id);
+      history.set(id, running);
+      try {
+        options.onStatus?.(running);
+        const update = await action();
+        if (!signal.aborted)
+          history.set(id, update);
+      }
+      catch {
+        if (!signal.aborted)
+          history.set(id, { level: "error", message: message("error") });
+      }
+      finally {
+        if (!signal.aborted)
+          options.onFinished();
+      }
+    };
+    const rescan = async (summary: string, warning: boolean): Promise<QuickChipStatusUpdate> => {
+      signal.throwIfAborted();
+      const result = await scanAttachments(options.item, signal);
+      return { audit: result.audit, level: warning || result.level === "warning" ? "warning" : "success", message: [summary, result.message].join("\n") };
+    };
     if (status.audit) {
       const rows = status.audit;
       auditView(content, rows, options.disabled, (keys) => {
-        if (options.tryStart?.() === false)
-          return;
-        const signal = session.signal;
-        const running: QuickChipStatusUpdate = { level: "running", message: t("running") };
-        history.set(id, running);
-        options.onStatus?.(running);
-        void applyAudit(options.item, rows, keys, signal).then(async (errors) => {
-          const result = await scanAttachments(options.item, signal);
-          if (!signal.aborted) {
-            history.set(id, { audit: result.audit, level: errors.length || result.level === "warning" ? "warning" : "success", message: [...(errors.length ? errors : [t("applied")]), result.message].join("\n") });
-          }
-        }).catch(() => {
-          if (!signal.aborted)
-            history.set(id, { level: "error", message: t("failed") });
-        }).finally(() => {
-          if (!signal.aborted)
-            options.onFinished();
+        void run(async () => {
+          const errors = await applyAudit(options.item, rows, keys, signal);
+          return rescan(errors.length ? errors.join("\n") : t("applied"), errors.length > 0);
         });
       });
     }
     if (done && id === "tool-download-supplementary")
       void supplementView(content, options.item).catch(() => {});
+    const win = doc.defaultView;
+    const command = (key: string, onClick: () => void) => {
+      const button = doc.createElementNS(XHTML_NS, "button") as HTMLButtonElement;
+      button.type = "button";
+      button.className = "mf-small";
+      button.textContent = message(key);
+      button.disabled = options.disabled;
+      button.addEventListener("click", onClick, { signal });
+      content.append(button);
+    };
+    if (win && status.level !== "running") {
+      if (id === "tool-download-supplementary" && getPref("supplementary.download.incremental", true)) {
+        command("manifest", () => void run(async () => {
+          await showSupplementaryManifest(options.item, win, signal);
+          return status;
+        }));
+      }
+      if (id === "tool-audit-attachment-hygiene" && isWritableItem(options.item) && getPref("duplicates.hygiene.renameHistory", true)) {
+        command("restore", () => {
+          if (content.isConnected && win.confirm(message("confirm"))) {
+            void run(async () => {
+              const counts = await restoreAttachmentNames(options.item, signal);
+              return rescan(message("restored", counts), counts.skipped > 0);
+            });
+          }
+        });
+      }
+    }
     if (trigger && status.level !== "running") {
       const retry = doc.createElementNS(XHTML_NS, "button") as HTMLButtonElement;
       retry.type = "button";

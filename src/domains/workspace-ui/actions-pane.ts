@@ -15,7 +15,6 @@ import { applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder } from "
 import { formatDoneStatus, interpretSidebarActionResult, resolveIdleActionsStatus } from "./actions-pane-status";
 import { ACTIONS_PANE_ID, createActionTileButton, createStatusCardButton, ensureActionsPaneStyles } from "./actions-pane-styles";
 import { appendItemAuthorCard } from "./item-author-card";
-import { appendMaintenanceButton } from "./maintenance-panel";
 
 export { type ActionsPanePosition, applyActionsPaneSidenavPosition, ensureActionsPaneSidenavOrder };
 type ActionKind = SidebarActionKind;
@@ -224,7 +223,6 @@ function renderActionsPane(body: HTMLElement, doc: Document, item?: Zotero.Item)
     onFinished: finish,
   });
   wrap.append(grid, statusCard, ...drawerElements, ...(quickChips ? [quickChips] : []));
-  appendMaintenanceButton(wrap, item, busy);
   if (item.libraryID && item.key && doc.defaultView?.AbortController) {
     const card = new doc.defaultView.AbortController();
     cards.set(body, card);

@@ -170,6 +170,10 @@ export function* duplicateMatchEvents(selected: Set<number>, records: DuplicateR
         if (!key.includes(kind) || entries.length < 2)
           continue;
         const reason = reasonFromBucketKey(key);
+        // A preprint in an unrelated bucket must not trigger a quadratic walk
+        // over papers that are all the same publication type.
+        if (reason === "preprint-published" && !entries.some(e => e.record.preprint !== entries[0].record.preprint))
+          continue;
         for (const mergeOnly of [false, true]) {
           const remaining = new Set(entries);
           const roots = new Set(entries.filter(entry => selected.has(entry.record.id)));
@@ -219,11 +223,11 @@ export function* duplicateMatchEvents(selected: Set<number>, records: DuplicateR
         const right = b.record;
         if (left.id === right.id)
           continue;
+        const pairKey = left.id < right.id ? `${left.id}:${right.id}` : `${right.id}:${left.id}`;
+        if (seen.has(pairKey))
+          continue;
         const pair = buildPair(a, b, reason);
         if (!pair)
-          continue;
-        const pairKey = [left.id, right.id].sort((x, y) => x - y).join(":");
-        if (seen.has(pairKey))
           continue;
         seen.add(pairKey);
         yield { kind: "pair", pair };

@@ -39,6 +39,33 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("runner write eligibility at asynchronous boundaries", () => {
+  it("plans only prepared rules once and keeps no-prepare options isolated by rule", async () => {
+    const runner = new LintRunner();
+    const run = vi.spyOn(runner, "lintItem");
+    const skip = vi.fn(() => false);
+    const forbidden = vi.fn();
+    const first = vi.fn<(ctx: ApplyContext) => void>();
+    const second = vi.fn<(ctx: ApplyContext) => void>();
+    const items = Array.from({ length: 5 }, (_, index) => ({ ...fixture(), id: index + 101 }));
+    const rules = [
+      { id: "not-supported", scope: "item", targetItemTypes: ["book"], apply: forbidden },
+      { id: "disabled", scope: "item", prepare: skip, apply: forbidden },
+      { id: "first", scope: "item", apply: first },
+      { id: "second", scope: "item", apply: second },
+    ];
+    const result = await runner.add({ items, rules, silent: true } as any);
+    expect(result).toMatchObject({ processed: 5, failed: 0, saved: 0, notApplicable: 0 });
+    expect(skip).toHaveBeenCalledTimes(1);
+    expect(forbidden).not.toHaveBeenCalled();
+    expect(first).toHaveBeenCalledTimes(items.length);
+    expect(second).toHaveBeenCalledTimes(items.length);
+    expect(first.mock.calls[0][0].options).not.toBe(second.mock.calls[0][0].options);
+    for (const [, active] of run.mock.calls) {
+      expect(active).toBe(run.mock.calls[0][1]);
+      expect(active).toEqual(rules.slice(2));
+    }
+  });
+
   for (const boundary of ["deleted", "inTrash", "editable"] as const) {
     it(`rejects a late rule mutation after ${boundary} changes`, async () => {
       const item = fixture();

@@ -1,6 +1,7 @@
 import type { SupplementaryFileCandidate } from "./supplementary-patterns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractSupplementaryLinksFromHTML } from "./supplementary-html";
+import * as local from "./supplementary-local";
 import { startSupplementaryManifest } from "./supplementary-manifest";
 
 const settings = vi.hoisted(() => ({ enabled: true, head: vi.fn() }));
@@ -48,6 +49,38 @@ afterEach(() => {
 });
 
 describe("supplementary material inventory", () => {
+  it("batches at most eight identifier digests, keeps candidate order and stops on cancellation", async () => {
+    const files = Array.from({ length: 19 }, (_, i) => ({ ...candidates[0], filename: `file${i}.cif`, url: `https://example.org/${i}` }));
+    const controller = new AbortController();
+    let active = 0;
+    let peak = 0;
+    let calls = 0;
+    const hash = vi.spyOn(local, "computeSha256Hex").mockImplementation(async () => {
+      const id = ++calls;
+      peak = Math.max(peak, ++active);
+      await Promise.resolve();
+      active--;
+      return String(id).padStart(64, "0");
+    });
+    try {
+      const run = await startSupplementaryManifest(item, files, 100, "all", "");
+      await run!.save();
+      expect(peak).toBe(8);
+      expect(stored?.entries.map(row => row.name)).toEqual(files.map(file => file.filename));
+      expect(stored?.entries.map(row => Number(row.id))).toEqual(files.map((_, i) => i + 1));
+      hash.mockClear().mockImplementation(async () => {
+        await Promise.resolve();
+        controller.abort();
+        return digest;
+      });
+      expect(await startSupplementaryManifest(item, files, 100, "all", "", controller.signal)).toBeUndefined();
+      expect(hash).toHaveBeenCalledTimes(8);
+    }
+    finally {
+      hash.mockRestore();
+    }
+  });
+
   it("persists bounded per-file states and only skips a verified same-version download", async () => {
     const run = await begin(100, source);
     await run!.record(0, success, [{ name: "data.cif", state: "attached", digest, bytes: 80, etag: "\"first\"" }]);

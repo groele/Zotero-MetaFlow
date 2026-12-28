@@ -1,6 +1,6 @@
 import type { PreparedAuthorPaper } from "../../services/authors/analysis-identities";
 import type { AuthorSession } from "../../services/authors/author-session";
-import type { AuthorStatRow } from "../../services/publication-timeline/author-stats";
+import type { WorksAuthor } from "./author-library-works";
 import { observeHostPrefs } from "../../kernel/pref-service";
 import { AuthorWorksIndex, onlineIdentity } from "../../services/authors/author-works-index";
 import { AuthorWorksError } from "../../services/authors/author-works-online";
@@ -41,7 +41,7 @@ function watchLifetime(root: HTMLElement, controller: AbortController, scope?: A
 
 export function appendAuthorWorks(
   parent: HTMLElement,
-  author: AuthorStatRow,
+  author: WorksAuthor,
   evidence: ReadonlyMap<string, PreparedAuthorPaper>,
   drill: ((keys: string[], label: string) => void) | undefined,
   signal?: AbortSignal,

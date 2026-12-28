@@ -12,7 +12,7 @@ export function filterText(id: string, args: Record<string, number | string> = {
   return getString(`author-filter-${id}` as Parameters<typeof getString>[0], { args });
 }
 
-export function identityStatus(row: AuthorStatRow): IdentityStatus {
+export function identityStatus(row: Pick<AuthorStatRow, "key" | "identityEvidence" | "verifiedOrcid">): IdentityStatus {
   if (row.identityEvidence)
     return row.identityEvidence.status;
   if (row.key.endsWith("##?"))

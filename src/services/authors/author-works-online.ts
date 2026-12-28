@@ -99,6 +99,8 @@ async function getJSON(path: string, params: Record<string, string>, signal: Abo
     throw new AuthorWorksError(statusCode(failure?.status ?? failure?.xmlhttp?.status ?? 0, continuing));
   }
   signal.throwIfAborted();
+  if (credentials(continuing) !== token)
+    throw new AuthorWorksError("authorization");
   if (response.status !== 200)
     throw new AuthorWorksError(statusCode(response.status, continuing));
   try {
@@ -200,14 +202,45 @@ function workFromData(value: unknown, authorId: string, orcid: string): OnlineAu
   };
 }
 
-/** Each call loads one page and sends no local names or library fields. */
-export async function fetchAuthorWorksPage(query: AuthorWorksQuery): Promise<AuthorWorksPage> {
-  const { signal } = query;
-  signal.throwIfAborted();
-  const cursor = query.cursor === undefined || query.cursor === "*" ? "*" : validateCursor(query.cursor);
+type VerifiedAuthor = Awaited<ReturnType<typeof resolveAuthor>>;
+
+/** Keep a verified identity only across consecutive pages of one explicit user action. */
+export function createAuthorWorksReader() {
+  let previous: { author: VerifiedAuthor; cursor: string; signal: AbortSignal; token: string } | undefined;
+  return async (query: AuthorWorksQuery): Promise<AuthorWorksPage> => {
+    // Consume before validation, so even a rejected attempt breaks continuity.
+    const last = previous;
+    previous = undefined;
+    const { signal } = query;
+    signal.throwIfAborted();
+    const cursor = query.cursor === undefined || query.cursor === "*" ? "*" : validateCursor(query.cursor);
+    const continuing = cursor !== "*";
+    const token = credentials(continuing);
+    const reuse = last && last.signal === signal && last.cursor === cursor
+      && last.author.id === query.openAlexId && last.author.orcid === (query.orcid || "");
+    if (reuse && last.token !== token)
+      throw new AuthorWorksError("authorization");
+    const author = reuse ? last.author : await resolveAuthor(query);
+    signal.throwIfAborted();
+    if (credentials(continuing) !== token)
+      throw new AuthorWorksError("authorization");
+    const page = await readWorks(author, cursor, signal);
+    signal.throwIfAborted();
+    if (credentials(continuing) !== token)
+      throw new AuthorWorksError("authorization");
+    if (page.nextCursor)
+      previous = { author, cursor: page.nextCursor, signal, token };
+    return page;
+  };
+}
+
+/** A standalone request, including a manual retry, always starts with fresh evidence. */
+export function fetchAuthorWorksPage(query: AuthorWorksQuery) {
+  return createAuthorWorksReader()(query);
+}
+
+async function readWorks({ id, orcid }: VerifiedAuthor, cursor: string, signal: AbortSignal): Promise<AuthorWorksPage> {
   const continuing = cursor !== "*";
-  credentials(continuing);
-  const { id, orcid } = await resolveAuthor(query);
   const page = await getJSON("/works", {
     filter: `authorships.author.id:${id}`,
     corpus: "all",

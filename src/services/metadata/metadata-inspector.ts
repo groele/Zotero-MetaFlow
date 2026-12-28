@@ -85,11 +85,12 @@ function finalizeCreatorStyle(original: TransformedData, candidate: TransformedD
     delete candidate.creators;
 }
 
-export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, reviveSnapshots = true, checkEditorial = true): Promise<ReviewProposal> {
+export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierCandidate, original: TransformedData, signal?: AbortSignal, reviveSnapshots = true, includeJournalDetails = true): Promise<ReviewProposal> {
   const preferFullCreators = true;
   let candidate: TransformedData;
   let source: string;
   let blocked = false;
+  let unavailableSemanticScholarDOI: string | undefined;
   const sources = new Map<string, string>();
 
   if (identifier.kind === "Title") {
@@ -170,9 +171,17 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
     const fetchService = async (svc: any, label?: string, checkTitle = false, extraIds: Identifiers = {}) => {
       if (!svc?.fetch)
         return;
+      const semantic = svc.id === "semantic-scholar-service";
+      // A successful retry supersedes a failed attempt. Keep the existing
+      // metadata fallback order, including its retry after a transient error.
+      if (semantic)
+        unavailableSemanticScholarDOI = value;
       const res = await svc.fetch({ item, identifiers: { DOI: value, ...extraIds }, isPreprint: false, debug: () => {}, signal });
-      if (svc.id === "semantic-scholar-service")
+      if (semantic) {
         triedS2 = true;
+        if (res)
+          unavailableSemanticScholarDOI = undefined;
+      }
       const data = normalizeMetadata(res && svc.transform?.(res));
       if (!data?.title)
         return;
@@ -184,9 +193,23 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
       const data = await translateIdentifier(item, { DOI: value }, signal);
       acceptIncoming(data, data.libraryCatalog || getString("review-source-translator"));
     };
-    const runCrossref = () => {
+    // Editorial checks require Crossref even after a complete translator hit.
+    // Overlap only those mandatory requests and merge in the original order.
+    const editorialLookup = async () => CrossrefService.fetch?.({ item, identifiers: { DOI: value }, isPreprint: false, debug: () => {}, signal });
+    signal?.throwIfAborted();
+    const pending = !hasApi && includeJournalDetails && !value.startsWith("10/")
+      ? Promise.allSettled([editorialLookup()])
+      : undefined;
+    const runCrossref = async () => {
       triedCrossref = true;
-      return fetchService(CrossrefService, "Crossref");
+      if (!pending)
+        return fetchService(CrossrefService, "Crossref");
+      const [outcome] = await pending;
+      signal?.throwIfAborted();
+      if (outcome.status === "rejected")
+        throw outcome.reason;
+      if (outcome.value)
+        acceptIncoming(normalizeMetadata(CrossrefService.transform?.(outcome.value)), "Crossref");
     };
     const pipeline = hasApi
       ? [runCrossref, runTranslator, () => fetchService(ItemTranslateService, undefined, true), () => fetchService(openAlexService, "OpenAlex"), () => fetchService(dataCiteService, "DataCite"), () => fetchService(s2Service, "Semantic Scholar"), () => itemUrl ? fetchService(URLTranslateService, undefined, true, { URL: itemUrl }) : Promise.resolve()]
@@ -202,7 +225,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         lastError = err;
       }
     }
-    if (checkEditorial && !triedCrossref && !value.startsWith("10/")) {
+    if (includeJournalDetails && !triedCrossref && !value.startsWith("10/")) {
       try {
         await runCrossref();
       }
@@ -225,7 +248,7 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
         signal?.throwIfAborted();
       }
     }
-    if (!matched.ISSN && !original.ISSN && isFieldValidForItemType("ISSN", item.itemType)) {
+    if (includeJournalDetails && !matched.ISSN && !original.ISSN && isFieldValidForItemType("ISSN", item.itemType)) {
       const pubTitle = String(original.publicationTitle || matched.publicationTitle || "");
       const resolved = await resolveMissingISSN({ doi: value, publicationTitle: pubTitle, signal }).catch(() => {
         signal?.throwIfAborted();
@@ -297,6 +320,8 @@ export async function inspectMetadata(item: Zotero.Item, identifier: IdentifierC
   if (blocked)
     conflicts.unshift(identifier.kind);
   const proposal: ReviewProposal = { itemID: item.id, original, candidate, identifier, source, conflicts, blocked, changes: reviewChanges(original, candidate) };
+  if (unavailableSemanticScholarDOI)
+    proposal.unavailableSemanticScholarDOI = unavailableSemanticScholarDOI;
   if (sources.size)
     proposal.fieldSources = Object.fromEntries(sources);
   return (reviveSnapshots && isSnapshotItem(item)) ? reviveProposal(proposal, item.itemType) : proposal;

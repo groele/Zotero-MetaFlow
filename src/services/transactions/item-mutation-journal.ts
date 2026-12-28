@@ -4,9 +4,18 @@ export interface ItemFieldChange {
   after: unknown;
 }
 
+/** Zotero exports ordinary field text verbatim. Keep the existing JSON semantics for structured values. */
+export function sameSnapshotValue(a: unknown, b: unknown): boolean {
+  if (a === b)
+    return true;
+  if (typeof a === "string" && typeof b === "string")
+    return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** Record only writes made through one rule, leaving intervening external edits intact. */
 export class ItemMutationJournal {
-  private writes = new Map<string, { before: unknown; after: unknown }>();
+  private writes?: Map<string, { before: unknown; after: unknown }>;
   private lastSnapshot?: Record<string, unknown>;
   private pendingYield = false;
 
@@ -28,28 +37,29 @@ export class ItemMutationJournal {
       const after = this.item.toJSON() as Record<string, unknown>;
       this.lastSnapshot = after;
       for (const field of new Set([...Object.keys(before), ...Object.keys(after)])) {
-        if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
-          const previous = this.writes.get(field);
+        if (!sameSnapshotValue(before[field], after[field])) {
+          const writes = this.writes ??= new Map();
+          const previous = writes.get(field);
           // A discontinuity belongs to an external writer, and becomes the rollback baseline.
-          this.writes.set(field, { before: previous && JSON.stringify(before[field]) === JSON.stringify(previous.after) ? previous.before : before[field], after: after[field] });
+          writes.set(field, { before: previous && sameSnapshotValue(before[field], previous.after) ? previous.before : before[field], after: after[field] });
         }
       }
     }
   };
 
   reset(): void {
-    this.writes.clear();
+    this.writes?.clear();
     this.lastSnapshot = undefined;
     this.pendingYield = false;
   }
 
   restore(): void {
-    if (!this.writes.size)
+    if (!this.writes?.size)
       return;
     const current = this.item.toJSON() as Record<string, unknown>;
     const restored = { ...current };
     for (const [field, value] of this.writes) {
-      if (JSON.stringify(current[field]) !== JSON.stringify(value.after))
+      if (!sameSnapshotValue(current[field], value.after))
         continue;
       if (value.before === undefined)
         delete restored[field];
@@ -66,10 +76,10 @@ export class ItemMutationJournal {
   }
 
   changes(): ItemFieldChange[] {
-    if (!this.writes.size)
+    if (!this.writes?.size)
       return [];
     const current = this.lastSnapshot ?? (this.item.toJSON() as Record<string, unknown>);
-    return [...this.writes].filter(([field, value]) => JSON.stringify(current[field]) === JSON.stringify(value.after)
-      && JSON.stringify(value.before) !== JSON.stringify(value.after)).map(([field, value]) => ({ field, before: value.before ?? null, after: value.after ?? null }));
+    return [...this.writes].filter(([field, value]) => sameSnapshotValue(current[field], value.after)
+      && !sameSnapshotValue(value.before, value.after)).map(([field, value]) => ({ field, before: value.before ?? null, after: value.after ?? null }));
   }
 }

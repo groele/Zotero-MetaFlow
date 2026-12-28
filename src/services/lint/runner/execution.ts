@@ -12,7 +12,7 @@ import { createAbortController, executeRule, waitForOperation } from "../../../u
 import { isFieldValidForItemType } from "../../../utils/zotero";
 import { ruleSupportsItems } from "../../../workflows/planning/workflow-policy";
 import { isFieldProtected } from "../../metadata/field-protection";
-import { ItemMutationJournal } from "../../transactions/item-mutation-journal";
+import { ItemMutationJournal, sameSnapshotValue } from "../../transactions/item-mutation-journal";
 import { isWritableItem } from "../../transactions/item-write-policy";
 import { Rules } from "../rule-registry";
 
@@ -106,6 +106,10 @@ export class RuleExecution extends RunnerState {
         optionsMap.set(rule.id, false);
         continue;
       }
+      if (!rule.prepare) {
+        optionsMap.set(rule.id, {});
+        continue;
+      }
       const controller = createAbortController();
       this.preparation = controller;
       try {
@@ -152,6 +156,7 @@ export class RuleExecution extends RunnerState {
     rules: Rule<any>[],
     optionsMap: Map<string, any>,
     batchRuleSig?: string,
+    eligibleForCache = isEligibleForLintFingerprint(rules, optionsMap),
   ) {
     logger.debug(`Linting item ${item.id}`);
     if (this.unsafeItems.has(item)) {
@@ -161,7 +166,6 @@ export class RuleExecution extends RunnerState {
     }
     const baseline = item.toJSON() as Record<string, unknown>;
     this.restoredEdits.delete(item);
-    const eligibleForCache = isEligibleForLintFingerprint(rules, optionsMap);
     const preSignature = eligibleForCache ? computeItemLintSignature(item, rules, optionsMap, batchRuleSig, baseline) : "";
     if (preSignature && hasCleanLintFingerprint(preSignature)) {
       for (const rule of rules) {
@@ -188,16 +192,16 @@ export class RuleExecution extends RunnerState {
         continue;
       }
 
-      // We expect one rule's error does not affect next rule apply,
-      // so we eat any error here and throw them after all rules applied.
-      await Promise.resolve().then(() => {
+      // Isolate both synchronous applicability errors and asynchronous rule failures.
+      try {
         if (shouldApplyRule(rule, item)) {
           this.applicableIDs.add(item.id);
-          return this.applyRule(item, rule, options);
+          await this.applyRule(item, rule, options);
         }
-      }).catch((error) => {
+      }
+      catch (error: any) {
         if (this.cancelled)
-          return;
+          break;
         let message: string = "";
         // Zotero.HTTP.request error, the message is too long, here we just show the status
         if (error && typeof error === "object" && "xmlhttp" in error && "message" in error)
@@ -220,25 +224,25 @@ export class RuleExecution extends RunnerState {
         logger.error(`[${rule.id}]`, error);
 
         errors.push(error);
-      });
+      }
     }
 
     const unsafe = this.unsafeItems.has(item);
     const hasChanged = !unsafe && item.hasChanged();
     const afterJSON = hasChanged ? (item.toJSON() as Record<string, unknown>) : baseline;
-    const mutated = hasChanged && JSON.stringify(afterJSON) !== JSON.stringify(baseline);
-    if (mutated && this.hasPendingChanges(item, baseline, afterJSON)) {
+    // A still-owned field differing from baseline proves a change without serializing both full records.
+    if (hasChanged && this.hasPendingChanges(item, baseline, afterJSON)) {
       this.modifiedItems.add(item);
       this.itemBaselines.set(item, baseline);
     }
     else if (
       eligibleForCache
-      && !mutated
       && preSignature
       && errors.length === 0
       && !this.cancelled
       && !unsafe
       && this.stats.records.length === recordsBefore
+      && (!hasChanged || JSON.stringify(afterJSON) === JSON.stringify(baseline))
     ) {
       const postSignature = computeItemLintSignature(item, rules, optionsMap, batchRuleSig, afterJSON);
       if (postSignature === preSignature)
@@ -251,8 +255,8 @@ export class RuleExecution extends RunnerState {
   }
 
   protected hasPendingChanges(item: Zotero.Item, baseline: Record<string, unknown>, current: Record<string, unknown>) {
-    const matches = (field: string, value: unknown) => JSON.stringify(current[field] ?? null) === JSON.stringify(value)
-      && JSON.stringify(baseline[field] ?? null) !== JSON.stringify(value);
+    const matches = (field: string, value: unknown) => sameSnapshotValue(current[field] ?? null, value)
+      && !sameSnapshotValue(baseline[field] ?? null, value);
     return this.changesByItem.get(item)?.some(change => matches(change.field, change.after))
       || Array.from(this.restoredEdits.get(item) ?? []).some(([field, value]) => matches(field, value));
   }
@@ -260,7 +264,7 @@ export class RuleExecution extends RunnerState {
   public async applyRule(item: Zotero.Item, rule: Rule<any>, options: any) {
     logger.debug(`Applying ${rule.id}`);
     let ruleFailed = false;
-    const sources = new Map<string, string>();
+    let sources: Map<string, string> | undefined;
     const journal = new ItemMutationJournal(item);
     const restore = async () => {
       try {
@@ -299,7 +303,7 @@ export class RuleExecution extends RunnerState {
               this.failedItems.add(item.id || item);
             }
             if (info.field && info.source)
-              sources.set(info.field, info.source);
+              (sources ??= new Map()).set(info.field, info.source);
             this.stats.records.push({
               ...info,
               itemID: item.id,
@@ -332,7 +336,7 @@ export class RuleExecution extends RunnerState {
     }
     else {
       for (const change of journal.changes()) {
-        const entry = { ...change, itemID: item.id, ruleID: rule.id, source: sources.get(change.field), saved: false };
+        const entry = { ...change, itemID: item.id, ruleID: rule.id, source: sources?.get(change.field), saved: false };
         this.changes.push(entry);
         const list = this.changesByItem.get(item) ?? [];
         list.push(entry);

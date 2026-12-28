@@ -1,6 +1,47 @@
 import { expect, it, vi } from "vitest";
 import { ItemMutationJournal } from "./item-mutation-journal";
 
+it("does not serialize unchanged text or a changed string while tracking a scalar write", () => {
+  const data = { title: "Original", abstractNote: "Long abstract".repeat(2000), date: "2026" };
+  const item = { toJSON: () => ({ ...data }), fromJSON: vi.fn() };
+  const journal = new ItemMutationJournal(item as unknown as Pick<Zotero.Item, "toJSON" | "fromJSON">);
+  const serialize = vi.spyOn(JSON, "stringify");
+  try {
+    journal.capture(() => {
+      data.title = "New";
+    });
+    const changes = journal.changes();
+    expect(serialize).not.toHaveBeenCalled();
+    expect(changes).toEqual([{ field: "title", before: "Original", after: "New" }]);
+  }
+  finally {
+    serialize.mockRestore();
+  }
+});
+
+it("tracks nested edits from fresh snapshots and preserves intervening external writes on rollback", async () => {
+  let data = { creators: [{ lastName: "First" }], tags: [{ tag: "original" }] };
+  const item = {
+    toJSON: () => structuredClone(data),
+    fromJSON: (value: typeof data) => {
+      data = structuredClone(value);
+    },
+  };
+  const journal = new ItemMutationJournal(item as unknown as Pick<Zotero.Item, "toJSON" | "fromJSON">);
+  journal.capture(() => {
+    data.creators[0].lastName = "Rule";
+  });
+  expect(journal.changes().map(change => change.field)).toEqual(["creators"]);
+  await Promise.resolve();
+  data.creators[0].lastName = "Manual";
+  journal.capture(() => {
+    data.creators[0].lastName = "Rule again";
+  });
+  data.tags[0].tag = "user tag";
+  journal.restore();
+  expect(data).toEqual({ creators: [{ lastName: "Manual" }], tags: [{ tag: "user tag" }] });
+});
+
 it("avoids exporting items when a rule has made no writes", () => {
   const item = { toJSON: vi.fn(), fromJSON: vi.fn() };
   const journal = new ItemMutationJournal(item as unknown as Pick<Zotero.Item, "toJSON" | "fromJSON">);

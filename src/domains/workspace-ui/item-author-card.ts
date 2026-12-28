@@ -9,7 +9,6 @@ import { readItemCreators } from "../../services/authors/primary-creators";
 import { normalizeOpenAlexAuthorId } from "../../services/authors/research-team";
 import { getPref } from "../../services/preferences/prefs";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
-import { computeAuthorStats } from "../../services/publication-timeline/author-stats";
 import { add } from "../../services/publication-timeline/timeline-view";
 import { cacheLabel, profileLabel as label } from "./author-profile-label";
 
@@ -198,9 +197,18 @@ export function appendItemAuthorCard(parent: Element, item: Zotero.Item, signal?
     const options = { includeThesisAdvisor: getPref("authors.columns.includeThesisAdvisor", false) === true };
     const prepared = prepareAuthorIdentities([paper], options);
     const match = prepared[0].authors.find(a => a.originalKey === signature.key);
-    const row = match && computeAuthorStats([paper], options, prepared).authors.find(a => a.key === match.key);
-    if (!row)
+    if (!match)
       return;
+    // Keep the same resolved identity, without computing every coauthor pair
+    // and the unrelated annual and journal statistics for this one lookup.
+    const row = {
+      key: match.key,
+      displayName: match.displayName,
+      identityEvidence: match.identityEvidence,
+      verifiedOrcid: extractValidatedVerifiedOrcid(prepared[0].verifiedAttr?.matchedByKey.get(match.key)),
+      itemKeys: [paper.itemKey],
+      totalPapers: 1,
+    };
     selected = signature;
     wrap.replaceChildren();
     workspace ??= signal ? new AuthorSession() : new AuthorSession(null);

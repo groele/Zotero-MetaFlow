@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../services/journals/easyscholar";
 import { journalNumericDisplayValue } from "../../services/journals/journal-column-sort";
 import { resetJournalRankingIndex, saveJournalRankingIndex } from "../../services/journals/journal-ranking-index";
+import { resetTimelineMemoryForTests, setManualTimelineOverride, undoManualTimelineOverride } from "../../services/publication-timeline/store";
 import { registerEasyScholarColumns, registerExtraColumns, unregisterExtraColumns } from "./item-tree";
 
 const mocks = vi.hoisted(() => ({ preferences: new Map<string, unknown>(), insights: vi.fn() }));
@@ -28,6 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   unregisterExtraColumns();
   resetJournalRankingIndex();
+  resetTimelineMemoryForTests();
   vi.unstubAllGlobals();
 });
 
@@ -118,6 +120,25 @@ it("registers tldr (撷论) column and provides extracted TL;DR takeaway", () =>
     getField: (key: string) => key === "extra" ? "remark: 用户的个人简记\nTLDR: 真正的文献核心论点" : "",
   } as unknown as Zotero.Item;
   expect(tldrCol.dataProvider(itemWithBoth)).toBe("真正的文献核心论点");
+});
+
+it("refreshes cached cycles after a manual edit, a format switch and undo", () => {
+  mocks.preferences.set("timeline.showColumn", true);
+  registerExtraColumns();
+  const provider = columns.get("publicationTimelineCycle").dataProvider;
+  const item = { libraryID: 1, key: "QATIME01", isRegularItem: () => true };
+  setManualTimelineOverride(1, item.key, { received: "2025-01-01", online: "2025-01-11" });
+  const value = provider(item);
+  expect(value).toMatch(/::pub$/);
+  expect(provider(item)).toBe(value);
+  mocks.preferences.set("timeline.fallbackColumnFormat", "hide");
+  expect(provider(item)).toBe("");
+  mocks.preferences.set("timeline.fallbackColumnFormat", "plain");
+  expect(provider(item)).toBe(value);
+  setManualTimelineOverride(1, item.key, { received: "2025-01-01", accepted: "2025-01-08" });
+  expect(journalNumericDisplayValue(provider(item))).toBe("7");
+  undoManualTimelineOverride(1, item.key);
+  expect(provider(item)).toBe("");
 });
 
 it("registers O(1) metaHealth column with severity sort keys and WeakMap caching", () => {

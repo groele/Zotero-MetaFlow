@@ -768,3 +768,29 @@ author-library-name-only = 当前按署名分组，作者身份仍需核对。�
 author-library-none = 未找到符合条件的论文。
 author-library-loading = 正在检索当前文库…
 author-library-failed = 文库检索未完成，已恢复当前筛选。点击“整个当前文库”可重试。
+
+menu-item-title =
+    .label =
+        { $state ->
+            [active] 取消保护题名
+           *[inactive] 保护题名
+        }
+menu-item-creators =
+    .label =
+        { $state ->
+            [active] 取消保护作者
+           *[inactive] 保护作者
+        }
+menu-item-date =
+    .label =
+        { $state ->
+            [active] 取消保护日期
+           *[inactive] 保护日期
+        }
+menu-item-watch =
+    .label =
+        { $state ->
+            [active] 取消单独追踪此条目
+            [inherited] 单独追踪此条目（已随分类追踪）
+           *[inactive] 追踪此条目
+        }

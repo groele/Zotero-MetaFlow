@@ -1,14 +1,12 @@
 import type { TrackingMode } from "../../services/metadata/publication-tracker";
-import { restoreAttachmentNames } from "../../services/duplicates/attachment-recovery";
 import { integrityDOI } from "../../services/metadata/integrity-coverage";
 import { canTrack, currentRecord, enabled, supported, trackPublications } from "../../services/metadata/publication-tracker";
 import { auditSubmission } from "../../services/metadata/submission-audit";
-import { showSupplementaryManifest } from "../../services/metadata/supplementary-manifest";
 import { hasScientificTitleConflict } from "../../services/metadata/tool-update-metadata/scientific-title";
-import { isWatched, setProtected, setWatched, watchingCollection } from "../../services/metadata/tracking-session";
+import { setWatched, watchingCollection } from "../../services/metadata/tracking-session";
 import { COMPLIANCE_STYLE_PROFILE_IDS, getActiveStyleProfile, isComplianceStyleProfileId } from "../../services/preferences/style-profiles";
 import { isSubsystemEnabled } from "../../services/preferences/subsystems";
-import { protectedFields, trackingBlocked, trackingEntries, trackKey } from "../../services/storage/tracking-data";
+import { trackingBlocked, trackingEntries, trackKey } from "../../services/storage/tracking-data";
 import { isTrashedItem, isWritableItem } from "../../services/transactions/item-write-policy";
 import { getString } from "../../utils/locale";
 import { createAbortController } from "../../utils/rule-execution";
@@ -21,21 +19,10 @@ export function closeMaintenancePanels() {
   for (const close of openPanels.values())
     close();
 }
-export function appendMaintenanceButton(wrap: Element, item: Zotero.Item, busy: boolean) {
-  if (!trackKey(item) || !wrap.ownerDocument?.defaultView || (!preflight() && !canTrack() && !enabled("maintenance.protect") && !isSubsystemEnabled("duplicates")))
-    return;
-  const button = element(wrap.ownerDocument, "button", message("open"));
-  button.type = "button";
-  button.className = "metaref-maintenance-button";
-  button.style.cssText = "width:100%;min-height:28px;margin:6px 0 0;font:inherit;white-space:normal;";
-  button.disabled = busy;
-  button.onclick = () => openMaintenancePanel(wrap.ownerDocument!.defaultView!, [item]);
-  wrap.append(button);
-}
 
-export function openMaintenancePanel(win: Window, selection: Zotero.Item[], collections: Zotero.Collection[] = [], check = false) {
+export function openMaintenancePanel(win: Window, selection: Zotero.Item[], collections: Zotero.Collection[] = []) {
   const items = [...new Map(selection.filter(i => i.isRegularItem?.() && !isTrashedItem(i)).map(i => [i.id, i])).values()];
-  if (!items.length)
+  if (!items.length || (items.length === 1 && !collections.length))
     return;
   openPanels.get(win)?.();
   const doc = win.document;
@@ -94,7 +81,6 @@ export function openMaintenancePanel(win: Window, selection: Zotero.Item[], coll
   top.append(heading, cancel, button("close", close));
   modal.append(style, top, toolbar, status, output);
   const eligible = items.filter(i => supported(i) && isWritableItem(i));
-  const single = items.length === 1 ? items[0] : undefined;
   const watches = () => collections.length ? collections.every(watchingCollection) : eligible.length > 0 && eligible.every(i => trackingEntries().get(trackKey(i))?.watched);
   const findPublished = (item: Zotero.Item, doi: string) => run(async (signal) => {
     const search = new Zotero.Search({ libraryID: item.libraryID });
@@ -176,7 +162,7 @@ export function openMaintenancePanel(win: Window, selection: Zotero.Item[], coll
             }
           }
           if (members.some(i => i.isRegularItem?.() && !isTrashedItem(i)))
-            openMaintenancePanel(win, members, selected, true);
+            openMaintenancePanel(win, members, selected);
           else
             status.textContent = message("empty-scope");
         })), element(doc, "small", selected.map(c => c.name).join(" · ")));
@@ -216,46 +202,13 @@ export function openMaintenancePanel(win: Window, selection: Zotero.Item[], coll
         })));
       }
       toolbar.append(online, element(doc, "small", message(enabled("maintenance.background", false) ? "scheduled" : "manual")));
-      if (single && isWatched(single) && !watches())
-        toolbar.append(element(doc, "small", message("inherited")));
     }
-    if (!single)
-      return;
-    const other = line();
-    if (isWritableItem(single) && enabled("maintenance.protect") && !trackingBlocked()) {
-      other.append(element(doc, "span", message("lock")));
-      for (const field of protectedFields) {
-        const label = element(doc, "label");
-        const box = element(doc, "input");
-        box.type = "checkbox";
-        box.checked = !!trackingEntries().get(trackKey(single))?.locks?.includes(field);
-        box.onchange = () => run(async () => {
-          await setProtected(single, field, box.checked);
-          status.textContent = message("protected");
-        });
-        label.append(box, message(field));
-        other.append(label);
-      }
-    }
-    if (isSubsystemEnabled("enrichment") && enabled("supplementary.download.incremental")) {
-      other.append(button("manifest", () => run(async () => {
-        await showSupplementaryManifest(single, win, lifetime.signal);
-        status.textContent = "";
-      })));
-    }
-    if (isWritableItem(single) && isSubsystemEnabled("duplicates") && enabled("duplicates.hygiene.renameHistory")) {
-      other.append(button("restore", () => {
-        if (win.confirm(message("confirm")))
-          void run(async (signal) => { status.textContent = message("restored", await restoreAttachmentNames(single, signal)); });
-      }));
-    }
-    toolbar.append(other);
   }
   try {
     controls();
     doc.documentElement!.append(modal);
     modal.showModal();
-    if (preflight() && (check || !currentRecord(items[0])))
+    if (preflight())
       void audit();
     else
       history();

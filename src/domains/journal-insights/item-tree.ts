@@ -290,13 +290,26 @@ export function registerTimelineColumn() {
   }
   if (timelineColumnID && Zotero.ItemTreeManager.isCustomColumn(timelineColumnID))
     return;
+  // Every save, override, undo and restore replaces the stored entry. Only
+  // cache the encoded column, never share mutable views with other consumers.
+  const cycles = new WeakMap<NonNullable<ReturnType<typeof getTimelineEntrySync>>, string>();
   const registered = Zotero.ItemTreeManager.registerColumn({
     dataKey: "publicationTimelineCycle",
     label: getString("field-timeline-cycle"),
     dataProvider: (item: Zotero.Item) => {
       if (!addon.data.alive || !isSubsystemEnabled("timeline") || !item?.isRegularItem?.())
         return "";
-      return encodeTimelineCycleColumnValue(getTimelineEntrySync(item.libraryID, item.key), readTimelineFallbackFormat());
+      const entry = getTimelineEntrySync(item.libraryID, item.key);
+      if (!entry)
+        return "";
+      let value = cycles.get(entry);
+      if (value === undefined) {
+        value = encodeTimelineCycleColumnValue(entry);
+        cycles.set(entry, value);
+      }
+      if ((value.endsWith("::pub") || value.endsWith("::issue")) && readTimelineFallbackFormat() === "hide")
+        return "";
+      return value;
     },
     renderCell: (_index: number, value: string, column: { className: string }, _first: boolean, doc: Document) => {
       const cell = doc.createElementNS("http://www.w3.org/1999/xhtml", "span") as HTMLSpanElement;

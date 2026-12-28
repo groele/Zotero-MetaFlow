@@ -768,3 +768,29 @@ author-library-name-only = These works are grouped by byline. Check the author's
 author-library-none = No matching works.
 author-library-loading = Searching this library…
 author-library-failed = Library search failed. The current selection is shown. Select Entire library to retry.
+
+menu-item-title =
+    .label =
+        { $state ->
+            [active] Unprotect title
+           *[inactive] Protect title
+        }
+menu-item-creators =
+    .label =
+        { $state ->
+            [active] Unprotect creators
+           *[inactive] Protect creators
+        }
+menu-item-date =
+    .label =
+        { $state ->
+            [active] Unprotect date
+           *[inactive] Protect date
+        }
+menu-item-watch =
+    .label =
+        { $state ->
+            [active] Remove direct item watch
+            [inherited] Watch separately (already watched via collection)
+           *[inactive] Watch this item
+        }

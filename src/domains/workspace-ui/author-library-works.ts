@@ -10,6 +10,7 @@ import { getString } from "../../utils/locale";
 import { identityStatus } from "./author-filter";
 import { libraryWorksStyle } from "./author-library-style";
 
+export type WorksAuthor = Pick<AuthorStatRow, "key" | "displayName" | "identityEvidence" | "verifiedOrcid" | "itemKeys" | "totalPapers">;
 type Paper = AuthorPaperInput & Partial<Pick<ScopedAuthorPaper, "libraryID" | "doi" | "yearSource">>;
 interface Work { paper: Paper; kind: "current" | "linked" | "candidate"; byline: string; title?: string; query?: string }
 type Evidence = ReadonlyMap<string, PreparedAuthorPaper>;
@@ -18,7 +19,7 @@ const text = (key: string, args: Record<string, string | number> = {}) => getStr
 const workYear = (work: Work) => /^[1-9]\d{3}$/.test(work.paper.year) ? work.paper.year : "";
 const byYear = (a: Work, b: Work) => workYear(b).localeCompare(workYear(a)) || (a.paper.title || "").localeCompare(b.paper.title || "");
 
-function currentWorks(author: AuthorStatRow, evidence: Evidence) {
+function currentWorks(author: WorksAuthor, evidence: Evidence) {
   const works: Work[] = [];
   for (const key of new Set(author.itemKeys)) {
     const row = evidence.get(key);
@@ -32,7 +33,7 @@ function currentWorks(author: AuthorStatRow, evidence: Evidence) {
 
 // Identity keys may change after the scope expands. Reconcile stable IDs, never
 // grant membership from spelling alone, and keep conflicting identifiers apart.
-export function matchLibraryWorks(author: AuthorStatRow, evidence: Evidence, rows: readonly PreparedAuthorPaper[]) {
+export function matchLibraryWorks(author: WorksAuthor, evidence: Evidence, rows: readonly PreparedAuthorPaper[]) {
   const ev = author.identityEvidence;
   const orcid = ev?.orcid || author.verifiedOrcid;
   const alex = ev?.openAlexId;
@@ -113,7 +114,7 @@ async function locate(parent: HTMLElement, paper: Paper, stale: () => boolean) {
 
 export function renderLibraryWorks(
   parent: HTMLElement,
-  author: AuthorStatRow,
+  author: WorksAuthor,
   evidence: Evidence,
   drill: ((keys: string[], label: string) => void) | undefined,
   signal: AbortSignal,

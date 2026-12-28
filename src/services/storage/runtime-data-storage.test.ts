@@ -38,6 +38,44 @@ describe("operation cache persistence", () => {
     expect(files.get(file).runs[0].stages[0].status).toBe("completed");
   });
 
+  it("isolates checkpoint reads and rechecks expiry without serializing older runs", async () => {
+    const { RuntimeDataStore } = await import("./runtime-data-storage");
+    const store = new RuntimeDataStore(file);
+    const run = entry();
+    await store.append(run);
+    run.stages[0].name = "external";
+    const copy = await store.readRun(run.id);
+    expect(copy?.stages[0].name).toBe("metadata");
+    copy!.stages[0].name = "copy";
+    const encode = vi.spyOn(TextEncoder.prototype, "encode");
+    try {
+      expect((await store.readRun(run.id))?.stages[0].name).toBe("metadata");
+      await store.append({ ...entry(), id: "second" });
+      expect(encode).toHaveBeenCalledTimes(1);
+    }
+    finally {
+      encode.mockRestore();
+    }
+    vi.setSystemTime(Date.now() + RUNTIME_HISTORY_TTL + 1);
+    expect(await store.readRun(run.id)).toBeUndefined();
+  });
+
+  it("reuses sizes measured on load but measures interrupted replacements again", async () => {
+    files.set(file, { version: 1, runs: [{ ...entry(), id: "done", status: "completed" }, entry()] });
+    const { RuntimeDataStore } = await import("./runtime-data-storage");
+    const store = new RuntimeDataStore(file);
+    await store.status();
+    const encode = vi.spyOn(TextEncoder.prototype, "encode");
+    try {
+      await store.flush();
+      expect(encode).toHaveBeenCalledTimes(1);
+      expect(encode.mock.calls[0][0]).toContain("interrupted");
+    }
+    finally {
+      encode.mockRestore();
+    }
+  });
+
   it("prunes expired primary and backup records even without another operation", async () => {
     const { RuntimeDataStore } = await import("./runtime-data-storage");
     const store = new RuntimeDataStore(file);

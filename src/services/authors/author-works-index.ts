@@ -1,7 +1,7 @@
 import type { AuthorIdentityEvidence } from "../publication-timeline/author-stats-types";
-import type { OnlineAuthorWork } from "./author-works-online";
+import type { fetchAuthorWorksPage, OnlineAuthorWork } from "./author-works-online";
 import { normalizeValidOrcid } from "./author-lookup";
-import { AuthorWorksError, fetchAuthorWorksPage } from "./author-works-online";
+import { AuthorWorksError, createAuthorWorksReader } from "./author-works-online";
 import { normalizeOpenAlexAuthorId } from "./research-team";
 import { foldWorkText, workSearch } from "./work-search";
 
@@ -30,7 +30,7 @@ export class AuthorWorksIndex {
 
   constructor(
     private readonly identity: NonNullable<ReturnType<typeof onlineIdentity>>,
-    private readonly fetchPage = fetchAuthorWorksPage,
+    private readonly fetchPage?: typeof fetchAuthorWorksPage,
   ) {}
 
   get needsKey() {
@@ -41,10 +41,11 @@ export class AuthorWorksIndex {
     if (signal.aborted || this.done || (this.active && !this.active.aborted))
       return;
     this.active = signal;
+    const fetchPage = this.fetchPage ?? createAuthorWorksReader();
     let duplicatePages = 0;
     try {
       do {
-        const page = await this.fetchPage({
+        const page = await fetchPage({
           ...this.identity,
           openAlexId: this.authorId || this.identity.openAlexId,
           cursor: this.cursor,

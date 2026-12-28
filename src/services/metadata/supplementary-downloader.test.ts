@@ -14,12 +14,42 @@ import {
   extractRepositoryRefsFromText,
   looksLikeHtmlErrorPage,
 } from "./supplementary-patterns";
-import { extractJatsSupplementaryHrefs } from "./supplementary-sources";
+import * as providers from "./supplementary-sources";
 
 describe("supplementary material downloader", () => {
   afterEach(() => {
     clearRequestCache();
     vi.unstubAllGlobals();
+  });
+
+  it("overlaps independent repository lookups but preserves source order and serial requests per provider", async () => {
+    const calls: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const lookup = (source: "figshare" | "zenodo") => async (id: string) => {
+      calls.push(id);
+      await gate;
+      return { candidates: [{ source, url: `https://example.org/${id}.pdf`, filename: `${id}.pdf` }] };
+    };
+    const zenodo = vi.spyOn(providers, "discoverFromZenodoId").mockImplementation(lookup("zenodo"));
+    const figshare = vi.spyOn(providers, "discoverFromFigshareId").mockImplementation(lookup("figshare"));
+    try {
+      const run = discoverSupplementaryWithDiagnostics({
+        localText: "10.5281/zenodo.1234567 10.5281/zenodo.1234568 10.6084/m9.figshare.7654321 10.6084/m9.figshare.7654322",
+        allowPublisherScrape: false,
+        filter: "all",
+      });
+      expect(calls).toEqual(["1234567", "7654321"]);
+      release();
+      expect((await run).candidates.map(c => c.filename)).toEqual(["1234567.pdf", "1234568.pdf", "7654321.pdf", "7654322.pdf"]);
+    }
+    finally {
+      release();
+      zenodo.mockRestore();
+      figshare.mockRestore();
+    }
   });
 
   it("extracts publisher supplementary links across Nature, Elsevier, Wiley, and PLOS HTML", () => {
@@ -53,7 +83,7 @@ describe("supplementary material downloader", () => {
     const plos = buildPlosDirectUrl("10.1371/journal.pone.0261498", "pone.0261498.s001.zip");
     expect(plos?.url).toBe("https://journals.plos.org/plosone/article/file?type=supplementary&id=10.1371/journal.pone.0261498.s001");
 
-    const jatsHrefs = extractJatsSupplementaryHrefs(`<supplementary-material><media xlink:href="41467_2024_47136_MOESM1_ESM.pdf"/></supplementary-material>`);
+    const jatsHrefs = providers.extractJatsSupplementaryHrefs(`<supplementary-material><media xlink:href="41467_2024_47136_MOESM1_ESM.pdf"/></supplementary-material>`);
     expect(jatsHrefs).toEqual(["41467_2024_47136_MOESM1_ESM.pdf"]);
 
     const refs = extractRepositoryRefsFromText("Data available at https://doi.org/10.5281/zenodo.1234567 and 10.6084/m9.figshare.7654321.");

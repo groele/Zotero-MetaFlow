@@ -115,22 +115,24 @@ export class LintRunner extends BatchPersistence {
       if (!items.length || !rules.length || this.cancelled)
         return;
       const optionsMap = await this.prepareRules(rules, items);
-      const hasActiveRules = [...optionsMap.values()].some(opt => opt !== false);
+      // Preparation is batch-scoped. Keep live per-item authorization and field checks in lintItem.
+      const activeRules = rules.filter(rule => optionsMap.has(rule.id) && optionsMap.get(rule.id) !== false);
 
-      if (!hasActiveRules && !this.cancelled && rules.every(rule => !ruleSupportsItems(rule, items))) {
+      if (!activeRules.length && !this.cancelled && rules.every(rule => !ruleSupportsItems(rule, items))) {
         this.stats.current = items.length;
         items.forEach(item => this.processedIDs.add(item.id));
       }
 
-      if (items.length === 0 || !hasActiveRules) {
+      if (!activeRules.length) {
         return;
       }
 
       this.stats.phase = "linting";
       this.updateProgress(this.stats.current, this.stats.total);
 
-      const batchRuleSig = isEligibleForLintFingerprint(rules, optionsMap)
-        ? computeBatchRuleSignature(rules, optionsMap)
+      const eligibleForCache = isEligibleForLintFingerprint(activeRules, optionsMap);
+      const batchRuleSig = eligibleForCache
+        ? computeBatchRuleSignature(activeRules, optionsMap)
         : undefined;
       let next = 0;
       const worker = async () => {
@@ -140,7 +142,7 @@ export class LintRunner extends BatchPersistence {
             break;
           const item = items[next++];
           try {
-            await this.lintItem(item, rules, optionsMap, batchRuleSig);
+            await this.lintItem(item, activeRules, optionsMap, batchRuleSig, eligibleForCache);
           }
           catch (error) {
             this.failedItems.add(item.id || item);

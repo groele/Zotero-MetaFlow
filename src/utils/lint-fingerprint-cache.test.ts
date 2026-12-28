@@ -5,6 +5,9 @@ import {
   bumpLintPrefsRevision,
   clearLintFingerprintCache,
   getLintFingerprintStats,
+  hasCleanLintFingerprint,
+  invalidateItemLintFingerprint,
+  recordCleanLintFingerprint,
 } from "./lint-fingerprint-cache";
 
 function createMockItem(id: number, title: string) {
@@ -106,6 +109,27 @@ describe("lint fingerprint cache (Incremental Dirty-Checking)", () => {
 
     // Bumping preferences revision invalidates all cached fingerprints
     bumpLintPrefsRevision();
+    expect(getLintFingerprintStats().size).toBe(0);
+  });
+
+  it("invalidates all variants of one item after LRU promotion and eviction", () => {
+    recordCleanLintFingerprint("1:first");
+    recordCleanLintFingerprint("1:second");
+    for (let id = 2; id < 20_000; id++)
+      recordCleanLintFingerprint(`${String(id)}:first`);
+    expect(hasCleanLintFingerprint("1:first")).toBe(true);
+    recordCleanLintFingerprint("1:third");
+    recordCleanLintFingerprint("1:third");
+    expect(hasCleanLintFingerprint("1:second")).toBe(false);
+    expect(getLintFingerprintStats().size).toBe(20_000);
+    invalidateItemLintFingerprint(1);
+    expect(hasCleanLintFingerprint("1:first")).toBe(false);
+    expect(hasCleanLintFingerprint("1:third")).toBe(false);
+    expect(hasCleanLintFingerprint("10:first")).toBe(true);
+    expect(getLintFingerprintStats().size).toBe(19_998);
+    bumpLintPrefsRevision();
+    recordCleanLintFingerprint("1:first");
+    invalidateItemLintFingerprint(1);
     expect(getLintFingerprintStats().size).toBe(0);
   });
 

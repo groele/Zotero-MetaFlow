@@ -96,6 +96,14 @@ export function parsePaperID(type: keyof Identifiers, value: string): string {
   }
 }
 
+export function semanticScholarPaperID(identifiers: Identifiers): string | undefined {
+  return identifiers.SemanticScholarID
+    ? parsePaperID("SemanticScholarID", identifiers.SemanticScholarID)
+    : identifiers.DOI
+      ? parsePaperID("DOI", identifiers.DOI)
+      : ["arXiv", "PMID", "PMCID", "URL"].map(key => identifiers[key as keyof Identifiers] ? parsePaperID(key as keyof Identifiers, identifiers[key as keyof Identifiers]!) : undefined).find(Boolean);
+}
+
 export const SemanticScholarService = defineService<Result>({
   id: "semantic-scholar-service",
   lookup: "identifier",
@@ -142,11 +150,7 @@ export const SemanticScholarService = defineService<Result>({
   },
 
   async fetch({ identifiers, debug, signal }) {
-    const paperID = identifiers.SemanticScholarID
-      ? parsePaperID("SemanticScholarID", identifiers.SemanticScholarID)
-      : identifiers.DOI
-        ? parsePaperID("DOI", identifiers.DOI)
-        : ["arXiv", "PMID", "PMCID", "URL"].map(key => identifiers[key as keyof Identifiers] ? parsePaperID(key as keyof Identifiers, identifiers[key as keyof Identifiers]!) : undefined).find(Boolean);
+    const paperID = semanticScholarPaperID(identifiers);
 
     if (!paperID)
       return;

@@ -82,7 +82,7 @@ describe("native flat menu commands", function () {
     await wait(() => plugin().data.dialogs.size === 0, "earlier report cleanup");
   });
 
-  const menu = async () => {
+  const menu = async (batch = false) => {
     // Isolate menu focus from timed native notices left by earlier commands.
     Zotero.ProgressWindowSet.closeAll();
     const win = Zotero.getMainWindow();
@@ -94,9 +94,16 @@ describe("native flat menu commands", function () {
     // Earlier settings suites may still be rebuilding their column definitions.
     await waitForItemTree(win);
     if (items[0]) {
-      await win.ZoteroPane.selectItem(items[0].id);
+      if (batch && !items[1]) {
+        const book = new Zotero.Item("book");
+        book.setField("title", "Second publication for batch checks");
+        await book.saveTx();
+        items.push(book);
+      }
+      const ids = items.slice(0, batch ? 2 : 1).map(item => item.id);
+      await win.ZoteroPane.selectItems(ids);
       await win.ZoteroPane.itemSelected();
-      assert.deepEqual(win.ZoteroPane.getSelectedItems().map(item => item.id), [items[0].id]);
+      assert.sameMembers(win.ZoteroPane.getSelectedItems().map(item => item.id), ids);
     }
     const popup = win.document.getElementById("zotero-itemmenu") as any;
     popup.hidePopup();
@@ -140,7 +147,11 @@ describe("native flat menu commands", function () {
       root.open = true;
     }, "MetaFlow submenu");
     assert.equal(sub.querySelectorAll(":scope > menu").length, 0, "no nested menu arrows");
-    assert.equal(sub.querySelectorAll(":scope > menuitem").length, 48);
+    assert.equal(sub.querySelectorAll(":scope > menuitem").length, 52);
+    const submission = sub.querySelector("menuitem[data-l10n-id='metaref-rule-tool-check-submission-compliance-menu-item']");
+    assert.equal(submission.hidden, !batch, "only batches get the submission dialog");
+    for (const field of ["title", "creators", "date", "watch"])
+      assert.equal(sub.querySelector(`[data-l10n-id='metaref-menu-item-${field}']`).hidden, batch);
     for (const entry of [root, ...sub.querySelectorAll("menuitem"), ...popup.querySelectorAll(":scope > menuitem[data-l10n-id^='metaref-']")]) {
       assert.include(entry.style.getPropertyValue("--custom-menu-icon-light"), "metaref-16.svg", "all MetaFlow menu entries have the selected icon");
       assert.include(entry.style.getPropertyValue("--custom-menu-icon-dark"), "metaref-16.svg");
@@ -192,8 +203,28 @@ describe("native flat menu commands", function () {
     }
   });
 
-  it("opens a read-only submission report, switches profiles locally and saves reversible per-item locks", async function () {
-    const { win, popup, sub } = await menu();
+  it("toggles protection and direct watches without opening a single-item dialog", async function () {
+    this.timeout(60_000);
+    const snapshot = JSON.stringify(items[0].toJSON());
+    for (const field of ["title", "watch"]) {
+      for (const [step, state] of ["inactive", "active", "inactive"].entries()) {
+        const { win, popup, sub } = await menu();
+        const command = sub.querySelector(`[data-l10n-id='metaref-menu-item-${field}']`);
+        await wait(() => !command.disabled, `save ${field} switch`);
+        assert.equal(JSON.parse(command.getAttribute("data-l10n-args")).state, state, `${field}, step ${step}`);
+        const labels = field === "title" ? [/^Protect title|^保护题名/i, /^Unprotect title|^取消保护题名/i] : [/^Watch this item|^追踪此条目/i, /^Remove direct item watch|^取消单独追踪此条目/i];
+        await wait(() => labels[Number(state === "active")].test(command.getAttribute("label")), "localized switch label");
+        if (step < 2)
+          activateMenuItem(win, command);
+        await closeMenu(popup, sub);
+        assert.isNull(win.document.querySelector("#metaref-maintenance-panel"));
+      }
+    }
+    assert.equal(JSON.stringify(items[0].toJSON()), snapshot);
+  });
+
+  it("opens a read-only batch report and switches profiles locally", async function () {
+    const { win, popup, sub } = await menu(true);
     const record = items[0];
     const snapshot = JSON.stringify(record.toJSON());
     const pref = `${config.prefsPrefix}.workflow.styleProfile`;
@@ -217,14 +248,7 @@ describe("native flat menu commands", function () {
       select.dispatchEvent(new win.Event("change"));
       await wait(() => panel()?.querySelector("select") !== select, "reassess selected preset");
       assert.equal(Zotero.Prefs.get(pref, true), original);
-      const lock = () => panel()?.querySelector("input[type=checkbox]") as HTMLInputElement;
-      for (const expected of [true, false]) {
-        const previous = lock();
-        assert.isDefined(previous);
-        previous.click();
-        await wait(() => previous !== lock(), "save tracking lock");
-        assert.equal(lock().checked, expected);
-      }
+      assert.isNull(panel().querySelector("input[type=checkbox]"), "batch checks have no single-item controls");
       assert.equal(JSON.stringify(record.toJSON()), snapshot);
       assert.isFalse(record.hasChanged());
     }
@@ -307,7 +331,7 @@ describe("native flat menu commands", function () {
         const text = JSON.stringify({ message: work });
         return { status: 200, response: text, responseText: text };
       }) as any;
-      const { popup, sub } = await menu();
+      const { popup, sub } = await menu(true);
       activateMenuItem(win, sub.querySelector("menuitem[data-l10n-id='metaref-rule-tool-check-submission-compliance-menu-item']") as XULElement);
       await closeMenu(popup, sub);
       await wait(() => !!panel()?.querySelector(".mf-results"), "offline audit");

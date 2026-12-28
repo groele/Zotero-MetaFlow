@@ -71,6 +71,36 @@ describe("review identity policy", () => {
     expect(reviewChanges({ title: "Keep", date: "2025" }, { title: "", date: "2026", extra: "remote extra", creators: [] })).toEqual([{ field: "date", before: "2025", after: "2026" }]);
     expect(reviewChanges({ itemType: "preprint" }, { itemType: "journalArticle" }, true)).toEqual([{ field: "itemType", before: "preprint", after: "journalArticle" }]);
   });
+  it("compares long scalar fields literally and cloned creator arrays structurally", () => {
+    const original = { abstractNote: "a\"b\nc".repeat(800), creators: [{ lastName: "Li", creatorType: "author" as const }] };
+    const candidate = JSON.parse(JSON.stringify(original));
+    expect(reviewChanges(original, candidate)).toEqual([]);
+    candidate.abstractNote += "!";
+    candidate.creators[0].lastName = "Lin";
+    expect(reviewChanges(original, candidate).map(change => change.field)).toEqual(["creators", "abstractNote"]);
+  });
+  it("keeps missing or anonymous author evidence neutral and rejects initials alone", () => {
+    const byline = (...names: string[]) => ({ creators: names.map(lastName => ({ lastName, creatorType: "author" as const })) });
+    expect(creatorsAgree(byline("unknown"), byline("Wang"))).toBe(true);
+    expect(creatorsAgree(byline("Chen"), byline("et al."))).toBe(true);
+    expect(creatorsAgree(byline("X", "Li"), byline("X", "Han"))).toBe(false);
+    expect(creatorsAgree(byline("Sun", "李"), byline("unknown", "Li", "Jiang"))).toBe(true);
+    expect(creatorsAgree(byline("Sun", "Wang"), byline("Li", "Wang"))).toBe(true);
+  });
+  it("reads each byline only a bounded number of times when long lists disagree", () => {
+    let reads = 0;
+    const byline = (prefix: string) => ({
+      creators: Array.from({ length: 100 }, (_, i) => ({
+        creatorType: "author" as const,
+        get lastName() {
+          reads++;
+          return prefix + i;
+        },
+      })),
+    });
+    expect(creatorsAgree(byline("Li"), byline("Han"))).toBe(false);
+    expect(reads).toBeLessThan(200 * 8);
+  });
 
   it("matches creators across single-field, western, chinese, and pinyin representations", () => {
     expect(creatorsAgree(

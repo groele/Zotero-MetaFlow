@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import * as policy from "../../../services/metadata/review-policy";
 import { duplicateMatchEvents, duplicatePairs } from "./duplicate-matching";
 import { canMergePair, duplicateGroups } from "./duplicate-policy";
+import * as eligibility from "./merge-eligibility";
 
 const record = (id: number, doi: string): DuplicateRecord => ({ id, libraryID: 1, preprint: false, data: { itemType: "journalArticle", DOI: doi } });
 
@@ -23,6 +24,34 @@ it("streams each dense-bucket pair once with deterministic DOI precedence", () =
   expect(pairs.every(pair => pair.reason === "doi" && pair.mergeable)).toBe(true);
   expect(events.some(event => event.kind === "checkpoint" && event.stage === "match")).toBe(true);
   expect(pairs[0]).toMatchObject({ left: { id: 1 }, right: { id: 2 } });
+});
+
+it("checks merge eligibility once per unique pair even with three matching keys", () => {
+  const records = Array.from({ length: 30 }, (_, i): DuplicateRecord => ({
+    ...record(i + 1, ""),
+    data: { itemType: "journalArticle", DOI: "10.1234/shared", title: "A shared journal article", date: "2025", creators: [{ creatorType: "author", lastName: "Chen" }], extra: "PMID: 12345678" },
+  }));
+  const check = vi.spyOn(eligibility, "compatibleIdentities");
+  try {
+    const pairs = duplicatePairs(new Set(records.map(r => r.id)), records);
+    expect(pairs).toHaveLength(435);
+    expect(pairs.every(p => p.mergeable && p.reason === "doi")).toBe(true);
+    expect(check).toHaveBeenCalledTimes(435);
+  }
+  finally {
+    check.mockRestore();
+  }
+});
+
+it("skips same-status preprint buckets even if a preprint exists elsewhere", () => {
+  const records = Array.from({ length: 500 }, (_, i): DuplicateRecord => ({
+    ...record(i + 1, ""),
+    data: { itemType: "journalArticle", title: "A shared title without a date", creators: [{ creatorType: "author", lastName: "Chen" }] },
+  }));
+  records.push({ ...record(501, ""), preprint: true });
+  const events = [...duplicateMatchEvents(new Set(records.map(r => r.id)), records, { compact: true })];
+  expect(events.filter(e => e.kind === "pair" || e.stage === "match")).toEqual([]);
+  expect(events).toHaveLength(2);
 });
 
 it("bounds dense internal candidates while retaining all members", () => {
