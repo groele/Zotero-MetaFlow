@@ -29,8 +29,10 @@ it("defines each Fluent message once per locale across resources", () => {
     for (const name of readdirSync(`addon/locale/${locale}`).filter(name => name.endsWith(".ftl"))) {
       const text = readFileSync(`addon/locale/${locale}/${name}`, "utf8");
       for (const match of text.matchAll(/^([\w-]+)\s*=/gm)) {
-        expect(seen.has(match[1]), `${locale}: ${match[1]} in ${seen.get(match[1])} and ${name}`).toBe(false);
-        seen.set(match[1], name);
+        // The scaffold prefixes bare IDs but preserves an existing prefix.
+        const id = match[1].replace(/^metaref-/, "");
+        expect(seen.has(id), `${locale}: ${id} in ${seen.get(id)} and ${name}`).toBe(false);
+        seen.set(id, name);
       }
     }
   }

@@ -37,6 +37,15 @@ describe("independent journal insights", () => {
     expect(DataLoader.getESIJournalMaps).not.toHaveBeenCalled();
     expect(DataLoader.getNatureIndexJournalMaps).toHaveBeenCalledTimes(1);
   });
+  it("invalidates a cached journal when local fields change before the sync version advances", async () => {
+    const fields = { ISSN: "1234-5678", publicationTitle: "Known Journal" };
+    const target = Object.assign(item(fields), { version: 8 });
+    await getJournalInsights(target);
+    expect(cachedJournalInsights(target)?.natureIndex).toBe(true);
+    fields.ISSN = "";
+    fields.publicationTitle = "Unknown Journal";
+    expect(cachedJournalInsights(target)?.natureIndex).not.toBe(true);
+  });
   it("matches ISSN without writing fields or tags and recomputes changed metadata", async () => {
     const fields = { ISSN: "1234-5678", publicationTitle: "Known Journal", series: "Manual", archive: "Archive" };
     const target = item(fields);

@@ -27,7 +27,7 @@ export function containsCredentials(url: string, options: RequestOptions, partit
   return false;
 }
 
-const cooldowns = new Map<string, number>();
+const cooldowns = new Map<string, { until: number; status: number }>();
 const maxCooldowns = 128;
 const maxRetryWait = 5000;
 
@@ -39,7 +39,7 @@ export function remainingCooldown(hostname: string): number {
   const deadline = cooldowns.get(hostname);
   if (deadline === undefined)
     return 0;
-  const remaining = deadline - Date.now();
+  const remaining = deadline.until - Date.now();
   if (remaining <= 0)
     cooldowns.delete(hostname);
   return Math.max(0, remaining);
@@ -55,20 +55,28 @@ export function retryDelay(hostname: string, error: unknown): number | undefined
   const wait = retryAfter
     ? /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - now
     : 1000;
-  if (!Number.isFinite(wait) || wait > maxRetryWait)
+  if (!Number.isFinite(wait))
     return;
   if (hostname && wait > 0) {
-    const expires = Math.max(now + wait, cooldowns.get(hostname) ?? 0);
+    const current = cooldowns.get(hostname);
+    const until = Math.min(Number.MAX_SAFE_INTEGER, now + wait);
     cooldowns.delete(hostname);
-    cooldowns.set(hostname, expires);
+    cooldowns.set(hostname, current && current.until >= until ? current : { until, status: response.status });
     if (cooldowns.size > maxCooldowns)
       cooldowns.delete(cooldowns.keys().next().value!);
   }
-  return Math.max(0, wait);
+  return wait > maxRetryWait ? undefined : Math.max(0, wait);
 }
 
-export async function waitForCooldown(hostname: string, wait: number, signal?: AbortSignal) {
+export async function waitForCooldown(hostname: string, wait: number, signal?: AbortSignal, budget = maxRetryWait) {
+  const deadline = Date.now() + Math.min(budget, maxRetryWait);
   while (wait > 0) {
+    if (Date.now() + wait > deadline) {
+      throw Object.assign(new Error("Service cooldown active"), {
+        status: cooldowns.get(hostname)?.status ?? 429,
+        retryAfterMs: wait,
+      });
+    }
     await abortableDelay(wait, signal);
     wait = remainingCooldown(hostname);
   }

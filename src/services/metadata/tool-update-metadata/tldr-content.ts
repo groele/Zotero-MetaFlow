@@ -126,17 +126,19 @@ export function extractTLDRFromItem(item: Zotero.Item): string | undefined {
   const extra = typeof item.getField === "function" ? String(item.getField("extra") || "") : "";
   const canReadNotes = typeof item.getNotes === "function" && typeof Zotero !== "undefined" && Boolean(Zotero.Items?.get);
   const noteIDs = canReadNotes ? item.getNotes() : [];
-  const noteKey = canReadNotes && noteIDs.length > 0
-    ? `${tldrNoteMutationEpoch}|${noteIDs.map((id) => {
-      const n = Zotero.Items?.get?.(id) || undefined;
-      const version = (n as any)?.version;
-      if (typeof version === "number" && version > 0)
-        return `${id}:${version}:${n?.deleted ? 1 : 0}`;
-      return `${id}:0:${n?.deleted ? 1 : 0}:${typeof n?.getNote === "function" ? n.getNote().length : 0}`;
-    }).join(",")}`
-    : "";
-  const cacheKey = `${extra}\0${noteKey}`;
-  if (typeof item === "object") {
+  let cacheKey = `${extra}\0${tldrNoteMutationEpoch}`;
+  let reusable = true;
+  for (const id of noteIDs) {
+    const note = Zotero.Items.get(id);
+    // Unsynced notes can change without changing either length or version.
+    // Parse them once on demand and never retain the raw note in the key.
+    if (!note || !(note.version > 0)) {
+      reusable = false;
+      break;
+    }
+    cacheKey += `|${id}:${note.version}:${note.deleted ? 1 : 0}`;
+  }
+  if (reusable && typeof item === "object") {
     const cached = tldrItemCache.get(item);
     if (cached && cached.cacheKey === cacheKey)
       return cached.value;
@@ -169,8 +171,10 @@ export function extractTLDRFromItem(item: Zotero.Item): string | undefined {
   if (!resolved && extra) {
     resolved = extractTLDRFromExtra(extra);
   }
-  if (typeof item === "object")
+  if (reusable && typeof item === "object")
     tldrItemCache.set(item, { cacheKey, value: resolved });
+  else if (typeof item === "object")
+    tldrItemCache.delete(item);
   return resolved;
 }
 

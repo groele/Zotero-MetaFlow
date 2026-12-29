@@ -1,5 +1,7 @@
 # Zotero MetaFlow 中文速查
 
+> 20.1.1 优化期刊面板清理，保护批量保存期间的并发编辑。
+
 **[下载稳定版 XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** · [完整图文指南](README.md) · [English](README.en.md) · [安装包校验](README.md#installation)
 
 在 Zotero 打开 **工具 → 插件 → 齿轮 → 从文件安装插件**，选择下载的 `.xpi`。选中一篇论文主条目，在右侧展开 **Zotero MetaFlow 元数据操作**。
@@ -38,4 +40,4 @@
 
 [撤销示例](README.md#review) · [联网与备份](README.md#features) · [常见问题](README.md#faq) · [报告问题](https://github.com/groele/Zotero-MetaFlow/issues)
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.0.8-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)

@@ -103,7 +103,16 @@ export class BatchPersistence extends RuleExecution {
           if (!pending.has(item))
             continue;
           try {
-            const desired = snapshots.get(item) ?? item.toJSON() as Record<string, unknown>;
+            const attempted = snapshots.get(item);
+            const live = item.toJSON() as Record<string, unknown>;
+            const desired = attempted ?? live;
+            // A later row can fail after this row's save() has already returned.
+            // Preserve edits made in that interval without committing a collaborator's draft.
+            const draftFields = attempted && item.hasChanged()
+              ? [...new Set([...Object.keys(attempted), ...Object.keys(live)])].filter(field =>
+                  !["key", "version", "dateAdded", "dateModified"].includes(field)
+                  && JSON.stringify(attempted[field]) !== JSON.stringify(live[field]))
+              : [];
             if (!snapshots.has(item) && !this.hasPendingChanges(item, this.itemBaselines.get(item)!, desired)) {
               pending.delete(item);
               continue;
@@ -114,13 +123,13 @@ export class BatchPersistence extends RuleExecution {
             const latest = item.toJSON() as Record<string, unknown>;
             pending.delete(item);
             if (stopped()) {
-              this.restoreDraftAfterReload(item, desired, latest);
+              this.restoreDraftAfterReload(item, draftFields.length ? live : desired, latest);
               break;
             }
             const rebased = rebaseItemSnapshot(this.itemBaselines.get(item)!, desired, latest);
-            const conflicts = !isWritableItem(item) ? ["editable"] : rebased.conflicts;
+            const conflicts = !isWritableItem(item) ? ["editable"] : [...new Set([...rebased.conflicts, ...draftFields])];
             if (conflicts.length) {
-              this.restoreDraftAfterReload(item, desired, latest);
+              this.restoreDraftAfterReload(item, draftFields.length ? live : desired, latest);
               this.failedItems.add(item.id || item);
               this.stats.records.push({ itemID: item.id, title: item.getDisplayTitle(), ruleID: "item-save", code: "item-save-conflict", level: "error", message: getString("report-save-conflict", { args: { fields: conflicts.join(", ") } }) });
               continue;

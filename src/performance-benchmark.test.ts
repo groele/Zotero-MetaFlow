@@ -85,13 +85,20 @@ describe("systematic performance & optimization benchmarks", () => {
     expect(firstTldr).toBe("Cached note TLDR summary");
     const callsAfterWarmup = getNote.mock.calls.length;
 
-    // Simulate 200 virtual table scroll frames across multiple columns
+    // Time the 200 scroll reads. Keep all 400 assertions outside the timed
+    // region so Vitest diagnostics and proxy allocations aren't UI workload.
+    const insights: unknown[] = [];
+    const summaries: unknown[] = [];
     const start = performance.now();
     for (let i = 0; i < 200; i++) {
-      expect(cachedJournalInsights(item)?.esi).toBe(firstInsight?.esi);
-      expect(extractTLDRFromItem(item)).toBe("Cached note TLDR summary");
+      insights.push(cachedJournalInsights(item)?.esi);
+      summaries.push(extractTLDRFromItem(item));
     }
     const elapsedMs = performance.now() - start;
+    for (let i = 0; i < 200; i++) {
+      expect(insights[i]).toBe(firstInsight?.esi);
+      expect(summaries[i]).toBe("Cached note TLDR summary");
+    }
 
     // With version > 0 present on real Zotero items, getNote() is NEVER called again on cached scroll frames!
     expect(getNote.mock.calls.length).toBe(callsAfterWarmup);

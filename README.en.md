@@ -1,5 +1,7 @@
 # <img src="addon/content/icons/metaref-128.png" alt="Zotero MetaFlow" width="36"> Zotero MetaFlow
 
+> 20.1.1 improves journal pane cleanup and preserves concurrent edits during batch saves.
+
 Check and repair references in Zotero, follow a byline to more papers by the same author, and compare journals using receipt and acceptance dates from your library.
 
 **[Download stable XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** · [Install and verify](#installation) · [简体中文](README.md) · [Releases](https://github.com/groele/Zotero-MetaFlow/releases) · [Report an issue](https://github.com/groele/Zotero-MetaFlow/issues)
@@ -29,18 +31,18 @@ Check and repair references in Zotero, follow a byline to more papers by the sam
 
 <!-- release:begin -->
 
-**[v20.0.8](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.0.8)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.0.8/zotero-metaflow.xpi) · 3,646,550 bytes
+**[v20.1.1](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.1.1)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.1.1/zotero-metaflow.xpi) · 3,649,785 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.8/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.0.8/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.1/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.1/dist/verification.json)
 
 ```text
-SHA-256  f15d9b40d9674330c028db900bf2d9d61f2249b3b8c52d43a7f8183b37b6ddd5
-SHA-512  dbd3d4e27ed5eceac268b0481f2108576e7c891ad4b8f6c0e233b8abad5a3135b885e632922382bcc3ada07a4831f8b322093a7a2981424211b030dfc465d0fe
+SHA-256  daa183931d28bca8188daa18870364b3152ecd3ba70d03678d2031ba78455dbd
+SHA-512  9f202a15556c23484e9f2aec672189394a8483d58bcc308125775b637de745d84d566aefec07d51f00410e4e88fd8dc1073e548f0709119d605c8cafb27a0080
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -53,7 +55,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[Release notes](docs/releases/metaflow-v20.0.8.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
+[Release notes](docs/releases/metaflow-v20.1.1.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
 
 <a id="tools"></a>
 
@@ -244,7 +246,7 @@ MetaFlow runs independently. [Zotero PaperFlow](https://github.com/groele/Zotero
 
 ## Development and verification
 
-Source version [![Source version](https://img.shields.io/badge/version-20.0.8-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+Source version [![Source version](https://img.shields.io/badge/version-20.1.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 

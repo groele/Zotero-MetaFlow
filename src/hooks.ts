@@ -10,6 +10,7 @@ import { registerPrefsScripts, registerPrefsWindow } from "./domains/workspace-u
 import { onShortcuts } from "./domains/workspace-ui/shortcut-actions";
 import { PluginKernel } from "./kernel/plugin-kernel";
 import { startTracking, stopTracking } from "./services/metadata/tracking-session";
+import { connectFlowNetwork, disconnectFlowNetwork } from "./services/network/flowNetwork";
 import { registerNotifier, unregisterNotifier } from "./services/notifier";
 import { ServiceContainer } from "./services/service-container";
 import { startBackups, stopBackups } from "./services/storage/backup-service";
@@ -88,6 +89,7 @@ async function onStartup(): Promise<void> {
     return;
   const { kernel, services, modules } = getRuntimeBundle();
   try {
+    connectFlowNetwork(Zotero, "MetaFlow");
     if (kernel.isDisposed) {
       await kernel.revive();
       if (!addon.data.alive)
@@ -159,6 +161,7 @@ async function onMainWindowUnload(win: Window): Promise<void> {
 }
 
 async function onShutdown(): Promise<void> {
+  disconnectFlowNetwork();
   addon.data.alive = false;
   const { kernel, services, modules } = getRuntimeBundle();
   const workspaceWasActive = modules.workspaceUi.isActive();
