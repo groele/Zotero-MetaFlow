@@ -1,7 +1,7 @@
 {
   "name": "zotero-metaflow",
   "type": "module",
-  "version": "20.0.8",
+  "version": "20.0.9",
   "packageManager": "pnpm@12.10.0",
   "description": "Validate, normalize, and enrich reference metadata.",
   "config": {
@@ -34,7 +34,7 @@
     "update-data": "bash data/update-data.sh",
     "test": "node --run test:unit && node --run test:e2e",
     "test:cache-paths": "node scripts/test-cache-paths.mjs",
-    "test:e2e": "node scripts/test-e2e.mjs",
+    "test:e2e": "node --test scripts/testing/check-native-supervisor.mjs && node scripts/test-e2e.mjs",
     "test:unit": "vitest run",
     "coverage": "vitest run --coverage",
     "release": "zotero-plugin release",

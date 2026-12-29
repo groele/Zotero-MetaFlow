@@ -1662,6 +1662,7 @@ export type FluentMessageId =
   | 'review-panel-unavailable'
   | 'review-preprint-unpublished'
   | 'review-protected'
+  | 'review-publication-lookup-timeout'
   | 'review-published-duplicates'
   | 'review-relate'
   | 'review-relate-note'

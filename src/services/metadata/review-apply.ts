@@ -6,6 +6,7 @@ import { isFieldValidForItemType } from "../../utils/zotero";
 import { isWritableItem } from "../transactions/item-write-policy";
 import { shouldSkipPublicationDate } from "./automatic-policy";
 import { isFieldProtected } from "./field-protection";
+import { findPublishedItems } from "./publication-lookup";
 import { REVIEW_FIELDS } from "./review-policy";
 import { revivalExtra } from "./snapshot-reviver";
 import { applyCrossrefEditorial } from "./tool-update-metadata/applier";
@@ -160,9 +161,7 @@ export async function createRelatedVersion(item: Zotero.Item, selection: Metadat
   const doi = normalizeDOI(selection.proposal.candidate.DOI);
   if (!doi)
     throw new Error(getString("review-blocked"));
-  const search = new Zotero.Search({ libraryID: item.libraryID });
-  search.addCondition("DOI", "is", doi);
-  const matches = (await Zotero.Items.getAsync(await search.search())).filter(candidate => candidate.id !== item.id && !candidate.deleted && candidate.isRegularItem() && ["journalArticle", "conferencePaper"].includes(candidate.itemType));
+  const matches = await findPublishedItems(item, doi, signal);
   if (matches.length > 1)
     throw new Error(getString("review-published-duplicates"));
   signal?.throwIfAborted();

@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **20.0.9**](releases/metaflow-v20.0.9.md) · 2026-12-29
+
+Cancelling a publication lookup releases the waiting workflow without starting a write. The native suite uses scoped provider fixtures, checks each pass report against the summary and records the last test or hook separately from the UI heartbeat. Each suite writes its Gecko startup cache to an isolated file on the system temporary volume. A timeout fails the run and writes a diagnostic under `.scaffold/qa/`.
+
 [Release **20.0.8**](releases/metaflow-v20.0.8.md) · 2026-12-29
 
 Each continuous OpenAlex lookup verifies the author profile once and checks each work separately. A retry starts a new verification. A 100-page transport fixture made one profile request and 100 works requests for both supported ORCID lookup paths. The release also includes the local 20.0.6 and 20.0.7 changes to preflight, metadata updates and batch processing.
