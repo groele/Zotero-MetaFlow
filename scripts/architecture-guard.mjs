@@ -79,7 +79,11 @@ test("retired Gecko APIs", () => {
     assert.doesNotMatch(read(file), /Components\.(classes|interfaces|utils)|\.ownerGlobal\b|ChromeUtils\.import\(/, file);
 });
 test("Fluent language parity", () => {
-  const ids = locale => files(`addon/locale/${locale}`).filter(file => file.endsWith(".ftl")).flatMap(file => [...read(file).matchAll(/^([\w-]+)\s*=/gm)].map(match => match[1])).sort();
+  const ids = (locale) => {
+    const names = files(`addon/locale/${locale}`).filter(file => file.endsWith(".ftl")).flatMap(file => [...read(file).matchAll(/^([\w-]+)\s*=/gm)].map(match => match[1].replace(/^metaref-/, "")));
+    assert.equal(new Set(names).size, names.length, `Duplicate compiled Fluent message in ${locale}`);
+    return names.sort();
+  };
   assert.deepEqual(ids("en-US"), ids("zh-CN"));
 });
 test("localized preferences template", () => {

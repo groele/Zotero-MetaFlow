@@ -1,7 +1,6 @@
 import type { BatchResult } from "../../../services/lint/runner";
 import { observeHostPrefs } from "../../../kernel/pref-service";
 import { EASYSCHOLAR_FIELD_DEFINITIONS } from "../../../services/journals/easyscholar";
-import { isJournalFeedback } from "../../../services/journals/journal-feedback";
 import { cachedJournalInsights, clearJournalInsights, getJournalInsights, loadJournalInsights } from "../../../services/journals/journal-insights";
 import { hasEnabledJournalMetrics, isJournalIndexEnabled } from "../../../services/journals/journal-permissions";
 import { journalRankingRows } from "../../../services/journals/journal-ranking-rows";
@@ -19,6 +18,7 @@ import { NavigationQueryCache } from "../../../utils/navigation-query-cache";
 import { registerExtraColumns } from "../item-tree";
 import { renderJournalPaneCard } from "./cards";
 import { clearJournalPaneFragmentCache } from "./fragment-cache";
+import { applyJournalMessages, rememberMessages } from "./messages";
 import { journalPaneItem } from "./section-context";
 import { ensureJournalPaneStyles } from "./styles";
 
@@ -42,7 +42,8 @@ const sectionItems = new WeakMap<HTMLElement, number>();
 const renders = new WeakMap<HTMLElement, object>();
 const queryMessages = new Map<number, { level?: string; message: string }[]>();
 const navigationListeners = new Map<Document, EventListener>();
-const updating = new Set<number>();
+const updating = new Map<number, symbol>();
+const summaryFrames = new Map<HTMLElement, () => void>();
 const navigationQueries = new NavigationQueryCache();
 let settingsRefreshPending = false;
 let settingsRevision = 0;
@@ -72,9 +73,22 @@ export function registerJournalPane() {
           summary.style.display = "none";
       };
       hideSummary();
-      const raf = (doc || body.ownerDocument)?.defaultView?.requestAnimationFrame;
-      if (typeof raf === "function")
-        raf.call((doc || body.ownerDocument)!.defaultView, hideSummary);
+      const win = (doc || body.ownerDocument)?.defaultView;
+      summaryFrames.get(body)?.();
+      if (typeof win?.requestAnimationFrame === "function") {
+        let frame: number;
+        const cancel = () => {
+          summaryFrames.delete(body);
+          win.cancelAnimationFrame?.(frame);
+        };
+        summaryFrames.set(body, cancel);
+        frame = win.requestAnimationFrame(() => {
+          if (summaryFrames.get(body) === cancel) {
+            summaryFrames.delete(body);
+            hideSummary();
+          }
+        });
+      }
       if (!navigationListeners.has(doc)) {
         const listener: EventListener = (event) => {
           const mouse = event as MouseEvent;
@@ -99,6 +113,7 @@ export function registerJournalPane() {
       });
     },
     onDestroy({ body }) {
+      summaryFrames.get(body)?.();
       refreshers.delete(body);
       sectionItems.delete(body);
       renders.delete(body);
@@ -205,9 +220,13 @@ async function completeFromNavigation(item: Zotero.Item) {
     return;
   if (Zotero.Prefs?.get?.(`${addon.data.config.prefsPrefix}.insights.queryOnNavigation`, true) !== true)
     return;
-  updating.add(item.id);
+  const ticket = Symbol("journal-pane-refresh");
+  updating.set(item.id, ticket);
+  const current = () => updating.get(item.id) === ticket && addon.data.alive;
   try {
     const insights = await getJournalInsights(item);
+    if (!current())
+      return;
     const saved = new Set(journalRankingRows(String(item.getField("extra") || ""), item).map(row => row.key));
     const enabled = getEnabledEasyScholarFields();
     const secretKey = typeof Zotero !== "undefined" && Zotero.Prefs?.get
@@ -219,22 +238,27 @@ async function completeFromNavigation(item: Zotero.Item) {
       navigationQueries.remember(item.id, navigationQueryKey(item), false);
       return;
     }
-    queryMessages.set(item.id, [{ message: getString("journal-insights-loading") }]);
+    rememberMessages(queryMessages, item.id, [{ message: getString("journal-insights-loading") }]);
     await refreshJournalPane([item.id]);
+    if (!current())
+      return;
     const result = await addon.hooks.onRefreshJournal(item) as BatchResult | undefined;
-    if (!result?.cancelled) {
+    if (current() && !result?.cancelled) {
       const hasHardFailure = Boolean(result?.failed || result?.records.some(record => record.level === "error"));
       navigationQueries.remember(item.id, navigationQueryKey(item), hasHardFailure);
     }
   }
   catch (error) {
+    if (!current())
+      return;
     navigationQueries.remember(item.id, navigationQueryKey(item), true);
-    queryMessages.set(item.id, [{ level: "error", message: getString("journal-rankings-refresh-failed") }]);
+    rememberMessages(queryMessages, item.id, [{ level: "error", message: getString("journal-rankings-refresh-failed") }]);
     await refreshJournalPane([item.id]);
     throw error;
   }
   finally {
-    updating.delete(item.id);
+    if (updating.get(item.id) === ticket)
+      updating.delete(item.id);
   }
 }
 
@@ -294,23 +318,15 @@ export async function refreshJournalPane(itemIDs?: number[]) {
 }
 
 export function setJournalUpdateResult(itemIDs: number[], result?: BatchResult) {
-  for (const id of itemIDs) {
-    const messages = result?.records.filter(record => record.itemID === id && isJournalFeedback(record)).map(({ level, message }) => ({ level, message })) || [];
-    if (result && !messages.length && !result.cancelled)
-      messages.push({ level: "info", message: getString("journal-rankings-query-complete") });
-    if (result?.cancelled)
-      messages.push({ level: "warning", message: getString("journal-rankings-cancelled") });
-    queryMessages.delete(id);
-    queryMessages.set(id, messages);
-  }
-  while (queryMessages.size > 128)
-    queryMessages.delete(queryMessages.keys().next().value!);
+  applyJournalMessages(queryMessages, itemIDs, result);
 }
 
 export function unregisterJournalPane() {
   const id = sectionID;
   sectionID = undefined;
   refreshers.clear();
+  for (const cancel of summaryFrames.values())
+    cancel();
   queryMessages.clear();
   clearJournalPaneFragmentCache();
   for (const [doc, listener] of navigationListeners)

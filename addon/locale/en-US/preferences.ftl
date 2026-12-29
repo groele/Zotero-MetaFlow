@@ -539,9 +539,7 @@ workflow-update-description = Choose how to update fields and whether to refresh
 workflow-update-bibliographic = Verify online and enrich bibliographic metadata
 workflow-update-versions = Online arXiv preprint conversion
 workflow-update-snapshots = Revive web snapshots (Snapshot Reviver)
-metaref-workflow-update-snapshots = Revive web snapshots (Snapshot Reviver)
 workflow-update-tldr = Extract Semantic Scholar TL;DR takeaway
-metaref-workflow-update-tldr = Extract Semantic Scholar TL;DR takeaway
 journal-insights-tldr-heading = TL;DR summaries
 rule-tool-update-metadata-tldr-saved = Extracted and saved Semantic Scholar TL;DR ({ $target })
 workflow-update-format = Apply enabled local formatting rules afterward
@@ -600,23 +598,9 @@ core-task-no-stages = No Steps Enabled
 metadata-source-priority = Existing field policy
 metadata-source-local = Prioritize local (keep existing fields, fill blanks)
 metadata-source-cloud = Prioritize cloud (update differences after verification)
-metaref-metadata-source-priority = Existing field policy
-metaref-metadata-source-local = Prioritize local data (keep existing fields, fill blanks)
-metaref-metadata-source-cloud = Prioritize cloud data (update differences after verification)
 review-cloud-priority = Verified matching DOI; applied cloud priority to source fields. Differing fields: { $fields }.
 
 feedback-performance-heading = Notifications and execution performance
-
-metaref-workflow-update-bibliographic = Verify online and enrich bibliographic metadata
-
-metaref-workflow-update-versions = Online arXiv preprint conversion
-
-metaref-workflow-update-format = Apply enabled local formatting rules afterward
-
-metaref-workflow-check-duplicates = Review duplicate candidates interactively afterward
-
-metaref-workflow-update-timeline = Extract publication timeline afterward (with online date enrichment)
-metaref-workflow-update-duplicates = Review duplicate candidates interactively afterward
 
 metadata-repair-creators-description = Fills incomplete or truncated authors upon exact Crossref verification. Local author formatting is handled in Check & Repair.
 
@@ -629,10 +613,6 @@ metadata-update-tldr-info-pane =
 
 metadata-update-journal-info-description = Queries JCR, CAS partitions, and impact factors independently of bibliographic metadata.
 
-metaref-workflow-heading = Check and fix metadata (offline)
-metaref-workflow-description = Toggle rules by field. A mixed checkbox means some rules are enabled. Duplicate review, date extraction and attachment checks are optional.
-metaref-workflow-update-heading = Metadata updates and follow-up actions
-metaref-workflow-update-description = Choose how to update fields and whether to refresh journal metrics, extract publication dates, format items or check for duplicates afterwards.
 settings-abbr-file-types = Journal abbreviation data (JSON / CSV)
 settings-abbr-provenance-file = This provenance audit file does not contain the complete title-to-abbreviation mapping. Use the built-in database without importing a file, or select journal-abbr.json or a two-column CSV for custom data.
 settings-abbr-use-builtin = Use built-in abbreviations

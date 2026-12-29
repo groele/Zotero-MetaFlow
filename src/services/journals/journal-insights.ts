@@ -41,7 +41,7 @@ let currentPath: string | undefined;
 let pending: Promise<IndexData> | undefined;
 let loaded: IndexData | undefined;
 let generation: object | undefined;
-let itemInsightsCache = new WeakMap<Zotero.Item, { key: string; quickKey?: string; result: JournalInsights }>();
+let itemInsightsCache = new WeakMap<Zotero.Item, { inputs: readonly unknown[]; result: JournalInsights }>();
 let insightsConfigRevision = 0;
 
 export function bumpJournalInsightsRevision(): void {
@@ -132,28 +132,32 @@ export function cachedJournalInsights(item: Zotero.Item): JournalInsights | unde
     ? journalRankingIndex.getJournalRankingIndexRevision()
     : 0;
   const cached = itemInsightsCache.get(item);
-  const itemVersion = typeof (item as any).version === "number" && (item as any).version > 0 ? (item as any).version : 0;
-  const quickKey = itemVersion
-    ? `${currentPath}|${rankingRev}|${insightsConfigRevision}|${itemVersion}`
-    : undefined;
-  if (quickKey && cached && cached.quickKey === quickKey && typeof peekEasyScholarRank === "function") {
-    const title = String(item.getField?.("publicationTitle") || "");
-    const issn = String(item.getField?.("ISSN") || "");
-    const apiStatus = peekEasyScholarRank(title, extractValidISSNs(issn))?.status || "";
-    if (cached.key.endsWith(`|${apiStatus}`))
-      return { ...cached.result, categories: [...cached.result.categories] };
-  }
-  const savedEsi = journalRankingIndex.readJournalRankingIndex(item).get("esi") || "";
+  // A local edit does not have to advance the sync version. Compare the actual
+  // inputs and use the ranking index revision instead of rebuilding a Map per cell.
   const title = String(item.getField?.("publicationTitle") || "");
   const issn = String(item.getField?.("ISSN") || "");
   const abbr = String(item.getField?.("journalAbbreviation") || "");
-  const extra = String(item.getField?.("extra") || "");
-  const apiStatus = peekEasyScholarRank(title, extractValidISSNs(issn))?.status || "";
-  const cacheKey = `${currentPath}|${rankingRev}|${savedEsi}|${sourcePriority("esi")}|${sourcePriority("nature")}|${getPref("insights.esiFormat") || ""}|${item.itemType}|${issn}|${title}|${abbr}|${extra}|${apiStatus}`;
-  if (cached && cached.key === cacheKey)
+  const response = peekEasyScholarRank(title, extractValidISSNs(issn));
+  const api = response?.status === "success" ? response.data : undefined;
+  const inputs = [
+    rankingRev,
+    insightsConfigRevision,
+    item.itemType,
+    title,
+    issn,
+    abbr,
+    sourcePriority("esi"),
+    sourcePriority("nature"),
+    getPref("insights.esiFormat"),
+    response?.status,
+    api?.esi,
+    api?.natureIndex,
+    api?.natureIndexDataset,
+  ];
+  if (cached && inputs.every((value, index) => value === cached.inputs[index]))
     return { ...cached.result, categories: [...cached.result.categories] };
-  const result = calculate(item, loaded);
-  itemInsightsCache.set(item, { key: cacheKey, quickKey, result });
+  const result = resolveJournalSources(calculateLocal(item, loaded), response);
+  itemInsightsCache.set(item, { inputs, result });
   return { ...result, categories: [...result.categories] };
 }
 export async function getJournalInsights(item: Zotero.Item, options: { queryAPI?: boolean; signal?: AbortSignal } = {}): Promise<JournalInsights> {

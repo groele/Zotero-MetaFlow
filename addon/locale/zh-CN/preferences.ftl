@@ -539,9 +539,7 @@ workflow-update-description = 选择书目字段的更新方式，并设置更�
 workflow-update-bibliographic = 在线核验并补全书目元数据
 workflow-update-versions = arXiv 预印本在线转正
 workflow-update-snapshots = 网页快照学术复活 (Snapshot Reviver)
-metaref-workflow-update-snapshots = 网页快照学术复活 (Snapshot Reviver)
 workflow-update-tldr = 提取 Semantic Scholar TL;DR 核心论点（撷论）
-metaref-workflow-update-tldr = 提取 Semantic Scholar TL;DR 核心论点（撷论）
 journal-insights-tldr-heading = 核心论点摘要（TL;DR）
 rule-tool-update-metadata-tldr-saved = 已提取并回填 Semantic Scholar TL;DR 核心论点（{ $target }）
 workflow-update-format = 更新完成后自动整理本地格式
@@ -600,23 +598,9 @@ core-task-no-stages = 未启用执行步骤
 metadata-source-priority = 已有字段处理方式
 metadata-source-local = 优先本地数据（保留已有字段，补齐空白）
 metadata-source-cloud = 优先云端数据（核验通过后更新差异字段）
-metaref-metadata-source-priority = 已有字段处理方式
-metaref-metadata-source-local = 优先本地数据（保留已有字段，补齐空白）
-metaref-metadata-source-cloud = 优先云端数据（核验通过后更新差异字段）
 review-cloud-priority = DOI 已核验一致，按照云端优先设置采用来源字段；差异字段：{ $fields }。
 
 feedback-performance-heading = 通知与执行性能
-
-metaref-workflow-update-bibliographic = 在线核验并补全书目元数据
-
-metaref-workflow-update-versions = arXiv 预印本在线转正
-
-metaref-workflow-update-format = 更新完成后自动整理本地格式
-
-metaref-workflow-check-duplicates = 检查完成后核对重复候选条目
-
-metaref-workflow-update-timeline = 更新完成后提取投稿与出版历程（含在线日期补全）
-metaref-workflow-update-duplicates = 更新完成后核对重复候选条目
 
 metadata-repair-creators-description = 官方核验一致时补全不完整或被截断的作者；本地拼音与大小写规范请在「检查并修复元数据」中设置。
 
@@ -629,10 +613,6 @@ metadata-update-tldr-info-pane =
 
 metadata-update-journal-info-description = 在线查询 JCR、中科院分区及影响因子等权威指标，支持独立于书目信息单独更新。
 
-metaref-workflow-heading = 检查并修复元数据（离线）
-metaref-workflow-description = 按字段批量切换规则。部分选中表示组内只启用了部分规则。查重、日期提取和附件体检可单独选择。
-metaref-workflow-update-heading = 更新元数据与后续处理
-metaref-workflow-update-description = 选择书目字段的更新方式，并设置更新后是否同步期刊指标、提取出版日期、整理格式或查重。
 settings-abbr-file-types = 期刊缩写数据（JSON / CSV）
 settings-abbr-provenance-file = 这是来源审计文件，不含完整的期刊全称—缩写映射。插件已内置缩写库，无需导入；自定义数据请选 journal-abbr.json 或双列 CSV。
 settings-abbr-use-builtin = 使用内置缩写库

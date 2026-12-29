@@ -1,4 +1,6 @@
 import { waitForOperation } from "../../../../utils/rule-execution";
+import { runFlowNetwork } from "../../../network/flowNetwork";
+import { containsCredentials, remainingCooldown, retryDelay } from "../../../network/request-policy";
 import { defineService } from "./base-service";
 
 export function transform(response: any) {
@@ -100,7 +102,7 @@ function isAllowedHttpURL(value?: string): string | undefined {
     return undefined;
   try {
     const parsed = new URL(value.trim());
-    return (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : undefined;
+    return (parsed.protocol === "https:" || parsed.protocol === "http:") && !containsCredentials(parsed.href, {}) ? parsed.href : undefined;
   }
   catch {
     return undefined;
@@ -121,7 +123,18 @@ export const URLTranslateService = defineService({
 
     const translate = new Zotero.Translate.Web();
     return runTranslationOperation(async (active) => {
-      const doc = await Zotero.HTTP.processDocuments(safeUrl, doc => doc);
+      const origin = new URL(safeUrl).origin;
+      const doc = await runFlowNetwork(origin, active, Date.now() + 15_000, async (defer) => {
+        try {
+          return await waitForOperation(() => Zotero.HTTP.processDocuments(safeUrl, doc => doc), active);
+        }
+        catch (error) {
+          active.throwIfAborted();
+          retryDelay(origin, error);
+          defer(Number((error as { status?: number })?.status), remainingCooldown(origin));
+          throw error;
+        }
+      });
       active.throwIfAborted();
       translate.setDocument(doc[0]);
       return translateItem(translate, active);

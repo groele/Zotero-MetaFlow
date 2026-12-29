@@ -101,6 +101,33 @@ describe("runner write eligibility at asynchronous boundaries", () => {
     item.setField("title", "Formatted");
   } } as any;
 
+  for (const field of ["title", "extra"] as const) {
+    it(`protects another editor's unsaved ${field} while a later row fails and triggers retry`, async () => {
+      const first = fixture();
+      const next = { ...fixture(), id: 2 };
+      const original = { ...first.persisted };
+      const saveTx = vi.fn(async () => {
+        first.persisted = { ...first.fields };
+      });
+      Object.assign(first, {
+        saveTx,
+        async reload() {
+          first.fields = { ...original };
+        },
+      });
+      Object.assign(next, { async reload() {}, async saveTx() {} });
+      next.save.mockImplementationOnce(async () => {
+        first.fields[field] = "Another editor's draft";
+        throw new Error("Later row failed");
+      });
+      await new LintRunner().add({ items: [first, next] as unknown as Zotero.Item[], silent: true, rules: changeTitle });
+      expect(first.fields[field]).toBe("Another editor's draft");
+      expect(first.persisted[field]).not.toBe("Another editor's draft");
+      if (field === "title")
+        expect(saveTx).not.toHaveBeenCalled();
+    });
+  }
+
   it("does not save a manual edit left behind by a failed rule", async () => {
     const item = fixture();
     const result = await new LintRunner().add({ items: item as unknown as Zotero.Item, silent: true, rules: [{
