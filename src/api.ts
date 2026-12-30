@@ -15,11 +15,12 @@ import {
   prefsApi,
   subsystemsApi,
 } from "./api/system-api";
+import { usePublicationSearch } from "./services/metadata/publication-lookup";
 import { requestHTTP } from "./services/network/http";
 import { useHTTPTransport } from "./services/network/http-transport";
 
 const testing = typeof __env__ !== "undefined" && __env__ !== "production"
-  ? { useHTTPTransport, requestHTTP }
+  ? { useHTTPTransport, requestHTTP, usePublicationSearch }
   : undefined;
 
 function capabilities() {

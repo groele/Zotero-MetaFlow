@@ -583,6 +583,7 @@ review-invalid-type = The item type is not valid for this operation. No changes 
 review-date-preserved = Skipped { $after } from { $source } because it is invalid or less precise. Previous value: “{ $before }”.
 review-field-applied = Adopted field: { $field }
 review-published-duplicates = Multiple published records already have this DOI. Resolve duplicates before relating the publication.
+review-publication-lookup-timeout = The library search for the published version timed out. No link was created. Try again later.
 review-item-summary = Attachments { $attachments } · Notes { $notes } · Tags { $tags } · Collections { $collections }
 review-duplicate-doi = Evidence: the same DOI within the same library.
 review-duplicate-title = Evidence: the same normalized title, year and first creator. This is only a potential duplicate; verify it.

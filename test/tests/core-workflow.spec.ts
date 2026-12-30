@@ -14,7 +14,9 @@ describe("core command execution and optional costs", function () {
     Zotero.Prefs.set(full, value, true);
   };
   let Search: typeof Zotero.Translate.Search;
-  let request: typeof Zotero.HTTP.request;
+  let hostRequest: typeof Zotero.HTTP.request;
+  let hostSearch: typeof Zotero.Search.prototype.search;
+  let restoreTransport: (() => void) | undefined;
   let alert: typeof Zotero.alert;
   let translations = 0;
   let requests = 0;
@@ -53,7 +55,8 @@ describe("core command execution and optional costs", function () {
 
   before(function () {
     Search = Zotero.Translate.Search;
-    request = Zotero.HTTP.request;
+    hostRequest = Zotero.HTTP.request;
+    hostSearch = Zotero.Search.prototype.search;
     alert = Zotero.alert;
   });
 
@@ -76,32 +79,28 @@ describe("core command execution and optional costs", function () {
         return [structuredClone(response)];
       } };
     };
-    (Zotero.HTTP as any).request = async (_method: string, url: string, options: any) => {
-      if (url.startsWith("http://localhost:"))
-        return request.call(Zotero.HTTP, _method, url, options);
+    restoreTransport = plugin().api.testing.useHTTPTransport(async (_method: string, url: string) => {
       const target = new URL(url);
-      // The host retraction service shares HTTP.request and is independent of MetaFlow.
-      // Keep this exact first-party endpoint separate from all plugin provider calls.
-      if (target.origin === "https://api.zotero.org" && target.pathname === "/retractions/search")
-        return request.call(Zotero.HTTP, _method, url, options);
       providerRequests.push(target.origin + target.pathname);
-      if (url.includes("crossref.org") || url.includes("semanticscholar.org"))
+      if (target.origin === "https://export.arxiv.org" && target.pathname === "/api/query" && target.searchParams.get("id_list") === "2610.65432")
+        return { status: 200, response: "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:arxiv=\"http://arxiv.org/schemas/atom\"><entry><id>https://arxiv.org/abs/2610.65432v1</id><title>Core workflow fixture.</title><published>2026-10-01</published><arxiv:doi>10.1234/core-workflow</arxiv:doi></entry></feed>" };
+      if (target.hostname === "api.crossref.org" || target.hostname === "api.semanticscholar.org")
         return { status: 404, responseText: "{}" };
       requests++;
-      if (!url.includes("easyscholar.cc")) {
-        const target = new URL(url);
+      if (target.hostname !== "www.easyscholar.cc" && target.hostname !== "easyscholar.cc") {
         requestedJournals.push(`unexpected: ${target.origin}${target.pathname}`);
+        assert.fail("Unexpected metadata provider");
       }
-      assert.include(url, "easyscholar.cc", "fallback searches do not silently contact another service");
-      requestedJournals.push(new URL(url).searchParams.get("publicationName") || "unknown journal");
+      requestedJournals.push(target.searchParams.get("publicationName") || "unknown journal");
       return { status: 200, responseText: JSON.stringify({ code: 200, data: { officialRank: { all: { sci: "Q1" } } } }) };
-    };
+    });
     (Zotero as any).alert = () => {};
   });
 
   afterEach(async function () {
     (Zotero.Translate as any).Search = Search;
-    Zotero.HTTP.request = request;
+    restoreTransport?.();
+    restoreTransport = undefined;
     Zotero.alert = alert;
     (Zotero.getMainWindow().document.getElementById("metaref-review-cancel") as HTMLButtonElement | null)?.click();
     for (const win of plugin().data.dialogs.values())
@@ -506,8 +505,8 @@ describe("core command execution and optional costs", function () {
     await item.saveTx();
     created.push(item.id);
     pref("workflow.formatAfterUpdate", false);
-    (Zotero.HTTP as any).request = async () => ({ status: 200, response: "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:arxiv=\"http://arxiv.org/schemas/atom\"><entry><id>https://arxiv.org/abs/2610.65432v1</id><title>Core workflow fixture.</title><published>2026-10-01</published><arxiv:doi>10.1234/core-workflow</arxiv:doi></entry></feed>" });
     for (const enabled of [false, true]) {
+      assert.strictEqual(Zotero.HTTP.request, hostRequest, "the reporter and unrelated host HTTP calls retain their transport");
       pref("workflow.updateVersions", enabled);
       const pending = plugin().hooks.onLintInBatch("tool-update-metadata", [item], { review: true });
       await pending;
@@ -531,7 +530,6 @@ describe("core command execution and optional costs", function () {
     pref("workflow.updateVersions", true);
     pref("workflow.formatAfterUpdate", format);
     pref("metadata.repairCreators", false);
-    (Zotero.HTTP as any).request = async () => ({ status: 200, response: "<feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:arxiv=\"http://arxiv.org/schemas/atom\"><entry><id>https://arxiv.org/abs/2610.65432v1</id><title>Core workflow fixture.</title><published>2026-10-01</published><arxiv:doi>10.1234/core-workflow</arxiv:doi></entry></feed>" });
     return { item, run: () => plugin().hooks.onLintInBatch("tool-update-metadata", [item], { review: true }) };
   };
 
@@ -555,13 +553,13 @@ describe("core command execution and optional costs", function () {
 
   it("rejects a related-version response after an intervening manual edit", async function () {
     const { item, run } = await prepareVersion();
-    const original = Zotero.Search.prototype.search;
-    Zotero.Search.prototype.search = (async function (this: Zotero.Search, ...args: Parameters<typeof original>) {
+    const restore = plugin().api.testing.usePublicationSearch(item, async (search: Zotero.Search) => {
       item.setField("extra", "An edit made during lookup");
       await item.saveTx();
-      return original.apply(this, args);
-    }) as typeof original;
+      return search.search();
+    });
     try {
+      assert.strictEqual(Zotero.Search.prototype.search, hostSearch, "the fixture must not intercept unrelated host searches");
       const result = await run();
       assert.equal(result.failed, 1);
       assert.equal(result.saved, 0);
@@ -569,24 +567,30 @@ describe("core command execution and optional costs", function () {
       assert.equal(item.getField("extra"), "An edit made during lookup");
       assert.isTrue(result.records.some((record: any) => record.code === "version-related-failed"));
     }
-    finally { Zotero.Search.prototype.search = original; }
+    finally { restore(); }
   });
 
   it("propagates cancellation during related-publication lookup before formatting", async function () {
     const { item, run } = await prepareVersion(true);
-    const original = Zotero.Search.prototype.search;
-    Zotero.Search.prototype.search = (async function (this: Zotero.Search, ...args: Parameters<typeof original>) {
+    let release!: (ids: number[]) => void;
+    const held = new Promise<number[]>(resolve => release = resolve);
+    const restore = plugin().api.testing.usePublicationSearch(item, () => {
       plugin().runner.cancel();
-      return original.apply(this, args);
-    }) as typeof original;
+      return held;
+    });
     try {
       const result = await run();
       assert.isTrue(result.cancelled);
       assert.isEmpty(item.relatedItems);
       assert.equal(item.getField("title"), "Core workflow fixture.");
       assert.equal(result.saved, 0);
+      // A non-cooperative host read must not keep the next operation waiting.
+      assert.equal(await plugin().runner.exclusive(async () => "ready"), "ready");
     }
-    finally { Zotero.Search.prototype.search = original; }
+    finally {
+      release([]);
+      restore();
+    }
   });
 
   it("retains decisions in the combined report when duplicate review is the only enabled stage", async function () {

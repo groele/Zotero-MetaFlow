@@ -584,6 +584,7 @@ review-invalid-type = 文献类型不适用于本次操作，未修改条目。
 review-date-preserved = 未采用 { $source } 的日期 { $after }，因为日期无效或精度较低。原值为「{ $before }」。
 review-field-applied = 已采纳字段：{ $field }
 review-published-duplicates = 文库中已有多个相同 DOI 的正式版，请先处理重复条目后再建立关联。
+review-publication-lookup-timeout = 在文库中查找正式版超时，未建立关联。请稍后重试。
 review-item-summary = 附件 { $attachments } · 笔记 { $notes } · 标签 { $tags } · 分类 { $collections }
 review-duplicate-doi = 匹配依据：同一文库中 DOI 相同。
 review-duplicate-title = 匹配依据：规范化标题、年份及首位创作者相同。这只是疑似重复，请核查。

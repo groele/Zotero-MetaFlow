@@ -1,6 +1,6 @@
 # Zotero MetaFlow 变更追踪与投稿预检
 
-适用于 Zotero MetaFlow 20.0.8。下列操作均可在 Zotero MetaFlow 内独立完成。
+适用于 Zotero MetaFlow 20.0.9。下列操作均可在 Zotero MetaFlow 内独立完成。
 
 ## 核实一位作者
 
