@@ -1,6 +1,6 @@
 # <img src="addon/content/icons/metaref-128.png" alt="Zotero MetaFlow" width="36"> Zotero MetaFlow
 
-> Local candidate 20.1.2 fixes startup when the plugin is re-enabled during shutdown.
+> Release 20.1.2 fixes startup when the plugin is re-enabled during shutdown.
 
 Check and repair references in Zotero, follow a byline to more papers by the same author, and compare journals using receipt and acceptance dates from your library.
 
@@ -31,18 +31,18 @@ Check and repair references in Zotero, follow a byline to more papers by the sam
 
 <!-- release:begin -->
 
-**[v20.1.1](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.1.1)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.1.1/zotero-metaflow.xpi) · 3,649,785 bytes
+**[v20.1.2](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.1.2)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.1.2/zotero-metaflow.xpi) · 3,649,330 bytes
 
 Declared range · Zotero `10.0` – `12.*` · `metaflow@groele` · [Update feed](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>Verify the installer</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.1/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.1/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.2/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.2/dist/verification.json)
 
 ```text
-SHA-256  daa183931d28bca8188daa18870364b3152ecd3ba70d03678d2031ba78455dbd
-SHA-512  9f202a15556c23484e9f2aec672189394a8483d58bcc308125775b637de745d84d566aefec07d51f00410e4e88fd8dc1073e548f0709119d605c8cafb27a0080
+SHA-256  0d035ce539e6d5df1ee8ddfe2201e5de28eba47c2488f99f07dbef4a8726f461
+SHA-512  e1ec18fcc63a0c4d68e4ac080068cc8a4ae1118b131ba3df69f07a457e000c1eef03635d1ce5596726d7b3599d24bda45baf5963b3cbf00fd6ec311b4a26329a
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -55,7 +55,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[Release notes](docs/releases/metaflow-v20.1.1.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
+[Release notes](docs/releases/metaflow-v20.1.2.md) · [Verification history](docs/CURRENT-STATUS.md) · [Development](#development)
 
 <a id="tools"></a>
 

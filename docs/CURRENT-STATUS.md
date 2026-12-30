@@ -2,7 +2,7 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
-[Release **20.1.1**](releases/metaflow-v20.1.1.md) · 2026-12-29
+[Release **20.1.2**](releases/metaflow-v20.1.2.md) · 2026-12-30
 
 Windows verification covered Zotero 10.0.6 and 11.0, including local group conflict handling and request scheduling. The suite passed 1,683 automated tests and 30 architecture checks. Group fixtures ran offline.
 

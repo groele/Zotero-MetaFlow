@@ -1,6 +1,6 @@
 # Zotero MetaFlow 中文速查
 
-> 本地候选版 20.1.2 修复快速停用和启用时插件未能重新加载的问题。
+> 正式版 20.1.2 修复快速停用和启用时插件未能重新加载的问题。
 
 **[下载稳定版 XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** · [完整图文指南](README.md) · [English](README.en.md) · [安装包校验](README.md#installation)
 

@@ -17,7 +17,7 @@
   "repository": "https://github.com/groele/Zotero-MetaFlow",
   "addonID": "metaflow@groele",
   "version": "20.1.2",
-  "releaseStatus": "unreleased",
+  "releaseStatus": "released",
   "license": "AGPL-3.0-or-later",
   "buildTime": "2026-12-28T15:11:39Z"
 }
