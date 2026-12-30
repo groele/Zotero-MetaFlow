@@ -7,6 +7,24 @@
 
 function install(data, reason) {}
 
+// Zotero reuses this sandbox across disables. A new enable can arrive
+// while the old instance is still flushing and owns the global slot.
+let shutdownPending;
+let activation = 0;
+let activeRuntime;
+
+function retireRuntime(runtime) {
+  if (!runtime)
+    return;
+  if (activeRuntime === runtime)
+    activeRuntime = undefined;
+  runtime.retired = true;
+  // A cancelled startup can still resume inside its original script scope.
+  // Release that scope's addon binding only after both hooks have returned.
+  if (!runtime.starting)
+    delete runtime.ctx.addon;
+}
+
 function setDefaultPrefs(rootURI) {
   try {
     const branch = Services.prefs.getDefaultBranch("");
@@ -34,6 +52,12 @@ function setDefaultPrefs(rootURI) {
 }
 
 async function startup({ id, version, resourceURI, rootURI }, reason) {
+  const current = ++activation;
+  if (shutdownPending) {
+    await shutdownPending;
+    if (current !== activation)
+      return;
+  }
   /**
    * Global variables for plugin code.
    * The `_globalThis` is the global root variable of the plugin sandbox environment
@@ -46,8 +70,22 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
   ctx._globalThis = ctx;
   setDefaultPrefs(rootURI);
 
-  Services.scriptloader.loadSubScript(`${rootURI}/content/scripts/__addonRef__.js`, ctx);
-  await Zotero.__addonInstance__.hooks.onStartup();
+  const runtime = { ctx, starting: true, closing: false, retired: false };
+  activeRuntime = runtime;
+  try {
+    Services.scriptloader.loadSubScript(`${rootURI}/content/scripts/__addonRef__.js`, ctx);
+    await Zotero.__addonInstance__.hooks.onStartup();
+  }
+  catch (error) {
+    if (!runtime.closing)
+      retireRuntime(runtime);
+    throw error;
+  }
+  finally {
+    runtime.starting = false;
+    if (runtime.retired)
+      delete ctx.addon;
+  }
 }
 
 async function onMainWindowLoad({ window }, reason) {
@@ -63,7 +101,17 @@ function shutdown({ id, version, resourceURI, rootURI }, reason) {
     return;
   }
 
-  return Zotero.__addonInstance__?.hooks.onShutdown();
+  activation++;
+  if (!shutdownPending && Zotero.__addonInstance__) {
+    const runtime = activeRuntime;
+    if (runtime)
+      runtime.closing = true;
+    shutdownPending = Promise.resolve(Zotero.__addonInstance__.hooks.onShutdown()).finally(() => {
+      retireRuntime(runtime);
+      shutdownPending = undefined;
+    });
+  }
+  return shutdownPending;
 }
 
 function uninstall(data, reason) {}

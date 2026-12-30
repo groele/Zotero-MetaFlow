@@ -3,7 +3,6 @@ import {
   DialogHelper,
   ExtraFieldTool,
   FilePickerHelper,
-  KeyboardManager,
   makeHelperTool,
   ProgressWindowHelper,
   SettingsDialogHelper,
@@ -36,7 +35,6 @@ function initZToolkit(_ztoolkit: ReturnType<typeof createZToolkit>) {
 
 class MyToolkit extends BasicTool {
   UI: UITool;
-  Keyboard: KeyboardManager;
   ProgressWindow: typeof ProgressWindowHelper;
   VirtualizedTable: typeof VirtualizedTableHelper;
   Dialog: typeof DialogHelper;
@@ -47,7 +45,8 @@ class MyToolkit extends BasicTool {
   constructor() {
     super();
     this.UI = new UITool(this);
-    this.Keyboard = new KeyboardManager(this);
+    // Workspace shortcuts own their window listeners. A toolkit keyboard
+    // manager also installs persistent plugin and reader observers.
     this.ExtraField = new ExtraFieldTool(this);
     this.Dialog = makeHelperTool(DialogHelper, this);
     this.SettingsDialog = makeHelperTool(SettingsDialogHelper, this);

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { refreshJournalPane } from "./domains/journal-insights/journal-pane";
 import { refreshTLDRInfoRow } from "./domains/workspace-ui/item-info-row";
 import hooks from "./hooks";
+import { runFlowNetwork } from "./services/network/flowNetwork";
 import {
   computeItemLintSignature,
   getLintFingerprintStats,
@@ -73,6 +74,37 @@ describe("startup cancellation and failure cleanup", () => {
     ready();
     await pending;
     expect(mocks.register).not.toHaveBeenCalled();
+  });
+
+  it("cancels blocked requests immediately but unregisters only after the old instance is gone", async () => {
+    await hooks.onStartup();
+    const host = Zotero as any;
+    const state = host.ZoteroFlowNetworkV1;
+    let release!: () => void;
+    mocks.stopCore.mockImplementation(() => new Promise<void>(resolve => release = resolve));
+    const send = vi.fn(async () => "sent");
+    const blocked = runFlowNetwork("https://example.invalid", undefined, Date.now() + 5000, send, false, {
+      ready: () => false,
+      lane: { waiting: 0, limit: 1 },
+    });
+    const rejected = expect(blocked).rejects.toThrow("cancelled");
+    expect(state.pending).toHaveLength(1);
+    const cleanup = hooks.onShutdown();
+    await vi.waitFor(() => expect(mocks.stopCore).toHaveBeenCalledOnce());
+    try {
+      await rejected;
+      expect(state.pending).toHaveLength(0);
+      expect(send).not.toHaveBeenCalled();
+      expect(host.MetaRef.data.alive).toBe(false);
+      expect(state.clients).toEqual(["MetaFlow"]);
+    }
+    finally {
+      release();
+      await cleanup;
+    }
+    expect(host.MetaRef).toBeUndefined();
+    expect(state.clients).toEqual([]);
+    expect(host.ZoteroFlowNetworkV1).toBeUndefined();
   });
 
   it("does not register columns or notifier after disable during data loading", async () => {

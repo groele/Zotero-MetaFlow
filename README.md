@@ -1,6 +1,6 @@
 # <img src="addon/content/icons/metaref-128.png" alt="Zotero MetaFlow" width="36"> Zotero MetaFlow
 
-> 20.1.1 优化期刊面板清理，保护批量保存期间的并发编辑。
+> 本地候选版 20.1.2 修复快速停用和启用时插件未能重新加载的问题。
 
 在 Zotero 里核对和修复参考文献，从一条署名找到作者的其他论文，或用本库论文的收稿与接收日期比较期刊。
 
@@ -248,7 +248,7 @@ MetaFlow 可独立安装。要管理自己的投稿轮次，可使用 [Zotero Pa
 
 ## 开发与验证
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 

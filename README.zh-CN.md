@@ -1,6 +1,6 @@
 # Zotero MetaFlow 中文速查
 
-> 20.1.1 优化期刊面板清理，保护批量保存期间的并发编辑。
+> 本地候选版 20.1.2 修复快速停用和启用时插件未能重新加载的问题。
 
 **[下载稳定版 XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** · [完整图文指南](README.md) · [English](README.en.md) · [安装包校验](README.md#installation)
 
@@ -40,4 +40,4 @@
 
 [撤销示例](README.md#review) · [联网与备份](README.md#features) · [常见问题](README.md#faq) · [报告问题](https://github.com/groele/Zotero-MetaFlow/issues)
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.1-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)

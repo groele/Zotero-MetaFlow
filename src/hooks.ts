@@ -10,7 +10,7 @@ import { registerPrefsScripts, registerPrefsWindow } from "./domains/workspace-u
 import { onShortcuts } from "./domains/workspace-ui/shortcut-actions";
 import { PluginKernel } from "./kernel/plugin-kernel";
 import { startTracking, stopTracking } from "./services/metadata/tracking-session";
-import { connectFlowNetwork, disconnectFlowNetwork } from "./services/network/flowNetwork";
+import { cancelFlowQueue, connectFlowNetwork, disconnectFlowNetwork } from "./services/network/flowNetwork";
 import { registerNotifier, unregisterNotifier } from "./services/notifier";
 import { ServiceContainer } from "./services/service-container";
 import { startBackups, stopBackups } from "./services/storage/backup-service";
@@ -161,8 +161,23 @@ async function onMainWindowUnload(win: Window): Promise<void> {
 }
 
 async function onShutdown(): Promise<void> {
-  disconnectFlowNetwork();
   addon.data.alive = false;
+  cancelFlowQueue();
+  try {
+    await disposeRuntime();
+  }
+  finally {
+    // Remove the singleton before publishing that the plugin has left.
+    // @ts-expect-error - Plugin instance is not typed
+    if (Zotero[addon.data.config.addonInstance] === addon) {
+      // @ts-expect-error - Plugin instance is not typed
+      delete Zotero[addon.data.config.addonInstance];
+    }
+    disconnectFlowNetwork();
+  }
+}
+
+async function disposeRuntime(): Promise<void> {
   const { kernel, services, modules } = getRuntimeBundle();
   const workspaceWasActive = modules.workspaceUi.isActive();
   await cleanupResources([
@@ -189,11 +204,6 @@ async function onShutdown(): Promise<void> {
     },
     () => services.dispose(),
   ], error => logger.error("Plugin cleanup failed:", error));
-  // @ts-expect-error - Plugin instance is not typed
-  if (Zotero[addon.data.config.addonInstance] === addon) {
-    // @ts-expect-error - Plugin instance is not typed
-    delete Zotero[addon.data.config.addonInstance];
-  }
 }
 
 async function onNotify(
