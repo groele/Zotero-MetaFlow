@@ -1,6 +1,6 @@
 # <img src="addon/content/icons/metaref-128.png" alt="Zotero MetaFlow" width="36"> Zotero MetaFlow
 
-> 正式版 20.1.2 修复快速停用和启用时插件未能重新加载的问题。
+> 正式版 20.1.3 合并重复查询，清空缓存后及时结束等待，防止旧结果重新写入。
 
 在 Zotero 里核对和修复参考文献，从一条署名找到作者的其他论文，或用本库论文的收稿与接收日期比较期刊。
 
@@ -31,18 +31,18 @@
 
 <!-- release:begin -->
 
-**[v20.1.2](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.1.2)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.1.2/zotero-metaflow.xpi) · 3,649,330 字节
+**[v20.1.3](https://github.com/groele/Zotero-MetaFlow/releases/tag/v20.1.3)** · [zotero-metaflow.xpi](https://github.com/groele/Zotero-MetaFlow/releases/download/v20.1.3/zotero-metaflow.xpi) · 3,649,414 字节
 
 清单声明 · Zotero `10.0` – `12.*` · `metaflow@groele` · [更新源](https://raw.githubusercontent.com/groele/Zotero-MetaFlow/main/dist/update.json)
 
 <details>
 <summary>核对安装包</summary>
 
-[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.2/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.2/dist/verification.json)
+[SHA-256](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.3/dist/SHA256SUMS.txt) · [SHA-512](https://github.com/groele/Zotero-MetaFlow/blob/v20.1.3/dist/verification.json)
 
 ```text
-SHA-256  0d035ce539e6d5df1ee8ddfe2201e5de28eba47c2488f99f07dbef4a8726f461
-SHA-512  e1ec18fcc63a0c4d68e4ac080068cc8a4ae1118b131ba3df69f07a457e000c1eef03635d1ce5596726d7b3599d24bda45baf5963b3cbf00fd6ec311b4a26329a
+SHA-256  7353de040e59495f2db68ae4e287ce8e8ac528dc2f6e6032b2e306989044d528
+SHA-512  95ff2cc0e1de16081d6f526a4fe25f3711d163bd4cd1fa88877236a775aa99c0c5398a39303f2461ee3b406973a8a737e34f3f9ae95ecb2735328bb5f1632194
 ```
 
 PowerShell · `Get-FileHash ./zotero-metaflow.xpi -Algorithm SHA256`
@@ -55,7 +55,7 @@ Linux · `sha256sum zotero-metaflow.xpi`
 
 <!-- release:end -->
 
-[发布说明](docs/releases/metaflow-v20.1.2.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
+[发布说明](docs/releases/metaflow-v20.1.3.md) · [历史版本](https://github.com/groele/Zotero-MetaFlow/releases) · [验证记录](docs/CURRENT-STATUS.md) · [开发指南](#development)
 
 <a id="tools"></a>
 
@@ -248,7 +248,7 @@ MetaFlow 可独立安装。要管理自己的投稿轮次，可使用 [Zotero Pa
 
 ## 开发与验证
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.2-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md) [![CI](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/groele/Zotero-MetaFlow/actions/workflows/ci.yml)
 
 <a id="architecture"></a>
 

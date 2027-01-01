@@ -51,6 +51,56 @@ afterEach(() => {
 describe("separate in-flight and completed request budgets", () => {
   const load = async (value: string, bytes = 1, ttl = 10_000) => ({ value, bytes, expires: Date.now() + ttl });
 
+  it("coalesces a synchronous second lookup issued while its loader starts", async () => {
+    const pool = new RequestPool<string>(4, 16);
+    const duplicate = vi.fn(() => load("duplicate"));
+    let nested: Promise<string> | undefined;
+    const first = pool.get("shared", () => {
+      nested = pool.get("shared", duplicate);
+      return load("original");
+    });
+    expect(await first).toBe("original");
+    expect(await nested).toBe("original");
+    expect(duplicate).not.toHaveBeenCalled();
+    expect(pool.size).toBe(1);
+  });
+
+  it("does not revive an entry cleared during loader startup", async () => {
+    const pool = new RequestPool<string>(4, 16);
+    const stale = pool.get("item", () => {
+      pool.clear(new Error("cleared on startup"));
+      return load("obsolete");
+    });
+    await expect(stale).rejects.toThrow("cleared on startup");
+    expect(pool.size).toBe(0);
+    expect(await pool.get("item", () => load("new"))).toBe("new");
+  });
+
+  it("frees the key after a synchronous loader failure", async () => {
+    const pool = new RequestPool<string>(4, 16);
+    await expect(pool.get("item", () => {
+      throw new Error("startup failed");
+    })).rejects.toThrow("startup failed");
+    expect(pool.size).toBe(0);
+    expect(await pool.get("item", () => load("new"))).toBe("new");
+  });
+
+  it("settles invalidated subscribers even if their loader ignores cancellation", async () => {
+    const pool = new RequestPool<string>(4, 16);
+    const gate = deferred<Awaited<ReturnType<typeof load>>>();
+    const old = pool.get("item", () => gate.promise);
+    pool.invalidate("item", new Error("cancelled"));
+    const result = await Promise.race([
+      old.catch((error: Error) => error.message),
+      new Promise(resolve => setTimeout(resolve, 40, "still waiting")),
+    ]);
+    expect(await pool.get("item", () => load("new"))).toBe("new");
+    gate.resolve(await load("stale"));
+    await Promise.resolve();
+    expect(pool.peek("item")).toBe("new");
+    expect(result).toBe("cancelled");
+  });
+
   it("evicts by recency and size, reclaims expired records and ignores oversize records", async () => {
     vi.useFakeTimers();
     const pool = new RequestPool<string>(3, 6);

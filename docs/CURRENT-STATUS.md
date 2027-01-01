@@ -2,6 +2,10 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **20.1.3**](releases/metaflow-v20.1.3.md) · 2027-01-01
+
+Concurrent lookups share one in-flight request even during loader startup. Invalidating a key releases waiters and prevents late results from restoring stale data. Verification covered 1,702 unit tests, 30 architecture checks, 8 host contracts and 17 offline integration scenarios on Zotero 11.0.1 with BridgeFlow 6.1.3 and RefFlow 17.6.3. Network responses were simulated.
+
 [Release **20.1.2**](releases/metaflow-v20.1.2.md) · 2026-12-30
 
 Windows verification covered Zotero 10.0.6 and 11.0, including local group conflict handling and request scheduling. The suite passed 1,683 automated tests and 30 architecture checks. Group fixtures ran offline.

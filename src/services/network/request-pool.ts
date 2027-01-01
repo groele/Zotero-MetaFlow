@@ -101,18 +101,31 @@ export class RequestPool<T> {
 
   private start(key: string, load: (signal: AbortSignal) => Promise<RecordValue<T>>) {
     const controller = createAbortController();
-    const promise = load(controller.signal).then((record) => {
-      controller.signal.throwIfAborted();
+    const { signal } = controller;
+    const result = Promise.withResolvers<RecordValue<T>>();
+    const abort = () => result.reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    const promise = result.promise.then((record) => {
+      signal.throwIfAborted();
       this.keep(key, record);
       return record.value;
     }).finally(() => {
+      signal.removeEventListener("abort", abort);
       if (this.pending.get(key)?.controller === controller)
         this.pending.delete(key);
     });
     // A subscriber may abort before waitForOperation attaches to the promise.
     void promise.catch(() => {});
     const task = { controller, promise, users: 0 };
+    // A loader can synchronously publish a cache event or invalidate this key.
+    // Register first and keep cancellation independent of transport settlement.
     this.pending.set(key, task);
+    try {
+      void load(signal).then(result.resolve, result.reject);
+    }
+    catch (error) {
+      result.reject(error);
+    }
     return task;
   }
 
