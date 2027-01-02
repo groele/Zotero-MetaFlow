@@ -270,14 +270,15 @@ export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, 
   catch {
     throw new Error("Invalid request URL");
   }
-  let wait = remainingCooldown(origin);
+  const privateRequest = containsCredentials(url, options);
+  let wait = remainingCooldown(origin, privateRequest);
   let retried = false;
   let waitBudget = 5000;
   for (;;) {
     signal?.throwIfAborted();
     if (wait > 0) {
       const started = Date.now();
-      await waitForCooldown(origin, wait, signal, waitBudget);
+      await waitForCooldown(origin, wait, signal, waitBudget, privateRequest);
       waitBudget -= Math.max(wait, Date.now() - started);
     }
     signal?.throwIfAborted();
@@ -306,7 +307,7 @@ export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, 
       const deadline = Date.now() + 15_000;
       const result = await runFlowNetwork(origin, signal, deadline, defer => networkAdmission.run(origin, async () => {
         // A different caller may have received a 429 while we were queued.
-        const remaining = remainingCooldown(origin);
+        const remaining = remainingCooldown(origin, privateRequest);
         if (remaining > 0)
           return { remaining } as const;
         const send = () => requestTransport(method, url, requestOptions);
@@ -314,19 +315,17 @@ export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, 
           const response = await (signal ? waitForOperation(send, signal) : send());
           signal?.throwIfAborted();
           if (response.status === 429 || response.status === 503) {
-            retryDelay(origin, { status: response.status, xmlhttp: response });
-            defer(response.status, remainingCooldown(origin));
+            retryDelay(origin, { status: response.status, xmlhttp: response }, defer, privateRequest);
           }
           return { response } as const;
         }
         catch (error) {
           signal?.throwIfAborted();
           // Publish the cooldown before the scheduler admits another waiter.
-          delay = retryDelay(origin, error);
-          defer(Number((error as { status?: number })?.status), remainingCooldown(origin));
+          delay = retryDelay(origin, error, defer, privateRequest);
           throw error;
         }
-      }, signal), containsCredentials(url, options));
+      }, signal), privateRequest);
       if ("response" in result)
         return result.response!;
       wait = result.remaining;
@@ -336,7 +335,7 @@ export async function requestHTTP(method: "GET" | "POST" | "HEAD", url: string, 
       if (method === "POST" || retried || delay === undefined)
         throw error;
       retried = true;
-      wait = Math.max(delay, remainingCooldown(origin));
+      wait = Math.max(delay, remainingCooldown(origin, privateRequest));
     }
     finally {
       if (abort)

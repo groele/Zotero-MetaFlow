@@ -35,18 +35,32 @@ export function clearRetryState() {
   cooldowns.clear();
 }
 
-export function remainingCooldown(hostname: string): number {
-  const deadline = cooldowns.get(hostname);
-  if (deadline === undefined)
-    return 0;
-  const remaining = deadline.until - Date.now();
-  if (remaining <= 0)
-    cooldowns.delete(hostname);
-  return Math.max(0, remaining);
+// Credentials never enter the key. A 503 affects both traffic classes, while
+// a 429 must not cross between public and authenticated requests.
+function cooldownKey(origin: string, status: number, privateRequest: boolean) {
+  return status === 503 ? origin : (privateRequest ? "private:" : "public:") + origin;
+}
+
+function currentCooldown(origin: string, privateRequest: boolean) {
+  const now = Date.now();
+  let current;
+  for (const status of [503, 429]) {
+    const key = cooldownKey(origin, status, privateRequest);
+    const entry = cooldowns.get(key);
+    if (entry && entry.until <= now)
+      cooldowns.delete(key);
+    else if (entry && (!current || entry.until > current.until))
+      current = entry;
+  }
+  return current;
+}
+
+export function remainingCooldown(origin: string, privateRequest = false): number {
+  return Math.max(0, (currentCooldown(origin, privateRequest)?.until ?? 0) - Date.now());
 }
 
 /** A later Retry-After may extend a cooldown but cannot shorten another caller's wait. */
-export function retryDelay(hostname: string, error: unknown): number | undefined {
+export function retryDelay(hostname: string, error: unknown, defer?: (status: number, ms: number) => void, privateRequest = false): number | undefined {
   const response = error as { status?: number; xmlhttp?: XMLHttpRequest } | null;
   if (response?.status !== 429 && response?.status !== 503)
     return;
@@ -58,26 +72,28 @@ export function retryDelay(hostname: string, error: unknown): number | undefined
   if (!Number.isFinite(wait))
     return;
   if (hostname && wait > 0) {
-    const current = cooldowns.get(hostname);
+    const key = cooldownKey(hostname, response.status, privateRequest);
+    const current = cooldowns.get(key);
     const until = Math.min(Number.MAX_SAFE_INTEGER, now + wait);
-    cooldowns.delete(hostname);
-    cooldowns.set(hostname, current && current.until >= until ? current : { until, status: response.status });
+    cooldowns.delete(key);
+    cooldowns.set(key, current && current.until >= until ? current : { until, status: response.status });
+    defer?.(response.status, wait);
     if (cooldowns.size > maxCooldowns)
       cooldowns.delete(cooldowns.keys().next().value!);
   }
   return wait > maxRetryWait ? undefined : Math.max(0, wait);
 }
 
-export async function waitForCooldown(hostname: string, wait: number, signal?: AbortSignal, budget = maxRetryWait) {
+export async function waitForCooldown(hostname: string, wait: number, signal?: AbortSignal, budget = maxRetryWait, privateRequest = false) {
   const deadline = Date.now() + Math.min(budget, maxRetryWait);
   while (wait > 0) {
     if (Date.now() + wait > deadline) {
       throw Object.assign(new Error("Service cooldown active"), {
-        status: cooldowns.get(hostname)?.status ?? 429,
+        status: currentCooldown(hostname, privateRequest)?.status ?? 429,
         retryAfterMs: wait,
       });
     }
     await abortableDelay(wait, signal);
-    wait = remainingCooldown(hostname);
+    wait = remainingCooldown(hostname, privateRequest);
   }
 }

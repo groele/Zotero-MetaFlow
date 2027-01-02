@@ -1,6 +1,6 @@
 import { waitForOperation } from "../../../../utils/rule-execution";
 import { runFlowNetwork } from "../../../network/flowNetwork";
-import { containsCredentials, remainingCooldown, retryDelay } from "../../../network/request-policy";
+import { containsCredentials, retryDelay } from "../../../network/request-policy";
 import { defineService } from "./base-service";
 
 export function transform(response: any) {
@@ -130,8 +130,7 @@ export const URLTranslateService = defineService({
         }
         catch (error) {
           active.throwIfAborted();
-          retryDelay(origin, error);
-          defer(Number((error as { status?: number })?.status), remainingCooldown(origin));
+          retryDelay(origin, error, defer);
           throw error;
         }
       });

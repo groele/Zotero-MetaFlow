@@ -2,6 +2,13 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **20.1.5**](releases/metaflow-v20.1.5.md) · 2027-01-02
+
+Public and authenticated requests have separate rate limits. Concurrent HTTP 429 and 503 responses retain independent deadlines. Disconnected clients no longer block their peers, and an incompatible registry leaves local admission limits in place.
+
+- 1,709 tests passed, including mixed rate limits and service cooldowns. TypeScript and lint checks passed on the changed code.
+- All eight host contracts and 18 offline integration groups passed on Zotero 11.0.1 with BridgeFlow 6.1.6, AtlasFlow 0.0.23 and RefFlow 17.6.5. Provider responses were simulated.
+
 [Release **20.1.4**](releases/metaflow-v20.1.4.md) · 2027-01-02
 
 Cache admission measures the combined UTF-8 size of request keys and response bodies. Oversized keys skip disk reads. Alias storage excludes malformed URLs, other origins, URLs with credentials, duplicates and the original key.
