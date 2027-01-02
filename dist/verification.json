@@ -1,10 +1,10 @@
 {
-  "version": "20.1.3",
+  "version": "20.1.4",
   "addon_id": "metaflow@groele",
   "name": "Zotero MetaFlow",
-  "bytes": 3649414,
-  "sha256": "7353de040e59495f2db68ae4e287ce8e8ac528dc2f6e6032b2e306989044d528",
-  "sha512": "95ff2cc0e1de16081d6f526a4fe25f3711d163bd4cd1fa88877236a775aa99c0c5398a39303f2461ee3b406973a8a737e34f3f9ae95ecb2735328bb5f1632194",
+  "bytes": 3649551,
+  "sha256": "191f7ade90980490e0e1da2a17434158d9a0628a1365f573b219851b89adb780",
+  "sha512": "72c188c349b639378645063207df8bae3be6bde507d79c3380cd63f385c10e6f0df5445b3ad5150db92e16fa769b1b0b3a5b564ac661dc08a88afe8a3d7d85e3",
   "archive": "zotero-metaflow.xpi",
   "strict_min_version": "10.0",
   "strict_max_version": "12.*"

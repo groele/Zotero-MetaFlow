@@ -198,6 +198,42 @@ describe("separate in-flight and completed request budgets", () => {
 });
 
 describe("credential boundaries", () => {
+  it("keeps only distinct same-origin service aliases without embedded credentials", async () => {
+    setup();
+    const result = await requestServiceGET("semantic-scholar", url);
+    const alias = `${url}/other`;
+    await rememberServiceAliases("semantic-scholar", url, [
+      url,
+      alias,
+      alias,
+      "https://other.example/record",
+      "bad url",
+      "https://user:fixture@example.org/private",
+      `${url}?api%5Fkey=fixture`,
+    ], {}, result);
+    expect(db.storeServiceAliases).toHaveBeenCalledOnce();
+    const [, aliases] = db.storeServiceAliases.mock.calls[0] as unknown as [string, string[]];
+    expect(aliases).toHaveLength(1);
+    expect(aliases[0]).toContain(alias);
+  });
+
+  it("does not retain oversized UTF-8 keys with tiny responses in either cache", async () => {
+    const request = setup();
+    const target = url + "/文章".repeat(90000);
+    await requestCachedGET(target);
+    await requestServiceGET("openalex", target);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(hasWarmPublicGET(target)).toBe(false);
+    expect(getRequestCacheStats()).toEqual({ publicRequests: 0, serviceRequests: 0 });
+    expect(db.storeServiceCache).not.toHaveBeenCalled();
+  });
+
+  it("skips a cache record when the combined key and response exceed the entry limit", async () => {
+    setup().mockResolvedValue({ status: 200, response: "x".repeat(512 * 1024 - 2) });
+    await requestCachedGET(url);
+    expect(hasWarmPublicGET(url)).toBe(false);
+  });
+
   it.each(["secret_key", "access-token", "api%5Fkey", "%74oken", "client_secret", "X-Amz-Signature"])("excludes %s from public and unpartitioned service stores", async (name) => {
     const request = setup();
     const target = `${url}?${name}=fixture`;

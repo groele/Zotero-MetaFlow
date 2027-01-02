@@ -1,6 +1,6 @@
 # Zotero MetaFlow 中文速查
 
-> 正式版 20.1.3 合并重复查询，清空缓存后及时结束等待，防止旧结果重新写入。
+> 正式版 20.1.4 将缓存键和响应正文一并计入容量，仅接受同源且不含凭据的别名链接。
 
 **[下载稳定版 XPI](https://github.com/groele/Zotero-MetaFlow/releases/latest/download/zotero-metaflow.xpi)** · [完整图文指南](README.md) · [English](README.en.md) · [安装包校验](README.md#installation)
 
@@ -40,4 +40,4 @@
 
 [撤销示例](README.md#review) · [联网与备份](README.md#features) · [常见问题](README.md#faq) · [报告问题](https://github.com/groele/Zotero-MetaFlow/issues)
 
-源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.3-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)
+源码版本 [![源码版本](https://img.shields.io/badge/version-20.1.4-2f6fed?style=flat-square)](docs/CURRENT-STATUS.md)

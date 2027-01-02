@@ -14,6 +14,13 @@ type ResponseValue = Awaited<ReturnType<typeof requestGET>>;
 const publicRequests = new RequestPool<ResponseValue>(PUBLIC_CACHE_LIMIT, PUBLIC_CACHE_BYTES);
 const serviceRequests = new RequestPool<ResponseValue>(SERVICE_CACHE_MEMORY_LIMIT, SERVICE_MEMORY_BYTES);
 const textEncoder = new TextEncoder();
+
+// Key text includes normalized request headers as well as the URL. A tiny body
+// must not keep an unbounded key alive. Skip encoding obviously oversized text.
+function cacheBytes(text: string) {
+  return text.length > SERVICE_CACHE_ENTRY_BYTES ? Infinity : textEncoder.encode(text).byteLength;
+}
+
 const semanticNetworks = new Map<string, typeof requestGET>();
 
 // A caller can reuse its options object before admission or a disk read finishes.
@@ -88,16 +95,19 @@ export function requestServiceGET(namespace: string, url: string, options: Reque
     return requestGET(url, options, signal);
   const key = serviceKey(namespace, url, options);
   return serviceRequests.get(key, async (shared) => {
-    const cached = await waitForOperation(() => readServiceCache(key), shared).catch(() => undefined);
+    const keyBytes = cacheBytes(key);
+    const cached = keyBytes <= SERVICE_CACHE_ENTRY_BYTES
+      ? await waitForOperation(() => readServiceCache(key), shared).catch(() => undefined)
+      : undefined;
     shared.throwIfAborted();
     if (cached) {
-      const stored = prepareResponse(cached as unknown as ResponseValue, key);
+      const stored = prepareResponse(cached as unknown as ResponseValue, keyBytes, key);
       if (stored.expires > Date.now())
         return stored;
     }
     const result = await networkGET(key, url, options, shared);
     shared.throwIfAborted();
-    return prepareResponse(result, key);
+    return prepareResponse(result, keyBytes, key);
   }, signal);
 }
 
@@ -147,7 +157,18 @@ export async function rememberServiceAliases(namespace: string, url: string, ali
   if (response.status !== 200 || !Number.isFinite(expires) || expires <= Date.now())
     return;
   const serialized = extractResponseText(response as { response?: unknown; responseText?: unknown });
-  await storeServiceAliases(key, aliases.map(alias => serviceKey(namespace, alias, options)), { status: 200, response: serialized, responseText: serialized }, expires);
+  const origin = new URL(url).origin;
+  const remaining = SERVICE_CACHE_ENTRY_BYTES - cacheBytes(serialized);
+  const keys = new Set<string>();
+  for (const alias of aliases) {
+    if (!URL.canParse(alias) || new URL(alias).origin !== origin || containsCredentials(alias, {}))
+      continue;
+    const candidate = serviceKey(namespace, alias, options);
+    if (candidate !== key && cacheBytes(candidate) <= remaining)
+      keys.add(candidate);
+  }
+  if (keys.size)
+    await storeServiceAliases(key, [...keys], { status: 200, response: serialized, responseText: serialized }, expires);
 }
 
 /** Share public lookups only; authenticated metadata services never use this cache. */
@@ -156,10 +177,11 @@ export async function requestCachedGET(url: string, options: RequestOptions = {}
   options = snapshotOptions(options);
   if (containsCredentials(url, options))
     return requestGET(url, options, signal);
-  return publicRequests.get(publicKey(url, options), async (shared) => {
+  const key = publicKey(url, options);
+  return publicRequests.get(key, async (shared) => {
     const result = await requestGET(url, options, shared);
     shared.throwIfAborted();
-    return prepareResponse(result);
+    return prepareResponse(result, cacheBytes(key));
   }, signal);
 }
 
@@ -194,9 +216,9 @@ function isValidServiceResponse(key: string, data: Record<string, any>): boolean
   return true;
 }
 
-function prepareResponse(result: ResponseValue, key?: string) {
+function prepareResponse(result: ResponseValue, keyBytes: number, key?: string) {
   const serialized = extractResponseText(result as { response?: unknown; responseText?: unknown });
-  const bytes = textEncoder.encode(serialized).byteLength;
+  const bytes = keyBytes + cacheBytes(serialized);
   const now = Date.now();
   let valid = bytes <= SERVICE_CACHE_ENTRY_BYTES && (result.status === undefined || result.status === 200);
   if (!key)

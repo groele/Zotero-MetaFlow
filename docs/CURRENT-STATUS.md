@@ -2,6 +2,13 @@
 
 # Zotero MetaFlow Current Status & Verification Matrix
 
+[Release **20.1.4**](releases/metaflow-v20.1.4.md) · 2027-01-02
+
+Cache admission measures the combined UTF-8 size of request keys and response bodies. Oversized keys skip disk reads. Alias storage excludes malformed URLs, other origins, URLs with credentials, duplicates and the original key.
+
+- 1,705 tests passed, including cache limits and alias filtering. TypeScript and lint checks passed on the changed code.
+- All eight host contracts and 17 offline integration groups passed on Zotero 11.0.1 with BridgeFlow 6.1.5, AtlasFlow 0.0.22 and RefFlow 17.6.4. Provider responses were simulated.
+
 [Release **20.1.3**](releases/metaflow-v20.1.3.md) · 2027-01-01
 
 Concurrent lookups share one in-flight request even during loader startup. Invalidating a key releases waiters and prevents late results from restoring stale data. Verification covered 1,702 unit tests, 30 architecture checks, 8 host contracts and 17 offline integration scenarios on Zotero 11.0.1 with BridgeFlow 6.1.3 and RefFlow 17.6.3. Network responses were simulated.
